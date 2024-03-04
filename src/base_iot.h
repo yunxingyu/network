@@ -1,0 +1,23 @@
+
+#pragma once
+
+#include "inttypes.h"
+#include "json_keypath.h"
+
+class BaseIot: public JsonKeyPath
+{
+public:
+    BaseIot();
+    virtual ~BaseIot();
+    void SetNewCtrlMsgCallback(int32_t (*callback)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len), void *user_arg = NULL);
+
+    virtual int32_t PostJson(const char *key_path) = 0;
+    virtual int32_t UploadFile(const char *file_path, const char *remote_url, const char *remote_file_name) = 0;
+    virtual int32_t UploadFile(const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name) = 0;
+    virtual bool IsConnected() = 0;
+    virtual int32_t IotLoop() = 0;
+
+protected:
+    int32_t (*new_ctrl_msg_callback_)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
+    void *new_ctrl_msg_callback_user_arg_;
+};

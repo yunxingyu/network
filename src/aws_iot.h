@@ -1,0 +1,46 @@
+
+#pragma once
+
+#include "base_iot.h"
+#include <mqtt.h>
+#include "http_client.h"
+#include <string>
+
+class AwsIot : public BaseIot
+{
+public:
+    AwsIot();
+    ~AwsIot();
+
+    int32_t PostJson(const char *key_path);
+    int32_t UploadFile(const char *file_path, const char *remote_url, const char *remote_file_name);
+    int32_t UploadFile(const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name);
+
+    bool IsConnected();
+    int32_t IotLoop();
+
+private:
+    std::string sn_;
+
+    struct mqtt_client mqtt_client_;
+    void *mqtt_sockfd_;
+    bool mqtt_connected_;
+    uint8_t * mqtt_send_buf_;
+    uint8_t * mqtt_recv_buf_;
+    std::string mqtt_host_;
+    std::string mqtt_port_;
+    std::string mqtt_ca_file_;
+    std::string mqtt_cert_file_;
+    std::string mqtt_key_file_;
+    std::string mqtt_servcie_topic_;
+
+    char *json_string_buffer_, *cmd_data_buffer_;
+    int32_t max_json_string_len_;
+
+    cJSON *response_json_;
+    
+    static void PublishResponse(void** client_status, struct mqtt_response_publish *published);
+    static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
+
+    HttpRequest http_request_;
+}; 
