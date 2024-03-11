@@ -15,9 +15,11 @@ public:
     int32_t PostJson(const char *key_path);
     int32_t UploadFile(const char *file_path, const char *remote_url, const char *remote_file_name);
     int32_t UploadFile(const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name);
-
+    int32_t GetFile(const char *url, HttpResponse *response);
+    int32_t PostFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response);
     bool IsConnected();
     int32_t IotLoop();
+    
 
 private:
     std::string sn_;
@@ -38,9 +40,9 @@ private:
     int32_t max_json_string_len_;
 
     cJSON *response_json_;
-    
     static void PublishResponse(void** client_status, struct mqtt_response_publish *published);
     static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
-
+    void Connect2AP(const char *ssid, const char *psw);
+    void Connect2AP();
     HttpRequest http_request_;
 }; 

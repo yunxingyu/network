@@ -8,7 +8,7 @@
 
 #include "http_client.h"
 #include "openssl_socket.h"
-
+#include <wifi_config.h>
 #define MQTT_BUF_SIZE (4 * 1024)
 #define JSON_STR_BUF_SIZE (16 * 1024)
 #define CMD_DATA_BUF_SIZE 1024
@@ -16,14 +16,14 @@
 AwsIot::AwsIot() {
 
     ShmCfg shm_cfg;
-    sn_ = shm_cfg.GetString("sn", "tuyaaaklsep239038skda");
+    sn_ = shm_cfg.GetString("sn", "c202306080000001");
     mqtt_host_ = shm_cfg.GetString("aws_iot_host", "a2bhy9nr7jkgaj-ats.iot.us-east-1.amazonaws.com");
     mqtt_port_ = shm_cfg.GetString("aws_iot_port", "8883");    
     mqtt_ca_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_ca_file", "certs/aws_mqtt.ca");
     mqtt_cert_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_cert_file", "certs/aws_mqtt.cert");
     mqtt_key_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_key_file", "certs/aws_mqtt.key");
 
-    mqtt_servcie_topic_ = "aws/things/" + sn_ + "/shadow/name/service/update";
+    mqtt_servcie_topic_ = "$aws/things/c202306080000001/shadow/name/service/update";
 
     /* Load OpenSSL */
     SSL_load_error_strings();
@@ -43,6 +43,7 @@ AwsIot::AwsIot() {
     max_json_string_len_ = 0;
 
     http_request_.AddHeader("Content-Type:application/octet-stream");
+    WIFICONFIG->Init();
 }
 
 AwsIot::~AwsIot() {
@@ -161,6 +162,10 @@ int32_t AwsIot::PostJson(const char *key_path) {
         max_json_string_len_ = len;
         LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
     }
+    LOGD("%s", key_path);
+    printf("%s", json_string_buffer_);
+    LOGD("%s", mqtt_servcie_topic_.c_str());
+    
     MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_servcie_topic_.c_str(), json_string_buffer_, len, 0);
     if(ret != MQTT_OK) return -3;
     return 0;
@@ -175,8 +180,21 @@ int32_t AwsIot::UploadFile(const uint8_t *file_data, int32_t file_len, const cha
     http_request_.Upload(remote_url, file_data, file_len, remote_file_name, NULL, NULL);
     return 0;
 }
-
+int32_t AwsIot::GetFile(const char *url, HttpResponse *response){
+    http_request_.Get(url,response);
+    return 0;
+}
+int32_t AwsIot::PostFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response){
+    http_request_.Post(url, data, data_size, response);
+    return 0;
+}
 int32_t AwsIot::IotLoop() {
     MQTTErrors ret = mqtt_sync(&mqtt_client_);
     return (int32_t)ret;
+}
+void AwsIot::Connect2AP(){
+    WIFICONFIG->Connect2Ap();
+}
+void AwsIot::Connect2AP(const char* ssid,const char* psw) {
+    WIFICONFIG->Connect2Ap(ssid, psw);
 }

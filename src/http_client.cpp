@@ -11,7 +11,7 @@
 HttpRequest::HttpRequest() {
     // static bool is_init = false;
     // if (!is_init) curl_global_init(CURL_GLOBAL_DEFAULT);
-
+    curl_global_init(CURL_GLOBAL_ALL);
     curl_ = curl_easy_init();
     if (!curl_) LOGE("curl_easy_init() failed\n");
 
@@ -61,11 +61,25 @@ void HttpRequest::SetTimeout(int32_t timeout_ms) {
 }
 
 int32_t HttpRequest::Get(const char *url, HttpResponse *response) {
-    
-    PrepareRequest(url, response, HTTP_TYPE_GET);
+    // AddHeader("Content-Type: text/html");
+    // PrepareRequest(url, response, HTTP_TYPE_GET);
+
+    std::string strJsonData;
+    strJsonData = "{\"sn\":\"c202306080000001\",\"user_id\":33}";
+    AddHeader("Content-Type:application/json");
+    curl_easy_setopt(curl_, CURLOPT_POST, 1);
+    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_chunk_);
+    curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, strJsonData.c_str());
+    curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, strJsonData.size());
+    curl_easy_setopt(curl_, CURLOPT_URL, "http://192.168.160.69:19880/api/dev/device/bind");
+
+    curl_easy_setopt(curl_, CURLOPT_VERBOSE, 1); // 打印出具体http协议字段
 
     CURLcode res = curl_easy_perform(curl_);
+    int HTTP_flag = 0;
+    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &HTTP_flag);
     if (res != CURLE_OK) LOGE("curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
+    LOGI("get success,http_flag:%d\n", HTTP_flag);
     if (response) curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response->status_code);
     return res;
 }
@@ -85,7 +99,7 @@ int32_t HttpRequest::Post(const char *url, const char *str, HttpResponse *respon
 }
 
 int32_t HttpRequest::Post(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) {
-
+    AddHeader("Content-Type:application/json");
     PrepareRequest(url, response, HTTP_TYPE_POST);
 
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, data_size);
@@ -137,7 +151,8 @@ int32_t HttpRequest::Upload(const char *url, const uint8_t *data, int32_t data_s
     curl_easy_setopt(curl_, CURLOPT_MIMEPOST, mime);
 
     CURLcode res = curl_easy_perform(curl_);
-    if (res != CURLE_OK) LOGE("curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
+    if (res != CURLE_OK) LOGE("curl_easy_perform() failed: %s,%d\n", curl_easy_strerror(res), res);
+    LOGE("post success\n");
     if (response) curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response->status_code);
     curl_mime_free(mime);
     return res;
@@ -156,36 +171,41 @@ void HttpRequest::PrepareRequest(const char *url, HttpResponse *response, int32_
     curl_easy_setopt(curl_, CURLOPT_FOLLOWLOCATION, 1L);
 
     curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_chunk_);
+    curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);
 
     curl_easy_setopt(curl_, CURLOPT_HTTPGET, type_values[type][0]);
     curl_easy_setopt(curl_, CURLOPT_POST, type_values[type][1]);
     curl_easy_setopt(curl_, CURLOPT_MIMEPOST, type_values[type][2]);
-
+    curl_easy_setopt(curl_, CURLOPT_VERBOSE, 1); // 打印出具体http协议字段
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, 0L);
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, NULL);
 
     if (response) {
+        LOGE("Have response");
         curl_easy_setopt(curl_, CURLOPT_HEADERFUNCTION, ResponseHeaderCallback);
         curl_easy_setopt(curl_, CURLOPT_HEADERDATA, response);
         curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, ResponseWriteCallback);
         curl_easy_setopt(curl_, CURLOPT_WRITEDATA, response);
         response->Reset();
     } else {
-        curl_easy_setopt(curl_, CURLOPT_HEADERFUNCTION, NULL);
-        curl_easy_setopt(curl_, CURLOPT_HEADERDATA, NULL);
-        curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, NULL);
-        curl_easy_setopt(curl_, CURLOPT_WRITEDATA, NULL);
+        LOGE("dont Have response");
+        // curl_easy_setopt(curl_, CURLOPT_HEADERFUNCTION, NULL);
+        // curl_easy_setopt(curl_, CURLOPT_HEADERDATA, NULL);
+        // curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, NULL);
+        // curl_easy_setopt(curl_, CURLOPT_WRITEDATA, NULL);
     }
 }
 
 size_t HttpRequest::ResponseWriteCallback(void *contents, size_t size, size_t nmemb, void *userp) {
     HttpResponse *response = (HttpResponse *)userp;
     response->body.append((char *)contents, size * nmemb);
+    LOGE("body:%s", response->body.c_str());
     return size * nmemb;
 }
 
 size_t HttpRequest::ResponseHeaderCallback(void *contents, size_t size, size_t nmemb, void *userp) {
     HttpResponse *response = (HttpResponse *)userp;
     response->headers.push_back((char *)contents);
+    LOGE("header:%s", (char*)contents);
     return size * nmemb;
 }
