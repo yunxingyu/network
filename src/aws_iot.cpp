@@ -1,14 +1,13 @@
 
 #include "aws_iot.h"
-#include <unistd.h>
-
 #include "file_utils.h"
 #include "ld_log.h"
 #include "shm_cfg.h"
+#include <sstream>
+#include <unistd.h>
 
 #include "http_client.h"
 #include "openssl_socket.h"
-#include <wifi_config.h>
 #define MQTT_BUF_SIZE (4 * 1024)
 #define JSON_STR_BUF_SIZE (16 * 1024)
 #define CMD_DATA_BUF_SIZE 1024
@@ -24,7 +23,7 @@ AwsIot::AwsIot() {
     mqtt_key_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_key_file", "certs/aws_mqtt.key");
 
     mqtt_servcie_topic_ = "$aws/things/c202306080000001/shadow/name/service/update";
-
+    LOGI("sn:%s\n", sn_.c_str());
     /* Load OpenSSL */
     SSL_load_error_strings();
     ERR_load_BIO_strings();
@@ -33,9 +32,8 @@ AwsIot::AwsIot() {
 
     mqtt_send_buf_ = new uint8_t[MQTT_BUF_SIZE];
     mqtt_recv_buf_ = new uint8_t[MQTT_BUF_SIZE];
-
     mqtt_client_.publish_response_callback_state = this;
-    mqtt_init_reconnect(&mqtt_client_, MqttReconnect, this, PublishResponse);
+    
 
     response_json_ = cJSON_Parse("{\"cmd\":\"xxxxxxxxxxxxxxxx\",\"state\":0}");;
     cmd_data_buffer_ = new char[CMD_DATA_BUF_SIZE];
@@ -43,7 +41,6 @@ AwsIot::AwsIot() {
     max_json_string_len_ = 0;
 
     http_request_.AddHeader("Content-Type:application/octet-stream");
-    WIFICONFIG->Init();
 }
 
 AwsIot::~AwsIot() {
@@ -53,6 +50,15 @@ AwsIot::~AwsIot() {
     if (json_string_buffer_ != NULL) delete[] json_string_buffer_;
     if (cmd_data_buffer_ != NULL) delete[] cmd_data_buffer_;
     if (response_json_ != NULL) cJSON_Delete(response_json_);
+}
+void AwsIot::Init(){
+
+}
+void AwsIot::Start(){
+    mqtt_init_reconnect(&mqtt_client_, MqttReconnect, this, PublishResponse);
+}
+void AwsIot::Stop(){
+
 }
 
 void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
@@ -192,9 +198,48 @@ int32_t AwsIot::IotLoop() {
     MQTTErrors ret = mqtt_sync(&mqtt_client_);
     return (int32_t)ret;
 }
-void AwsIot::Connect2AP(){
-    WIFICONFIG->Connect2Ap();
+// void AwsIot::Connect2AP(){
+//     WIFICONFIG->Connect2Ap();
+// }
+// void AwsIot::Connect2AP(const char* ssid,const char* psw) {
+//     WIFICONFIG->Connect2Ap(ssid, psw);
+// }
+int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
+    int32_t send_ret = -1;
+    std::ostringstream oss;
+    oss << "{\"sn\":\"" << sn << "\",\"user_id\":" << user_id << "}";
+    std::string strJsonData = oss.str();
+    LOGD("%s\n", strJsonData.c_str());
+    HttpResponse response;
+    this->PostFile("http://192.168.160.69:19880/api/dev/device/bind", (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
+    LOGI("body:%s\n", response.body.c_str());
+    for (const auto &header : response.headers) {
+        LOGI("header:%s", header.c_str());
+    }
+    cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
+    if (rec_json == NULL) {
+        LOGI("recv json data is null\n");
+    } else {
+        cJSON *cjson_state2 = cJSON_GetObjectItem(rec_json, "msg");
+        if (cjson_state2 == NULL) {
+            LOGI("get msg is null\n");
+        } else {
+            if (strcmp(cjson_state2->valuestring, "success") == 0) {
+                send_ret = 1;
+            } else {
+                cJSON *bind_code = cJSON_GetObjectItem(rec_json, "code");
+                if (bind_code == NULL) {
+                    LOGI("get code is null\n");
+                } else {
+                    send_ret = bind_code->valueint;
+                }
+                if (rec_json != NULL)
+                    cJSON_Delete(rec_json);
+            }
+        }
+    }
+    return send_ret;
 }
-void AwsIot::Connect2AP(const char* ssid,const char* psw) {
-    WIFICONFIG->Connect2Ap(ssid, psw);
+std::string AwsIot::GetSn(void) {
+    return sn_;
 }

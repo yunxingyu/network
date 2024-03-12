@@ -1,7 +1,12 @@
-#include "events.h"
 #include "wifi_pwd_check.h"
-#include "zmq_manager.h"
-
+#include "system_utils.h"
+#include <event_bus.h>
+#include <file_utils.h>
+#include <ld_log.h>
+#include <thread>
+#include <unistd.h>
+#include "default_config.h"
+static EventBus Evb;
 WifiPwdCheck::WifiPwdCheck() {
 }
 
@@ -22,62 +27,33 @@ void WifiPwdCheck::StopCheck() {
 }
 
 void WifiPwdCheck::process(void *param) {
-    SetThreadName("wifi_pwd");
+    // pthread_setname_np(pthread_self(), "wifi_pwd_check");
     WifiPwdCheck *pThis = (WifiPwdCheck *)param;
-    WifiPwdCheckStage stage = WPC_STAGE_CHECK;
     int check_times = 0;
-    int waiting_times = 0;
-    pThis->SetWifiConnectStatus(WCS_CONNECTING);
+    static char IpAddress[16] = "";
     LOGD("wifi pwd check start..");
     while (pThis->mWifiPwdCheckThreadRunning) {
-        switch (stage) {
-        case WPC_STAGE_CHECK: {
-            int status = system("/data/bin/check_wifi_connect"); // 读取并解析log
-            if (status == -1) {
-                LOGE("WIFI Check system exec error");
-                pThis->SetWifiConnectStatus(WCS_UNKNOW_ERR);
-                stage = WPC_STAGE_WAITESEND;
-                break;
-            } else {
-                FLOGD("WIFI Check return value : %d", status);
-                if (WIFEXITED(status)) {
-                    int ret = WEXITSTATUS(status);
-                    if (ret == 0) {
-                        LOGD("WIFI Connected Success");
-                        pThis->SetWifiConnectStatus(WCS_SUCCESS);
-                        stage = WPC_STAGE_WAITESEND;
-                        break;
-                    } else if (ret == 1) {
-                        LOGE("WIFI Connected passwd incorrect");
-                        ZmqMgr->PostEvent(EID_E_INCORRECT_WIFI_PASSWD, "INCORRECT PASSWD");
-                        pThis->SetWifiConnectStatus(WCS_PWD_ERR);
-                        stage = WPC_STAGE_WAITESEND;
-                        break;
-                    } else if (ret == 2) {
-                        FLOGD("WIFI Connected passwd waiting...");
-                    }
-                }
-            }
-            if (check_times++ > MAX_CHECK_TIME) {
-                LOGW("WIFI Connected passwd out of time");
-                pThis->SetWifiConnectStatus(WCS_OUTTIME);
-                stage = WPC_STAGE_WAITESEND;
-                break;
-            }
-        } break;
-        case WPC_STAGE_WAITESEND: {
-            if (waiting_times++ > MAX_WAIT_TIME) {
-                if (pThis->GetWifiConnectStatus() == WCS_PWD_ERR) {
-                    LOGD("WCS PWD ERR, killall wpa_supplicant");
-                    system("killall wpa_supplicant");
-                }
+        bool ret = SystemUtils::GetIp(IpAddress, WIFI_NETWORK_INTERFACE, sizeof(IpAddress));
+        if(ret==0){
+            LOGE("no ip get");
+        } else {
+            LOGI("ip:%s\nget wifi connect event\n", IpAddress);
+            if (IpAddress[0] != 0) {
                 pThis->mWifiPwdCheckThreadRunning = false;
-                LOGD("stop wifi check  !!!");
+                Evb.SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+            } else {
+                check_times++;
+                if (check_times > 7) {
+                    Evb.SendEvent(EV_WIFI_STA_CONNECTED_FAIL);
+                    pThis->mWifiPwdCheckThreadRunning = false;
+                }
+
+                // todo
+                // 重连机制，并且拿到是什么错误，并反馈
+                LOGI("this is %d reconnect", check_times);
             }
-        } break;
-        default:
-            break;
         }
-        Sleep(100);
+
+        sleep(3);
     }
 }

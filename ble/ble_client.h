@@ -127,7 +127,13 @@ public:
      * @return int32_t 
      */
     int32_t SendData(const uint8_t *p_data, uint16_t p_data_len);
-
+    /**
+     * @brief 发送绑定成功与否给app
+     * @param num 
+     * @param sn 
+     * @return char* 
+     */
+    void SendConnectSrting(uint32_t num,const char* sn);
 private:
     // 蓝牙后台驱动使能标记
     bool daemon_driver_enable_ = false;

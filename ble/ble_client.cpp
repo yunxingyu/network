@@ -1,10 +1,17 @@
 #include "ble_client.h"
+#include "cJSON.h"
+#include "event_bus.h"
+#include <csignal>
+#include <cstdlib>
+#include <cstring>
+#include <file_utils.h>
 #include <gatt_service.h>
-#include <unistd.h>
-// #include "time/date_time.h"
-// #include "utils/utils.h"
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <thread>
+#include <unistd.h>
 #include <wifi_config.h>
+#define BLE_OPERATE_SH "../../load_ble_env.sh"
 typedef enum {
     STATE_ACTION_INIT = 0,
     STATE_ACTION_POWER_OFF,
@@ -34,14 +41,14 @@ std::string service_uuid = LD_NET_CFG_BLUEZ_SERVICE_UUID;
 std::string notify_uuid = LD_NET_CFG_NOTIFY_UUID;
 std::string write_uuid = LD_NET_CFG_WRITE_UUID;
 // 蓝牙广播名字
-std::string advertise_name = "LdRobotBle";
+std::string advertise_name = "MOWER_SN0_527";
 
 GDBusClientAppData ble_init_data;
 static bool stateLoopFlag = true;
 static bool isConnected = false;
 static bool notifySwitch = false;
 static int deviceState = STATE_ACTION_INIT;
-
+static EventBus Evb;
 ///////////////////////// 以下是全局函数：蓝牙状态机相关处理函数 /////////////////////////
 std::string Hex2String(uint8_t *buf, int len, std::string delim) {
     const char *zEncode = "0123456789ABCDEF";
@@ -66,174 +73,7 @@ int getdeviceState() {
 }
 
 static void bleStateLoop() {
-    // int currentState = STATE_ACTION_INIT;
-    // static int waitPowerOnDoneTimes = 0;
-    // static int waitAcquireNotifyTimes = 0;
-
-    // // 首次启动线程，初始化全局变量状态机
-    // setdeviceState(STATE_ACTION_INIT);
-
-    // // Utils::SetThreadName("ble statte");
-    // // 后面考虑当连接上后，将线程结束掉：可以基于状态来：断开或者连接上后，重新开启线程
-    // while (stateLoopFlag)
-    // {
-    //     currentState = getdeviceState();
-
-    //     // if (currentState != STATE_ACTION_END)
-    //     // {
-    //     //     LOGD("status: %d", currentState);
-    //     // }
-
-    //     switch (currentState) {
-    //         case STATE_ACTION_INIT: {
-    //             // 切换到power off状态
-    //             setdeviceState(STATE_ACTION_POWER_OFF);
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_POWER_OFF: {
-    //             LOGD("will power off");
-    //             // 重新开始的时候复位该标记位
-    //             notifySwitch = false;
-
-    //             // 目前通过系统调用的方式，直接用cmd_power的话，有时候会失败
-    //             system("hciconfig hci0 down");
-    //             // cmd_power(false);
-
-    //             // 切换到power on状态
-    //             setdeviceState(STATE_ACTION_POWER_ON);
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_POWER_ON: {
-    //             LOGD("will power on");
-
-    //             // 目前通过系统调用的方式，直接用cmd_power的话，有时候会失败
-    //             system("hciconfig hci0 up");
-    //             // cmd_power(true);
-
-    //             // 考虑到目前驱动不稳定，打开蓝牙驱动会出现概率性失败的情况：Can't init device hci0: Connection timed out (110)
-    //             // 当开启蓝牙驱动的时候，下一个状态为等待驱动成功开启
-    //             setdeviceState(STATE_ACTION_WAIT_POWER_ON_DONE);
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_WAIT_POWER_ON_DONE: {
-    //             LOGD("waiting for power on done: %d", waitPowerOnDoneTimes++);
-    //             if (waitPowerOnDoneTimes >= 3)
-    //             {
-    //                 LOGD("cmd operate failed: hciconfig hci0 up, will power on again");
-    //                 waitPowerOnDoneTimes = 0;
-
-    //                 // 重启开启扫描
-    //                 setdeviceState(STATE_ACTION_POWER_OFF);
-    //             }
-
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_ADVERTISE_ON: {
-    //             LOGD("will advertise on");
-
-    //             // 复位上个状态的计数器
-    //             waitPowerOnDoneTimes = 0;
-
-    //             // 设置广播名字：可以考虑单独放到一个case或函数里面
-    //             cmd_advertise_name((char *)advertise_name.c_str());
-
-    //             // 开启广播发现
-    //             cmd_advertise_discoverable(true);
-
-    //             // 开启广播
-    //             cmd_advertise(true);
-
-    //             // 切换到等待连接状态
-    //             LOGD("waiting for connecting...");
-    //             setdeviceState(STATE_ACTION_CONNECTING);
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_CONNECTING: {
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_CONNECTED: {
-    //             LOGD("device connected!!!");
-
-    //             // 等待acquire notify
-    //             setdeviceState(STATE_ACTION_WAIT_ACQUIRE_NOTIFY);
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_WAIT_ACQUIRE_NOTIFY: {
-    //             // 处理非正常断开的情况
-    //             LOGD("waiting for acquire notify: %d", waitAcquireNotifyTimes++);
-    //             //TODO，集贤的蓝牙模组连上后打开notify很慢，先延长超时时间，让客户可以测试
-    //             if (waitAcquireNotifyTimes >= 60)
-    //             {
-    //                 LOGD("Although device is connected, but hasn't uuid exchange, will re-start!!!");
-    //                 waitAcquireNotifyTimes = 0;
-
-    //                 // 重启开启扫描
-    //                 setdeviceState(STATE_ACTION_POWER_OFF);
-    //             }
-
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_ACQUIRE_NOTIFY: {
-    //             LOGD("acquire notify");
-
-    //             // 复位上个状态的计数器
-    //             waitAcquireNotifyTimes = 0;
-
-    //             // 进入双向通信状态
-    //             setdeviceState(STATE_ACTION_COMMUNICATION);
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_NOTIFY_ENABLE: {
-    //             LOGD("notify enable");
-    //             Sleep(1000);
-    //             isConnected  = true;
-    //             Json::Value send_json;
-    //             send_json["is_connect"] = isConnected;
-    //             POST_EVENT(TPC_BLE_SERVICE, EVENT_BLE_CONNECT_STATE_CHANGE, send_json);
-    //             setdeviceState(STATE_ACTION_COMMUNICATION);
-
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_DISCONNECTED: {
-    //             LOGD("device disconnected!!!");
-
-    //             isConnected = false;
-    //             Json::Value send_json;
-    //             send_json["is_connect"] = isConnected;
-    //             POST_EVENT(TPC_BLE_SERVICE, EVENT_BLE_CONNECT_STATE_CHANGE, send_json);
-    //             // 设备断开后，重启开启扫描
-    //             setdeviceState(STATE_ACTION_POWER_OFF);
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_COMMUNICATION: {
-    //             break;
-    //         }
-
-    //         case STATE_ACTION_END: {
-    //             // 结束loop循环标记
-    //             stateLoopFlag = false;
-    //             break;
-    //         }
-
-    //         default: {
-    //             break;
-    //         }
-    //     }
-
-    //     // 延时1s循环
-    //     Sleep(1000);
-    // }
+    // 之前是别的平台蓝牙不稳定，所以加了个状态机来同步蓝牙状态
 }
 
 static void client_ready(GDBusClient *client, void *user_data) {
@@ -349,43 +189,49 @@ void BleClient::InitEventMap() {
 // }
 
 int32_t BleClient::Open() {
-    // LOGD("Open enable dbus-daemon and bluetoothd");
-
+    LOGI("Open enable dbus-daemon and bluetoothd");
     int ret = -1;
-    // if (FileUtils::FileExist(BLE_OPERATE_SH)) {
-    //     std::string str_ble_cmd;
+    if (FileUtils::FileExist(BLE_OPERATE_SH)) {
+        std::string str_ble_cmd;
+        str_ble_cmd = BLE_OPERATE_SH " -o load";
+        ret = system(str_ble_cmd.c_str());
+        LOGD("Open %s ret: %d", str_ble_cmd.c_str(), ret);
+        if (0 == ret) {
+            // 成功使能驱动后，置位对应标记位
+            LOGD("start ok");
+            Start();
+            system("/usr/bin/hciconfig hci0 up");
+            cmd_advertise_name((char *)advertise_name.c_str());
 
-    //     str_ble_cmd = BLE_OPERATE_SH " -o load";
-    //     ret = system(str_ble_cmd.c_str());
-    //     LOGD("Open %s ret: %d", str_ble_cmd.c_str(), ret);
-    //     if (0 == ret) {
-    //         // 成功使能驱动后，置位对应标记位
-    //         daemon_driver_enable_ = true;
-    //     }
-    // } else {
-    //     LOGD("Open failed: ble_operate.sh");
-    // }
+            // 开启广播发现
+            cmd_advertise_discoverable(true);
 
+            // 开启广播
+            cmd_advertise(true);
+        }
+    } else {
+        LOGD("Open failed: ble_operate.sh");
+    }
     return ret;
 }
 
 int32_t BleClient::Close() {
-    // LOGD("Close disable dbus-daemon and bluetoothd");
+    LOGD("Close disable dbus-daemon and bluetoothd");
 
     int ret = -1;
-    // if (FileUtils::FileExist(BLE_OPERATE_SH)) {
-    //     std::string str_ble_cmd;
+    if (FileUtils::FileExist(BLE_OPERATE_SH)) {
+        std::string str_ble_cmd;
 
-    //     str_ble_cmd = BLE_OPERATE_SH " -o unload";
-    //     ret = system(str_ble_cmd.c_str());
-    //     LOGD("Close %s ret: %d", str_ble_cmd.c_str(), ret);
-    //     if (0 == ret) {
-    //         // 成功关闭后台驱动后，复位对应标记位
-    //         daemon_driver_enable_ = false;
-    //     }
-    // } else {
-    //     LOGD("Close failed: ble_operate.sh");
-    // }
+        str_ble_cmd = BLE_OPERATE_SH " -o unload";
+        ret = system(str_ble_cmd.c_str());
+        LOGD("Close %s ret: %d", str_ble_cmd.c_str(), ret);
+        if (0 == ret) {
+            // 成功关闭后台驱动后，复位对应标记位
+            daemon_driver_enable_ = false;
+        }
+    } else {
+        LOGD("Close failed: ble_operate.sh");
+    }
 
     return ret;
 }
@@ -449,23 +295,14 @@ bool BleClient::Stop() {
     LOGD("Stop end");
     return true;
 }
-#include "cJSON.h"
-#include <csignal>
-#include <cstdlib>
-#include <cstring>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
+
 // TODO:现在的ipc接口不支持二进制数据，所以收到的数据先进行base64编码，再发给应用
 void BleClient::RecvData(const uint8_t *buf, int len) {
     // event can only send
     std::string recv_buf;
     LOGD("len:%d", len);
-    for (int i = 0; i < len; i++)
-        LOGD("0x%x", buf[i]);
-    // if(buf[2]==0x34)
-    bluez_slave_send_data(buf, len - 1);
-    cJSON *root = cJSON_Parse((const char *)buf);
+    LOGD("%s", (const char *)(buf + 4));
+    cJSON *root = cJSON_Parse((const char *)(buf + 4));
     // 提取data对象
     cJSON *cmd_item = cJSON_GetObjectItemCaseSensitive(root, "cmd");
     cJSON *data_item = cJSON_GetObjectItemCaseSensitive(root, "data");
@@ -474,12 +311,16 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
         cJSON_Delete(root);
         return;
     }
+    if (strcmp(cmd_item->valuestring, "distribution_net") == 0) {
+        Evb.SendEvent(EV_BT_DISTRIBUTION_NETWORK);
+    }
 
     // 从data对象中提取ssid和密码
 
     cJSON *ssid_item = cJSON_GetObjectItemCaseSensitive(data_item, "ssid");
     cJSON *password_item = cJSON_GetObjectItemCaseSensitive(data_item, "password");
-    if (!ssid_item || !password_item) {
+    cJSON *user_id_item = cJSON_GetObjectItemCaseSensitive(data_item, "user_id");
+    if (!ssid_item || !password_item || !user_id_item) {
         printf("SSID or password not found in data object");
         cJSON_Delete(root);
         return;
@@ -487,6 +328,10 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
 
     const char *ssid = ssid_item->valuestring;
     const char *password = password_item->valuestring;
+    int32_t user_id = user_id_item->valueint;
+    if (user_id) {
+        Evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
+    }
     WIFICONFIG->Connect2Ap(ssid, password);
     // 构建并执行命令
     char command[256];
@@ -537,12 +382,12 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
     //     return;
     // }
     // LOGD("/var/run/wpa_supplicant/wlan0 deleted.");
-    int result = system(command);
-    if (result != 0) {
-        LOGD("Command execution failed");
-    } else {
-        LOGD("WiFi configuration command executed successfully");
-    }
+    // int result = system(command);
+    // if (result != 0) {
+    //     LOGD("Command execution failed");
+    // } else {
+    //     LOGD("WiFi configuration command executed successfully");
+    // }
 
     // 清理cJSON对象
     cJSON_Delete(root);
@@ -559,7 +404,19 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
     //     SendData(buf, len);
     // }
 }
+void BleClient::SendConnectSrting(uint32_t num, const char *sn) {
+    char *str_post = NULL;
+    cJSON *cjson_ack_head = cJSON_CreateObject();
+    cJSON_AddStringToObject(cjson_ack_head, "sn", sn);
 
+    cJSON_AddNumberToObject(cjson_ack_head, "state", num);
+
+    str_post = cJSON_Print(cjson_ack_head);
+    cJSON_Delete(cjson_ack_head);
+    LOGI("%s", str_post);
+    bluez_slave_send_data((uint8_t *)str_post, strlen(str_post));
+    cJSON_free(str_post);
+}
 int32_t BleClient::SendData(const uint8_t *p_data, uint16_t p_data_len) {
     if (p_data == NULL) {
         LOGE("SendData: data point is null!!!");

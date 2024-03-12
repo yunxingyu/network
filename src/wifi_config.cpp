@@ -1,4 +1,5 @@
 #include "wifi_config.h"
+#include "ld_log.h"
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -6,7 +7,6 @@
 #include <regex>
 #include <sstream>
 #include <string>
-#include "ld_log.h"
 #define EXEC_WIFICONFIG "/data/bin/wifi_config"
 WifiConfig *WifiConfig::mInstance = nullptr;
 
@@ -33,6 +33,8 @@ std::string extractValue(const std::string &line, const std::string &key) {
     }
     return "";
 }
+
+// 这个函数看情况，应该脚本自己存好就拉起来了，不需要每次都要iot来拉。
 void WifiConfig::Init() {
     std::string ssid, psk;
     std::ifstream file("/data/cfg/wifi/wpa_supplicant.conf");
@@ -60,7 +62,8 @@ void WifiConfig::Init() {
     std::cout << "PSK: " << psk << std::endl;
     memset(mSsid, 0, sizeof(mSsid));
     memset(mPwd, 0, sizeof(mPwd));
-
+    system("killall -9 wpa_supplicant");
+    this->Connect2Ap(ssid.c_str(), psk.c_str());
     // if (ssid[0] != 0) {
     //     strncpy(WIFICONFIG->mSsid, ssid.c_str(), sizeof(WIFICONFIG->mSsid));
     // }
@@ -82,13 +85,15 @@ void WifiConfig::Connect2Ap() {
         }
         system(cmd);
     }
-   // RemoveFile("/tmp/wpa.log");
+    // remove("/tmp/wpa.log");
 }
 void WifiConfig::Connect2Ap(const char *ssid, const char *psw) {
+    mwifi_pwd_check.StopCheck();
     char cmd[256] = {0};
     snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid, psw);
     system(cmd);
-   // RemoveFile("/tmp/wpa.log");
+    mwifi_pwd_check.StartCheck();
+    // remove("/tmp/wpa.log");}
 }
 
 void WifiConfig::StartApMode(char *ssid) {

@@ -2,7 +2,7 @@
 
 
 #include <string>
-
+#include <wifi_pwd_check.h>
 #define WIFICONFIG WifiConfig::Instance()
 class WifiConfig {
 public:
@@ -18,10 +18,11 @@ private:
     WifiConfig();
     void StartApMode(char *ssid);
     void ConfigWifiSuccess();
-    
+    WifiPwdCheck mwifi_pwd_check;
 
 private:
     char mSsid[33];
     char mPwd[65];
     bool mHasConnectedToCloud{false};
+    
 };
