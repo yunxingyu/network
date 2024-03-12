@@ -161,8 +161,12 @@ bool AwsIot::IsConnected() {
 
 int32_t AwsIot::PostJson(const char *key_path) {
     cJSON *node = NULL;
+    cJSON *head = cJSON_CreateObject();
+    cJSON *state = cJSON_CreateObject();
     if(Get(key_path, &node) == false) return -1;
-    if(cJSON_PrintPreallocated(node, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
+    cJSON_AddItemReferenceToObject(state, "reported", node);
+    cJSON_AddItemReferenceToObject(head, "state", state);
+    if (cJSON_PrintPreallocated(head, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
     int32_t len = strlen(json_string_buffer_);
     if(len > max_json_string_len_) {
         max_json_string_len_ = len;

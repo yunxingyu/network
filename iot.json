@@ -1,57 +1,67 @@
 {
-	"property":{
-        "elec":0,
-        "rssi":0,
-        "bt_state":0,
-        "mode":"idle",
-        "maptime":0,
-        "mapdata":{ "mapdata":[] },
-        "areadata":{ "areadata":[] },
-        "curpath":{},
-        "hispath":{},
-        "wifi_ssid":"ssid",
-        "wifi_pwd": "pwd",
-        "sta_ip_addr": "127.0.0.1",
-        "fw_version": {
-            "ui_board": "1.0.0",
-            "motor_board": "1.0.0",
-            "pos_board": "1.0.0",
-            "alg_board": "1.0.0",
-            "charger_station": "1.0.0",
-            "rtk_station": "1.0.0"
-        },
-        "mowing_time": 0,
-        "mowing_area": 0,
-        "cutter_height": 0,
-        "breakpoint": {
-            "state":0,
-            "x":0,
-            "y":0,
-            "ratio":0,
-            "precision":0,
-            "radius":0
-        },
-        "event_code":0,
-        "sn":"sn",
-        "ota_status":{
-            "ota_state":"ota_state",
-            "ota_progress":0,
-            "ota_time_estimate":0,
-            "ota_start_time":0,
-            "ota_data_len":0
-        },        
-        "err_code":0,
-        "pin_code":"1234",
-        "rain_switch":0,        
-        "mowing_progress":0,
-        "coverage_rate":0,        
-        "appointment":{
-            "timezone":0,
-            "timezone_sec":0,
-            "value":[]
-        },
-        "machine_pos":{"x": 0, "y": 0, "z": 0}
-	},
+    "state": {
+        "reported": {
+            "elec": 0,
+            "rssi": 0,
+            "bt_state": 0,
+            "mode": "idle",
+            "maptime": 0,
+            "mapdata": {
+                "mapdata": []
+            },
+            "areadata": {
+                "areadata": []
+            },
+            "curpath": {},
+            "hispath": {},
+            "wifi_ssid": "ssid",
+            "wifi_pwd": "pwd",
+            "sta_ip_addr": "127.0.0.1",
+            "fw_version": {
+                "ui_board": "1.0.0",
+                "motor_board": "1.0.0",
+                "pos_board": "1.0.0",
+                "alg_board": "1.0.0",
+                "charger_station": "1.0.0",
+                "rtk_station": "1.0.0"
+            },
+            "mowing_time": 0,
+            "mowing_area": 0,
+            "cutter_height": 0,
+            "breakpoint": {
+                "state": 0,
+                "x": 0,
+                "y": 0,
+                "ratio": 0,
+                "precision": 0,
+                "radius": 0
+            },
+            "event_code": 0,
+            "sn": "sn",
+            "ota_status": {
+                "ota_state": "ota_state",
+                "ota_progress": 0,
+                "ota_time_estimate": 0,
+                "ota_start_time": 0,
+                "ota_data_len": 0
+            },
+            "err_code": 0,
+            "pin_code": "1234",
+            "rain_switch": 0,
+            "mowing_progress": 0,
+            "coverage_rate": 0,
+            "appointment": {
+                "timezone": 0,
+                "timezone_sec": 0,
+                "value": []
+            },
+            "machine_pos": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+            }
+        }
+    },
     "mode_values":["idle", "pause", "charge", "sleep", "ota", "position", "globalmowing", "zonemowing", "pointmowing", "mapping", "backtodock", "resume_point", "shutdown", "remotectrl", "factory"],
     "appointment_item":{ "startTime": 0, "endTime": 0, "active": 0, "unlock": 0, "repeat": 0, "week": 0, "work_mode": 0 },
     "services":["mow_start", "mow_pause", "mow_continue", "mow_point", "mow_regular", "mapping_start", "charge_start", "charge_pause", "ctl_remote", "ctl_cutter", "app_state", "ota_start", "ctl_rainer", "mow_point", "mow_regular", "req_all_path", "req_dev_online"]
