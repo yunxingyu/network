@@ -13,6 +13,7 @@ public:
     ~AwsIot();
 
     int32_t PostJson(const char *key_path);
+    int32_t PostJson(const char *key_path, bool global);
     int32_t UploadFile(const char *file_path, const char *remote_url, const char *remote_file_name);
     int32_t UploadFile(const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name);
     int32_t GetFile(const char *url, HttpResponse *response);

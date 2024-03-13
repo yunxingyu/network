@@ -404,13 +404,16 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
     //     SendData(buf, len);
     // }
 }
+/**
+ * @brief 配网成功与否的反馈
+ * @param num
+ * @param sn
+ */
 void BleClient::SendConnectSrting(uint32_t num, const char *sn) {
     char *str_post = NULL;
     cJSON *cjson_ack_head = cJSON_CreateObject();
     cJSON_AddStringToObject(cjson_ack_head, "sn", sn);
-
     cJSON_AddNumberToObject(cjson_ack_head, "state", num);
-
     str_post = cJSON_Print(cjson_ack_head);
     cJSON_Delete(cjson_ack_head);
     LOGI("%s", str_post);
