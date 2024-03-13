@@ -158,15 +158,14 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
 bool AwsIot::IsConnected() {
     return mqtt_connected_;
 }
-
-int32_t AwsIot::PostJson(const char *key_path) {
+int32_t AwsIot::PostJson(const char *key_path,bool global){
     cJSON *node = NULL;
     cJSON *head = cJSON_CreateObject();
     cJSON *state = cJSON_CreateObject();
     if(Get(key_path, &node) == false) return -1;
-    cJSON_AddItemReferenceToObject(state, "reported", node);
-    cJSON_AddItemReferenceToObject(head, "state", state);
-    if (cJSON_PrintPreallocated(head, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
+    cJSON_AddItemToObject(state, "reported", node);
+    cJSON_AddItemToObject(head, "state", state);
+    if(cJSON_PrintPreallocated(head, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
     int32_t len = strlen(json_string_buffer_);
     if(len > max_json_string_len_) {
         max_json_string_len_ = len;
@@ -176,8 +175,53 @@ int32_t AwsIot::PostJson(const char *key_path) {
     printf("%s", json_string_buffer_);
     LOGD("%s", mqtt_servcie_topic_.c_str());
     
-    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_servcie_topic_.c_str(), json_string_buffer_, len, 0);
-    if(ret != MQTT_OK) return -3;
+    //MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_servcie_topic_.c_str(), json_string_buffer_, len, 0);
+    //if (ret != MQTT_OK) return -3;
+    return 0;
+}
+int32_t AwsIot::PostJson(const char *key_path) {
+    cJSON *node = NULL;
+    cJSON *head = cJSON_CreateObject();
+    cJSON *state = cJSON_CreateObject();
+    cJSON *property = cJSON_CreateObject();
+    // 将char*转换为std::string
+    std::string str(key_path);
+    std::string node_str;
+    // 使用find_last_of找到最后一个'/'的位置
+    size_t pos = str.find_last_of('/');
+
+    // 检查是否找到了'/'
+    if (pos != std::string::npos) {
+        // 使用substr从最后一个'/'之后开始截取字符串，直到末尾
+        node_str = str.substr(pos + 1);
+        LOGI("node/:%s ", node_str.c_str());
+    } else {
+        LOGI("rssi not found");
+    }
+
+    if(Get(key_path, &node) == false) return -1;
+
+    char *print_str = NULL;
+    // print_str = cJSON_Print(node);
+    // printf("property:%s", print_str);
+    cJSON_AddItemToObject(property, node_str.c_str(), cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()),0));
+    cJSON_AddItemToObject(state, "reported", property);
+    cJSON_AddItemToObject(head, "state", state);
+    // cJSON_AddItemReferenceToObject();
+    if (cJSON_PrintPreallocated(head, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
+    int32_t len = strlen(json_string_buffer_);
+    if(len > max_json_string_len_) {
+        max_json_string_len_ = len;
+        LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
+    }
+    LOGD("key_path:%s\n", key_path);
+    printf("json_str:%s\n", json_string_buffer_);
+    // LOGD("%s", mqtt_servcie_topic_.c_str());
+
+    // MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_servcie_topic_.c_str(), json_string_buffer_, len, 0);
+    // if(ret != MQTT_OK) return -3;
+    cJSON_Delete(head);
+    free(print_str);
     return 0;
 }
 
