@@ -300,21 +300,21 @@ void UpdateIotData(BaseIot *iot) {
     }
 
     if (CurrentMowStatus.HasChanged()) {
-        iot->Set("/state/reported/mode", ModeStrings[CurrentMowStatus]);
+        iot->Set("/state/reported/mode/", ModeStrings[CurrentMowStatus]);
         iot->PostJson("/state/reported/mode");
         LOGI("current_mow_status:%ld\n", CurrentMowStatus);
         CurrentMowStatus.Reset();
     }
 
     if (ErrorCode.HasChanged()) {
-        iot->Set("/state/reported/err_code", ErrorCode);
+        iot->Set("/state/reported/err_code/", ErrorCode);
         iot->PostJson("/state/reported/err_code");
         LOGI("current_err_code:%ld\n", ErrorCode);
         ErrorCode.Reset();
     }
 
     if (EventCode.HasChanged()) {
-        iot->Set("/state/reported/event_code", EventCode);
+        iot->Set("/state/reported/event_code/", EventCode);
         iot->PostJson("/state/reported/event_code");
         LOGI("current_event_code:%ld\n", EventCode);
         EventCode.Reset();
@@ -328,21 +328,21 @@ void UpdateIotData(BaseIot *iot) {
     }
 
     if (PinCode.HasChanged()) {
-        iot->Set("/state/reported/pin_code", PinCode);
+        iot->Set("/state/reported/pin_code/", PinCode);
         iot->PostJson("/state/reported/pin_code");
         LOGI("current_pin_code:%ld\n", PinCode);
         PinCode.Reset();
     }
 
     if (RainSwith.HasChanged()) {
-        iot->Set("/state/reported/rain_switch", RainSwith);
+        iot->Set("/state/reported/rain_switch/", RainSwith);
         iot->PostJson("/state/reported/rain_switch");
         LOGI("current_rain_swith:%ld\n", RainSwith);
         RainSwith.Reset();
     }
 
     if (CutterHeight.HasChanged()) {
-        iot->Set("/state/reported/cutter_height", CutterHeight);
+        iot->Set("/state/reported/cutter_height/", CutterHeight);
         iot->PostJson("/state/reported/cutter_height");
         LOGI("current_cutter_height:%ld\n", CutterHeight);
         CutterHeight.Reset();
@@ -374,7 +374,7 @@ void UpdateIotData(BaseIot *iot) {
     // 每隔2s 发一次当前位置和OTA的进度
     if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
         last_send_path_time = NowMs();
-        // iot->PostJson("/state/reported/CurPath");
+
         // char data[50] = "{\"user_id\" : 15}";
         // iot->PostFile("https://api.anthbot.com/api/v1/device/bind", (uint8_t*)data, strlen(data), NULL);
         if (CurrentMowStatus == MS_OTA) {
@@ -421,7 +421,7 @@ int main(int argc, char *argv[]) {
                     st_state.iot_state =
                         STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
                     SystemUtils::GetIp(IpAddress, WIFI_NETWORK_INTERFACE, sizeof(IpAddress));
-                    iot->Set("/state/reported/sta_ip_addr", IpAddress);
+                    iot->Set("/state/reported/sta_ip_addr/", IpAddress);
                     LOGI("ip:%s\nget wifi connect event\n", IpAddress);
                     break;
                 case EV_WIFI_STA_CONNECTED_FAIL:
@@ -465,10 +465,10 @@ int main(int argc, char *argv[]) {
                     break;
                 case EV_MS_UPDATA: // 割草机工作状态发生变化
                     CurrentMowStatus = (MowStatus) * ((uint8_t *)msg.data);
-                    iot->Set("/state/reported/mode", ModeStrings[CurrentMowStatus]);
-                   // iot->PostJson("/state/reported/mode");
+                    iot->Set("/state/reported/mode/", ModeStrings[CurrentMowStatus]);
+                    // iot->PostJson("/state/reported/mode");
                     if (CurrentMowStatus == MS_SHUTDOWN) {
-                        iot->Set("/state/reported/ota_status/ota_state", "failed");
+                        iot->Set("/state/reported/ota_status/ota_state/", "failed");
                         iot->PostJson("/state/reported/ota_status");
                     }
                     LOGI("get ms_state change, cur_state = %ld\n", CurrentMowStatus);
@@ -481,27 +481,27 @@ int main(int argc, char *argv[]) {
                     LOGI("get EV_BREAKPOINT_POS_DATA_UPLOAD, = %f,%f,%f,%f,%f\n", ptr->x, ptr->y, ptr->ratio, ptr->precision, ptr->radius);
                     BreakPointUpdateFlag = true;
                     if (x || y || (ratio != 100 && ratio != 0)) { // 坐标(0,0)无效或者断电为100%
-                        iot->Set("/state/reported/breakpoint/x", x);
-                        iot->Set("/state/reported/breakpoint/y", y);
-                        iot->Set("/state/reported/breakpoint/ratio", ratio);
-                        iot->Set("/state/reported/breakpoint/state", true);                                // 保持该状态上传，直至收到（0，0）后更改状态
-                        iot->Set("/state/reported/breakpoint/precision", (int32_t)(ptr->precision / 100)); // 用回波幅值来代替比例精度，由基站决定
-                        iot->Set("/state/reported/breakpoint/radius", (int32_t)(ptr->radius));
+                        iot->Set("/state/reported/breakpoint/x/", x);
+                        iot->Set("/state/reported/breakpoint/y/", y);
+                        iot->Set("/state/reported/breakpoint/ratio/", ratio);
+                        iot->Set("/state/reported/breakpoint/state/", true);                                // 保持该状态上传，直至收到（0，0）后更改状态
+                        iot->Set("/state/reported/breakpoint/precision/", (int32_t)(ptr->precision / 100)); // 用回波幅值来代替比例精度，由基站决定
+                        iot->Set("/state/reported/breakpoint/radius/", (int32_t)(ptr->radius));
                     } else {
-                        iot->Set("/state/reported/breakpoint/x", 0);
-                        iot->Set("/state/reported/breakpoint/y", 0);
-                        iot->Set("/state/reported/breakpoint/ratio", 0);
-                        iot->Set("/state/reported/breakpoint/state", false); // 保持该状态上传，直至收到（0，0）后更改状态
-                        iot->Set("/state/reported/breakpoint/precision", 0); // 用回波幅值来代替比例精度，由基站决定
-                        iot->Set("/state/reported/breakpoint/radius", 0);
+                        iot->Set("/state/reported/breakpoint/x/", 0);
+                        iot->Set("/state/reported/breakpoint/y/", 0);
+                        iot->Set("/state/reported/breakpoint/ratio/", 0);
+                        iot->Set("/state/reported/breakpoint/state/", false); // 保持该状态上传，直至收到（0，0）后更改状态
+                        iot->Set("/state/reported/breakpoint/precision/", 0); // 用回波幅值来代替比例精度，由基站决定
+                        iot->Set("/state/reported/breakpoint/radius/", 0);
                     }
                 } break;
                 case EV_FIRMWARE_UPGRADE_START:
                 case EV_OTA_FIRMWARE_START:
                     LOGI("publish ota start\n");
                     OtaRunningFlag = true;
-                    iot->Set("/state/reported/ota_status/ota_state", "downloading");
-                    iot->Set("/state/reported/mode", "ota");
+                    iot->Set("/state/reported/ota_status/ota_state/", "downloading");
+                    iot->Set("/state/reported/mode/", "ota");
                     iot->PostJson("/state/reported/mode");
                     break;
                 case EV_OTA_FIRMWARE_UPGRADING: {
@@ -510,14 +510,14 @@ int main(int argc, char *argv[]) {
                 } break;
                 case EV_FIRMWARE_UPGRADE_DONE:
                     LOGI("publish ota success\n");
-                    iot->Set("/state/reported/ota_status/ota_state", "success");
-                    iot->Set("/state/reported/mode", "idle");
+                    iot->Set("/state/reported/ota_status/ota_state/", "success");
+                    iot->Set("/state/reported/mode/", "idle");
                     iot->PostJson("/state/reported/mode");
                     break;
                 case EV_FIRMWARE_UPGRADE_FAIL:
                     LOGI("publish ota failed\n");
-                    iot->Set("/state/reported/ota_status/ota_state", "failed");
-                    iot->Set("/state/reported/mode", "idle");
+                    iot->Set("/state/reported/ota_status/ota_state/", "failed");
+                    iot->Set("/state/reported/mode/", "idle");
                     iot->PostJson("/state/reported/mode");
                     break;
                 case EV_SEND_ERRORSTR:
@@ -534,7 +534,7 @@ int main(int argc, char *argv[]) {
                     LOGI("clean off and start\n");
                     break;
                 case EV_ERROR_CLEARCODE:
-                    iot->Set("/state/reported/err_code", 0);
+                    iot->Set("/state/reported/err_code/", 0);
                     LOGI("clear_err_code: 0\n");
                     break;
                 default:
