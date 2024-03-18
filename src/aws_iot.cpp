@@ -23,6 +23,7 @@ AwsIot::AwsIot() {
     mqtt_key_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_key_file", "certs/aws_mqtt.key");
 
     mqtt_servcie_topic_ = "$aws/things/" + sn_ + "/shadow/name/service/update";
+    mqtt_property_topic = "$aws/things/" + sn_ + "/shadow/name/property/update";
     LOGI("sn:%s\n", mqtt_servcie_topic_.c_str());
     /* Load OpenSSL */
     SSL_load_error_strings();
@@ -89,7 +90,9 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
 
     const char *client_id = NULL;
     uint8_t connect_flags = MQTT_CONNECT_CLEAN_SESSION;
-    if (MQTT_OK == mqtt_connect(client, client_id, NULL, NULL, 0, NULL, NULL, connect_flags, 400))
+    const char *lwt_topic = "mgv/things/c202306080000001/shadow/name/property/update";
+    const char *lwt_msg = "{\"online\":0}";
+    if (MQTT_OK == mqtt_connect(client, client_id, lwt_topic, lwt_msg, strlen(lwt_msg), NULL, NULL, connect_flags, 400))
         iot->mqtt_connected_ = true;
     mqtt_subscribe(client, iot->mqtt_servcie_topic_.c_str(), 0);
 }
@@ -159,25 +162,40 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
 bool AwsIot::IsConnected() {
     return mqtt_connected_;
 }
-int32_t AwsIot::PostJson(const char *key_path,bool global){
+// int32_t AwsIot::PostJson(const char *key_path,bool global){
+//     cJSON *node = NULL;
+//     cJSON *head = cJSON_CreateObject();
+//     cJSON *state = cJSON_CreateObject();
+//     if(Get(key_path, &node) == false) return -1;
+//     cJSON_AddItemToObject(state, "reported", node);
+//     cJSON_AddItemToObject(head, "state", state);
+//     if(cJSON_PrintPreallocated(head, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
+//     int32_t len = strlen(json_string_buffer_);
+//     if(len > max_json_string_len_) {
+//         max_json_string_len_ = len;
+//         LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
+//     }
+//     LOGD("%s", key_path);
+//     printf("%s", json_string_buffer_);
+//     LOGD("%s", mqtt_servcie_topic_.c_str());
+    
+//     //MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_servcie_topic_.c_str(), json_string_buffer_, len, 0);
+//     //if (ret != MQTT_OK) return -3;
+//     return 0;
+// }
+int32_t AwsIot::PostJson(void){
     cJSON *node = NULL;
-    cJSON *head = cJSON_CreateObject();
-    cJSON *state = cJSON_CreateObject();
-    if(Get(key_path, &node) == false) return -1;
-    cJSON_AddItemToObject(state, "reported", node);
-    cJSON_AddItemToObject(head, "state", state);
-    if(cJSON_PrintPreallocated(head, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
+    if (Get("/", &node) == false) return -1;
+    if (cJSON_PrintPreallocated(node, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
     int32_t len = strlen(json_string_buffer_);
-    if(len > max_json_string_len_) {
+    if (len > max_json_string_len_) {
         max_json_string_len_ = len;
         LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
     }
-    LOGD("%s", key_path);
-    printf("%s", json_string_buffer_);
-    LOGD("%s", mqtt_servcie_topic_.c_str());
-    
-    //MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_servcie_topic_.c_str(), json_string_buffer_, len, 0);
-    //if (ret != MQTT_OK) return -3;
+    printf("global_data:\n%s\n", json_string_buffer_);
+
+    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic.c_str(), json_string_buffer_, len, 0);
+    if (ret != MQTT_OK) return -3;
     return 0;
 }
 int32_t AwsIot::PostJson(const char *key_path) {
@@ -217,10 +235,9 @@ int32_t AwsIot::PostJson(const char *key_path) {
     }
     LOGD("key_path:%s\n", key_path);
     printf("json_str:%s\n", json_string_buffer_);
-    // LOGD("%s", mqtt_servcie_topic_.c_str());
 
-    // MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_servcie_topic_.c_str(), json_string_buffer_, len, 0);
-    // if(ret != MQTT_OK) return -3;
+    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic.c_str(), json_string_buffer_, len, 0);
+    if(ret != MQTT_OK) return -3;
     cJSON_Delete(head);
     free(print_str);
     return 0;

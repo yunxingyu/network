@@ -279,7 +279,11 @@ void UpdateIotData(BaseIot *iot) {
     static int32_t last_send_path_time = NowMs();
 
     if (!iot->IsConnected()) return;
-
+    static uint8_t connect_flag = 0;
+    if(!connect_flag){
+        iot->PostJson();
+        LOGI("global_send ok!!!\n");
+    }
     ModBatteryFb bat;
     Mods.GetModByID(MOD_ID_BATTERY_FB, &bat);
 
