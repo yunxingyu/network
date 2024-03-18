@@ -22,8 +22,8 @@ AwsIot::AwsIot() {
     mqtt_cert_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_cert_file", "certs/aws_mqtt.cert");
     mqtt_key_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_key_file", "certs/aws_mqtt.key");
 
-    mqtt_servcie_topic_ = "$aws/things/c202306080000001/shadow/name/service/update";
-    LOGI("sn:%s\n", sn_.c_str());
+    mqtt_servcie_topic_ = "$aws/things/" + sn_ + "/shadow/name/service/update";
+    LOGI("sn:%s\n", mqtt_servcie_topic_.c_str());
     /* Load OpenSSL */
     SSL_load_error_strings();
     ERR_load_BIO_strings();
@@ -40,7 +40,8 @@ AwsIot::AwsIot() {
     json_string_buffer_ = new char[JSON_STR_BUF_SIZE];
     max_json_string_len_ = 0;
 
-    http_request_.AddHeader("Content-Type:application/octet-stream");
+    // http_request_.AddHeader("Content-Type:application/octet-stream");
+    // http_request_.AddHeader("Content-Type:application/application/json");
 }
 
 AwsIot::~AwsIot() {
@@ -290,4 +291,137 @@ int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
 }
 std::string AwsIot::GetSn(void) {
     return sn_;
+}
+int32_t AwsIot::UploadFile(void) {
+    // int32_t send_ret = -1;
+    std::ostringstream oss;
+    std::string key_id;
+    std::string key;
+    std::string policy;
+    std::string signature;
+    oss << "{\"filenames\":[\"mgv_test.json\"]}";
+    std::string strJsonData = oss.str();
+    LOGD("%s\n", strJsonData.c_str());
+    http_request_.ResetHeaders();
+    http_request_.AddHeader("Content-Type:application/json");
+    HttpResponse response;
+    this->PostFile("http://192.168.160.69:19880/api/dev/presigned", (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
+    LOGI("body:%s\n", response.body.c_str());
+    for (const auto &header : response.headers) {
+        LOGI("header:%s", header.c_str());
+    }
+    cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
+    if (rec_json != NULL) {
+        cJSON *cjson_data = cJSON_GetObjectItem(rec_json, "data");
+        if (cjson_data != NULL) {
+            cJSON *cjson_array = cJSON_GetArrayItem(cjson_data, 0);
+            if (cjson_array != NULL) {
+                cJSON *cjson_fields = cJSON_GetObjectItem(cjson_array, "fields");
+
+                if (cjson_fields != NULL) {
+                    key_id = std::string(cJSON_GetObjectItem(cjson_fields, "AWSAccessKeyId")->valuestring);
+                    key = std::string(cJSON_GetObjectItem(cjson_fields, "key")->valuestring);
+                    policy = std::string(cJSON_GetObjectItem(cjson_fields, "policy")->valuestring);
+                    signature = std::string(cJSON_GetObjectItem(cjson_fields, "signature")->valuestring);
+                }
+            }
+        }
+    }
+    printf("key:%s\n", key.c_str());
+    printf("key_id:%s\n", key_id.c_str());
+    printf("policy:%s\n", policy.c_str());
+    printf("signature:%s\n", signature.c_str());
+    if (rec_json != NULL)
+        cJSON_Delete(rec_json);
+    http_request_.ResetHeaders();
+    http_request_.AddHeader("User-Agent:");
+    http_request_.AddHeader("Accept:*/*");
+    // http_request_.AddHeader("Host:mower-ay.s3.amazonaws.com");
+    http_request_.AddHeader("Accept-Encoding:gzip,deflate,br");
+    http_request_.AddHeader("Connection:keep-alive");
+    http_request_.AddHeader("Content-Type:multipart/form-data; boundary=--------------------------138561244027065208543259");
+    std::ostringstream oss_t;
+    uint8_t data_test[] = {0x35, 0x22, 0x33, 0x02, 0x01};
+    // oss_t << "----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+    //          "name=\"AWSAccessKeyId\"\r\n\r\n"
+    //       << key_id
+    //       << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+    //          "name=\"key\"\r\n\r\n"
+    //       << key
+    //       << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+    //          "name=\"policy\"\r\n\r\n"
+    //       << policy
+    //       << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+    //          "name=\"signature\"\r\n\r\n"
+    //       << signature
+    //       << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+    //          "name=\"file\"; filename=\"mgv_test.json\""
+    //       << "\r\nContent-Type: octet-stream\r\n\r\n"
+    //       << data_test
+    //       << "\r\n----------------------------138561244027065208543259--\r\n";
+    // strJsonData = oss_t.str();
+    // printf("%s\n,strlen:%ld", strJsonData.c_str(), strJsonData.size());
+    // this->PostFile("https://mower-ay.s3.amazonaws.com/", (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
+    uint32_t post_offset = 0;
+    char *global_post_buf = NULL;
+    global_post_buf = (char *)malloc(4096);
+    memset(global_post_buf, 0, 4096);
+
+    memcpy(global_post_buf + post_offset,
+           "----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+           "name=\"AWSAccessKeyId\"\r\n\r\n",
+           111);
+    post_offset = strlen(global_post_buf);
+
+    memcpy(global_post_buf + post_offset, key_id.c_str(), key_id.size());
+    post_offset = strlen(global_post_buf);
+
+    memcpy(global_post_buf + post_offset,
+           "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+           "name=\"key\"\r\n\r\n",
+           102);
+    post_offset = strlen(global_post_buf);
+
+    memcpy(global_post_buf + post_offset, key.c_str(), key.size());
+    post_offset = strlen(global_post_buf);
+
+    memcpy(global_post_buf + post_offset,
+           "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+           "name=\"policy\"\r\n\r\n",
+           105);
+    post_offset = strlen(global_post_buf);
+
+    memcpy(global_post_buf + post_offset, policy.c_str(), policy.size());
+    post_offset = strlen(global_post_buf);
+
+    memcpy(global_post_buf + post_offset,
+           "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+           "name=\"signature\"\r\n\r\n",
+           108);
+    post_offset = strlen(global_post_buf);
+    memcpy(global_post_buf + post_offset, signature.c_str(), signature.size());
+    post_offset = strlen(global_post_buf);
+
+    memcpy(global_post_buf + post_offset,
+           "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+           "name=\"file\"; filename=\"",
+           111);
+    post_offset = strlen(global_post_buf);
+    memcpy(global_post_buf + post_offset, "mgv_test", 9);
+    post_offset = strlen(global_post_buf);
+
+    memcpy(global_post_buf + post_offset, "\"\r\nContent-Type: application/octet-stream\r\n\r\n", 45);
+    post_offset = strlen(global_post_buf);
+    memcpy(global_post_buf + post_offset, data_test, sizeof(data_test));
+    post_offset += sizeof(data_test);
+    memcpy(global_post_buf + post_offset, "\r\n----------------------------138561244027065208543259--\r\n", 58);
+    post_offset += 58;
+    printf("buf_len:%ld,post_offset:%d\n", strlen(global_post_buf), post_offset);
+    printf("str:\n%s\n", global_post_buf);
+    this->PostFile("https://mower-ay.s3.amazonaws.com/", (uint8_t *)global_post_buf, post_offset, &response);
+    printf("body:%s\n", response.body.c_str());
+    for (const auto &header : response.headers) {
+        printf("header:%s", header.c_str());
+    }
+    return 0;
 }

@@ -64,14 +64,14 @@ int32_t HttpRequest::Get(const char *url, HttpResponse *response) {
     // AddHeader("Content-Type: text/html");
     // PrepareRequest(url, response, HTTP_TYPE_GET);
 
-    std::string strJsonData;
-    strJsonData = "{\"sn\":\"c202306080000001\",\"user_id\":33}";
-    AddHeader("Content-Type:application/json");
-    curl_easy_setopt(curl_, CURLOPT_POST, 1);
-    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_chunk_);
-    curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, strJsonData.c_str());
-    curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, strJsonData.size());
-    curl_easy_setopt(curl_, CURLOPT_URL, "http://192.168.160.69:19880/api/dev/device/bind");
+    // std::string strJsonData;
+    // strJsonData = "{\"sn\":\"c202306080000001\",\"user_id\":33}";
+    // AddHeader("Content-Type:application/json");
+    // curl_easy_setopt(curl_, CURLOPT_POST, 1);
+    // curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_chunk_);
+    // curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, strJsonData.c_str());
+    // curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, strJsonData.size());
+    // curl_easy_setopt(curl_, CURLOPT_URL, "http://192.168.160.69:19880/api/dev/device/bind");
 
     curl_easy_setopt(curl_, CURLOPT_VERBOSE, 1); // 打印出具体http协议字段
 
@@ -99,7 +99,6 @@ int32_t HttpRequest::Post(const char *url, const char *str, HttpResponse *respon
 }
 
 int32_t HttpRequest::Post(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) {
-    AddHeader("Content-Type:application/json");
     PrepareRequest(url, response, HTTP_TYPE_POST);
 
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, data_size);

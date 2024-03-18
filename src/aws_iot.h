@@ -5,7 +5,7 @@
 #include <mqtt.h>
 #include "http_client.h"
 #include <string>
- 
+
 class AwsIot : public BaseIot
 {
 public:
@@ -22,6 +22,7 @@ public:
     bool IsConnected();
     int32_t IotLoop();
     std::string GetSn();
+    int32_t UploadFile(void);
     void Start();
     void Init();
     void Stop();
@@ -41,6 +42,7 @@ private:
     std::string mqtt_key_file_;
     std::string mqtt_servcie_topic_;
 
+    char *global_post_buf;
     char *json_string_buffer_, *cmd_data_buffer_;
     int32_t max_json_string_len_;
 
@@ -49,6 +51,14 @@ private:
     static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
     void Connect2AP(const char *ssid, const char *psw);
     void Connect2AP();
+    /**
+     * @brief 发送文件到S3
+     * @param file_name   文件名，会发送到/map的地址
+     * @param json_to_str
+     * @param g_upload
+     * @param len
+     */
     
+   // int32_t PostFileToS3(char *file_name, char *json_to_str(void), s_upload_t *g_upload, uint32_t len);
     HttpRequest http_request_;
 }; 
