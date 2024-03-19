@@ -43,10 +43,10 @@ private:
     std::string mqtt_servcie_topic_;
     std::string mqtt_property_topic;
     char *global_post_buf;
-    char *json_string_buffer_, *cmd_data_buffer_;
-    int32_t max_json_string_len_;
+    // char *json_string_buffer_, *cmd_data_buffer_;
+    // int32_t max_json_string_len_;
 
-    cJSON *response_json_;
+    //cJSON *response_json_;
     static void PublishResponse(void** client_status, struct mqtt_response_publish *published);
     static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
     void Connect2AP(const char *ssid, const char *psw);

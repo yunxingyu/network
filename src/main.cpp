@@ -158,7 +158,7 @@ void iot_bind(BaseIot *iot) {
                     } else {
                         st_state.iot_state = STATE_IOT_CONNECT_MQTT;
                     }
-                    BLE_CLIENT->SendConnectSrting(send_ret, sn.c_str());
+                    BLE_CLIENT->SendConnectSrting(send_ret, "sn",sn.c_str());
                     //bt_wifi_cfg = 1;
                     st_state.is_bt_connect = false;
                     st_state.is_get_user_id = false;
@@ -167,7 +167,7 @@ void iot_bind(BaseIot *iot) {
                     if (++st_state.bind_times >= 3) {
                         st_state.bind_times = 0;
                         st_state.iot_state = STATE_IOT_RUN;
-                        BLE_CLIENT->SendConnectSrting(send_ret, sn.c_str());
+                        BLE_CLIENT->SendConnectSrting(send_ret, "sn", sn.c_str());
                         LOGI("send_ret :%d\n", send_ret);
                         st_state.is_bt_connect = false;
                         st_state.is_get_user_id = false;
@@ -180,7 +180,7 @@ void iot_bind(BaseIot *iot) {
         if (st_state.is_bt_connect) {
             send_ret = 100;
             std::string sn = "c202306080000001";
-            BLE_CLIENT->SendConnectSrting(send_ret, sn.c_str());
+            BLE_CLIENT->SendConnectSrting(send_ret, "sn", sn.c_str());
             LOGI("http post userid fail\n");
             st_state.is_bt_connect = false;
             st_state.is_get_user_id = false;
@@ -214,6 +214,38 @@ int32_t SendEventOnly(ControlAction *action, const char *cmd_data, int32_t cmd_l
     if (action->event_id > 0) Evb.SendEvent(action->event_id);
     return 1;
 }
+int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    ShmCfg shm_cfg;
+    std::string pin_ = shm_cfg.GetString("pin_code", "1234");
+    if(strncmp(pin_.c_str(),cmd_data,cmd_len)==0){
+        BLE_CLIENT->SendConnectSrting(0, "cmd", action->cmd);
+    }
+    return 0;
+}
+int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    // cJSON *ssid_item = cJSON_GetObjectItemCaseSensitive(data_item, "ssid");
+    // cJSON *password_item = cJSON_GetObjectItemCaseSensitive(data_item, "password");
+    // cJSON *user_id_item = cJSON_GetObjectItemCaseSensitive(data_item, "user_id");
+    // if (!ssid_item || !password_item || !user_id_item) {
+    //     printf("SSID or password not found in data object");
+    //     cJSON_Delete(root);
+    //     return;
+    // }
+
+    // const char *ssid = ssid_item->valuestring;
+    // const char *password = password_item->valuestring;
+    // int32_t user_id = user_id_item->valueint;
+    // if (user_id) {
+    //     Evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
+    // }
+    // WIFICONFIG->Connect2Ap(ssid, password);
+    // // 构建并执行命令
+    // char command[256];
+    // snprintf(command, sizeof(command), "/data/bin/wifi_config -m sta -s %s -p %s", ssid, password);
+    // LOGD("Executing command:%s", command);
+    // cJSON_Delete(root);
+    return 0;
+}
 #define ACT_FUNC [](ControlAction * action, const char *cmd_data, int32_t cmd_len) -> int32_t
 static ControlAction ControlActionLut[] = {
     {"mow_regular",    -1,                        ACT_FUNC{return 1;}},
@@ -222,16 +254,16 @@ static ControlAction ControlActionLut[] = {
     {"req_all_path",   -1,                        ACT_FUNC{return 1;}},
     {"req_dev_online", -1,                        ACT_FUNC{return 1;}},
     {"app_state",      -1,                        ACT_FUNC{return 1;}},
-    {"mow_start",      EV_MOW_START,              SendEventOnly},
-    {"mow_pause",      EV_STOP_KEY_PRESS,         SendEventOnly},
-    {"mow_continue",   EV_MOW_RESUME,             SendEventOnly},
-    {"mow_point",      EV_POINT_MOW_START,        SendEventOnly},
-    {"charge_pause",   EV_STOP_KEY_PRESS,         SendEventOnly},
-    {"ota_start",      EV_FIRMWARE_UPGRADE_START, SendEventOnly},
-    {"charge_start",   EV_BACK_TO_CHARGER_START,  ACT_FUNC{
-        if(action->event_id > 0){
-            Evb.SendEvent(action->event_id);
-            Evb.SendEvent(EV_HOME_ONOFF_KEY_PRESS);
+    {"mow_start", EV_MOW_START, SendEventOnly},
+    {"mow_pause", EV_STOP_KEY_PRESS, SendEventOnly},
+    {"mow_continue", EV_MOW_RESUME, SendEventOnly},
+    {"mow_point", EV_POINT_MOW_START, SendEventOnly},
+    {"charge_pause", EV_STOP_KEY_PRESS, SendEventOnly},
+    {"ota_start", EV_FIRMWARE_UPGRADE_START, SendEventOnly},
+    {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
+    {"pin_input",-1,CheckPinAndSend},
+    {"charge_start", EV_BACK_TO_CHARGER_START, ACT_FUNC{if (action->event_id > 0){Evb.SendEvent(action->event_id);
+Evb.SendEvent(EV_HOME_ONOFF_KEY_PRESS);
         }
         return 1;
     }},   
@@ -266,6 +298,8 @@ static ControlAction ControlActionLut[] = {
 
 int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len) {
     LOGI("iot_control_cmd:%s\n", ctrl_cmd);
+    if (ctrl_cmd == NULL)
+        return -1;
     for (uint32_t i = 0; i < sizeof(ControlActionLut) / sizeof(ControlAction); i++) {
         if (strcmp(ctrl_cmd, ControlActionLut[i].cmd) == 0) {
             if (ControlActionLut[i].action == NULL) return 0;
@@ -281,6 +315,7 @@ void UpdateIotData(BaseIot *iot) {
     if (!iot->IsConnected()) return;
     static uint8_t connect_flag = 0;
     if(!connect_flag){
+        connect_flag = 1;
         iot->PostJson();
         LOGI("global_send ok!!!\n");
     }
@@ -365,7 +400,7 @@ void UpdateIotData(BaseIot *iot) {
         GetMapData((const uint8_t **)&bin_data, &bin_len);
         // if (bin_data != NULL && bin_len > 0) {
         // iot->GetFile("https://example.com/", NULL);
-
+        // iot->UploadFile();
         // iot->UploadFile(bin_data, bin_len, "www.baidu.com", "map");
         // }
         //  upload path
@@ -395,21 +430,21 @@ void UpdateIotData(BaseIot *iot) {
 }
 
 int main(int argc, char *argv[]) {
-    WIFICONFIG->Init();
+    // WIFICONFIG->Init();
     iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
                               .action = {iot_bind, iot_mqtt_connect, iot_run, iot_error}};
     LOGD("ble_service start...");
-    // BleClient* ble_client_ = new BleClient();
-    BLE_CLIENT->Open();
-    // 创建ble client实例
-    // APPFRAME->Init();
-    // APPFRAME->Start();
+    BleClient *ble_client = new BleClient();
+    ble_client->Open();
+    // BLE_CLIENT->Open();
     iot = new IOT_TYPE();
     iot->SetNewCtrlMsgCallback(IotControlCallBack, iot);
+    BLE_CLIENT->SetNewCtrlMsgCallback(IotControlCallBack, ble_client);
+    // BLE_CLIENT->SetNewCtrlMsgCallback(IotControlCallBack, BLE_CLIENT);
     EventBus evb(NULL, -1, NULL, NULL); // 监听所有事件
     uint8_t event_buffer[1024];
 
-  
+    st_state.iot_state = STATE_IOT_CONNECT_MQTT;
 
     while (1) {
         int32_t recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 1000);
@@ -435,8 +470,6 @@ int main(int argc, char *argv[]) {
                     LOGI("get wifi disconnect event\n");
                     break;
                 case EV_BT_DISTRIBUTION_NETWORK:
-                    st_state.is_wifi_sta_success = false;
-                    st_state.is_wifi_ap_success = false;
                     st_state.is_bt_connect = true;
                     LOGI("get blufi distribution network event\n");
                     break;
@@ -452,6 +485,7 @@ int main(int argc, char *argv[]) {
                 case EV_BT_DISCONNECTED:
                     //st_property.ble_is_connected = 0;
                     st_state.is_ble_direct_connect = 0;
+                    st_state.is_bt_connect = false;
                     LOGI("get bt event disconnect\n");
                     break;
                 case EV_BT_USER_ID:

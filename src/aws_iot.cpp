@@ -36,10 +36,10 @@ AwsIot::AwsIot() {
     mqtt_client_.publish_response_callback_state = this;
     
 
-    response_json_ = cJSON_Parse("{\"cmd\":\"xxxxxxxxxxxxxxxx\",\"state\":0}");;
-    cmd_data_buffer_ = new char[CMD_DATA_BUF_SIZE];
-    json_string_buffer_ = new char[JSON_STR_BUF_SIZE];
-    max_json_string_len_ = 0;
+    // response_json_ = cJSON_Parse("{\"cmd\":\"xxxxxxxxxxxxxxxx\",\"state\":0}");;
+    // cmd_data_buffer_ = new char[CMD_DATA_BUF_SIZE];
+    // json_string_buffer_ = new char[JSON_STR_BUF_SIZE];
+    // max_json_string_len_ = 0;
 
     // http_request_.AddHeader("Content-Type:application/octet-stream");
     // http_request_.AddHeader("Content-Type:application/application/json");
@@ -49,9 +49,9 @@ AwsIot::~AwsIot() {
     if (mqtt_sockfd_ != NULL) BIO_free_all((BIO *)mqtt_sockfd_);
     if (mqtt_send_buf_ != NULL) delete[] mqtt_send_buf_;
     if (mqtt_recv_buf_ != NULL) delete[] mqtt_recv_buf_;
-    if (json_string_buffer_ != NULL) delete[] json_string_buffer_;
-    if (cmd_data_buffer_ != NULL) delete[] cmd_data_buffer_;
-    if (response_json_ != NULL) cJSON_Delete(response_json_);
+    // if (json_string_buffer_ != NULL) delete[] json_string_buffer_;
+    // if (cmd_data_buffer_ != NULL) delete[] cmd_data_buffer_;
+    // if (response_json_ != NULL) cJSON_Delete(response_json_);
 }
 void AwsIot::Init(){
 
@@ -100,63 +100,76 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
 void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published) {
     AwsIot *iot = *((AwsIot **)client_iot);
     LOGD("MQTT Rx: %s\n", published->application_message);
+    char *cmd = NULL;
+    uint32_t cmd_len = 0;
     if (published->application_message && iot->new_ctrl_msg_callback_) { // need callback and has message
-        cJSON *root = cJSON_Parse((const char *)published->application_message);
-        if (root != NULL) {
-            cJSON *cmd_node = cJSON_GetObjectItem(root, "cmd");
-            cJSON *data_node = cJSON_GetObjectItem(root, "data");
-            if(cmd_node != NULL && cJSON_IsString(cmd_node)){
-                int32_t cmd_len = 0;
-                const char *cmd = cmd_node->valuestring;
-                if(data_node) {
-                    if(cJSON_IsNumber(data_node)) {
-                        memcpy(iot->cmd_data_buffer_, &data_node->valueint, sizeof(int32_t));
-                        cmd_len = sizeof(int32_t);
-                    } else if(cJSON_IsArray(data_node)) {
-                        cJSON *item = NULL;
-                        int32_t *int32_ptr = (int32_t *)iot->cmd_data_buffer_;
-                        char *char_ptr = iot->cmd_data_buffer_;
-                        cJSON_ArrayForEach(item, data_node) {
-                            if(cJSON_IsNumber(item)) {
-                                if((cmd_len + sizeof(int32_t)) >= CMD_DATA_BUF_SIZE) break;
-                                *int32_ptr++ = item->valueint;
-                                cmd_len += sizeof(int32_t);
-                            }else if(cJSON_IsString(item)){
-                                int str_len = strlen(item->valuestring) + 1;
-                                if((cmd_len + str_len) >= CMD_DATA_BUF_SIZE) break;
-                                memcpy(char_ptr, &item->valuestring, str_len);
-                                char_ptr += str_len;
-                                cmd_len += str_len;
-                            }else if (cJSON_IsBool(item)){
-                                if((cmd_len + 1) >= CMD_DATA_BUF_SIZE) break;
-                                *char_ptr++ = item->type & cJSON_True ? 1 : 0;
-                                cmd_len += 1;
-                            }
-                        }
-                    } else if(cJSON_IsString(data_node)) {
-                        strncpy(iot->cmd_data_buffer_, data_node->valuestring, CMD_DATA_BUF_SIZE);
-                        iot->cmd_data_buffer_[CMD_DATA_BUF_SIZE - 1] = 0;
-                        cmd_len = strlen(data_node->valuestring);
-                    } else if(cJSON_IsBool(data_node)) {
-                        iot->cmd_data_buffer_[0] = data_node->type & cJSON_True ? 1 : 0;
-                        cmd_len = 1;
-                    } else {
-                        LOGE("data_node type error\n");
-                    }
-                }
-                int32_t status = iot->new_ctrl_msg_callback_(iot->new_ctrl_msg_callback_user_arg_, cmd, iot->cmd_data_buffer_, cmd_len);
-                // send response
-                cJSON *res_cmd_node = cJSON_GetObjectItem(iot->response_json_, "cmd");
-                cJSON *res_state_node = cJSON_GetObjectItem(iot->response_json_, "state");
-                cJSON_SetValuestring(res_cmd_node, cmd);
-                cJSON_SetNumberValue(res_state_node, status);
-                if (cJSON_PrintPreallocated(iot->response_json_, (char *)iot->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)){
-                    mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), iot->cmd_data_buffer_, strlen(iot->cmd_data_buffer_), 0);
-                }
+        int32_t ret = iot->ParseCmd((const char *)published->application_message, (char *)cmd, iot->cmd_data_buffer_, &cmd_len);
+        if(ret==0){
+            int32_t status = iot->new_ctrl_msg_callback_(iot->new_ctrl_msg_callback_user_arg_, cmd, iot->cmd_data_buffer_, cmd_len);
+            // send response
+            cJSON *res_cmd_node = cJSON_GetObjectItem(iot->response_json_, "cmd");
+            cJSON *res_state_node = cJSON_GetObjectItem(iot->response_json_, "state");
+            cJSON_SetValuestring(res_cmd_node, cmd);
+            cJSON_SetNumberValue(res_state_node, status);
+            if (cJSON_PrintPreallocated(iot->response_json_, (char *)iot->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)) {
+                mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), iot->cmd_data_buffer_, strlen(iot->cmd_data_buffer_), 0);
             }
-            cJSON_Delete(root);
         }
-    }
+        // cJSON *root = cJSON_Parse((const char *)published->application_message);
+        // if (root != NULL) {
+        //     cJSON *cmd_node = cJSON_GetObjectItem(root, "cmd");
+        //     cJSON *data_node = cJSON_GetObjectItem(root, "data");
+        //     if(cmd_node != NULL && cJSON_IsString(cmd_node)){
+        //         cmd = cmd_node->valuestring;
+        //         if(data_node) {
+        //             if(cJSON_IsNumber(data_node)) {
+        //                 memcpy(iot->cmd_data_buffer_, &data_node->valueint, sizeof(int32_t));
+        //                 cmd_len = sizeof(int32_t);
+        //             } else if(cJSON_IsArray(data_node)) {
+        //                 cJSON *item = NULL;
+        //                 int32_t *int32_ptr = (int32_t *)iot->cmd_data_buffer_;
+        //                 char *char_ptr = iot->cmd_data_buffer_;
+        //                 cJSON_ArrayForEach(item, data_node) {
+        //                     if(cJSON_IsNumber(item)) {
+        //                         if((cmd_len + sizeof(int32_t)) >= CMD_DATA_BUF_SIZE) break;
+        //                         *int32_ptr++ = item->valueint;
+        //                         cmd_len += sizeof(int32_t);
+        //                     }else if(cJSON_IsString(item)){
+        //                         int str_len = strlen(item->valuestring) + 1;
+        //                         if((cmd_len + str_len) >= CMD_DATA_BUF_SIZE) break;
+        //                         memcpy(char_ptr, &item->valuestring, str_len);
+        //                         char_ptr += str_len;
+        //                         cmd_len += str_len;
+        //                     }else if (cJSON_IsBool(item)){
+        //                         if((cmd_len + 1) >= CMD_DATA_BUF_SIZE) break;
+        //                         *char_ptr++ = item->type & cJSON_True ? 1 : 0;
+        //                         cmd_len += 1;
+        //                     }
+        //                 }
+        //             } else if(cJSON_IsString(data_node)) {
+        //                 strncpy(iot->cmd_data_buffer_, data_node->valuestring, CMD_DATA_BUF_SIZE);
+        //                 iot->cmd_data_buffer_[CMD_DATA_BUF_SIZE - 1] = 0;
+        //                 cmd_len = strlen(data_node->valuestring);
+        //             } else if(cJSON_IsBool(data_node)) {
+        //                 iot->cmd_data_buffer_[0] = data_node->type & cJSON_True ? 1 : 0;
+        //                 cmd_len = 1;
+        //             } else {
+        //                 LOGE("data_node type error\n");
+        //             }
+        //         }
+        //         int32_t status = iot->new_ctrl_msg_callback_(iot->new_ctrl_msg_callback_user_arg_, cmd, iot->cmd_data_buffer_, cmd_len);
+        //         // send response
+        //         cJSON *res_cmd_node = cJSON_GetObjectItem(iot->response_json_, "cmd");
+        //         cJSON *res_state_node = cJSON_GetObjectItem(iot->response_json_, "state");
+        //         cJSON_SetValuestring(res_cmd_node, cmd);
+        //         cJSON_SetNumberValue(res_state_node, status);
+        //         if (cJSON_PrintPreallocated(iot->response_json_, (char *)iot->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)){
+        //             mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), iot->cmd_data_buffer_, strlen(iot->cmd_data_buffer_), 0);
+        //         }
+        //     }
+        //     cJSON_Delete(root);
+        }
+    // }
 }
 
 bool AwsIot::IsConnected() {
@@ -184,62 +197,63 @@ bool AwsIot::IsConnected() {
 //     return 0;
 // }
 int32_t AwsIot::PostJson(void){
-    cJSON *node = NULL;
-    if (Get("/", &node) == false) return -1;
-    if (cJSON_PrintPreallocated(node, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
-    int32_t len = strlen(json_string_buffer_);
-    if (len > max_json_string_len_) {
-        max_json_string_len_ = len;
-        LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
-    }
-    printf("global_data:\n%s\n", json_string_buffer_);
 
-    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic.c_str(), json_string_buffer_, len, 0);
+    // cJSON *node = NULL;
+    // if (Get("/", &node) == false) return -1;
+    // if (cJSON_PrintPreallocated(node, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
+    // int32_t len = strlen(json_string_buffer_);
+    // if (len > max_json_string_len_) {
+    //     max_json_string_len_ = len;
+    //     LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
+    // }
+    // printf("global_data:\n%s\n", json_string_buffer_);
+    char *part_json_str = PropertyToJson();
+    if (part_json_str == NULL) return -1;
+    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic.c_str(), json_string_buffer_, strlen(part_json_str), 0);
     if (ret != MQTT_OK) return -3;
     return 0;
 }
 int32_t AwsIot::PostJson(const char *key_path) {
-    cJSON *node = NULL;
-    cJSON *head = cJSON_CreateObject();
-    cJSON *state = cJSON_CreateObject();
-    cJSON *property = cJSON_CreateObject();
-    // 将char*转换为std::string
-    std::string str(key_path);
-    std::string node_str;
-    // 使用find_last_of找到最后一个'/'的位置
-    size_t pos = str.find_last_of('/');
+    // cJSON *node = NULL;
+    // cJSON *head = cJSON_CreateObject();
+    // cJSON *state = cJSON_CreateObject();
+    // cJSON *property = cJSON_CreateObject();
+    // // 将char*转换为std::string
+    // std::string str(key_path);
+    // std::string node_str;
+    // // 使用find_last_of找到最后一个'/'的位置
+    // size_t pos = str.find_last_of('/');
 
-    // 检查是否找到了'/'
-    if (pos != std::string::npos) {
-        // 使用substr从最后一个'/'之后开始截取字符串，直到末尾
-        node_str = str.substr(pos + 1);
-        LOGI("node/:%s ", node_str.c_str());
-    } else {
-        LOGI("rssi not found");
-    }
+    // // 检查是否找到了'/'
+    // if (pos != std::string::npos) {
+    //     // 使用substr从最后一个'/'之后开始截取字符串，直到末尾
+    //     node_str = str.substr(pos + 1);
+    //     LOGI("node/:%s ", node_str.c_str());
+    // } else {
+    //     LOGI("rssi not found");
+    // }
 
-    if(Get(key_path, &node) == false) return -1;
+    // if(Get(key_path, &node) == false) return -1;
 
-    char *print_str = NULL;
-    // print_str = cJSON_Print(node);
-    // printf("property:%s", print_str);
-    cJSON_AddItemToObject(property, node_str.c_str(), cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()),0));
-    cJSON_AddItemToObject(state, "reported", property);
-    cJSON_AddItemToObject(head, "state", state);
-    // cJSON_AddItemReferenceToObject();
-    if (cJSON_PrintPreallocated(head, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
-    int32_t len = strlen(json_string_buffer_);
-    if(len > max_json_string_len_) {
-        max_json_string_len_ = len;
-        LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
-    }
-    LOGD("key_path:%s\n", key_path);
-    printf("json_str:%s\n", json_string_buffer_);
-
-    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic.c_str(), json_string_buffer_, len, 0);
+    // char *print_str = NULL;
+    // // print_str = cJSON_Print(node);
+    // // printf("property:%s", print_str);
+    // cJSON_AddItemToObject(property, node_str.c_str(), cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()),0));
+    // cJSON_AddItemToObject(state, "reported", property);
+    // cJSON_AddItemToObject(head, "state", state);
+    // // cJSON_AddItemReferenceToObject();
+    // if (cJSON_PrintPreallocated(head, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return -2;
+    // int32_t len = strlen(json_string_buffer_);
+    // if(len > max_json_string_len_) {
+    //     max_json_string_len_ = len;
+    //     LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
+    // }
+    // LOGD("key_path:%s\n", key_path);
+    // printf("json_str:%s\n", json_string_buffer_);
+    char *part_json_str = PropertyToJson(key_path);
+    if (part_json_str == NULL) return -1;
+    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic.c_str(), part_json_str, strlen(part_json_str), 0);
     if(ret != MQTT_OK) return -3;
-    cJSON_Delete(head);
-    free(print_str);
     return 0;
 }
 

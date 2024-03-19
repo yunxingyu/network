@@ -4,12 +4,12 @@
 #include "http_client.h"
 #include "inttypes.h"
 #include "json_keypath.h"
-class BaseIot: public JsonKeyPath
-{
+#include <base_component.h>
+class BaseIot : public BaseComponent {
 public:
     BaseIot();
     virtual ~BaseIot();
-    void SetNewCtrlMsgCallback(int32_t (*callback)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len), void *user_arg = NULL);
+    // void SetNewCtrlMsgCallback(int32_t (*callback)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len), void *user_arg = NULL);
 
     virtual int32_t PostJson(const char *key_path) = 0;
     virtual int32_t PostJson(void) = 0;
@@ -27,6 +27,6 @@ public:
     virtual void Stop() = 0;
 
 protected:
-    int32_t (*new_ctrl_msg_callback_)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
-    void *new_ctrl_msg_callback_user_arg_;
+    // int32_t (*new_ctrl_msg_callback_)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
+    // void *new_ctrl_msg_callback_user_arg_;
 };

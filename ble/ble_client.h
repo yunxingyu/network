@@ -21,6 +21,7 @@
 #include <string>
 #include <thread>
 #include <mutex>
+#include <base_component.h>
 using namespace std;
 // DECLARE_ENUM(BleServiceEvent, "",
 //              ble_service_unknown = 0,
@@ -45,39 +46,12 @@ using namespace std;
 // )
 
 #define BLE_CLIENT BleClient::GetInstance()
-class BleClient{
+class BleClient : public BaseComponent{
 public:
     BleClient();
     ~ BleClient();
     static BleClient *GetInstance();
 
-    /**
-     * @brief 初始化事件主题和主题处理函数的关联容器
-     */
-    void InitEventMap();
-
-    /**
-     * @brief 事件处理函数
-     * @param topic_param 
-     * @param event_id 
-     * @param params 
-     */
-    //void EventHandler(const std::string topic_param, const std::string &event_id, const Json::Value &params);
-
-    /**
-     * @brief TPC_BLE_SERVICE 主题的处理函数
-     * @param topic_param 
-     * @param event_id 
-     * @param params 
-     */
-    //void BleServiceTopicHandler(const std::string topic_param, const std::string &event_id, const Json::Value &params);
-
-    /**
-     * @brief Get the Mac object
-     * @param 获取蓝牙MAC地址 
-     * @return true 
-     * @return false 
-     */
    // bool GetMac(std::string &mac);
  
     /**
@@ -133,7 +107,8 @@ public:
      * @param sn 
      * @return char* 
      */
-    void SendConnectSrting(uint32_t num,const char* sn);
+    void SendConnectSrting(uint32_t num, const char *property,const char *data);
+
 private:
     // 蓝牙后台驱动使能标记
     bool daemon_driver_enable_ = false;

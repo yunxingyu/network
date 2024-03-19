@@ -137,7 +137,6 @@ void recv_callback(const uint8_t *buf, int len) {
 
 ///////////////////////// 以下是BleClient类相关函数 /////////////////////////
 BleClient::BleClient() {
-    InitEventMap();
 }
 
 BleClient::~BleClient() {
@@ -147,11 +146,6 @@ BleClient::~BleClient() {
 BleClient *BleClient::GetInstance() {
     static BleClient instance;
     return &instance;
-}
-
-void BleClient::InitEventMap() {
-    // event_map_ = {
-    //     {TPC_BLE_SERVICE, [](BleClient *obj, const std::string &topic, const std::string &event_id, const Json::Value &params) { obj->BleServiceTopicHandler(topic, event_id, params); }},    };
 }
 
 // bool BleClient::GetMac(std::string &mac) {
@@ -187,7 +181,6 @@ void BleClient::InitEventMap() {
 
 //      return true;
 // }
-
 int32_t BleClient::Open() {
     LOGI("Open enable dbus-daemon and bluetoothd");
     int ret = -1;
@@ -308,123 +301,30 @@ bool BleClient::Stop() {
     return true;
 }
 
-// TODO:现在的ipc接口不支持二进制数据，所以收到的数据先进行base64编码，再发给应用
+
 void BleClient::RecvData(const uint8_t *buf, int len) {
-    // event can only send
-    std::string recv_buf;
-    LOGD("len:%d", len);
-    LOGD("%s", (const char *)(buf + 4));
-    cJSON *root = cJSON_Parse((const char *)(buf + 4));
-    // 提取data对象
-    cJSON *cmd_item = cJSON_GetObjectItemCaseSensitive(root, "cmd");
-    cJSON *data_item = cJSON_GetObjectItemCaseSensitive(root, "data");
-    if (!data_item||!cmd_item) {
-        LOGD("Data object not found in JSON");
-        cJSON_Delete(root);
-        return;
+    uint32_t cmd_len = 0;
+
+    int32_t ret = BLE_CLIENT->ParseCmd((const char *)buf, BLE_CLIENT->cmd_, BLE_CLIENT->cmd_data_buffer_, &cmd_len);
+    if (ret == 0) {
+        printf("%p", BLE_CLIENT->cmd_);
+        
+            printf("cmd:%s\n", BLE_CLIENT->cmd_);
+        printf("cmd_len:%d,data_buffer:%s\n",cmd_len, BLE_CLIENT->cmd_data_buffer_);
+
+        BLE_CLIENT->new_ctrl_msg_callback_(BLE_CLIENT->new_ctrl_msg_callback_user_arg_, BLE_CLIENT->cmd_, BLE_CLIENT->cmd_data_buffer_, cmd_len);
     }
-    if (strcmp(cmd_item->valuestring, "distribution_net") == 0) {
-        Evb.SendEvent(EV_BT_DISTRIBUTION_NETWORK);
-    }
-
-    // 从data对象中提取ssid和密码
-
-    cJSON *ssid_item = cJSON_GetObjectItemCaseSensitive(data_item, "ssid");
-    cJSON *password_item = cJSON_GetObjectItemCaseSensitive(data_item, "password");
-    cJSON *user_id_item = cJSON_GetObjectItemCaseSensitive(data_item, "user_id");
-    if (!ssid_item || !password_item || !user_id_item) {
-        printf("SSID or password not found in data object");
-        cJSON_Delete(root);
-        return;
-    }
-
-    const char *ssid = ssid_item->valuestring;
-    const char *password = password_item->valuestring;
-    int32_t user_id = user_id_item->valueint;
-    if (user_id) {
-        Evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
-    }
-    WIFICONFIG->Connect2Ap(ssid, password);
-    // 构建并执行命令
-    char command[256];
-    snprintf(command, sizeof(command), "/data/bin/wifi_config -m sta -s %s -p %s", ssid, password);
-    LOGD("Executing command:%s", command);
-    // 检查wpa_supplicant进程是否在运行
-    // pid_t wpa_pid = fork();
-    // if (wpa_pid == 0) {
-    //     // 子进程执行ps命令并检查wpa_supplicant
-    //     execlp("ps", "ps", "aux", "|", "grep", "wpa_supplicant", (char *)NULL);
-    //     perror("execlp");
-    //     exit(EXIT_FAILURE);
-    // } else {
-    //     // 父进程等待子进程结束并读取其输出
-    //     int status;
-    //     waitpid(wpa_pid, &status, 0);
-    //     if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
-    //         LOGD("wpa_supplicant is running.");
-
-    //         // 停止wpa_supplicant进程
-    //         // 假设你知道wpa_supplicant的PID，或者使用其他方法来找到它
-    //         pid_t wpa_supplicant_pid = 13653;
-    //         if (wpa_supplicant_pid > 0) {
-    //             if (kill(wpa_supplicant_pid, SIGTERM) != 0) {
-    //                 perror("kill");
-    //                 return;
-    //             }
-    //             LOGD("Sent SIGTERM to wpa_supplicant.");
-
-    //             // 等待进程退出或超时
-    //             sleep(2); // 等待一段时间让wpa_supplicant优雅退出
-    //             if (kill(wpa_supplicant_pid, 0) == 0) {
-    //                 LOGD("wpa_supplicant did not exit, killing it forcibly.");
-    //                 if (kill(wpa_supplicant_pid, SIGKILL) != 0) {
-    //                     perror("kill");
-    //                     return;
-    //                 }
-    //             }
-    //         }
-    //     } else {
-    //         LOGD("wpa_supplicant is not running.");
-    //     }
-    // }
-
-    // // 删除/var/run/wpa_supplicant/wlan0文件
-    // if (remove("/var/run/wpa_supplicant/wlan0") != 0) {
-    //     perror("remove");
-    //     return;
-    // }
-    // LOGD("/var/run/wpa_supplicant/wlan0 deleted.");
-    // int result = system(command);
-    // if (result != 0) {
-    //     LOGD("Command execution failed");
-    // } else {
-    //     LOGD("WiFi configuration command executed successfully");
-    // }
-
-    // 清理cJSON对象
-    cJSON_Delete(root);
-    // recv_buf = base64Encode((unsigned char *)buf, len);
-
-    // Json::Value send_json;
-    // send_json["data"] = recv_buf;
-    // POST_EVENT(TPC_BLE_SERVICE, EVENT_BLE_SERVICE_FORWARD_RECV_DATA, send_json);
-
-    // // task_manager处于手动模式下(产测模式), pass through
-    // PARAMOP->GetString(HID_TASK_MANAGER, "work_mode", task_manager_run_mode_);
-    // if (task_manager_run_mode_ == "manual_mode") {
-    //     LOGD("directly forward data in manual_mode");
-    //     SendData(buf, len);
-    // }
+    
 }
 /**
  * @brief 配网成功与否的反馈
  * @param num
  * @param sn
  */
-void BleClient::SendConnectSrting(uint32_t num, const char *sn) {
+void BleClient::SendConnectSrting(uint32_t num, const char *property,const char* data) {
     char *str_post = NULL;
     cJSON *cjson_ack_head = cJSON_CreateObject();
-    cJSON_AddStringToObject(cjson_ack_head, "sn", sn);
+    cJSON_AddStringToObject(cjson_ack_head, property, data);
     cJSON_AddNumberToObject(cjson_ack_head, "state", num);
     str_post = cJSON_Print(cjson_ack_head);
     cJSON_Delete(cjson_ack_head);
