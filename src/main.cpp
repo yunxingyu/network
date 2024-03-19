@@ -218,42 +218,94 @@ int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd
     ShmCfg shm_cfg;
     std::string pin_ = shm_cfg.GetString("pin_code", "1234");
     if(strncmp(pin_.c_str(),cmd_data,cmd_len)==0){
+        BLE_CLIENT->SendConnectSrting(1, "cmd", action->cmd);
+    } else {
         BLE_CLIENT->SendConnectSrting(0, "cmd", action->cmd);
     }
     return 0;
 }
 int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
-    // cJSON *ssid_item = cJSON_GetObjectItemCaseSensitive(data_item, "ssid");
-    // cJSON *password_item = cJSON_GetObjectItemCaseSensitive(data_item, "password");
-    // cJSON *user_id_item = cJSON_GetObjectItemCaseSensitive(data_item, "user_id");
-    // if (!ssid_item || !password_item || !user_id_item) {
-    //     printf("SSID or password not found in data object");
-    //     cJSON_Delete(root);
-    //     return;
-    // }
+    cJSON *root = cJSON_Parse(cmd_data);
+    if (root == NULL) return -1;
+    cJSON *ssid_item = cJSON_GetObjectItemCaseSensitive(root, "ssid");
+    cJSON *password_item = cJSON_GetObjectItemCaseSensitive(root, "password");
+    cJSON *user_id_item = cJSON_GetObjectItemCaseSensitive(root, "user_id");
+    if (!ssid_item || !password_item || !user_id_item) {
+        LOGE("SSID or password not found in data object");
+        cJSON_Delete(root);
+        return -1;
+    }
 
     // const char *ssid = ssid_item->valuestring;
     // const char *password = password_item->valuestring;
-    // int32_t user_id = user_id_item->valueint;
-    // if (user_id) {
-    //     Evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
-    // }
+    int32_t user_id = user_id_item->valueint;
+    if (user_id) {
+        Evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
+    }
+    BLE_CLIENT->SendConnectSrting(1, "sn", "c202306080000001", "err_code:12");
     // WIFICONFIG->Connect2Ap(ssid, password);
     // // 构建并执行命令
     // char command[256];
     // snprintf(command, sizeof(command), "/data/bin/wifi_config -m sta -s %s -p %s", ssid, password);
     // LOGD("Executing command:%s", command);
-    // cJSON_Delete(root);
+    cJSON_Delete(root);
+    return 0;
+}
+int32_t ControlChassis(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    cJSON *root = cJSON_Parse(cmd_data);
+    if (root == NULL) return -1;
+    cJSON *mode_item = cJSON_GetObjectItemCaseSensitive(root, "mode");
+    cJSON *line_velocity_item = cJSON_GetObjectItemCaseSensitive(root, "line_velocity");
+    cJSON *angular_velocity_item = cJSON_GetObjectItemCaseSensitive(root, "angular_velocity");
+    cJSON *vacc_item = cJSON_GetObjectItemCaseSensitive(root, "vacc");
+    cJSON *wacc_item = cJSON_GetObjectItemCaseSensitive(root, "wacc");
+    if (!mode_item || !line_velocity_item || !angular_velocity_item) {
+        LOGE("mode or speed error");
+        cJSON_Delete(root);
+        return -1;
+    }
+    int32_t mode = mode_item->valueint;
+    int32_t line_velocity = line_velocity_item->valueint;
+    int32_t angular_velocity = angular_velocity_item->valueint;
+    int32_t vacc = vacc_item->valueint;
+    int32_t wacc = wacc_item->valueint;
+    LOGI("mode:%d,v:%d,w:%d,av:%d,aw:%d\n", mode, line_velocity, angular_velocity, vacc, wacc);
+    // ModChassisCtl speed_ctrl;
+    // speed_ctrl.mode = mode;
+    // speed_ctrl.line_velocity = line_velocity;
+    // speed_ctrl.angular_velocity = angular_velocity;
+    // speed_ctrl.Vacc = Vacc;
+    // speed_ctrl.Wacc = Wacc;
+    // mods.SetModByID(MOD_ID_CHASSIS_CTL, &speed_ctrl);
+    cJSON_Delete(root);
     return 0;
 }
 #define ACT_FUNC [](ControlAction * action, const char *cmd_data, int32_t cmd_len) -> int32_t
 static ControlAction ControlActionLut[] = {
-    {"mow_regular",    -1,                        ACT_FUNC{return 1;}},
-    {"ctl_remote",     -1,                        ACT_FUNC{return 1;}},
-    {"mow_point",      -1,                        ACT_FUNC{return 1;}},
-    {"req_all_path",   -1,                        ACT_FUNC{return 1;}},
-    {"req_dev_online", -1,                        ACT_FUNC{return 1;}},
-    {"app_state",      -1,                        ACT_FUNC{return 1;}},
+    {"mow_regular", -1, ACT_FUNC{return 1;
+}
+}
+,
+    {"ctl_remote", -1, ACT_FUNC{return 1;
+}
+}
+,
+    {"mow_point", -1, ACT_FUNC{return 1;
+}
+}
+,
+    {"req_all_path", -1, ACT_FUNC{return 1;
+}
+}
+,
+    {"req_dev_online", -1, ACT_FUNC{return 1;
+}
+}
+,
+    {"app_state", -1, ACT_FUNC{return 1;
+}
+}
+,
     {"mow_start", EV_MOW_START, SendEventOnly},
     {"mow_pause", EV_STOP_KEY_PRESS, SendEventOnly},
     {"mow_continue", EV_MOW_RESUME, SendEventOnly},
@@ -261,7 +313,7 @@ static ControlAction ControlActionLut[] = {
     {"charge_pause", EV_STOP_KEY_PRESS, SendEventOnly},
     {"ota_start", EV_FIRMWARE_UPGRADE_START, SendEventOnly},
     {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
-    {"pin_input",-1,CheckPinAndSend},
+    {"pin_input", -1, CheckPinAndSend},
     {"charge_start", EV_BACK_TO_CHARGER_START, ACT_FUNC{if (action->event_id > 0){Evb.SendEvent(action->event_id);
 Evb.SendEvent(EV_HOME_ONOFF_KEY_PRESS);
         }
@@ -434,17 +486,13 @@ int main(int argc, char *argv[]) {
     iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
                               .action = {iot_bind, iot_mqtt_connect, iot_run, iot_error}};
     LOGD("ble_service start...");
-    BleClient *ble_client = new BleClient();
-    ble_client->Open();
-    // BLE_CLIENT->Open();
+    BLE_CLIENT->Open();
     iot = new IOT_TYPE();
     iot->SetNewCtrlMsgCallback(IotControlCallBack, iot);
-    BLE_CLIENT->SetNewCtrlMsgCallback(IotControlCallBack, ble_client);
-    // BLE_CLIENT->SetNewCtrlMsgCallback(IotControlCallBack, BLE_CLIENT);
+    BLE_CLIENT->SetNewCtrlMsgCallback(IotControlCallBack, BLE_CLIENT);
     EventBus evb(NULL, -1, NULL, NULL); // 监听所有事件
     uint8_t event_buffer[1024];
-
-    st_state.iot_state = STATE_IOT_CONNECT_MQTT;
+    st_state.iot_state = STATE_IOT_BIND;
 
     while (1) {
         int32_t recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 1000);

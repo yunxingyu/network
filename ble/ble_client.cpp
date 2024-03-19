@@ -303,29 +303,23 @@ bool BleClient::Stop() {
 
 
 void BleClient::RecvData(const uint8_t *buf, int len) {
-    uint32_t cmd_len = 0;
-
-    int32_t ret = BLE_CLIENT->ParseCmd((const char *)buf, BLE_CLIENT->cmd_, BLE_CLIENT->cmd_data_buffer_, &cmd_len);
+    int32_t ret = ParseCmd((const char *)buf);
     if (ret == 0) {
-        printf("%p", BLE_CLIENT->cmd_);
-        
-            printf("cmd:%s\n", BLE_CLIENT->cmd_);
-        printf("cmd_len:%d,data_buffer:%s\n",cmd_len, BLE_CLIENT->cmd_data_buffer_);
-
-        BLE_CLIENT->new_ctrl_msg_callback_(BLE_CLIENT->new_ctrl_msg_callback_user_arg_, BLE_CLIENT->cmd_, BLE_CLIENT->cmd_data_buffer_, cmd_len);
+        new_ctrl_msg_callback_(new_ctrl_msg_callback_user_arg_, cmd_, cmd_data_buffer_, cmd_len_);
     }
-    
 }
 /**
  * @brief 配网成功与否的反馈
  * @param num
  * @param sn
  */
-void BleClient::SendConnectSrting(uint32_t num, const char *property,const char* data) {
+void BleClient::SendConnectSrting(uint32_t num, const char *property,const char* data,const char* info) {
     char *str_post = NULL;
     cJSON *cjson_ack_head = cJSON_CreateObject();
     cJSON_AddStringToObject(cjson_ack_head, property, data);
     cJSON_AddNumberToObject(cjson_ack_head, "state", num);
+    if(info!=NULL)
+    cJSON_AddStringToObject(cjson_ack_head, "info", info);
     str_post = cJSON_Print(cjson_ack_head);
     cJSON_Delete(cjson_ack_head);
     LOGI("%s", str_post);

@@ -39,7 +39,7 @@ void WifiConfig::Init() {
     std::string ssid, psk;
     std::ifstream file("/data/cfg/wifi/wpa_supplicant.conf");
     std::string line;
-    printf("wifi_config start!\n");
+    LOGI("wifi_config start!\n");
     if (file.is_open()) {
         while (std::getline(file, line)) {
             if (line.find("ssid=\"") != std::string::npos) {

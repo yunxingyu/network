@@ -107,7 +107,7 @@ public:
      * @param sn 
      * @return char* 
      */
-    void SendConnectSrting(uint32_t num, const char *property,const char *data);
+    void SendConnectSrting(uint32_t num, const char *property,const char *data,const char* info="");
 
 private:
     // 蓝牙后台驱动使能标记
