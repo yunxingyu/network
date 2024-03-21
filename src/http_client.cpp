@@ -2,8 +2,11 @@
 #include "http_client.h"
 #include <file_utils.h>
 #include <ld_log.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-
+#include <sys/stat.h>
+#include <sys/types.h>
 #define HTTP_TYPE_GET 0
 #define HTTP_TYPE_POST 1
 #define HTTP_TYPE_FILE 2
@@ -195,6 +198,109 @@ void HttpRequest::PrepareRequest(const char *url, HttpResponse *response, int32_
     }
 }
 
+size_t HttpRequest::HttpCurlDownloadFile_write_data_cb(void *ptr, size_t size, size_t nmemb, FILE *stream) {
+    size_t written;
+    written = fwrite(ptr, size, nmemb, stream);
+    return written;
+}
+
+int HttpRequest::HttpCurlDownloadFile_progress_func_cb(void *bar,
+                                                          curl_off_t t, /* dltotal */
+                                                          curl_off_t d, /* dlnow */
+                                                          curl_off_t ultotal,
+                                                          curl_off_t ulnow) {
+    // LOGD(" ========== DownloadFile_progress ========= %d / %d \n", (int)d, (int)t);
+    std::function<int(curl_off_t dl_total, curl_off_t dl_now)> *ptr = (std::function<int(curl_off_t dl_total, curl_off_t dl_now)> *)bar;
+    (*ptr)(t, d);
+    return 0;
+}
+int ensure_directory(const char *path) {
+    char *dir = strdup(path);
+    if (!dir) {
+        perror("strdup");
+        return -1;
+    }
+    char *last_slash = strrchr(dir, '/');
+    if (last_slash) {
+        *last_slash = '\0'; // 将路径分割为目录和文件名
+    }
+
+    struct stat st = {0};
+    if (stat(dir, &st) == -1) {
+        // 目录不存在，创建它
+        if (mkdir(dir, 0755) == -1) {
+            perror("Error creating directory");
+            free(dir);
+            return -1;
+        }
+    }
+    free(dir);
+    return 0;
+}
+// 阻塞式的下载文件
+int32_t HttpRequest::DownloadFile(const char *url, const char *destFile,
+                                      std::function<void(curl_off_t dl_total, curl_off_t dl_now)> cb) {
+    std::string url_string = url;
+    auto pos = url_string.find(":");
+    std::string http_type = url_string.substr(0, pos);
+    FLOGD("http_type = %s,dest : %s\n", http_type.c_str(),destFile);
+
+    CURL *curl;
+    FILE *fp;
+    // 确保目录存在
+    if (ensure_directory(destFile) == -1) {
+        return -1;
+    }
+
+    fp = fopen(destFile, "wb");
+    if (fp == nullptr) {
+        FLOGD("Download open file err");
+        return -1;
+    }
+    curl = curl_easy_init();
+    if (curl == nullptr) {
+        LOGD("failed to create curl instance");
+        return -1;
+    }
+
+    if (http_type == "https") {
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    }
+
+    curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, HttpCurlDownloadFile_write_data_cb);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
+
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, HttpCurlDownloadFile_progress_func_cb);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, (void *)&cb);
+
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 20);
+    curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1); // skip all signal handling(refer to https://curl.haxx.se/libcurl/c/CURLOPT_NOSIGNAL.html)
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 2400);
+
+    CURLcode res = curl_easy_perform(curl);
+    curl_easy_cleanup(curl);
+    fclose(fp);
+    if (res == CURLcode::CURLE_OK) {
+        // LOGD(" ================ curl get http request done with success");
+        long responseCode = 0;
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
+        LOGD("got CURLINFO_RESPONSE_CODE : %d", (int)responseCode);
+        if (responseCode >= 200 && responseCode < 300) {
+            return 0;
+        } else {
+            LOGE("response code not 200 series, download failed");
+            return -1;
+        }
+    } else {
+        LOGE("curl curl_easy_perform failed");
+        FileUtils::RemoveFile(destFile);
+        return -1;
+    }
+}
 size_t HttpRequest::ResponseWriteCallback(void *contents, size_t size, size_t nmemb, void *userp) {
     HttpResponse *response = (HttpResponse *)userp;
     response->body.append((char *)contents, size * nmemb);

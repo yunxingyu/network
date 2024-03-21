@@ -218,11 +218,11 @@ int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd
     ShmCfg shm_cfg;
     std::string pin_ = shm_cfg.GetString("pin_code", "1234");
     if(strncmp(pin_.c_str(),cmd_data,cmd_len)==0){
-        BLE_CLIENT->SendConnectSrting(1, "cmd", action->cmd);
+        return 1;
     } else {
-        BLE_CLIENT->SendConnectSrting(0, "cmd", action->cmd);
+        return 0;
     }
-    return 0;
+   
 }
 int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     cJSON *root = cJSON_Parse(cmd_data);
@@ -254,42 +254,65 @@ int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_
 int32_t ControlChassis(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     cJSON *root = cJSON_Parse(cmd_data);
     if (root == NULL) return -1;
-    cJSON *mode_item = cJSON_GetObjectItemCaseSensitive(root, "mode");
+
     cJSON *line_velocity_item = cJSON_GetObjectItemCaseSensitive(root, "line_velocity");
     cJSON *angular_velocity_item = cJSON_GetObjectItemCaseSensitive(root, "angular_velocity");
-    cJSON *vacc_item = cJSON_GetObjectItemCaseSensitive(root, "vacc");
-    cJSON *wacc_item = cJSON_GetObjectItemCaseSensitive(root, "wacc");
-    if (!mode_item || !line_velocity_item || !angular_velocity_item) {
-        LOGE("mode or speed error");
+    if ( !line_velocity_item || !angular_velocity_item) {
+        LOGE("speed error");
         cJSON_Delete(root);
         return -1;
     }
-    int32_t mode = mode_item->valueint;
+ 
     int32_t line_velocity = line_velocity_item->valueint;
     int32_t angular_velocity = angular_velocity_item->valueint;
-    int32_t vacc = vacc_item->valueint;
-    int32_t wacc = wacc_item->valueint;
-    LOGI("mode:%d,v:%d,w:%d,av:%d,aw:%d\n", mode, line_velocity, angular_velocity, vacc, wacc);
-    // ModChassisCtl speed_ctrl;
-    // speed_ctrl.mode = mode;
-    // speed_ctrl.line_velocity = line_velocity;
-    // speed_ctrl.angular_velocity = angular_velocity;
-    // speed_ctrl.Vacc = Vacc;
-    // speed_ctrl.Wacc = Wacc;
-    // mods.SetModByID(MOD_ID_CHASSIS_CTL, &speed_ctrl);
+ 
+    LOGI("v:%d,w:%d\n", line_velocity, angular_velocity);
+    ModChassisCtl speed_ctrl;
+    speed_ctrl.mode = 2;
+    speed_ctrl.line_velocity = line_velocity;
+    speed_ctrl.angular_velocity = angular_velocity;
+    speed_ctrl.Vacc = 0;
+    speed_ctrl.Wacc = 0;
+    Mods.SetModByID(MOD_ID_CHASSIS_CTL, &speed_ctrl);
     cJSON_Delete(root);
     return 0;
 }
+int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len){
+    LOGI("%s,%d,%d",cmd_data,cmd_len,strlen(cmd_data));
+    cJSON *root = cJSON_Parse(cmd_data);
+    if (root == NULL) return -1;
+    cJSON *url_item = cJSON_GetObjectItemCaseSensitive(root, "url");
+    cJSON *version_item = cJSON_GetObjectItemCaseSensitive(root, "version");
+    if (!url_item || !version_item) {
+        LOGE("speed error");
+        cJSON_Delete(root);
+        return -1;
+    }
+    char* url = url_item->valuestring;
+    //char* version = version_item->valuestring;
+    std::string destPath = "/tmp/mowpack_tmp/app_gz.gz";
+    HttpRequest http_request_;
+    http_request_.DownloadFile((const char *)url, destPath.c_str(), [&](curl_off_t total, curl_off_t now) -> void {
+        if (total == 0) {
+            return;
+        }
+        int mDownloadProgress = 0;
+        int progress = (now * 100) / total;
+        progress = progress >= 100 ? 99 : progress;
+        if (progress % 5 == 0 && progress != mDownloadProgress) {
+            LOGD("HTTP curl download ota firmware progress [%d]/[%d], progress = %d%%", (int)now, (int)total, progress);
+        }
+        mDownloadProgress = progress;
+    });
+    return 1;
+}
 #define ACT_FUNC [](ControlAction * action, const char *cmd_data, int32_t cmd_len) -> int32_t
-static ControlAction ControlActionLut[] = {
-    {"mow_regular", -1, ACT_FUNC{return 1;
+    static ControlAction ControlActionLut[] = {
+        {"mow_regular", -1, ACT_FUNC{return 1;
 }
 }
 ,
-    {"ctl_remote", -1, ACT_FUNC{return 1;
-}
-}
-,
+    {"ctl_remote", -1, ControlChassis},
     {"mow_point", -1, ACT_FUNC{return 1;
 }
 }
@@ -311,7 +334,7 @@ static ControlAction ControlActionLut[] = {
     {"mow_continue", EV_MOW_RESUME, SendEventOnly},
     {"mow_point", EV_POINT_MOW_START, SendEventOnly},
     {"charge_pause", EV_STOP_KEY_PRESS, SendEventOnly},
-    {"ota_start", EV_FIRMWARE_UPGRADE_START, SendEventOnly},
+    {"ota_start", EV_FIRMWARE_UPGRADE_START, OTAProgress},
     {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
     {"pin_input", -1, CheckPinAndSend},
     {"charge_start", EV_BACK_TO_CHARGER_START, ACT_FUNC{if (action->event_id > 0){Evb.SendEvent(action->event_id);
@@ -378,13 +401,13 @@ void UpdateIotData(BaseIot *iot) {
     int32_t rssi = SystemUtils::GetWifiRssi(WIFI_NETWORK_INTERFACE);
     if (rssi != last_rssi) {
         last_rssi = rssi;
-        iot->Set("/state/reported/rssi", rssi);
+        iot->Set("/state/reported/rssi/", rssi);
         iot->PostJson("/state/reported/rssi");
         LOGI("iot_wifi_rssi:%ld\n", rssi);
     }
 
     if (BleConnectedFlag.HasChanged()) {
-        iot->Set("/state/reported/bt_state", BleConnectedFlag);
+        iot->Set("/state/reported/bt_state/", BleConnectedFlag);
         iot->PostJson("/state/reported/bt_state");
         LOGI("iot_ble_connected:%ld\n", BleConnectedFlag);
         BleConnectedFlag.Reset();
@@ -412,8 +435,8 @@ void UpdateIotData(BaseIot *iot) {
     }
 
     if (last_battery_level != bat.real_battery_level) {
-        // iot->Set("/state/reported/elec", bat.real_battery_level);
-        // iot->PostJson("/state/reported/elec");
+        iot->Set("/state/reported/elec/", bat.real_battery_level);
+        iot->PostJson("/state/reported/elec");
         LOGI("last_battery_level: %ld, current_battery_level:%ld\n", last_battery_level, bat.real_battery_level);
         last_battery_level = bat.real_battery_level;
     }

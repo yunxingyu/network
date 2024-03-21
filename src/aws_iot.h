@@ -41,8 +41,9 @@ private:
     std::string mqtt_cert_file_;
     std::string mqtt_key_file_;
     std::string mqtt_servcie_topic_;
-    std::string mqtt_property_topic;
+    std::string mqtt_property_topic_;
     char *global_post_buf;
+
     // char *json_string_buffer_, *cmd_data_buffer_;
     // int32_t max_json_string_len_;
 

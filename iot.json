@@ -6,14 +6,10 @@
             "bt_state": 0,
             "mode": "idle",
             "maptime": 0,
-            "mapdata": {
-                "mapdata": []
-            },
-            "areadata": {
-                "areadata": []
-            },
-            "curpath": {},
-            "hispath": {},
+            "mapdata": "",
+            "areadata": "",
+            "curpath": "",
+            "hispath": "",
             "wifi_ssid": "ssid",
             "wifi_pwd": "pwd",
             "sta_ip_addr": "127.0.0.1",
@@ -61,8 +57,5 @@
                 "z": 0
             }
         }
-    },
-    "mode_values":["idle", "pause", "charge", "sleep", "ota", "position", "globalmowing", "zonemowing", "pointmowing", "mapping", "backtodock", "resume_point", "shutdown", "remotectrl", "factory"],
-    "appointment_item":{ "startTime": 0, "endTime": 0, "active": 0, "unlock": 0, "repeat": 0, "week": 0, "work_mode": 0 },
-    "services":["mow_start", "mow_pause", "mow_continue", "mow_point", "mow_regular", "mapping_start", "charge_start", "charge_pause", "ctl_remote", "ctl_cutter", "app_state", "ota_start", "ctl_rainer", "mow_point", "mow_regular", "req_all_path", "req_dev_online"]
+    }
 }

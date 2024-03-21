@@ -4,9 +4,7 @@
 #include "shm_cfg.h"
 #include <sstream>
 #include <unistd.h>
-#define JSON_STR_BUF_SIZE (16 * 1024)
-#define CMD_DATA_BUF_SIZE 1024
-#define CMD_BUF_SIZE 1024
+
 BaseComponent::BaseComponent() {
     extern const unsigned char _binary_iot_json_start[];
     extern const unsigned char _binary_iot_json_end[];
@@ -14,7 +12,7 @@ BaseComponent::BaseComponent() {
     json_root_ = cJSON_ParseWithLength((const char *)_binary_iot_json_start, _binary_iot_json_size);
     new_ctrl_msg_callback_ = NULL;
     new_ctrl_msg_callback_user_arg_ = NULL;
-    response_json_ = cJSON_Parse("{\"cmd\":\"xxxxxxxxxxxxxxxxxxxxxxx\",\"state\":0}");
+    response_json_ = cJSON_Parse("{\"state\":{\"reported\":{\"cmd\":\"xxxxxxxxxxxxxxxxxxxxxxx\",\"state\":0}}}");
 
     cmd_data_buffer_ = new char[CMD_DATA_BUF_SIZE];
     json_string_buffer_ = new char[JSON_STR_BUF_SIZE];
@@ -53,8 +51,10 @@ int32_t BaseComponent::ParseCmd(const char *cmd_json_data) {
                     cmd_len_ = sizeof(int32_t);
                 } else if (cJSON_IsArray(data_node)) { //弄成通用接口，如果是还嵌套了结构体直接返回，在外面做处理
                     cJSON_PrintPreallocated(data_node, cmd_data_buffer_, CMD_DATA_BUF_SIZE, 1);
+                    cmd_len_ += strlen(cmd_data_buffer_);
                 } else if (cJSON_IsObject(data_node)) {
                     cJSON_PrintPreallocated(data_node, cmd_data_buffer_, CMD_DATA_BUF_SIZE, 1);
+                    cmd_len_ += strlen(cmd_data_buffer_);
                 } else if (cJSON_IsString(data_node)) {
                     strncpy(cmd_data_buffer_, data_node->valuestring, CMD_DATA_BUF_SIZE);
                     cmd_data_buffer_[CMD_DATA_BUF_SIZE - 1] = 0;
@@ -77,8 +77,7 @@ int32_t BaseComponent::ParseCmd(const char *cmd_json_data) {
 char *BaseComponent::PropertyToJson(void) {
     cJSON *node = NULL;
     cJSON *head = cJSON_CreateObject();
-    if (Get("/state/reported", &node) == false) return NULL;
-    cJSON_AddItemToObject(head, "state", node);
+    if (Get("/", &node) == false) return NULL;
     if (cJSON_PrintPreallocated(node, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return NULL;
     int32_t len = strlen(json_string_buffer_);
     if (len > max_json_string_len_) {
@@ -104,16 +103,13 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
     if (pos != std::string::npos) {
         // 使用substr从最后一个'/'之后开始截取字符串，直到末尾
         node_str = str.substr(pos + 1);
-        LOGI("node/:%s ", node_str.c_str());
+        LOGI("node/:%s,%s ", node_str.c_str(), key_path);
     } else {
         LOGI("rssi not found");
     }
 
     if (Get(key_path, &node) == false) return NULL;
 
-    char *print_str = NULL;
-    // print_str = cJSON_Print(node);
-    // LOGI("property:%s", print_str);
     cJSON_AddItemToObject(property, node_str.c_str(), cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()), 0));
     cJSON_AddItemToObject(state, "reported", property);
     cJSON_AddItemToObject(head, "state", state);
@@ -127,6 +123,5 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
     LOGD("key_path:%s\n", key_path);
     LOGI("json_str:%s\n", json_string_buffer_);
     cJSON_Delete(head);
-    free(print_str);
     return json_string_buffer_;
 }

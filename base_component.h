@@ -2,6 +2,9 @@
 #pragma once
 #include "inttypes.h"
 #include "json_keypath.h"
+#define JSON_STR_BUF_SIZE (16 * 1024)
+#define CMD_DATA_BUF_SIZE 1024
+#define CMD_BUF_SIZE 1024
 class BaseComponent :public JsonKeyPath{
 public:
     BaseComponent();

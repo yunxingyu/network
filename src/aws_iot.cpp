@@ -8,6 +8,7 @@
 
 #include "http_client.h"
 #include "openssl_socket.h"
+#include "base_component.h"
 #define MQTT_BUF_SIZE (4 * 1024)
 
 AwsIot::AwsIot() {
@@ -21,7 +22,7 @@ AwsIot::AwsIot() {
     mqtt_key_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_key_file", "certs/aws_mqtt.key");
 
     mqtt_servcie_topic_ = "$aws/things/" + sn_ + "/shadow/name/service/update";
-    mqtt_property_topic = "$aws/things/" + sn_ + "/shadow/name/property/update";
+    mqtt_property_topic_ = "$aws/things/" + sn_ + "/shadow/name/property/update";
     LOGI("sn:%s\n", mqtt_servcie_topic_.c_str());
     /* Load OpenSSL */
     SSL_load_error_strings();
@@ -91,16 +92,18 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
         int32_t ret = iot->ParseCmd((const char *)published->application_message);
         if(ret==0){
             iot->new_ctrl_msg_callback_(iot->new_ctrl_msg_callback_user_arg_, iot->cmd_, iot->cmd_data_buffer_, iot->cmd_len_);
-            // send response
-            // cJSON *res_cmd_node = cJSON_GetObjectItem(iot->response_json_, "cmd");
-            // cJSON *res_state_node = cJSON_GetObjectItem(iot->response_json_, "state");
+            //send response
+            // cJSON *state = cJSON_GetObjectItem(iot->response_json_, "state");
+            // cJSON *reported = cJSON_GetObjectItem(state, "reported");
+            // cJSON *res_cmd_node = cJSON_GetObjectItem(reported, "cmd");
+            // cJSON *res_state_node = cJSON_GetObjectItem(reported, "state");
             // cJSON_SetValuestring(res_cmd_node, iot->cmd_);
             // cJSON_SetNumberValue(res_state_node, status);
             // if (cJSON_PrintPreallocated(iot->response_json_, (char *)iot->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)) {
-            //     mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), iot->cmd_data_buffer_, strlen(iot->cmd_data_buffer_), 0);
+            //     mqtt_publish(&iot->mqtt_client_, iot->mqtt_property_topic_.c_str(), iot->cmd_data_buffer_, strlen(iot->cmd_data_buffer_), 0);
             // }
         }
-        }
+    }
 }
 
 bool AwsIot::IsConnected() {
@@ -110,14 +113,14 @@ bool AwsIot::IsConnected() {
 int32_t AwsIot::PostJson(void) {
     char *part_json_str = PropertyToJson();
     if (part_json_str == NULL) return -1;
-    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic.c_str(), json_string_buffer_, strlen(part_json_str), 0);
+    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), json_string_buffer_, strlen(part_json_str), 0);
     if (ret != MQTT_OK) return -3;
     return 0;
 }
 int32_t AwsIot::PostJson(const char *key_path) {
     char *part_json_str = PropertyToJson(key_path);
     if (part_json_str == NULL) return -1;
-    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic.c_str(), part_json_str, strlen(part_json_str), 0);
+    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, strlen(part_json_str), 0);
     if(ret != MQTT_OK) return -3;
     return 0;
 }

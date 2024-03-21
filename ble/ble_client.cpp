@@ -305,8 +305,10 @@ bool BleClient::Stop() {
 void BleClient::RecvData(const uint8_t *buf, int len) {
     int32_t ret = ParseCmd((const char *)buf);
     if (ret == 0) {
-        new_ctrl_msg_callback_(new_ctrl_msg_callback_user_arg_, cmd_, cmd_data_buffer_, cmd_len_);
+        int32_t status =new_ctrl_msg_callback_(new_ctrl_msg_callback_user_arg_, cmd_, cmd_data_buffer_, cmd_len_);
+        BLE_CLIENT->SendConnectSrting(status, "cmd", cmd_);
     }
+    
 }
 /**
  * @brief 配网成功与否的反馈
@@ -314,17 +316,14 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
  * @param sn
  */
 void BleClient::SendConnectSrting(uint32_t num, const char *property,const char* data,const char* info) {
-    char *str_post = NULL;
-    cJSON *cjson_ack_head = cJSON_CreateObject();
-    cJSON_AddStringToObject(cjson_ack_head, property, data);
-    cJSON_AddNumberToObject(cjson_ack_head, "state", num);
-    if(info!=NULL)
-    cJSON_AddStringToObject(cjson_ack_head, "info", info);
-    str_post = cJSON_Print(cjson_ack_head);
-    cJSON_Delete(cjson_ack_head);
-    LOGI("%s", str_post);
-    bluez_slave_send_data((uint8_t *)str_post, strlen(str_post));
-    cJSON_free(str_post);
+    cJSON *state = cJSON_GetObjectItem(response_json_, "state");
+    cJSON *reported = cJSON_GetObjectItem(state, "reported");
+    cJSON *res_cmd_node = cJSON_GetObjectItem(reported, "cmd");
+    cJSON *res_state_node = cJSON_GetObjectItem(reported, "state");
+    cJSON_SetValuestring(res_cmd_node, cmd_);
+    cJSON_SetNumberValue(res_state_node, num);
+    if (cJSON_PrintPreallocated(response_json_, (char *)cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0))
+        bluez_slave_send_data((uint8_t *)cmd_data_buffer_, strlen(cmd_data_buffer_));
 }
 int32_t BleClient::SendData(const uint8_t *p_data, uint16_t p_data_len) {
     if (p_data == NULL) {
