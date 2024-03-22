@@ -513,7 +513,7 @@ int main(int argc, char *argv[]) {
     BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
     EventBus evb(NULL, -1, NULL, NULL); // 监听所有事件
     uint8_t event_buffer[1024];
-    st_state.iot_state = STATE_IOT_BIND;
+    st_state.iot_state = STATE_IOT_CONNECT_MQTT;
 
     while (1) {
         int32_t recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 1000);
