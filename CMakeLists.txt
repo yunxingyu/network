@@ -2,10 +2,10 @@ project(mower_iot)
 
 file(GLOB_RECURSE SRC_LIST
     "${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/ble/ble_client.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/ble/application_frame.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/ble/ble_sdk/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/wifi/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ble/ble_client.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ble/application_frame.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ble/ble_sdk/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/wifi/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
 )
 get_filename_component(PARENT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)  
@@ -23,11 +23,11 @@ INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/include/
 INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/lib/dbus-1.0/include/)
 INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/include/glib-2.0/)
 INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/include/glib-2.0/glib/)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/ble/ble_sdk/)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/ble/)
+INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/ble/ble_sdk/)
+INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/ble/)
 INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/wifi/)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot)
+INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/wifi/)
+INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/)
 MAKE_BINARY_OBJECT(iot.json)
 
 ADD_EXECUTABLE(iot ${SRC_LIST} ${CMAKE_BINARY_DIR}/iot.json.o)
