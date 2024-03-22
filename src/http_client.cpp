@@ -245,7 +245,6 @@ int32_t HttpRequest::DownloadFile(const char *url, const char *destFile,
     std::string http_type = url_string.substr(0, pos);
     FLOGD("http_type = %s,dest : %s\n", http_type.c_str(),destFile);
 
-    CURL *curl;
     FILE *fp;
     // 确保目录存在
     if (ensure_directory(destFile) == -1) {
@@ -257,37 +256,31 @@ int32_t HttpRequest::DownloadFile(const char *url, const char *destFile,
         FLOGD("Download open file err");
         return -1;
     }
-    curl = curl_easy_init();
-    if (curl == nullptr) {
-        LOGD("failed to create curl instance");
-        return -1;
-    }
 
     if (http_type == "https") {
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+        curl_easy_setopt(curl_, CURLOPT_SSL_VERIFYPEER, 0L);
+        curl_easy_setopt(curl_, CURLOPT_SSL_VERIFYHOST, 0L);
     }
+    curl_easy_setopt(curl_, CURLOPT_HTTPGET, 1);
+    curl_easy_setopt(curl_, CURLOPT_URL, url);
+    curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, HttpCurlDownloadFile_write_data_cb);
+    curl_easy_setopt(curl_, CURLOPT_WRITEDATA, fp);
 
-    curl_easy_setopt(curl, CURLOPT_URL, url);
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, HttpCurlDownloadFile_write_data_cb);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
+    curl_easy_setopt(curl_, CURLOPT_NOPROGRESS, 0);
+    curl_easy_setopt(curl_, CURLOPT_XFERINFOFUNCTION, HttpCurlDownloadFile_progress_func_cb);
+    curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, (void *)&cb);
 
-    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0);
-    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, HttpCurlDownloadFile_progress_func_cb);
-    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, (void *)&cb);
+    curl_easy_setopt(curl_, CURLOPT_CONNECTTIMEOUT, 20);
+    curl_easy_setopt(curl_, CURLOPT_VERBOSE, 1L);
+    curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1); // skip all signal handling(refer to https://curl.haxx.se/libcurl/c/CURLOPT_NOSIGNAL.html)
+    curl_easy_setopt(curl_, CURLOPT_TIMEOUT, 2400);
 
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 20);
-    curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
-    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1); // skip all signal handling(refer to https://curl.haxx.se/libcurl/c/CURLOPT_NOSIGNAL.html)
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 2400);
-
-    CURLcode res = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
+    CURLcode res = curl_easy_perform(curl_);
     fclose(fp);
     if (res == CURLcode::CURLE_OK) {
         // LOGD(" ================ curl get http request done with success");
         long responseCode = 0;
-        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
+        curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
         LOGD("got CURLINFO_RESPONSE_CODE : %d", (int)responseCode);
         if (responseCode >= 200 && responseCode < 300) {
             return 0;
