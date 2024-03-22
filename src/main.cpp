@@ -1,6 +1,3 @@
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data_protocol.h"
 #include "date_time.h"
 #include "default_config.h"
@@ -12,18 +9,23 @@
 #include "shm_cfg.h"
 #include "shm_mod.h"
 #include "system_utils.h"
+#include <file_utils.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <thread>
-
+#include "wifi_config.h"
+// #include "application_frame.h"
 #include "aws_iot.h"
+#include "gatt_service.h"
+#include "hci_service.h"
 #include "http_client.h"
 #include "value_monitor.h"
-
-static bool IsWifiStaConnected = false;
-static bool IsWifiApConnected = false;
-static bool BtConnectedFlag = false;
-static bool HasBtUserId = false;
+// static bool IsWifiStaConnected = false;
+// static bool IsWifiApConnected = false;
+// static bool BtConnectedFlag = false;
+// static bool HasBtUserId = false;
 static bool OtaRunningFlag = false;
-static bool MapUpdateFlag = false;
+static bool MapUpdateFlag = true;
 static bool PoseUpdateFlag = false;
 
 static bool CleanMapPathFlag = 0;
@@ -31,7 +33,57 @@ static bool AppointmentChangeFlag = 0;
 static bool EnableUploadPath = false;
 
 static Pose3D CurrentPose;
+BaseIot *iot  = NULL;
+typedef enum {
+    STATE_IOT_BIND = 0,
+    STATE_IOT_CONNECT_MQTT,
+    STATE_IOT_RUN,
+    STATE_IOT_ERROR,
+    STATE_IOT_MAX,
+} iotState;
 
+typedef struct {
+    iotState nextState[STATE_IOT_MAX];
+    void (*action[STATE_IOT_MAX])(BaseIot *iot);
+} iot_FSMTable;
+typedef struct {
+    iotState iot_state;
+    uint8_t is_wifi_sta_success;       // wifi_sta状态成功
+    uint8_t is_wifi_ap_success;        // wifi_softap成功
+    uint8_t is_bt_connect;             // 蓝牙连接
+    uint8_t is_get_user_id;            // 是否获取用户id
+    uint8_t is_mqtt_init;              // mqtt初始化
+    uint8_t is_connect_mqtt;           // 是否连接mqtt
+    uint8_t bind_times;                // 蓝牙重连次数
+    int32_t user_id;                   // 用户的id
+    uint8_t ms_state;                  // 状态机
+    uint8_t last_ms_state;             // 上个状态机
+    uint8_t err_code;                  // 错误码
+    uint8_t last_err_code;             // 上一个错误码
+    uint8_t event_code;                // 事件码
+    uint8_t last_event_code;           // 上一个事件码
+    uint8_t pin_change_code;           // pin码修改的值
+    uint32_t connect_count;            // mqtt重连次数
+    uint8_t upgrade;                   // ota标志位
+    uint8_t switch_rain_change;        // 雨量开关标志位
+    uint8_t cur_path_id;               // 当前的路径类型
+    uint8_t regular_mow;               // 是否有预约割草动作
+    uint8_t need_send_his_path;        // 需要发送历史路径
+    uint8_t need_send_map;             // 需要发送地图
+    uint8_t break_point_update_flag;   // 是否有断点数据更新
+    uint8_t new_mow_task;              // 为了割完草重启后app获取地图路径，不清路径地图
+    uint8_t need_restart;              // 割草任务完成需要重启
+    uint32_t need_restart_time;        // 记录需要重启间隔时间
+    uint8_t need_upload_log;           // 需要上传log
+    uint8_t noneed_send_coredump;      // 不需要上传coredump
+    uint8_t send_pin_correct;          // pin码解锁成功
+    uint8_t upgrade_success_needclear; // 上一次升级成功标志位
+    uint32_t upgrade_success_time;     // 上一次升级成功时间
+    uint8_t is_ble_direct_connect;     // 蓝牙直连
+    uint8_t noneed_send_evtrack;       // 不需要上传evtrack
+    uint8_t push_notification;         // 消息推送更新
+} s_state_t;
+s_state_t st_state;
 const EV_ID EventCodeList[] = {
     EV_USER_SHUTDOWN,
     EV_SYSTEM_SHUTDOWN,
@@ -79,6 +131,78 @@ void GetTotalPathData(const uint8_t **path_ptr, int32_t *path_len) {
     *path_ptr = NULL;
     *path_len = 0;
 }
+void UpdateIotData(BaseIot *iot);
+int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
+void iot_bind(BaseIot *iot) {
+    // LOGI("is_sta_success:%d,is_bt_connect:%d,is_wifi_ap_success:%d\n", st_state.is_wifi_sta_success,
+    //          st_state.is_bt_connect, st_state.is_wifi_ap_success);
+    int32_t send_ret = -1;
+    if (st_state.is_wifi_sta_success) {
+        // 非蓝牙配网
+        if (!st_state.is_bt_connect) {
+            if (st_state.is_mqtt_init) {
+                st_state.iot_state = STATE_IOT_RUN;
+            } else {
+                st_state.iot_state = STATE_IOT_CONNECT_MQTT;
+            }
+        } else {
+            // 获取到user id
+            if (st_state.is_get_user_id) { // todo，修改蓝牙配网失败的bug
+                
+                std::string sn = "c202306080000001";
+                send_ret = iot->BindServer(sn.c_str(), st_state.user_id);
+                if (send_ret != -1) {
+                    if (st_state.is_mqtt_init) {
+                        st_state.iot_state = STATE_IOT_RUN;
+                    } else {
+                        st_state.iot_state = STATE_IOT_CONNECT_MQTT;
+                    }
+                    BLE_CLIENT->SendConnectSrting(send_ret, "sn",sn.c_str());
+                    //bt_wifi_cfg = 1;
+                    st_state.is_bt_connect = false;
+                    st_state.is_get_user_id = false;
+                    LOGI("http post userid success\n");
+                } else {
+                    if (++st_state.bind_times >= 3) {
+                        st_state.bind_times = 0;
+                        st_state.iot_state = STATE_IOT_RUN;
+                        BLE_CLIENT->SendConnectSrting(send_ret, "sn", sn.c_str());
+                        LOGI("send_ret :%d\n", send_ret);
+                        st_state.is_bt_connect = false;
+                        st_state.is_get_user_id = false;
+                        LOGI("http post userid fail\n");
+                    }
+                }
+            }
+        }
+    } else if (st_state.is_wifi_ap_success) {
+        if (st_state.is_bt_connect) {
+            send_ret = 100;
+            std::string sn = "c202306080000001";
+            BLE_CLIENT->SendConnectSrting(send_ret, "sn", sn.c_str());
+            LOGI("http post userid fail\n");
+            st_state.is_bt_connect = false;
+            st_state.is_get_user_id = false;
+        }
+        st_state.iot_state = STATE_IOT_ERROR;
+    } else if (st_state.is_ble_direct_connect) {
+        st_state.iot_state = STATE_IOT_RUN;
+    }
+}
+void iot_mqtt_connect(BaseIot *iot) {
+    if(st_state.is_mqtt_init)
+        return;
+    iot->Start();
+    st_state.is_mqtt_init = true;
+    st_state.iot_state = STATE_IOT_RUN;
+    LOGI("run iot mqtt init.\n");
+}
+void iot_run(BaseIot *iot){
+    UpdateIotData(iot);
+    iot->IotLoop();
+}
+void iot_error(BaseIot *iot) {
+}
 
 struct ControlAction {
     const char *cmd;
@@ -89,24 +213,131 @@ int32_t SendEventOnly(ControlAction *action, const char *cmd_data, int32_t cmd_l
     if (action->event_id > 0) Evb.SendEvent(action->event_id);
     return 1;
 }
+int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    ShmCfg shm_cfg;
+    std::string pin_ = shm_cfg.GetString("pin_code", "1234");
+    if(strncmp(pin_.c_str(),cmd_data,cmd_len)==0){
+        return 1;
+    } else {
+        return 0;
+    }
+   
+}
+int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    cJSON *root = cJSON_Parse(cmd_data);
+    if (root == NULL) return -1;
+    cJSON *ssid_item = cJSON_GetObjectItemCaseSensitive(root, "ssid");
+    cJSON *password_item = cJSON_GetObjectItemCaseSensitive(root, "password");
+    cJSON *user_id_item = cJSON_GetObjectItemCaseSensitive(root, "user_id");
+    if (!ssid_item || !password_item || !user_id_item) {
+        LOGE("SSID or password not found in data object");
+        cJSON_Delete(root);
+        return -1;
+    }
+
+    // const char *ssid = ssid_item->valuestring;
+    // const char *password = password_item->valuestring;
+    int32_t user_id = user_id_item->valueint;
+    if (user_id) {
+        Evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
+    }
+    BLE_CLIENT->SendConnectSrting(1, "sn", "c202306080000001", "err_code:12");
+    // WIFICONFIG->Connect2Ap(ssid, password);
+    // // 构建并执行命令
+    // char command[256];
+    // snprintf(command, sizeof(command), "/data/bin/wifi_config -m sta -s %s -p %s", ssid, password);
+    // LOGD("Executing command:%s", command);
+    cJSON_Delete(root);
+    return 0;
+}
+int32_t ControlChassis(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    cJSON *root = cJSON_Parse(cmd_data);
+    if (root == NULL) return -1;
+
+    cJSON *line_velocity_item = cJSON_GetObjectItemCaseSensitive(root, "line_velocity");
+    cJSON *angular_velocity_item = cJSON_GetObjectItemCaseSensitive(root, "angular_velocity");
+    if ( !line_velocity_item || !angular_velocity_item) {
+        LOGE("speed error");
+        cJSON_Delete(root);
+        return -1;
+    }
+ 
+    int32_t line_velocity = line_velocity_item->valueint;
+    int32_t angular_velocity = angular_velocity_item->valueint;
+ 
+    LOGI("v:%d,w:%d\n", line_velocity, angular_velocity);
+    ModChassisCtl speed_ctrl;
+    speed_ctrl.mode = 2;
+    speed_ctrl.line_velocity = line_velocity;
+    speed_ctrl.angular_velocity = angular_velocity;
+    speed_ctrl.Vacc = 0;
+    speed_ctrl.Wacc = 0;
+    Mods.SetModByID(MOD_ID_CHASSIS_CTL, &speed_ctrl);
+    cJSON_Delete(root);
+    return 0;
+}
+int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len){
+    LOGI("%s,%d,%d",cmd_data,cmd_len,strlen(cmd_data));
+    cJSON *root = cJSON_Parse(cmd_data);
+    if (root == NULL) return -1;
+    cJSON *url_item = cJSON_GetObjectItemCaseSensitive(root, "url");
+    cJSON *version_item = cJSON_GetObjectItemCaseSensitive(root, "version");
+    if (!url_item || !version_item) {
+        LOGE("speed error");
+        cJSON_Delete(root);
+        return -1;
+    }
+    char* url = url_item->valuestring;
+    //char* version = version_item->valuestring;
+    std::string destPath = "/tmp/mowpack_tmp/app_gz.gz";
+    HttpRequest http_request_;
+    http_request_.DownloadFile((const char *)url, destPath.c_str(), [&](curl_off_t total, curl_off_t now) -> void {
+        if (total == 0) {
+            return;
+        }
+        int mDownloadProgress = 0;
+        int progress = (now * 100) / total;
+        progress = progress >= 100 ? 99 : progress;
+        if (progress % 5 == 0 && progress != mDownloadProgress) {
+            LOGD("HTTP curl download ota firmware progress [%d]/[%d], progress = %d%%", (int)now, (int)total, progress);
+        }
+        mDownloadProgress = progress;
+    });
+    return 1;
+}
 #define ACT_FUNC [](ControlAction * action, const char *cmd_data, int32_t cmd_len) -> int32_t
-static ControlAction ControlActionLut[] = {
-    {"mow_regular",    -1,                        ACT_FUNC{return 1;}},
-    {"ctl_remote",     -1,                        ACT_FUNC{return 1;}},
-    {"mow_point",      -1,                        ACT_FUNC{return 1;}},
-    {"req_all_path",   -1,                        ACT_FUNC{return 1;}},
-    {"req_dev_online", -1,                        ACT_FUNC{return 1;}},
-    {"app_state",      -1,                        ACT_FUNC{return 1;}},
-    {"mow_start",      EV_MOW_START,              SendEventOnly},
-    {"mow_pause",      EV_STOP_KEY_PRESS,         SendEventOnly},
-    {"mow_continue",   EV_MOW_RESUME,             SendEventOnly},
-    {"mow_point",      EV_POINT_MOW_START,        SendEventOnly},
-    {"charge_pause",   EV_STOP_KEY_PRESS,         SendEventOnly},
-    {"ota_start",      EV_FIRMWARE_UPGRADE_START, SendEventOnly},
-    {"charge_start",   EV_BACK_TO_CHARGER_START,  ACT_FUNC{
-        if(action->event_id > 0){
-            Evb.SendEvent(action->event_id);
-            Evb.SendEvent(EV_HOME_ONOFF_KEY_PRESS);
+    static ControlAction ControlActionLut[] = {
+        {"mow_regular", -1, ACT_FUNC{return 1;
+}
+}
+,
+    {"ctl_remote", -1, ControlChassis},
+    {"mow_point", -1, ACT_FUNC{return 1;
+}
+}
+,
+    {"req_all_path", -1, ACT_FUNC{return 1;
+}
+}
+,
+    {"req_dev_online", -1, ACT_FUNC{return 1;
+}
+}
+,
+    {"app_state", -1, ACT_FUNC{return 1;
+}
+}
+,
+    {"mow_start", EV_MOW_START, SendEventOnly},
+    {"mow_pause", EV_STOP_KEY_PRESS, SendEventOnly},
+    {"mow_continue", EV_MOW_RESUME, SendEventOnly},
+    {"mow_point", EV_POINT_MOW_START, SendEventOnly},
+    {"charge_pause", EV_STOP_KEY_PRESS, SendEventOnly},
+    {"ota_start", EV_FIRMWARE_UPGRADE_START, OTAProgress},
+    {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
+    {"pin_input", -1, CheckPinAndSend},
+    {"charge_start", EV_BACK_TO_CHARGER_START, ACT_FUNC{if (action->event_id > 0){Evb.SendEvent(action->event_id);
+Evb.SendEvent(EV_HOME_ONOFF_KEY_PRESS);
         }
         return 1;
     }},   
@@ -141,6 +372,8 @@ static ControlAction ControlActionLut[] = {
 
 int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len) {
     LOGI("iot_control_cmd:%s\n", ctrl_cmd);
+    if (ctrl_cmd == NULL)
+        return -1;
     for (uint32_t i = 0; i < sizeof(ControlActionLut) / sizeof(ControlAction); i++) {
         if (strcmp(ctrl_cmd, ControlActionLut[i].cmd) == 0) {
             if (ControlActionLut[i].action == NULL) return 0;
@@ -149,13 +382,17 @@ int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd
     }
     return 0;
 }
-
 void UpdateIotData(BaseIot *iot) {
     static int32_t last_rssi = -1, last_battery_level = 0;
     static int32_t last_send_path_time = NowMs();
 
     if (!iot->IsConnected()) return;
-
+    static uint8_t connect_flag = 0;
+    if(!connect_flag){
+        connect_flag = 1;
+        iot->PostJson();
+        LOGI("global_send ok!!!\n");
+    }
     ModBatteryFb bat;
     Mods.GetModByID(MOD_ID_BATTERY_FB, &bat);
 
@@ -163,70 +400,70 @@ void UpdateIotData(BaseIot *iot) {
     int32_t rssi = SystemUtils::GetWifiRssi(WIFI_NETWORK_INTERFACE);
     if (rssi != last_rssi) {
         last_rssi = rssi;
-        iot->Set("/property/rssi", rssi);
-        iot->PostJson("/property/rssi");
+        BASECOMPONENT->Set("/state/reported/rssi/", rssi);
+        iot->PostJson("/state/reported/rssi");
         LOGI("iot_wifi_rssi:%ld\n", rssi);
     }
 
     if (BleConnectedFlag.HasChanged()) {
-        iot->Set("/property/bt_state", BleConnectedFlag);
-        iot->PostJson("/property/bt_state");
+        BASECOMPONENT->Set("/state/reported/bt_state/", BleConnectedFlag);
+        iot->PostJson("/state/reported/bt_state");
         LOGI("iot_ble_connected:%ld\n", BleConnectedFlag);
         BleConnectedFlag.Reset();
     }
 
     if (CurrentMowStatus.HasChanged()) {
-        iot->Set("/property/mode", ModeStrings[CurrentMowStatus]);
-        iot->PostJson("/property/mode");
+        BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[CurrentMowStatus]);
+        iot->PostJson("/state/reported/mode");
         LOGI("current_mow_status:%ld\n", CurrentMowStatus);
         CurrentMowStatus.Reset();
     }
 
     if (ErrorCode.HasChanged()) {
-        iot->Set("/property/err_code", ErrorCode);
-        iot->PostJson("/property/err_code");
+        BASECOMPONENT->Set("/state/reported/err_code/", ErrorCode);
+        iot->PostJson("/state/reported/err_code");
         LOGI("current_err_code:%ld\n", ErrorCode);
         ErrorCode.Reset();
     }
 
     if (EventCode.HasChanged()) {
-        iot->Set("/property/event_code", EventCode);
-        iot->PostJson("/property/event_code");
+        BASECOMPONENT->Set("/state/reported/event_code/", EventCode);
+        iot->PostJson("/state/reported/event_code");
         LOGI("current_event_code:%ld\n", EventCode);
         EventCode.Reset();
     }
 
     if (last_battery_level != bat.real_battery_level) {
-        iot->Set("/property/elec", bat.real_battery_level);
-        iot->PostJson("/property/elec");
+        BASECOMPONENT->Set("/state/reported/elec/", bat.real_battery_level);
+        iot->PostJson("/state/reported/elec");
         LOGI("last_battery_level: %ld, current_battery_level:%ld\n", last_battery_level, bat.real_battery_level);
         last_battery_level = bat.real_battery_level;
     }
 
     if (PinCode.HasChanged()) {
-        iot->Set("/property/pin_code", PinCode);
-        iot->PostJson("/property/pin_code");
+        BASECOMPONENT->Set("/state/reported/pin_code/", PinCode);
+        iot->PostJson("/state/reported/pin_code");
         LOGI("current_pin_code:%ld\n", PinCode);
         PinCode.Reset();
     }
 
     if (RainSwith.HasChanged()) {
-        iot->Set("/property/rain_switch", RainSwith);
-        iot->PostJson("/property/rain_switch");
+        BASECOMPONENT->Set("/state/reported/rain_switch/", RainSwith);
+        iot->PostJson("/state/reported/rain_switch");
         LOGI("current_rain_swith:%ld\n", RainSwith);
         RainSwith.Reset();
     }
 
     if (CutterHeight.HasChanged()) {
-        iot->Set("/property/cutter_height", CutterHeight);
-        iot->PostJson("/property/cutter_height");
+        BASECOMPONENT->Set("/state/reported/cutter_height/", CutterHeight);
+        iot->PostJson("/state/reported/cutter_height");
         LOGI("current_cutter_height:%ld\n", CutterHeight);
         CutterHeight.Reset();
     }
 
     if (AppointmentChangeFlag) {
         AppointmentChangeFlag = false;
-        iot->PostJson("/property/appointment");
+        iot->PostJson("/state/reported/appointment");
     }
 
     if (MapUpdateFlag || CleanMapPathFlag) {
@@ -235,10 +472,12 @@ void UpdateIotData(BaseIot *iot) {
         const uint8_t *bin_data = NULL;
         int32_t bin_len = 0;
         GetMapData((const uint8_t **)&bin_data, &bin_len);
-        if (bin_data != NULL && bin_len > 0) {
-            iot->UploadFile(bin_data, bin_len, "map", "map");
-        }
-        // upload path
+        // if (bin_data != NULL && bin_len > 0) {
+        // iot->GetFile("https://example.com/", NULL);
+        // iot->UploadFile();
+        // iot->UploadFile(bin_data, bin_len, "www.baidu.com", "map");
+        // }
+        //  upload path
         GetTotalPathData(&bin_data, &bin_len);
         if (bin_data != NULL && bin_len > 0) {
             iot->UploadFile(bin_data, bin_len, "path", "path");
@@ -248,27 +487,33 @@ void UpdateIotData(BaseIot *iot) {
     // 每隔2s 发一次当前位置和OTA的进度
     if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
         last_send_path_time = NowMs();
-        iot->PostJson("/property/CurPath");
 
+        // char data[50] = "{\"user_id\" : 15}";
+        // iot->PostFile("https://api.anthbot.com/api/v1/device/bind", (uint8_t*)data, strlen(data), NULL);
         if (CurrentMowStatus == MS_OTA) {
-            iot->PostJson("/property/ota_status");
+            //  iot->PostJson("/state/reported/ota_status");
         }
     }
 
     if (BreakPointUpdateFlag.HasChanged()) {
         BreakPointUpdateFlag.Reset();
-        iot->PostJson("/property/breakpoint");
+        iot->PostJson("/state/reported/breakpoint");
     }
 
     CleanMapPathFlag = false;
 }
 
 int main(int argc, char *argv[]) {
-    BaseIot *iot = new IOT_TYPE();
+    // WIFICONFIG->Init();
+    iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
+                              .action = {iot_bind, iot_mqtt_connect, iot_run, iot_error}};
+    LOGD("ble_service start...");
+    iot = new IOT_TYPE();
+    iot->Init();
+    BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
     EventBus evb(NULL, -1, NULL, NULL); // 监听所有事件
     uint8_t event_buffer[1024];
-
-    iot->SetNewCtrlMsgCallback(IotControlCallBack, iot);
+    st_state.iot_state = STATE_IOT_CONNECT_MQTT;
 
     while (1) {
         int32_t recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 1000);
@@ -278,38 +523,43 @@ int main(int argc, char *argv[]) {
                 LOGD("msg.id:%d,msg.from:%s,msg.data_len:%d", msg.id, msg.from, msg.data_len);
                 switch (msg.id) {
                 case EV_WIFI_STA_CONNECTED_SUCCESS:
-                    IsWifiStaConnected = true;
+                    st_state.is_wifi_sta_success = true;
+                    st_state.is_wifi_ap_success = false;
+                    st_state.is_mqtt_init = false; // 清除该标志位，避免进不了connect状态机
+                    st_state.iot_state =
+                        STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
                     SystemUtils::GetIp(IpAddress, WIFI_NETWORK_INTERFACE, sizeof(IpAddress));
-                    iot->Set("/property/sta_ip_addr", IpAddress);
+                    BASECOMPONENT->Set("/state/reported/sta_ip_addr/", IpAddress);
                     LOGI("ip:%s\nget wifi connect event\n", IpAddress);
                     break;
                 case EV_WIFI_STA_CONNECTED_FAIL:
                 case EV_WIFI_STA_DISCONNECTED:
-                    IsWifiStaConnected = false;
-                    IsWifiApConnected = false;
+                    st_state.is_wifi_sta_success = false;
+                    st_state.is_wifi_ap_success = false;
                     LOGI("get wifi disconnect event\n");
                     break;
                 case EV_BT_DISTRIBUTION_NETWORK:
-                    IsWifiStaConnected = false;
-                    IsWifiApConnected = false;
-                    BtConnectedFlag = true;
+                    st_state.is_bt_connect = true;
                     LOGI("get blufi distribution network event\n");
                     break;
                 case EV_WIFI_AP_CREATE_SUCCESS:
-                    IsWifiApConnected = true;
+                    st_state.is_wifi_sta_success = false;
+                    st_state.is_wifi_ap_success = true;
                     LOGI("get wifi ap event\n");
                     break;
                 case EV_BT_CONNECTED:
-                    BleConnectedFlag = true;
+                    //st_property.ble_is_connected = 1;
                     LOGI("get bt event connect\n");
                     break;
                 case EV_BT_DISCONNECTED:
-                    BleConnectedFlag = false;
+                    //st_property.ble_is_connected = 0;
+                    st_state.is_ble_direct_connect = 0;
+                    st_state.is_bt_connect = false;
                     LOGI("get bt event disconnect\n");
                     break;
                 case EV_BT_USER_ID:
-                    HasBtUserId = true;
-                    UserId = *((int32_t *)msg.data);
+                    st_state.is_get_user_id = true;
+                    st_state.user_id = *((int32_t *)msg.data);
                     LOGI("get user id event , id = %ld\n", UserId);
                     break;
                 case EV_LOCATION_PATH_UPDATA:
@@ -322,11 +572,11 @@ int main(int argc, char *argv[]) {
                     break;
                 case EV_MS_UPDATA: // 割草机工作状态发生变化
                     CurrentMowStatus = (MowStatus) * ((uint8_t *)msg.data);
-                    iot->Set("/property/mode", ModeStrings[CurrentMowStatus]);
-                    iot->PostJson("/property/mode");
+                    BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[CurrentMowStatus]);
+                    // iot->PostJson("/state/reported/mode");
                     if (CurrentMowStatus == MS_SHUTDOWN) {
-                        iot->Set("/property/ota_status/ota_state", "failed");
-                        iot->PostJson("/property/ota_status");
+                        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
+                        iot->PostJson("/state/reported/ota_status");
                     }
                     LOGI("get ms_state change, cur_state = %ld\n", CurrentMowStatus);
                     break;
@@ -338,28 +588,28 @@ int main(int argc, char *argv[]) {
                     LOGI("get EV_BREAKPOINT_POS_DATA_UPLOAD, = %f,%f,%f,%f,%f\n", ptr->x, ptr->y, ptr->ratio, ptr->precision, ptr->radius);
                     BreakPointUpdateFlag = true;
                     if (x || y || (ratio != 100 && ratio != 0)) { // 坐标(0,0)无效或者断电为100%
-                        iot->Set("/property/breakpoint/x", x);
-                        iot->Set("/property/breakpoint/y", y);
-                        iot->Set("/property/breakpoint/ratio", ratio);
-                        iot->Set("/property/breakpoint/state", true);                                // 保持该状态上传，直至收到（0，0）后更改状态
-                        iot->Set("/property/breakpoint/precision", (int32_t)(ptr->precision / 100)); // 用回波幅值来代替比例精度，由基站决定
-                        iot->Set("/property/breakpoint/radius", (int32_t)(ptr->radius));
+                        BASECOMPONENT->Set("/state/reported/breakpoint/x/", x);
+                        BASECOMPONENT->Set("/state/reported/breakpoint/y/", y);
+                        BASECOMPONENT->Set("/state/reported/breakpoint/ratio/", ratio);
+                        BASECOMPONENT->Set("/state/reported/breakpoint/state/", true);                                // 保持该状态上传，直至收到（0，0）后更改状态
+                        BASECOMPONENT->Set("/state/reported/breakpoint/precision/", (int32_t)(ptr->precision / 100)); // 用回波幅值来代替比例精度，由基站决定
+                        BASECOMPONENT->Set("/state/reported/breakpoint/radius/", (int32_t)(ptr->radius));
                     } else {
-                        iot->Set("/property/breakpoint/x", 0);
-                        iot->Set("/property/breakpoint/y", 0);
-                        iot->Set("/property/breakpoint/ratio", 0);
-                        iot->Set("/property/breakpoint/state", false); // 保持该状态上传，直至收到（0，0）后更改状态
-                        iot->Set("/property/breakpoint/precision", 0); // 用回波幅值来代替比例精度，由基站决定
-                        iot->Set("/property/breakpoint/radius", 0);
+                        BASECOMPONENT->Set("/state/reported/breakpoint/x/", 0);
+                        BASECOMPONENT->Set("/state/reported/breakpoint/y/", 0);
+                        BASECOMPONENT->Set("/state/reported/breakpoint/ratio/", 0);
+                        BASECOMPONENT->Set("/state/reported/breakpoint/state/", false); // 保持该状态上传，直至收到（0，0）后更改状态
+                        BASECOMPONENT->Set("/state/reported/breakpoint/precision/", 0); // 用回波幅值来代替比例精度，由基站决定
+                        BASECOMPONENT->Set("/state/reported/breakpoint/radius/", 0);
                     }
                 } break;
                 case EV_FIRMWARE_UPGRADE_START:
                 case EV_OTA_FIRMWARE_START:
                     LOGI("publish ota start\n");
                     OtaRunningFlag = true;
-                    iot->Set("/property/ota_status/ota_state", "downloading");
-                    iot->Set("/property/mode", "ota");
-                    iot->PostJson("/property/mode");
+                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
+                    BASECOMPONENT->Set("/state/reported/mode/", "ota");
+                    iot->PostJson("/state/reported/mode");
                     break;
                 case EV_OTA_FIRMWARE_UPGRADING: {
                     *(msg.data + 4) = 0; // add string end sprintf(showstr, "C-%02d", progress);
@@ -367,21 +617,21 @@ int main(int argc, char *argv[]) {
                 } break;
                 case EV_FIRMWARE_UPGRADE_DONE:
                     LOGI("publish ota success\n");
-                    iot->Set("/property/ota_status/ota_state", "success");
-                    iot->Set("/property/mode", "idle");
-                    iot->PostJson("/property/mode");
+                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
+                    BASECOMPONENT->Set("/state/reported/mode/", "idle");
+                    iot->PostJson("/state/reported/mode");
                     break;
                 case EV_FIRMWARE_UPGRADE_FAIL:
                     LOGI("publish ota failed\n");
-                    iot->Set("/property/ota_status/ota_state", "failed");
-                    iot->Set("/property/mode", "idle");
-                    iot->PostJson("/property/mode");
+                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
+                    BASECOMPONENT->Set("/state/reported/mode/", "idle");
+                    iot->PostJson("/state/reported/mode");
                     break;
                 case EV_SEND_ERRORSTR:
                     ErrorCode = *((int32_t *)msg.data);
                     break;
-                //case EV_NAVI_BUILD_MAP: // 正在建图的时候，不发路径
-                //    EnableUploadPath = false;
+                    // case EV_NAVI_BUILD_MAP: // 正在建图的时候，不发路径
+                    //     EnableUploadPath = false;
                     break;
                 case EV_CHARGER_LOCATION:
                     LOGI("build map and get charger station\n");
@@ -391,7 +641,7 @@ int main(int argc, char *argv[]) {
                     LOGI("clean off and start\n");
                     break;
                 case EV_ERROR_CLEARCODE:
-                    iot->Set("/property/err_code", 0);
+                    BASECOMPONENT->Set("/state/reported/err_code/", 0);
                     LOGI("clear_err_code: 0\n");
                     break;
                 default:
@@ -408,9 +658,10 @@ int main(int argc, char *argv[]) {
                 LOGE("recv event msg incomplete,recv_len:%d,msg.id:%d,msg.from:%s,msg.data_len:%d", recv_len, msg.id, msg.from, msg.data_len);
             }
         }
-
-        UpdateIotData(iot);
-        iot->IotLoop();
+        // LOGI("iot_state:%d", st_state.iot_state);
+        fsm_table.action[st_state.iot_state](iot);
+        
+        
     }
     return 0;
 }

@@ -5,9 +5,10 @@
 
 #pragma once
 
+#include <curl/curl.h>
+#include <functional>
 #include <string>
 #include <vector>
-#include <curl/curl.h>
 
 typedef struct
 {
@@ -119,6 +120,7 @@ public:
      * @return int32_t Returns 0 on success, or a negative error code on failure.
      */
     int32_t Upload(const char *url, const uint8_t *data, int32_t data_size, const char *file_name, const char * file_type, HttpResponse *response);
+    int32_t DownloadFile(const char *url, const char *destFile, std::function<void(curl_off_t dl_total, curl_off_t dl_now)> cb);
 
 private:
 
@@ -152,7 +154,12 @@ private:
      * @return size_t The size of the response headers.
      */
     static size_t ResponseHeaderCallback(void *contents, size_t size, size_t nmemb, void *userp);
-
+    static size_t HttpCurlDownloadFile_write_data_cb(void *ptr, size_t size, size_t nmemb, FILE *stream);
+    static int HttpCurlDownloadFile_progress_func_cb(void *bar,
+                                                     curl_off_t t, /* dltotal */
+                                                     curl_off_t d, /* dlnow */
+                                                     curl_off_t ultotal,
+                                                     curl_off_t ulnow);
     CURL *curl_; /**< The CURL object used for making HTTP requests. */
     int32_t timeout_ms_; /**< The timeout for the HTTP request in milliseconds. */
     struct curl_slist *header_chunk_; /**< The list of headers for the HTTP request. */
