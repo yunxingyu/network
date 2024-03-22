@@ -46,14 +46,14 @@ using namespace std;
 // )
 
 #define BLE_CLIENT BleClient::GetInstance()
-class BleClient : public BaseComponent{
+class BleClient{
 public:
     BleClient();
     ~ BleClient();
     static BleClient *GetInstance();
+    bool IsConnected();
+    // bool GetMac(std::string &mac);
 
-   // bool GetMac(std::string &mac);
- 
     /**
      * @brief 打开设备，使能后台驱动：dbus-daemon和bluetoothd，只有使能这两个的情况下，才能开启蓝牙服务
      * @return int32_t 0代表成功，其他都是失败

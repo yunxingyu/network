@@ -42,7 +42,7 @@ AwsIot::~AwsIot() {
     if (mqtt_recv_buf_ != NULL) delete[] mqtt_recv_buf_;
 }
 void AwsIot::Init(){
-
+    BLE_CLIENT->Open();
 }
 void AwsIot::Start(){
     mqtt_init_reconnect(&mqtt_client_, MqttReconnect, this, PublishResponse);
@@ -86,12 +86,12 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
 }
 
 void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published) {
-    AwsIot *iot = *((AwsIot **)client_iot);
+    //AwsIot *iot = *((AwsIot **)client_iot);
     LOGD("MQTT Rx: %s\n", published->application_message);
-    if (published->application_message && iot->new_ctrl_msg_callback_) { // need callback and has message
-        int32_t ret = iot->ParseCmd((const char *)published->application_message);
+    if (published->application_message && BASECOMPONENT->new_ctrl_msg_callback_) { // need callback and has message
+        int32_t ret = BASECOMPONENT->ParseCmd((const char *)published->application_message);
         if(ret==0){
-            iot->new_ctrl_msg_callback_(iot->new_ctrl_msg_callback_user_arg_, iot->cmd_, iot->cmd_data_buffer_, iot->cmd_len_);
+            BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
             //send response
             // cJSON *state = cJSON_GetObjectItem(iot->response_json_, "state");
             // cJSON *reported = cJSON_GetObjectItem(state, "reported");
@@ -110,18 +110,27 @@ bool AwsIot::IsConnected() {
     return mqtt_connected_;
 }
 
-int32_t AwsIot::PostJson(void) {
-    char *part_json_str = PropertyToJson();
-    if (part_json_str == NULL) return -1;
-    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), json_string_buffer_, strlen(part_json_str), 0);
-    if (ret != MQTT_OK) return -3;
-    return 0;
-}
+// int32_t AwsIot::PostJson(void) {
+//     char *part_json_str = BASECOMPONENT->PropertyToJson();
+//     if (part_json_str == NULL) return -1;
+//     MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, strlen(part_json_str), 0);
+//     if (ret != MQTT_OK) return -3;
+//     return 0;
+// }
 int32_t AwsIot::PostJson(const char *key_path) {
-    char *part_json_str = PropertyToJson(key_path);
-    if (part_json_str == NULL) return -1;
-    MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, strlen(part_json_str), 0);
-    if(ret != MQTT_OK) return -3;
+    char *part_json_str = NULL;
+    if (key_path==NULL){
+        part_json_str = BASECOMPONENT->PropertyToJson();
+    }else{
+        part_json_str = BASECOMPONENT->PropertyToJson(key_path);
+    }if (part_json_str == NULL) return -1;
+    if (this->IsConnected()) {
+        MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, strlen(part_json_str), 0);
+        if (ret != MQTT_OK) return -3;
+    }
+    if (BLE_CLIENT->IsConnected())
+        BLE_CLIENT->SendData((const uint8_t *)part_json_str, strlen(part_json_str));
+    
     return 0;
 }
 

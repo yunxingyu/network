@@ -4,6 +4,12 @@
 #include "shm_cfg.h"
 #include <sstream>
 #include <unistd.h>
+BaseComponent *BaseComponent::instance = nullptr;
+BaseComponent *BaseComponent::GetInstance() {
+    if (instance == nullptr)
+        instance = new BaseComponent();
+    return instance;
+}
 
 BaseComponent::BaseComponent() {
     extern const unsigned char _binary_iot_json_start[];
@@ -22,6 +28,7 @@ BaseComponent::BaseComponent() {
 }
 
 BaseComponent::~BaseComponent() {
+    if (json_root_) cJSON_Delete(json_root_);
     if (json_string_buffer_ != NULL) delete[] json_string_buffer_;
     if (cmd_data_buffer_ != NULL) delete[] cmd_data_buffer_;
     if (response_json_ != NULL) cJSON_Delete(response_json_);

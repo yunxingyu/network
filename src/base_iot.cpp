@@ -20,7 +20,7 @@ BaseIot::BaseIot() {
 }
 
 BaseIot::~BaseIot() {
-    if (json_root_) cJSON_Delete(json_root_);
+   // if (json_root_) cJSON_Delete(json_root_);
 }
 
 // void BaseIot::SetNewCtrlMsgCallback(int32_t (*callback)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len), void *user_arg) {

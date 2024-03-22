@@ -45,7 +45,7 @@ std::string advertise_name = "MOWER_SN0_527";
 
 GDBusClientAppData ble_init_data;
 static bool stateLoopFlag = true;
-static bool isConnected = false;
+bool isconnected = false;
 static bool notifySwitch = false;
 static int deviceState = STATE_ACTION_INIT;
 static EventBus Evb;
@@ -98,7 +98,7 @@ static void notify_property_switch(GDBusClient *client, void *user_data) {
         // 一些特殊情况下：没有收到connected事件，直接进入了notify状态，居然能收到通知变化，说明已经能通信了，置位状态机为 STATE_ACTION_NOTIFY_ENABLE
         setdeviceState(STATE_ACTION_NOTIFY_ENABLE);
     } else {
-        isConnected = false;
+        isconnected = false;
     }
 }
 
@@ -116,6 +116,7 @@ static void property_changed(const char *interface, const char *name, int value)
         // Device has connected or disconnected.
         if (!strcmp(name, "Connected")) {
             if (yes) {
+                isconnected = true;
                 setdeviceState(STATE_ACTION_CONNECTED);
             } else {
                 setdeviceState(STATE_ACTION_DISCONNECTED);
@@ -240,7 +241,9 @@ int32_t BleClient::Close() {
 
     return ret;
 }
-
+bool BleClient::IsConnected(){
+    return isconnected;
+}
 bool BleClient::Init() {
     LOGD("Init params");
 
@@ -249,7 +252,7 @@ bool BleClient::Init() {
 
     // 初始化全局变量
     stateLoopFlag = true;
-    isConnected = false;
+    isconnected = false;
     notifySwitch = false;
     deviceState = STATE_ACTION_INIT;
 
@@ -303,10 +306,10 @@ bool BleClient::Stop() {
 
 
 void BleClient::RecvData(const uint8_t *buf, int len) {
-    int32_t ret = ParseCmd((const char *)buf);
+    int32_t ret = BASECOMPONENT->ParseCmd((const char *)buf);
     if (ret == 0) {
-        int32_t status =new_ctrl_msg_callback_(new_ctrl_msg_callback_user_arg_, cmd_, cmd_data_buffer_, cmd_len_);
-        BLE_CLIENT->SendConnectSrting(status, "cmd", cmd_);
+        int32_t status = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
+        BLE_CLIENT->SendConnectSrting(status, "cmd", BASECOMPONENT->cmd_);
     }
     
 }
@@ -316,14 +319,14 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
  * @param sn
  */
 void BleClient::SendConnectSrting(uint32_t num, const char *property,const char* data,const char* info) {
-    cJSON *state = cJSON_GetObjectItem(response_json_, "state");
-    cJSON *reported = cJSON_GetObjectItem(state, "reported");
-    cJSON *res_cmd_node = cJSON_GetObjectItem(reported, "cmd");
-    cJSON *res_state_node = cJSON_GetObjectItem(reported, "state");
-    cJSON_SetValuestring(res_cmd_node, cmd_);
-    cJSON_SetNumberValue(res_state_node, num);
-    if (cJSON_PrintPreallocated(response_json_, (char *)cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0))
-        bluez_slave_send_data((uint8_t *)cmd_data_buffer_, strlen(cmd_data_buffer_));
+    // cJSON *state = cJSON_GetObjectItem(response_json_, "state");
+    // cJSON *reported = cJSON_GetObjectItem(state, "reported");
+    // cJSON *res_cmd_node = cJSON_GetObjectItem(reported, "cmd");
+    // cJSON *res_state_node = cJSON_GetObjectItem(reported, "state");
+    // cJSON_SetValuestring(res_cmd_node, cmd_);
+    // cJSON_SetNumberValue(res_state_node, num);
+    // if (cJSON_PrintPreallocated(response_json_, (char *)cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0))
+    //     bluez_slave_send_data((uint8_t *)cmd_data_buffer_, strlen(cmd_data_buffer_));
 }
 int32_t BleClient::SendData(const uint8_t *p_data, uint16_t p_data_len) {
     if (p_data == NULL) {
