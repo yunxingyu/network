@@ -19,7 +19,9 @@
 #include "gatt_service.h"
 #include "hci_service.h"
 #include "http_client.h"
+#include "jsoncpp/json/json.h"
 #include "value_monitor.h"
+#include "wifi_client.h"
 // static bool IsWifiStaConnected = false;
 // static bool IsWifiApConnected = false;
 // static bool BtConnectedFlag = false;
@@ -34,6 +36,7 @@ static bool EnableUploadPath = false;
 
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
+WifiClient *wifi_client  = NULL;
 typedef enum {
     STATE_IOT_BIND = 0,
     STATE_IOT_CONNECT_MQTT,
@@ -215,10 +218,16 @@ int32_t SendEventOnly(ControlAction *action, const char *cmd_data, int32_t cmd_l
 }
 int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     ShmCfg shm_cfg;
+    static uint8_t connect_time = 0;
     std::string pin_ = shm_cfg.GetString("pin_code", "1234");
     if(strncmp(pin_.c_str(),cmd_data,cmd_len)==0){
         return 1;
     } else {
+        connect_time++;
+        if(connect_time >=3){ // 连接三次失败直接断开连接，重新广播
+            BLE_CLIENT->SlaveDisconnect();
+            connect_time = 0;
+        }
         return 0;
     }
    
@@ -291,7 +300,7 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
     //char* version = version_item->valuestring;
     std::string destPath = "/tmp/mowpack_tmp/app_gz.gz";
     HttpRequest http_request_;
-    http_request_.DownloadFile((const char *)url, destPath.c_str(), [&](curl_off_t total, curl_off_t now) -> void {
+    int32_t ret = http_request_.DownloadFile((const char *)url, destPath.c_str(), [&](curl_off_t total, curl_off_t now) -> void {
         if (total == 0) {
             return;
         }
@@ -303,6 +312,49 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
         }
         mDownloadProgress = progress;
     });
+    if (ret == 0) {
+        Json::Value update_mode_json;
+        update_mode_json["update_mode"] = "update_only";
+        LOGD("Save rtk posestion:%s", update_mode_json.toStyledString().c_str());
+        Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+    } else if (ret == -1) {
+        Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+    }
+    return 1;
+}
+int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    Json::Value root;
+    Json::Value state;
+    Json::Value reported;
+    Json::Value data;
+
+    // 设置字段值
+    reported["cmd"] = "ctl_mapping";
+    data["ssid"] = WIFICONFIG->GetApSsid();
+    data["password"] = WIFICONFIG->GetApPwd();
+    reported["data"] = data;      // 将data对象添加到reported中
+    state["reported"] = reported; // 将reported对象添加到state中
+    root["state"] = state;        // 将state对象添加到root中
+    // int ret = FileUtils::WriteBinaryFile(RTK_INIT_POSE_FILE, update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+    LOGD("Save data:%s", root.toStyledString().c_str());
+    BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+    WIFICONFIG->ResetWifi();
+    ShmCfg *mp_config = new ShmCfg();
+    ShmMod shm_mod;
+    int32_t log_buffer_size = 10240;
+    uint8_t *log_buff = new uint8_t[log_buffer_size];
+    LogHead *log_head = (LogHead *)log_buff;
+    log_head->protocol_head.target_chip_id = ADDR_ID_HOST;
+    log_head->protocol_head.len = 0xFFFF;
+    log_head->small_head.mod_type_id = MOD_ID_SOC_TO_HOST_FB;
+    log_head->small_head.mod_offset = 0;
+    log_head->small_head.mod_len = 21;
+    const char *robot_sn = mp_config->GetString("mower_sn", "23150WGA121B001");
+    int32_t robot_sn_str_len = strlen(robot_sn);
+    memcpy(log_head->robot_sn, robot_sn, robot_sn_str_len < 16 ? robot_sn_str_len : 16);
+    wifi_client = new WifiClient(*log_head, log_buffer_size);
+    wifi_client->Init(1);
+    wifi_client->Start();
     return 1;
 }
 #define ACT_FUNC [](ControlAction * action, const char *cmd_data, int32_t cmd_len) -> int32_t
@@ -335,6 +387,7 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
     {"charge_pause", EV_STOP_KEY_PRESS, SendEventOnly},
     {"ota_start", EV_FIRMWARE_UPGRADE_START, OTAProgress},
     {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
+    {"ctl_mapping", -1, ApControlMapping},
     {"pin_input", -1, CheckPinAndSend},
     {"charge_start", EV_BACK_TO_CHARGER_START, ACT_FUNC{if (action->event_id > 0){Evb.SendEvent(action->event_id);
 Evb.SendEvent(EV_HOME_ONOFF_KEY_PRESS);
@@ -510,6 +563,7 @@ int main(int argc, char *argv[]) {
     LOGD("ble_service start...");
     iot = new IOT_TYPE();
     iot->Init();
+    BLE_CLIENT->Open();
     BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
     EventBus evb(NULL, -1, NULL, NULL); // 监听所有事件
     uint8_t event_buffer[1024];
@@ -663,5 +717,9 @@ int main(int argc, char *argv[]) {
         
         
     }
+    if(wifi_client !=NULL)
+        wifi_client->Stop();
+    BLE_CLIENT->Close();
+    BLE_CLIENT->Stop();
     return 0;
 }

@@ -18,9 +18,20 @@ WifiConfig *WifiConfig::Instance() {
 }
 
 WifiConfig::WifiConfig() {
+    memset(mApSsid, 0, sizeof(mApSsid));
+    memset(mApPwd, 0, sizeof(mApPwd));
+    CreateAPWifiName(mApSsid, sizeof(mApSsid));
+    GetPswdFromFile(mApPwd, sizeof(mApPwd));
 }
 
 WifiConfig::~WifiConfig() {
+}
+
+std::string WifiConfig::GetApSsid(void){
+    return mApSsid;
+}
+std::string WifiConfig::GetApPwd(void){
+    return mApPwd;
 }
 std::string extractValue(const std::string &line, const std::string &key) {
     std::size_t pos = line.find(key + "=\"");
@@ -62,6 +73,7 @@ void WifiConfig::Init() {
     std::cout << "PSK: " << psk << std::endl;
     memset(mSsid, 0, sizeof(mSsid));
     memset(mPwd, 0, sizeof(mPwd));
+   
     system("killall -9 wpa_supplicant");
     this->Connect2Ap(ssid.c_str(), psk.c_str());
     // if (ssid[0] != 0) {
@@ -96,20 +108,65 @@ void WifiConfig::Connect2Ap(const char *ssid, const char *psw) {
     // remove("/tmp/wpa.log");}
 }
 
-void WifiConfig::StartApMode(char *ssid) {
-    // if (ssid == nullptr) {
-    //     return;
-    // }
-
-    // char cmd[128] = {0};
-    // sprintf(cmd, "cleanpack_mode -m ap -s \"%s\"", ssid);
-    // system(cmd);
-    // LOGD("StartApMode");
+void WifiConfig::StartApMode(void) {
+    system("killall -9 hostapd");
+    mwifi_pwd_check.StopCheck();
+    char cmd[128] = {0};
+    sprintf(cmd, "/data/bin/wifi_config -m ap -s \"%s\" -p \"%s\" --segment=78", mApSsid, mApPwd);
+    LOGD(" ====== generated bash script to reset wifi into AP mode : [%s]", cmd);
+    // 多等待若干秒，等待之前可能开始了的 异步 unbind操作执行
+    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    system(cmd);
 }
 
 void WifiConfig::ResetWifi() {
+    LOGD("ResetWifi!");
+    StartApMode();
+    // make sure wifi pwd check thread stoped!
+    
+}
+void WifiConfig::CreateAPWifiName(char *apName, int len) {
+    std::string wifiName = WifiNameFormatParse();
+    snprintf(apName, len, "MOWER_%s", wifiName.c_str()+4);
+    LOGD("apName:%s", apName);
 }
 
+void WifiConfig::GetPswdFromFile(char *pswd, int len) {
+    if (0) {
+    } else {
+        sprintf(pswd, "%s", "ldrobot168");
+    }
+}
+static void StrRTrim(char *strIn, char *strOut) {
+    char *charTmp = strIn;
+    // delete all ':' is mac str
+    while (*charTmp != 0) {
+        if (*charTmp != ':')
+            *strOut++ = *charTmp;
+        charTmp++;
+    }
+    // delete all '\ ' & '\n'
+    charTmp = strOut;
+    charTmp = strOut + strlen(strOut) - 1;
+    while (*charTmp == ' ' || *charTmp == '\n') {
+        *charTmp = 0;
+        charTmp--;
+    }
+}
+std::string WifiConfig::WifiNameFormatParse() {
+    char mMac[32] = {0};
+    FILE *fp = popen("ifconfig wlan0 | grep 'HWaddr' | awk '{print $5}'", "r");
+    if (fp != NULL) {
+        char buf[32];
+        if (fgets(buf, sizeof(buf), fp) != NULL) // not using while,because right responce length is smaller than buf size
+        {
+            StrRTrim(buf, mMac);
+        }
+        pclose(fp);
+        fp = NULL;
+    }
+    return mMac;
+}
 // void WifiConfig::AWSCloudOffline() {
 //     LOGD("AWSCloudOffline");
 //     mHasConnectedToCloud = false;

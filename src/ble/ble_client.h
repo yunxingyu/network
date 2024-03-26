@@ -109,6 +109,8 @@ public:
      */
     void SendConnectSrting(uint32_t num, const char *property,const char *data,const char* info="");
 
+    void SlaveDisconnect(void);
+
 private:
     // 蓝牙后台驱动使能标记
     bool daemon_driver_enable_ = false;

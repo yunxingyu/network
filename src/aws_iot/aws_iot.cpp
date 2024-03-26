@@ -42,7 +42,7 @@ AwsIot::~AwsIot() {
     if (mqtt_recv_buf_ != NULL) delete[] mqtt_recv_buf_;
 }
 void AwsIot::Init(){
-    BLE_CLIENT->Open();
+
 }
 void AwsIot::Start(){
     mqtt_init_reconnect(&mqtt_client_, MqttReconnect, this, PublishResponse);
@@ -119,16 +119,18 @@ bool AwsIot::IsConnected() {
 // }
 int32_t AwsIot::PostJson(const char *key_path) {
     char *part_json_str = NULL;
+    
     if (key_path==NULL){
         part_json_str = BASECOMPONENT->PropertyToJson();
     }else{
         part_json_str = BASECOMPONENT->PropertyToJson(key_path);
     }if (part_json_str == NULL) return -1;
+    int32_t len = strlen(part_json_str);
     if (this->IsConnected()) {
-        MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, strlen(part_json_str), 0);
+        MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, len, 0);
         if (ret != MQTT_OK) return -3;
     }
-    if (BLE_CLIENT->IsConnected())
+    if (BLE_CLIENT->IsConnected() && len < 512)
         BLE_CLIENT->SendData((const uint8_t *)part_json_str, strlen(part_json_str));
     
     return 0;

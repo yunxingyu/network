@@ -182,6 +182,11 @@ BleClient *BleClient::GetInstance() {
 
 //      return true;
 // }
+
+void BleClient::SlaveDisconnect(void) {
+    cmd_disconn();
+}
+
 int32_t BleClient::Open() {
     LOGI("Open enable dbus-daemon and bluetoothd");
     int ret = -1;
@@ -198,13 +203,13 @@ int32_t BleClient::Open() {
             
             const char *sn = "c202306080000001";
             // 定义两个 uint8_t 数组
-            const char *advertise_data_strings_[] = { "0x00", "0x00", "0x00", "0x00"};
+           // const char *advertise_data_strings_[] = { "0x00", "0x00", "0x00", "0x00"};
 
             // 转换为字符指针数组
             // const char **advertise_data_strings[] = {{"0x02", "0xfe", "0x09"}, {"0x05", "0xee", "0x00", "0x00", "0x00", "0x00"}};
 
             // 调用函数
-            cmd_advertise_data(0xfd, (char **)advertise_data_strings_, 4); // 假设0x03是设备名称的AD Type
+           // cmd_advertise_data(0xfd, (char **)advertise_data_strings_, 4); // 假设0x03是设备名称的AD Type
             cmd_advertise_name((char *)advertise_name.c_str());
             // cmd_advertise_data(0x09, (char **)advertise_strings, );
             cmd_advertise_manufacturer(0xfe, (char *)sn, 16);
