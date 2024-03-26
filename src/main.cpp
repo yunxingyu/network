@@ -439,7 +439,7 @@ void UpdateIotData(BaseIot *iot) {
     static int32_t last_rssi = -1, last_battery_level = 0;
     static int32_t last_send_path_time = NowMs();
 
-    if (!iot->IsConnected()) return;
+    if (!iot->IsConnected() && !BLE_CLIENT->IsConnected()) return;
     static uint8_t connect_flag = 0;
     if(!connect_flag){
         connect_flag = 1;

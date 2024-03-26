@@ -196,7 +196,12 @@ int WifiClient::PushPerceptionMap(void) {
 bool WifiClient::PushPath(void) {
     bool ret = SHM_PATH->GetPathPoint(path_offset_, mow_path_);
     if (ret) {
+        LOGI("path_id:%d,send_path_id:%d", mow_path_.path_id, path_id_);
         int path_len = mow_path_.path_len * sizeof(Point2D);
+        for (size_t i = path_offset_; i < mow_path_.path_points.size(); ++i) {
+            const Point2D &point = mow_path_.path_points[i];
+            LOGI("point_x:%f,point_y:%f\n", point.x, point.y);
+        }
         int32_t send_len = SendData((uint8_t *)mow_path_.path_points.data(), path_len, 0);
         if (send_len < path_len) {
             LOGE("send path faile send_len:%d,path_len:%d", send_len, path_len);
@@ -239,13 +244,13 @@ void WifiClient::PushLocalLogToDebuger(void) {
         cur_time = NowMs();
 
         // send path
-        if (cur_time - last_send_path_time >= 1000) {
+        if (cur_time - last_send_path_time >= 2000) {
             if (PushPath()) {
                 last_send_path_time = cur_time;
             }
         }
 
-        // send map
+        // send perception map
         if (cur_time - last_send_map_time >= 2000) {
             // LOGD("PushPerceptionMap");
             if (PushPerceptionMap() == -1) {
@@ -253,6 +258,9 @@ void WifiClient::PushLocalLogToDebuger(void) {
             }
             last_send_map_time = cur_time;
         }
+
+        //send map
+
 
         // sleepMs = loop_interval - (GetCurrentTickMs() - startTime);
         // if (sleepMs > 0) {
