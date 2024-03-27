@@ -43,8 +43,6 @@ int32_t BaseComponent::ParseCmd(const char *cmd_json_data) {
     memset(cmd_, 0, CMD_BUF_SIZE);
     memset(cmd_data_buffer_, 0, CMD_DATA_BUF_SIZE);
     cJSON *root = cJSON_Parse((const char *)cmd_json_data);
-    char *str = cJSON_Print(root);
-    LOGI("json_str:%s", str);
     if (root != NULL) {
         cJSON *state = cJSON_GetObjectItem(root, "state");
         cJSON *desired = cJSON_GetObjectItem(state, "desired");
@@ -116,8 +114,17 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
     }
 
     if (Get(key_path, &node) == false) return NULL;
-
-    cJSON_AddItemToObject(property, node_str.c_str(), cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()), 0));
+    cJSON *data = NULL;
+    if(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str())==NULL){
+        data = cJSON_Duplicate(node, 1); // 复制整个node对象
+    }else{
+        data = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()), 1); // 复制整个node对象
+    }
+    char *a_str = NULL;
+    a_str = cJSON_Print(node);
+    printf("%s", a_str);
+    free(a_str);
+    cJSON_AddItemToObject(property, node_str.c_str(),data);
     cJSON_AddItemToObject(state, "reported", property);
     cJSON_AddItemToObject(head, "state", state);
     // cJSON_AddItemReferenceToObject();

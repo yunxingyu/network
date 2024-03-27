@@ -49,6 +49,16 @@ typedef struct {
     iotState nextState[STATE_IOT_MAX];
     void (*action[STATE_IOT_MAX])(BaseIot *iot);
 } iot_FSMTable;
+enum {
+    REMOTE_BUILD_MAP_INIT,             // 初始化 app->robot
+    REMOTE_BUILD_MAP_START,             // 遥控建图开始 robot->app
+    REMOTE_BUILD_MAP_PROCESS,           // 遥控建图过程中 app->robot
+    REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE, // 遥控建图子图完成 robot->app
+    REMOTE_BUILD_MAP_CONTINUE,          // 遥控建图继续 app->robot
+    REMOTE_BUILD_MAP_PAUSE,             // 遥控建图暂停 app->robot/robot->app
+    REMOTE_BUILD_MAP_STOP,              // 遥控建图结束 app->robot
+};
+const char *buildmap_srings[] = {"build_map_init","build_map_start", "build_map_process", "build_map_sub_complete","build_map_continue", "build_map_pause", "build_map_stop"};
 typedef struct {
     iotState iot_state;
     uint8_t is_wifi_sta_success;       // wifi_sta状态成功
@@ -111,7 +121,7 @@ const EV_ID EventCodeList[] = {
 };
 
 static char IpAddress[16] = "";
-static ValueMonitor<int32_t> UserId = 0, ErrorCode = 0, EventCode = 0, CutterHeight = 0, PinCode = 0, RainSwith = 0;
+static ValueMonitor<int32_t> UserId = 0, ErrorCode = 0, EventCode = 0, CutterHeight = 0, PinCode = 0, RainSwith = 0, remote_build_map_status = 0;
 static ValueMonitor<MowStatus> CurrentMowStatus = MS_IDLE;
 static ValueMonitor<bool> BleConnectedFlag = false, BreakPointUpdateFlag = false;
 
@@ -120,6 +130,8 @@ static int32_t OtaProgress = 0;
 static ShmMod Mods;
 static EventBus Evb;
 static ShmCfg MpCfg;
+static std::thread mIotLoopThread;
+static bool mIotLoopThreadRunning = false;
 
 const char *ModeStrings[] = {"idle", "pause", "charge", "sleep", "ota", "position", "globalmowing",
                              "zonemowing", "pointmowing", "mapping", "backtodock", "resume_point",
@@ -192,6 +204,12 @@ void iot_bind(BaseIot *iot) {
         st_state.iot_state = STATE_IOT_RUN;
     }
 }
+void iot_loop(BaseIot *iot) {
+    pthread_setname_np(pthread_self(), "iot_loop");
+    while (mIotLoopThreadRunning) {
+        iot->IotLoop();
+    }
+}
 void iot_mqtt_connect(BaseIot *iot) {
     if(st_state.is_mqtt_init)
         return;
@@ -199,10 +217,13 @@ void iot_mqtt_connect(BaseIot *iot) {
     st_state.is_mqtt_init = true;
     st_state.iot_state = STATE_IOT_RUN;
     LOGI("run iot mqtt init.\n");
+    mIotLoopThread = std::thread(iot_loop, iot);
+    mIotLoopThreadRunning = true;
 }
+
 void iot_run(BaseIot *iot){
     UpdateIotData(iot);
-    iot->IotLoop();
+    // 单独开个线程跑iot->IotLoop();这里有些蓝牙直连的逻辑
 }
 void iot_error(BaseIot *iot) {
 }
@@ -320,42 +341,83 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
     } else if (ret == -1) {
         Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
     }
+    cJSON_Delete(root);
     return 1;
 }
 int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    // 解析 JSON 字符串
+    printf("%s", cmd_data);
+    Json::Reader reader;
     Json::Value root;
-    Json::Value state;
-    Json::Value reported;
-    Json::Value data;
+    if (!reader.parse(cmd_data, root)) {
+        LOGE("Failed to parse JSON: \n");
+        return -1;
+    }
+    // 提取 state 字段
+    if (root.isMember("state") && root.isMember("cutter") &&
+        root.isMember("speed_v") && root.isMember("speed_w") && root.isMember("timestamp")) {
+        // 输出 state 字段的值
+        LOGI("State:%s\t", root["state"].asString().c_str());
+        LOGI("Cutter:%d\t ", root["cutter"].asInt());
+        LOGI("speed_v:%d\t", root["speed_v"].asInt());
+        LOGI("speed_w:%d\t", root["speed_w"].asInt());
+        LOGI("timestamp:%d\n", root["timestamp"].asInt());
+        BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", root["state"].asString().c_str());
+        BASECOMPONENT->Set("/state/reported/ctl_mapping/cutter/", root["cutter"].asInt());
+        BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_v/", root["speed_v"].asInt());
+        BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_w/", root["speed_w"].asInt());
+        BASECOMPONENT->Set("/state/reported/ctl_mapping/timestamp/", root["timestamp"].asInt());
+        if (root["state"].asString()=="build_map_init"){
+            LOGI("Failed to find the required 'state' field in the JSON.\n");
+            Json::Value root;
+            Json::Value state;
+            Json::Value reported;
+            Json::Value data;
+            // 设置字段值
+            reported["cmd"] = "ctl_mapping";
+            data["ssid"] = WIFICONFIG->GetApSsid();
+            data["password"] = WIFICONFIG->GetApPwd();
+            reported["data"] = data;      // 将data对象添加到reported中
+            state["reported"] = reported; // 将reported对象添加到state中
+            root["state"] = state;        // 将state对象添加到root中
+            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            WIFICONFIG->ResetWifi();
+            ShmCfg *mp_config = new ShmCfg();
+            ShmMod shm_mod;
+            int32_t log_buffer_size = 10240;
+            uint8_t *log_buff = new uint8_t[log_buffer_size];
+            LogHead *log_head = (LogHead *)log_buff;
+            log_head->protocol_head.target_chip_id = ADDR_ID_HOST;
+            log_head->protocol_head.len = 0xFFFF;
+            log_head->small_head.mod_type_id = MOD_ID_SOC_TO_HOST_FB;
+            log_head->small_head.mod_offset = 0;
+            log_head->small_head.mod_len = 21;
+            const char *robot_sn = mp_config->GetString("mower_sn", "23150WGA121B001");
+            int32_t robot_sn_str_len = strlen(robot_sn);
+            memcpy(log_head->robot_sn, robot_sn, robot_sn_str_len < 16 ? robot_sn_str_len : 16);
+            Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
+            wifi_client = new WifiClient(*log_head, log_buffer_size);
+            wifi_client->Init(1);
+            wifi_client->Start();
+        } else if (root["state"].asString() == "build_map_process"){
+            remote_build_map_status = REMOTE_BUILD_MAP_PROCESS;
+            Json::Value speed;
+            speed["speed_v"] = root["speed_v"].asInt();
+            speed["speed_w"] = root["speed_w"].asInt();
+            speed["cutter"] = root["cutter"].asInt();
+            Evb.SendEvent(EV_REMOTE_CTRL, (const char *)speed.toStyledString().c_str(), speed.toStyledString().size());
+        } else if (root["state"].asString() == "build_map_continue"){
+            remote_build_map_status = REMOTE_BUILD_MAP_CONTINUE;
+            Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
+        } else if (root["state"].asString() == "build_map_stop"){
+            remote_build_map_status = REMOTE_BUILD_MAP_STOP;
+            Evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
+        }
+    } else {
+        LOGE("ctl_mapping data error\n");
+    }
 
-    // 设置字段值
-    reported["cmd"] = "ctl_mapping";
-    data["ssid"] = WIFICONFIG->GetApSsid();
-    data["password"] = WIFICONFIG->GetApPwd();
-    reported["data"] = data;      // 将data对象添加到reported中
-    state["reported"] = reported; // 将reported对象添加到state中
-    root["state"] = state;        // 将state对象添加到root中
-    // int ret = FileUtils::WriteBinaryFile(RTK_INIT_POSE_FILE, update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
-    LOGD("Save data:%s", root.toStyledString().c_str());
-    BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
-    WIFICONFIG->ResetWifi();
-    ShmCfg *mp_config = new ShmCfg();
-    ShmMod shm_mod;
-    int32_t log_buffer_size = 10240;
-    uint8_t *log_buff = new uint8_t[log_buffer_size];
-    LogHead *log_head = (LogHead *)log_buff;
-    log_head->protocol_head.target_chip_id = ADDR_ID_HOST;
-    log_head->protocol_head.len = 0xFFFF;
-    log_head->small_head.mod_type_id = MOD_ID_SOC_TO_HOST_FB;
-    log_head->small_head.mod_offset = 0;
-    log_head->small_head.mod_len = 21;
-    const char *robot_sn = mp_config->GetString("mower_sn", "23150WGA121B001");
-    int32_t robot_sn_str_len = strlen(robot_sn);
-    memcpy(log_head->robot_sn, robot_sn, robot_sn_str_len < 16 ? robot_sn_str_len : 16);
-    wifi_client = new WifiClient(*log_head, log_buffer_size);
-    wifi_client->Init(1);
-    wifi_client->Start();
-    return 1;
+    return -1;
 }
 #define ACT_FUNC [](ControlAction * action, const char *cmd_data, int32_t cmd_len) -> int32_t
     static ControlAction ControlActionLut[] = {
@@ -457,7 +519,13 @@ void UpdateIotData(BaseIot *iot) {
         iot->PostJson("/state/reported/rssi");
         LOGI("iot_wifi_rssi:%ld\n", rssi);
     }
-
+    if (remote_build_map_status.HasChanged()) {
+        LOGI("build_map_change");
+        BASECOMPONENT->Set("/state/reported/ctl_mapping/", buildmap_srings[remote_build_map_status]);
+        iot->PostJson("/state/reported/ctl_mapping/");
+        LOGI("ctl_mapping_state:%ld\n", remote_build_map_status);
+        remote_build_map_status.Reset();
+    }
     if (BleConnectedFlag.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/bt_state/", BleConnectedFlag);
         iot->PostJson("/state/reported/bt_state");
@@ -698,6 +766,12 @@ int main(int argc, char *argv[]) {
                     BASECOMPONENT->Set("/state/reported/err_code/", 0);
                     LOGI("clear_err_code: 0\n");
                     break;
+                case EV_START_RECORD_REMOTE_CONTROL_PATH:
+                    remote_build_map_status = REMOTE_BUILD_MAP_START;
+                    break;
+                case EV_RECORD_REMOTE_CONTROL_PATH_DONE:
+                    remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
+                    break;
                 default:
                     // 判断是否为app关注的事件
                     for (uint32_t i = 0; i < sizeof(EventCodeList) / sizeof(EV_ID); i++) {
@@ -712,7 +786,6 @@ int main(int argc, char *argv[]) {
                 LOGE("recv event msg incomplete,recv_len:%d,msg.id:%d,msg.from:%s,msg.data_len:%d", recv_len, msg.id, msg.from, msg.data_len);
             }
         }
-        // LOGI("iot_state:%d", st_state.iot_state);
         fsm_table.action[st_state.iot_state](iot);
         
         
@@ -721,5 +794,8 @@ int main(int argc, char *argv[]) {
         wifi_client->Stop();
     BLE_CLIENT->Close();
     BLE_CLIENT->Stop();
+    mIotLoopThreadRunning = false;
+    if (mIotLoopThread.joinable())
+        mIotLoopThread.join();
     return 0;
 }

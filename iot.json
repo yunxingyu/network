@@ -55,6 +55,13 @@
                 "x": 0,
                 "y": 0,
                 "z": 0
+            },
+            "ctl_mapping": {
+                "state": "build_map_null",
+                "cutter": 0,
+                "speed_v": 0,
+                "speed_w": 0,
+                "timestamp":0
             }
         }
     }

@@ -236,9 +236,9 @@ void WifiClient::PushLocalLogToDebuger(void) {
             if (send_len < pop_len) {
                 LOGE("send log faile send_len:%d,pop_len:%d", send_len, pop_len);
             }
-            LogType pop_frame_type = ((LogHead *)frame_buffer_)->data_type;
-            uint8_t *log_data = frame_buffer_ + log_head_len_;
-            printf("send log to debuger pop_len:%d pop_frame_type:%d frame_buffer_:%s send_len:%d\n", pop_len, (int8_t)pop_frame_type, log_data, send_len);
+            // LogType pop_frame_type = ((LogHead *)frame_buffer_)->data_type;
+            // uint8_t *log_data = frame_buffer_ + log_head_len_;
+            //printf("send log to debuger pop_len:%d pop_frame_type:%d frame_buffer_:%s send_len:%d\n", pop_len, (int8_t)pop_frame_type, log_data, send_len);
         } while (true);
 
         cur_time = NowMs();

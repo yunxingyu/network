@@ -313,8 +313,10 @@ bool BleClient::Stop() {
 void BleClient::RecvData(const uint8_t *buf, int len) {
     int32_t ret = BASECOMPONENT->ParseCmd((const char *)buf);
     if (ret == 0) {
-        int32_t status = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
-        BLE_CLIENT->SendConnectSrting(status, "cmd", BASECOMPONENT->cmd_);
+        int32_t status = -1;
+        status = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
+        if (status != -1)
+            BLE_CLIENT->SendConnectSrting(status, "cmd", BASECOMPONENT->cmd_);
     }
     
 }
