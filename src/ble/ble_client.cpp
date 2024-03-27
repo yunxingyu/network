@@ -1,4 +1,5 @@
 #include "ble_client.h"
+#include "ld_log.h"
 #include "cJSON.h"
 #include "event_bus.h"
 #include <csignal>
