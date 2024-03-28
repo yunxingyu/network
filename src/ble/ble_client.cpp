@@ -183,6 +183,36 @@ BleClient *BleClient::GetInstance() {
 
 //      return true;
 // }
+static void StrRTrim(char *strIn, char *strOut) {
+    char *charTmp = strIn;
+    // delete all ':' is mac str
+    while (*charTmp != 0) {
+        if (*charTmp != ':')
+            *strOut++ = *charTmp;
+        charTmp++;
+    }
+    // delete all '\ ' & '\n'
+    charTmp = strOut;
+    charTmp = strOut + strlen(strOut) - 1;
+    while (*charTmp == ' ' || *charTmp == '\n') {
+        *charTmp = 0;
+        charTmp--;
+    }
+}
+std::string CreatBleAdName(void) {
+    std::string ap_name;
+    FILE *fp = popen("hciconfig hci0 | grep 'Address' | awk '{print $3}'", "r");
+    if (fp != NULL) {
+        char buf[32];
+        if (fgets(buf, sizeof(buf), fp) != NULL) // not using while,because right responce length is smaller than buf size
+        {
+            StrRTrim(buf, (char *)ap_name.c_str());
+        }
+        pclose(fp);
+        fp = NULL;
+    }
+    return ap_name;
+}
 
 void BleClient::SlaveDisconnect(void) {
     cmd_disconn();
@@ -211,7 +241,11 @@ int32_t BleClient::Open() {
 
             // 调用函数
            // cmd_advertise_data(0xfd, (char **)advertise_data_strings_, 4); // 假设0x03是设备名称的AD Type
-            cmd_advertise_name((char *)advertise_name.c_str());
+            std::string ble_advertise_name = CreatBleAdName();
+            char ble_name_chr[16] = {0};
+            snprintf(ble_name_chr, 16, "MOWER_%s", ble_advertise_name.c_str() + 8);
+            LOGI("ble_ad_name:%s", ble_name_chr);
+            cmd_advertise_name((char *)ble_name_chr);
             // cmd_advertise_data(0x09, (char **)advertise_strings, );
             cmd_advertise_manufacturer(0xfe, (char *)sn, 16);
 

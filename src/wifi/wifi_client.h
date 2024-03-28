@@ -8,41 +8,56 @@
 #include "shm_mod.h"
 #include "shm_mpmc_frame.h"
 #include "shm_path.h"
+#include "shm_navi_map.h"
 #include "system_log.h"
 #include <functional>
 #include <inttypes.h>
 #include <map>
 #include <vector>
+
+#define SEND_CUR_PATH_POINT_NUM 32 // 实时路径滑窗发送的点数
+enum {
+    DT_PATH=1,           // data_type:路径
+    DT_REMOTE_MAP,     // data_type:遥控地图
+    DT_PRECEPTION_MAP, // data_type:感知地图
+};
+typedef struct {
+    uint32_t header_len;    // sizeof(PathHeader);
+    uint32_t data_len;      // 路径数据pathdata总的大小，当前包大小可以用data_len%pack_max得到
+    uint32_t start_pos;     // 本包路径数据起始计数，
+    uint32_t data_type;    // 数据类型，1:路径;2:遥控地图;3感知地图
+    uint32_t id;           // 数据ID（预留）
+    uint64_t time_stamp;   // 发送时候的时间戳
+
+} s_data_head_t;
+
 class WifiClient {
 public:
-    explicit WifiClient(LogHead log_head, int32_t buffer_size);
+    explicit WifiClient();
     ~WifiClient();
 
-    int Init(bool enable_debuger_stream);
+    int Init();
 
     bool Start(void);
     void Stop(void);
+    void SetSendAllPathFlag(bool status);
+
 
 private:
-    int32_t ChassisCtl(const LogHead *log_data);
-    int32_t MowerCtl(const LogHead *log_data);
-    int ControlProcess(const LogHead *log_info);
 
-    void ControlProcessThread(void);
 
     int SendData(const uint8_t *log_buffer, int32_t log_buffer_len, int flag, int time_out = 15, int32_t count = 3);
 
     int PushPerceptionMap(void);
-
-    bool PushPath(void);
+    int PushMap(void);
+    bool PushPath(bool all_path = false);
     uint32_t path_offset_{0}; ///< 路径总长度
     uint64_t path_id_{0};     ///< 路径ID
     MowPath mow_path_;
-
+    MapData map_data_;
     void PushLocalLogToDebuger(void);
 
 private:
-    bool enable_debuger_stream_{false};
     void *zmq_context_;
     void *control_pull_socket_;
     void *log_pub_socket_;
@@ -59,12 +74,11 @@ private:
     const int32_t log_head_len_{sizeof(LogHead)};
     int32_t buffer_size_;
     uint8_t *frame_buffer_{NULL};
-    ShmMpmcFrame::Frame log_frame_;
-    ShmMpmcFrame log_consumer_;
-
-    LogHead send_log_head_;
     perception_map::GridMapInfo perception_map_info_;
     std::vector<perception_map::OccupancyGrid> perception_map_;
+    bool send_all_path{false};
+
+    s_data_head_t app_data_head;
 };
 
 #endif // _MOWER_DEBUGER_SERVICE_H_

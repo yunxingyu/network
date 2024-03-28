@@ -367,8 +367,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
         BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_v/", root["speed_v"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_w/", root["speed_w"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/timestamp/", root["timestamp"].asInt());
-        if (root["state"].asString()=="build_map_init"){
-            LOGI("Failed to find the required 'state' field in the JSON.\n");
+        if (root["state"].asString() == "build_map_init") {
             Json::Value root;
             Json::Value state;
             Json::Value reported;
@@ -382,36 +381,26 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             root["state"] = state;        // 将state对象添加到root中
             BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
             WIFICONFIG->ResetWifi();
-            ShmCfg *mp_config = new ShmCfg();
-            ShmMod shm_mod;
-            int32_t log_buffer_size = 10240;
-            uint8_t *log_buff = new uint8_t[log_buffer_size];
-            LogHead *log_head = (LogHead *)log_buff;
-            log_head->protocol_head.target_chip_id = ADDR_ID_HOST;
-            log_head->protocol_head.len = 0xFFFF;
-            log_head->small_head.mod_type_id = MOD_ID_SOC_TO_HOST_FB;
-            log_head->small_head.mod_offset = 0;
-            log_head->small_head.mod_len = 21;
-            const char *robot_sn = mp_config->GetString("mower_sn", "23150WGA121B001");
-            int32_t robot_sn_str_len = strlen(robot_sn);
-            memcpy(log_head->robot_sn, robot_sn, robot_sn_str_len < 16 ? robot_sn_str_len : 16);
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-            wifi_client = new WifiClient(*log_head, log_buffer_size);
-            wifi_client->Init(1);
+            wifi_client = new WifiClient();
+            wifi_client->Init();
             wifi_client->Start();
-        } else if (root["state"].asString() == "build_map_process"){
+        } else if (root["state"].asString() == "build_map_process") {
             remote_build_map_status = REMOTE_BUILD_MAP_PROCESS;
             Json::Value speed;
             speed["speed_v"] = root["speed_v"].asInt();
             speed["speed_w"] = root["speed_w"].asInt();
-            speed["cutter"] = root["cutter"].asInt();
+            printf("send_speed:%s", (const char *)speed.toStyledString().c_str());
             Evb.SendEvent(EV_REMOTE_CTRL, (const char *)speed.toStyledString().c_str(), speed.toStyledString().size());
-        } else if (root["state"].asString() == "build_map_continue"){
+            int32_t cutter_switch = root["speed_w"].asInt();
+            Evb.SendEvent(EV_ON_OFF_CUTTER, &cutter_switch, sizeof(int32_t));
+        } else if (root["state"].asString() == "build_map_continue") {
             remote_build_map_status = REMOTE_BUILD_MAP_CONTINUE;
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-        } else if (root["state"].asString() == "build_map_stop"){
+        } else if (root["state"].asString() == "build_map_stop") {
             remote_build_map_status = REMOTE_BUILD_MAP_STOP;
             Evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
+            wifi_client->Stop();
         }
     } else {
         LOGE("ctl_mapping data error\n");
@@ -430,7 +419,10 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
 }
 }
 ,
-    {"req_all_path", -1, ACT_FUNC{return 1;
+    {"req_all_path", -1, ACT_FUNC{
+        if(wifi_client!=NULL)
+            wifi_client->SetSendAllPathFlag(true);
+return 1;
 }
 }
 ,

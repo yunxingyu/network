@@ -101,16 +101,23 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
     // 将char*转换为std::string
     std::string str(key_path);
     std::string node_str;
-    // 使用find_last_of找到最后一个'/'的位置
+
+    // 去除字符串末尾的斜杠（如果有的话）
+    if (!str.empty() && str.back() == '/') {
+        str.pop_back(); // 移除最后一个字符（斜杠）
+    }
+
+    // 现在，无论原字符串是否以斜杠结尾，str都不应该以斜杠结尾
     size_t pos = str.find_last_of('/');
 
-    // 检查是否找到了'/'
     if (pos != std::string::npos) {
-        // 使用substr从最后一个'/'之后开始截取字符串，直到末尾
+        // 截取最后一个斜杠之后的部分
         node_str = str.substr(pos + 1);
-        LOGI("node/:%s,%s ", node_str.c_str(), key_path);
+        LOGI("Node name: %s", node_str.c_str());
     } else {
-        LOGI("rssi not found");
+        // 如果没有找到斜杠，说明整个字符串就是我们要找的节点名
+        node_str = str;
+        LOGI("Node name: %s (no slash found, assuming whole string is the node name)", node_str.c_str());
     }
 
     if (Get(key_path, &node) == false) return NULL;

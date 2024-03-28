@@ -110,6 +110,7 @@ void WifiConfig::Connect2Ap(const char *ssid, const char *psw) {
 
 void WifiConfig::StartApMode(void) {
     system("killall -9 hostapd");
+    system("killall -9 dnsmasq");
     mwifi_pwd_check.StopCheck();
     char cmd[128] = {0};
     sprintf(cmd, "/data/bin/wifi_config -m ap -s \"%s\" -p \"%s\" --segment=78", mApSsid, mApPwd);
@@ -127,7 +128,7 @@ void WifiConfig::ResetWifi() {
 }
 void WifiConfig::CreateAPWifiName(char *apName, int len) {
     std::string wifiName = WifiNameFormatParse();
-    snprintf(apName, len, "MOWER_%s", wifiName.c_str()+4);
+    snprintf(apName, len, "%s", wifiName.c_str());
     LOGD("apName:%s", apName);
 }
 
@@ -154,18 +155,33 @@ static void StrRTrim(char *strIn, char *strOut) {
     }
 }
 std::string WifiConfig::WifiNameFormatParse() {
-    char mMac[32] = {0};
-    FILE *fp = popen("ifconfig wlan0 | grep 'HWaddr' | awk '{print $5}'", "r");
-    if (fp != NULL) {
-        char buf[32];
-        if (fgets(buf, sizeof(buf), fp) != NULL) // not using while,because right responce length is smaller than buf size
-        {
-            StrRTrim(buf, mMac);
+    std::string ap_name;
+    std::ifstream file("/oem/cfg/wifi/ap_name");
+    if (!file.is_open()) {
+        LOGE("error file");
+    }else{
+        FILE *fp = popen("ifconfig wlan0 | grep 'HWaddr' | awk '{print $5}'", "r");
+        if (fp != NULL) {
+            char buf[32];
+            if (fgets(buf, sizeof(buf), fp) != NULL) // not using while,because right responce length is smaller than buf size
+            {
+                StrRTrim(buf, (char*)ap_name.c_str());
+            }
+            pclose(fp);
+            fp = NULL;
         }
-        pclose(fp);
-        fp = NULL;
     }
-    return mMac;
+    // 假设文件只有一行，我们读取这一行
+    if (std::getline(file, ap_name)) {
+        LOGI("ap_name:%s", ap_name.c_str());
+    }
+    else {
+        LOGE("data error");
+    }
+
+    file.close();
+    
+    return ap_name;
 }
 // void WifiConfig::AWSCloudOffline() {
 //     LOGD("AWSCloudOffline");
