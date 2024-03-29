@@ -9,10 +9,15 @@
 #include <functional>
 #include "base_component.h"
 WifiClient *WifiClient::instance_ = nullptr;
+std::mutex WifiClient::instance_mutex_;
 WifiClient::WifiClient(){
 }
 
 WifiClient::~WifiClient() {
+    if (instance_) {
+        delete instance_;
+        instance_ = nullptr;
+    }
     Stop();
     zmq_close(log_pub_socket_);
     zmq_close(control_pull_socket_);

@@ -136,18 +136,29 @@ static void property_changed(const char *interface, const char *name, int value)
 void recv_callback(const uint8_t *buf, int len) {
     BLE_CLIENT->RecvData(buf, len);
 }
-
+BleClient *BleClient::instance_= nullptr;
+std::mutex BleClient::instance_mutex_;
 ///////////////////////// 以下是BleClient类相关函数 /////////////////////////
 BleClient::BleClient() {
 }
 
 BleClient::~BleClient() {
+    if (instance_) {
+        delete instance_;
+        instance_ = nullptr;
+    }
 }
 
 // 单例模式
 BleClient *BleClient::GetInstance() {
-    static BleClient instance;
-    return &instance;
+    if (instance_ == nullptr) {
+        instance_mutex_.lock();
+        if (instance_ == nullptr) {
+            instance_ = new BleClient();
+        }
+        instance_mutex_.unlock();
+    }
+    return instance_;
 }
 
 // bool BleClient::GetMac(std::string &mac) {

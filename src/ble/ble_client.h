@@ -112,6 +112,8 @@ public:
     void SlaveDisconnect(void);
 
 private:
+    static BleClient *instance_;
+    static std::mutex instance_mutex_;
     // 蓝牙后台驱动使能标记
     bool daemon_driver_enable_ = false;
     // 从模式线程启动标记

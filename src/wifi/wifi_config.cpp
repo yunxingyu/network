@@ -25,6 +25,10 @@ WifiConfig::WifiConfig() {
 }
 
 WifiConfig::~WifiConfig() {
+    if (mInstance) {
+        delete mInstance;
+        mInstance = nullptr;
+    }
 }
 
 std::string WifiConfig::GetApSsid(void){
