@@ -75,6 +75,8 @@ void WifiConfig::Init() {
     memset(mPwd, 0, sizeof(mPwd));
    
     system("killall -9 wpa_supplicant");
+    system("killall -9 hostapd");
+    system("killall -9 dnsmasq");
     this->Connect2Ap(ssid.c_str(), psk.c_str());
     // if (ssid[0] != 0) {
     //     strncpy(WIFICONFIG->mSsid, ssid.c_str(), sizeof(WIFICONFIG->mSsid));
@@ -111,6 +113,7 @@ void WifiConfig::Connect2Ap(const char *ssid, const char *psw) {
 void WifiConfig::StartApMode(void) {
     system("killall -9 hostapd");
     system("killall -9 dnsmasq");
+    system("killall -9 wpa_supplicant");
     mwifi_pwd_check.StopCheck();
     char cmd[128] = {0};
     sprintf(cmd, "/data/bin/wifi_config -m ap -s \"%s\" -p \"%s\" --segment=78", mApSsid, mApPwd);

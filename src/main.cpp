@@ -208,17 +208,18 @@ void iot_loop(BaseIot *iot) {
     pthread_setname_np(pthread_self(), "iot_loop");
     while (mIotLoopThreadRunning) {
         iot->IotLoop();
+        sleep(5);
     }
 }
 void iot_mqtt_connect(BaseIot *iot) {
-    if(st_state.is_mqtt_init)
-        return;
     iot->Start();
     st_state.is_mqtt_init = true;
     st_state.iot_state = STATE_IOT_RUN;
     LOGI("run iot mqtt init.\n");
-    mIotLoopThread = std::thread(iot_loop, iot);
-    mIotLoopThreadRunning = true;
+    if (mIotLoopThreadRunning != true) {
+        mIotLoopThread = std::thread(iot_loop, iot);
+        mIotLoopThreadRunning = true;
+    }
 }
 
 void iot_run(BaseIot *iot){
@@ -241,6 +242,7 @@ int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd
     ShmCfg shm_cfg;
     static uint8_t connect_time = 0;
     std::string pin_ = shm_cfg.GetString("pin_code", "1234");
+    LOGI("pin:%s",pin_.c_str());
     if(strncmp(pin_.c_str(),cmd_data,cmd_len)==0){
         return 1;
     } else {
@@ -254,6 +256,7 @@ int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd
    
 }
 int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    Evb.SendEvent(EV_BT_DISTRIBUTION_NETWORK);
     cJSON *root = cJSON_Parse(cmd_data);
     if (root == NULL) return -1;
     cJSON *ssid_item = cJSON_GetObjectItemCaseSensitive(root, "ssid");
@@ -265,18 +268,18 @@ int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_
         return -1;
     }
 
-    // const char *ssid = ssid_item->valuestring;
-    // const char *password = password_item->valuestring;
+    const char *ssid = ssid_item->valuestring;
+    const char *password = password_item->valuestring;
     int32_t user_id = user_id_item->valueint;
     if (user_id) {
         Evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
     }
     BLE_CLIENT->SendConnectSrting(1, "sn", "c202306080000001", "err_code:12");
-    // WIFICONFIG->Connect2Ap(ssid, password);
-    // // 构建并执行命令
-    // char command[256];
-    // snprintf(command, sizeof(command), "/data/bin/wifi_config -m sta -s %s -p %s", ssid, password);
-    // LOGD("Executing command:%s", command);
+    WIFICONFIG->Connect2Ap(ssid, password);
+    // 构建并执行命令
+    char command[256];
+    snprintf(command, sizeof(command), "/data/bin/wifi_config -m sta -s %s -p %s", ssid, password);
+    LOGD("Executing command:%s", command);
     cJSON_Delete(root);
     return 0;
 }

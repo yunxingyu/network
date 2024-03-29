@@ -7,21 +7,39 @@
 #include "shm_perception_map.h"
 #include "zmq.h"
 #include <functional>
-
+#include "base_component.h"
+WifiClient *WifiClient::instance_ = nullptr;
 WifiClient::WifiClient(){
 }
 
 WifiClient::~WifiClient() {
     Stop();
     zmq_close(log_pub_socket_);
+    zmq_close(control_pull_socket_);
     zmq_ctx_destroy(zmq_context_);
 }
+//单例模式可能不用
+WifiClient* WifiClient::GetInstance(){
+    if (instance_ == nullptr) {
+        instance_mutex_.lock();
+        if (instance_ == nullptr) {
+            instance_ = new WifiClient();
+        }
+        instance_mutex_.unlock();
+    }
+    return instance_;
+}
+
 
 int WifiClient::Init() {
     LOGI("wifi_client init");
     // ZMQ 的初始化
 
     zmq_context_ = zmq_ctx_new();
+
+    control_pull_socket_ = zmq_socket(zmq_context_, ZMQ_PULL);
+    zmq_bind(control_pull_socket_, ZMQ_APP_PULL_URL);
+
     log_pub_socket_ = zmq_socket(zmq_context_, ZMQ_PUB);
     zmq_bind(log_pub_socket_, ZMQ_APP_PUB_URL);
 
@@ -33,10 +51,10 @@ int WifiClient::Init() {
 
 bool WifiClient::Start(void) {
     LOGI("wifi_client start");
-    // if (!control_thread_status_) {
-    //     control_thread_status_ = true;
-    //     control_thread_ = std::thread(std::bind(&WifiClient::ControlProcessThread, this));
-    // }
+    if (!control_thread_status_) {
+        control_thread_status_ = true;
+        control_thread_ = std::thread(std::bind(&WifiClient::ControlProcessThread, this));
+    }
     if (!push_log_thread_status_) {
         push_log_thread_status_ = true;
         push_log_thread_ = std::thread(std::bind(&WifiClient::PushLocalLogToDebuger, this));
@@ -46,20 +64,23 @@ bool WifiClient::Start(void) {
 
 void WifiClient::Stop(void) {
     LOGI("wifi_client stop");
-    // if (control_thread_status_) {
-    //     control_thread_status_ = false;
-    //     if (control_thread_.joinable()) {
-    //         control_thread_.join();
-    //     }
-    // }
+    if (control_thread_status_) {
+        control_thread_status_ = false;
+        if (control_thread_.joinable()) {
+            control_thread_.join();
+        }
+    }
     if (push_log_thread_status_) {
         push_log_thread_status_ = false;
         if (push_log_thread_.joinable()) {
             push_log_thread_.join();
         }
     }
+    isconnected = false;
 }
-
+bool WifiClient::Isconnected(void){
+    return isconnected;
+}
 int WifiClient::SendData(const uint8_t *log_buffer, int32_t log_buffer_len, int flag, int32_t time_out, int32_t count) {
     int32_t send_total = 0;
     int32_t send_count = 0;
@@ -185,8 +206,9 @@ bool WifiClient::PushPath(bool all_path) {
         else
             start_offset = path_offset_;
     }
+    start_offset = 0;
     int ret = SHM_PATH->GetPathPoint(start_offset, mow_path_);
-    LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, start_offset, mow_path_.path_points.size(), mow_path_.path_len);
+    //LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, start_offset, mow_path_.path_points.size(), mow_path_.path_len);
     if (ret) {
         int path_len = mow_path_.path_len * sizeof(Point2D);
         for (size_t i = 0; i < mow_path_.path_points.size(); ++i) {
@@ -269,7 +291,7 @@ void WifiClient::PushLocalLogToDebuger(void) {
 
     path_id_ = 0;
     // bool send_path_success_flag = false;
-    while (1) {
+    while (push_log_thread_status_) {
         cur_time = NowMs();
         // send path
         if (cur_time - last_send_path_time >= 2000) {
@@ -311,4 +333,24 @@ void WifiClient::PushLocalLogToDebuger(void) {
         // }
     }
 }
-
+void WifiClient::ControlProcessThread(void) {
+    int32_t ret = 0;
+    int32_t recv_len = 0;
+    const int32_t control_data_size = 512;
+    uint8_t control_data_buffer[control_data_size] = {0}; // 动态申请内存空间 ??
+    zmq_pollitem_t item = {control_pull_socket_, 0, ZMQ_POLLIN, 0};
+    while (control_thread_status_) {
+        ret = zmq_poll(&item, 1, 50);
+        if ((ret > 0) && (item.revents & ZMQ_POLLIN)) { // 拉取日志数据
+            recv_len = zmq_recv(control_pull_socket_, control_data_buffer, control_data_size, 0);
+            if (recv_len <= 0 || control_data_size < recv_len) {
+                LOGE("zmq recv failed control_data_size:%d recv_len:%d ", control_data_size, recv_len);
+            } else {
+                
+                HEXDUMP(control_data_buffer, recv_len);
+                ret = BASECOMPONENT->ParseCmd((const char*)control_data_buffer);
+                BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
+            }
+        }
+    }
+}

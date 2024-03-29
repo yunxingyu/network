@@ -30,9 +30,10 @@ typedef struct {
     uint64_t time_stamp;   // 发送时候的时间戳
 
 } s_data_head_t;
-
+#define WIFI_CLIENT WifiClient::GetInstance()
 class WifiClient {
 public:
+    static WifiClient *GetInstance();
     explicit WifiClient();
     ~WifiClient();
 
@@ -41,11 +42,9 @@ public:
     bool Start(void);
     void Stop(void);
     void SetSendAllPathFlag(bool status);
-
+    bool Isconnected(void);
 
 private:
-
-
     int SendData(const uint8_t *log_buffer, int32_t log_buffer_len, int flag, int time_out = 15, int32_t count = 3);
 
     int PushPerceptionMap(void);
@@ -56,8 +55,11 @@ private:
     MowPath mow_path_;
     MapData map_data_;
     void PushLocalLogToDebuger(void);
-
+    void ControlProcessThread(void);
 private:
+    bool isconnected{false};
+    static WifiClient *instance_;
+    static std::mutex instance_mutex_;
     void *zmq_context_;
     void *control_pull_socket_;
     void *log_pub_socket_;
@@ -77,7 +79,7 @@ private:
     perception_map::GridMapInfo perception_map_info_;
     std::vector<perception_map::OccupancyGrid> perception_map_;
     bool send_all_path{false};
-
+    
     s_data_head_t app_data_head;
 };
 

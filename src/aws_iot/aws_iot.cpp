@@ -56,6 +56,7 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     iot->mqtt_connected_ = false;
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT) {
         LOGW("MqttReconnect: reconnecting to %s:%s\n", iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str());
+        return;
         BIO_free_all(client->socketfd);
     }
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT)
@@ -67,7 +68,7 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
                    iot->mqtt_ca_file_.c_str(), iot->mqtt_cert_file_.c_str(), iot->mqtt_key_file_.c_str());
 
     if (sockfd == NULL) {
-        LOGE("Failed to open ssl socket");
+        //LOGE("Failed to open ssl socket");
         return;
     }
     iot->mqtt_sockfd_ = sockfd;
@@ -132,7 +133,6 @@ int32_t AwsIot::PostJson(const char *key_path) {
     }
     if (BLE_CLIENT->IsConnected() && len < 512)
         BLE_CLIENT->SendData((const uint8_t *)part_json_str, strlen(part_json_str));
-    
     return 0;
 }
 
@@ -170,7 +170,9 @@ int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
     std::string strJsonData = oss.str();
     LOGD("%s\n", strJsonData.c_str());
     HttpResponse response;
-    this->PostFile("http://192.168.160.69:19880/api/dev/device/bind", (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
+    http_request_.ResetHeaders();
+    http_request_.AddHeader("Content-Type:application/json");
+    this->PostFile("http://61.144.189.143:21489/api/dev/device/bind", (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
     LOGI("body:%s\n", response.body.c_str());
     for (const auto &header : response.headers) {
         LOGI("header:%s", header.c_str());

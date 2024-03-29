@@ -227,10 +227,11 @@ int32_t BleClient::Open() {
         ret = system(str_ble_cmd.c_str());
         LOGD("Open %s ret: %d", str_ble_cmd.c_str(), ret);
         if (0 == ret) {
+            system("/usr/bin/hciconfig hci0 up");
             // 成功使能驱动后，置位对应标记位
             LOGD("start ok");
             Start();
-            system("/usr/bin/hciconfig hci0 up");
+
             
             const char *sn = "c202306080000001";
             // 定义两个 uint8_t 数组
