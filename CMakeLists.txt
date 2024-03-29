@@ -31,7 +31,7 @@ INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/)
 MAKE_BINARY_OBJECT(iot.json)
 
 ADD_EXECUTABLE(iot ${SRC_LIST} ${CMAKE_BINARY_DIR}/iot.json.o)
-TARGET_LINK_LIBRARIES(iot mpc curl mqttc ssl crypto ${COMMON_LIB} ${LIB_SOURCES})
+TARGET_LINK_LIBRARIES(iot mpc curl mqttc ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES})
 
 set(PROJECTNAME "iot")
 IF (UNIX)
