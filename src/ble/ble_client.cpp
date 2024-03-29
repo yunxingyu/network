@@ -376,7 +376,7 @@ int32_t BleClient::SendData(const uint8_t *p_data, uint16_t p_data_len) {
         return -1;
     }
 
-    LOGD("SendData: %s, len: %d", p_data, p_data_len);
+    //LOGD("SendData: %s, len: %d", p_data, p_data_len);
 
     // 转换为16进制发送
     std::string send_buf = Hex2String((uint8_t *)p_data, p_data_len, " ");

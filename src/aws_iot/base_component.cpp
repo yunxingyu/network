@@ -113,7 +113,7 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
     if (pos != std::string::npos) {
         // 截取最后一个斜杠之后的部分
         node_str = str.substr(pos + 1);
-        LOGI("Node name: %s", node_str.c_str());
+        // LOGI("Node name: %s", node_str.c_str());
     } else {
         // 如果没有找到斜杠，说明整个字符串就是我们要找的节点名
         node_str = str;

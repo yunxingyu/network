@@ -346,7 +346,6 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
 }
 int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     // 解析 JSON 字符串
-    printf("%s", cmd_data);
     Json::Reader reader;
     Json::Value root;
     if (!reader.parse(cmd_data, root)) {
