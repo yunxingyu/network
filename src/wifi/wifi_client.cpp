@@ -216,10 +216,10 @@ bool WifiClient::PushPath(bool all_path) {
     //LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, start_offset, mow_path_.path_points.size(), mow_path_.path_len);
     if (ret) {
         int path_len = mow_path_.path_len * sizeof(Point2D);
-        for (size_t i = 0; i < mow_path_.path_points.size(); ++i) {
-            const Point2D &point = mow_path_.path_points[i];
-            LOGI("index:%d,point_x:%d,point_y:%d,type_id:%hhu\n", i, point.x, point.y, point.type);
-        }
+        // for (size_t i = 0; i < mow_path_.path_points.size(); ++i) {
+        //     const Point2D &point = mow_path_.path_points[i];
+        //     LOGI("index:%d,point_x:%d,point_y:%d,type_id:%hhu\n", i, point.x, point.y, point.type);
+        // }
         app_data_head.header_len = sizeof(s_data_head_t);
         app_data_head.data_type = DT_PATH;
         app_data_head.data_len = path_len;
@@ -313,7 +313,7 @@ void WifiClient::PushLocalLogToDebuger(void) {
         }
 
         // send perception map
-        if (cur_time - last_send_perception_map_time >= 2000) {
+        if (cur_time - last_send_perception_map_time >= 10000) {
             // LOGD("PushPerceptionMap");
             if (PushPerceptionMap() == -1) {
             }
@@ -322,9 +322,9 @@ void WifiClient::PushLocalLogToDebuger(void) {
 
         // send map
         // 每隔10s检查一次有没有地图
-        if (cur_time - last_send_map_time >= 2000 && !send_map_success) {
+        if (cur_time - last_send_map_time >= 10000 && !send_map_success) {
             if (PushMap() == 0) {
-                send_map_success = true;
+               // send_map_success = true;
                 LOGI("send map success!");
             }
             last_send_map_time = cur_time;

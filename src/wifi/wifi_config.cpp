@@ -140,7 +140,7 @@ void WifiConfig::CreateAPWifiName(char *apName, int len) {
 }
 
 void WifiConfig::GetPswdFromFile(char *pswd, int len) {
-    if (0) {
+    if (1) {
     } else {
         sprintf(pswd, "%s", "ldrobot168");
     }

@@ -127,10 +127,10 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
     }else{
         data = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()), 1); // 复制整个node对象
     }
-    char *a_str = NULL;
-    a_str = cJSON_Print(node);
-    printf("%s", a_str);
-    free(a_str);
+    // char *a_str = NULL;
+    // a_str = cJSON_Print(node);
+    // printf("%s", a_str);
+    // free(a_str);
     cJSON_AddItemToObject(property, node_str.c_str(),data);
     cJSON_AddItemToObject(state, "reported", property);
     cJSON_AddItemToObject(head, "state", state);
@@ -141,8 +141,8 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
         max_json_string_len_ = len;
         LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
     }
-    LOGD("key_path:%s\n", key_path);
-    LOGI("json_str:%s\n", json_string_buffer_);
+    // LOGD("key_path:%s\n", key_path);
+    // LOGI("json_str:%s\n", json_string_buffer_);
     cJSON_Delete(head);
     return json_string_buffer_;
 }

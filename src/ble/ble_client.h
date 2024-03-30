@@ -122,6 +122,6 @@ private:
     //资源锁，用于保护事件处理线程和Loop线程之间会相互使用的某些资源
     std::mutex loop_mutex_;    
     std::string task_manager_run_mode_;
-
-   // std::unordered_map<std::string, std::function<void(BleClient *, const std::string, const std::string &)>> event_map_;
+    int32_t pin_input_success = 0;
+    // std::unordered_map<std::string, std::function<void(BleClient *, const std::string, const std::string &)>> event_map_;
 };

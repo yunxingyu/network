@@ -126,13 +126,17 @@ int32_t AwsIot::PostJson(const char *key_path) {
     }else{
         part_json_str = BASECOMPONENT->PropertyToJson(key_path);
     }if (part_json_str == NULL) return -1;
+
     int32_t len = strlen(part_json_str);
     if (this->IsConnected()) {
         MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, len, 0);
         if (ret != MQTT_OK) return -3;
+        LOGI("mqtt_send:post_str:%s", part_json_str);
     }
-    if (BLE_CLIENT->IsConnected() && len < 512)
+    if (BLE_CLIENT->IsConnected() && len < 512){
         BLE_CLIENT->SendData((const uint8_t *)part_json_str, strlen(part_json_str));
+        LOGI("ble_send:post_str:%s", part_json_str);
+    }
     return 0;
 }
 

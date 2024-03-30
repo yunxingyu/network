@@ -49,15 +49,15 @@ typedef struct {
     iotState nextState[STATE_IOT_MAX];
     void (*action[STATE_IOT_MAX])(BaseIot *iot);
 } iot_FSMTable;
-enum {
-    REMOTE_BUILD_MAP_INIT,             // 初始化 app->robot
+typedef enum {
+    REMOTE_BUILD_MAP_INIT = 0,          // 初始化 app->robot
     REMOTE_BUILD_MAP_START,             // 遥控建图开始 robot->app
     REMOTE_BUILD_MAP_PROCESS,           // 遥控建图过程中 app->robot
     REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE, // 遥控建图子图完成 robot->app
     REMOTE_BUILD_MAP_CONTINUE,          // 遥控建图继续 app->robot
     REMOTE_BUILD_MAP_PAUSE,             // 遥控建图暂停 app->robot/robot->app
     REMOTE_BUILD_MAP_STOP,              // 遥控建图结束 app->robot
-};
+} ControlMapStatus;
 const char *buildmap_srings[] = {"build_map_init","build_map_start", "build_map_process", "build_map_sub_complete","build_map_continue", "build_map_pause", "build_map_stop"};
 typedef struct {
     iotState iot_state;
@@ -121,8 +121,9 @@ const EV_ID EventCodeList[] = {
 };
 
 static char IpAddress[16] = "";
-static ValueMonitor<int32_t> UserId = 0, ErrorCode = 0, EventCode = 0, CutterHeight = 0, PinCode = 0, RainSwith = 0, remote_build_map_status = 0;
+static ValueMonitor<int32_t> UserId = 0, ErrorCode = 0, EventCode = 0, CutterHeight = 0, PinCode = 0, RainSwith = 0;
 static ValueMonitor<MowStatus> CurrentMowStatus = MS_IDLE;
+static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
 static ValueMonitor<bool> BleConnectedFlag = false, BreakPointUpdateFlag = false;
 
 static int32_t OtaProgress = 0;
@@ -242,7 +243,7 @@ int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd
     ShmCfg shm_cfg;
     static uint8_t connect_time = 0;
     std::string pin_ = shm_cfg.GetString("pin_code", "1234");
-    LOGI("pin:%s",pin_.c_str());
+    LOGI("pin_input:%s,pin:%s", cmd_data, pin_.c_str());
     if(strncmp(pin_.c_str(),cmd_data,cmd_len)==0){
         return 1;
     } else {
@@ -392,17 +393,21 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             Json::Value speed;
             speed["speed_v"] = root["speed_v"].asInt();
             speed["speed_w"] = root["speed_w"].asInt();
-            printf("send_speed:%s", (const char *)speed.toStyledString().c_str());
+            // printf("send_speed:%s", (const char *)speed.toStyledString().c_str());
             Evb.SendEvent(EV_REMOTE_CTRL, (const char *)speed.toStyledString().c_str(), speed.toStyledString().size());
             int32_t cutter_switch = root["speed_w"].asInt();
             Evb.SendEvent(EV_ON_OFF_CUTTER, &cutter_switch, sizeof(int32_t));
+            LOGI("process control mapping\n");
         } else if (root["state"].asString() == "build_map_continue") {
             remote_build_map_status = REMOTE_BUILD_MAP_CONTINUE;
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
+            LOGI("continue control mapping\n");
         } else if (root["state"].asString() == "build_map_stop") {
             remote_build_map_status = REMOTE_BUILD_MAP_STOP;
             Evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
-            wifi_client->Stop();
+            if(wifi_client)
+                wifi_client->Stop();
+            LOGI("finish control mapping\n");
         }
     } else {
         LOGE("ctl_mapping data error\n");
@@ -515,9 +520,9 @@ void UpdateIotData(BaseIot *iot) {
     }
     if (remote_build_map_status.HasChanged()) {
         LOGI("build_map_change");
-        BASECOMPONENT->Set("/state/reported/ctl_mapping/", buildmap_srings[remote_build_map_status]);
+        BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
         iot->PostJson("/state/reported/ctl_mapping/");
-        LOGI("ctl_mapping_state:%ld\n", remote_build_map_status);
+        LOGI("ctl_mapping_state:%ld\n", remote_build_map_status.GetValue());
         remote_build_map_status.Reset();
     }
     if (BleConnectedFlag.HasChanged()) {
@@ -761,9 +766,11 @@ int main(int argc, char *argv[]) {
                     LOGI("clear_err_code: 0\n");
                     break;
                 case EV_START_RECORD_REMOTE_CONTROL_PATH:
+                    LOGI("start remote control\n");
                     remote_build_map_status = REMOTE_BUILD_MAP_START;
                     break;
                 case EV_RECORD_REMOTE_CONTROL_PATH_DONE:
+                    LOGI("sub map has done\n");
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
                 default:

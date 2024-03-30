@@ -1726,12 +1726,12 @@ void bluez_slave_send_data(const uint8_t *buf, int len) {
         return;
     }
 
-    printf("%s:%d, uuid: %s, value: %s\n", __FUNCTION__, __LINE__, g_chr->uuid, buf);
-    printf("send ----------------------\n");
-    for (int i = 0; i < len; i++) {
-        printf("%02x ", buf[i]);
-    }
-    printf("\n ------------------------end\n");
+    //printf("%s:%d, uuid: %s, value: %s\n", __FUNCTION__, __LINE__, g_chr->uuid, buf);
+    // printf("send ----------------------\n");
+    // for (int i = 0; i < len; i++) {
+    //     printf("%02x ", buf[i]);
+    // }
+    // printf("\n ------------------------end\n");
     chr_write(g_chr, buf, len);
 }
 
@@ -1753,15 +1753,15 @@ static DBusMessage *chr_write_value(DBusConnection *conn, DBusMessage *msg,
         return g_dbus_create_error(msg, DBUS_ERROR_INVALID_ARGS,
                                    "Invalid arguments");
 
-    printf("---> %s:%d, uuid: %s, value: %s, len: %d\n", __FUNCTION__, __LINE__, chr->uuid, value, len);
+    //printf("---> %s:%d, uuid: %s, value: %s, len: %d\n", __FUNCTION__, __LINE__, chr->uuid, value, len);
 
     // 接收到远端数据：调用应用层回调函数
     if (btClient.recvCb) {
-        printf("recv-----------------------------\n");
-        for (int i = 0; i < len; i++) {
-            printf("%02x ", value[i]);
-        }
-        printf("\n ---------------------------end\n");
+        // printf("recv-----------------------------\n");
+        // for (int i = 0; i < len; i++) {
+        //     printf("%02x ", value[i]);
+        // }
+        // printf("\n ---------------------------end\n");
         btClient.recvCb(value, len);
     }
 
@@ -5248,7 +5248,7 @@ static void acquire_notify_reply(DBusMessage *message, void *user_data) {
         notify_io.io = NULL;
     }
 
-    notify_io.mtu = 0;
+    notify_io.mtu = 500;
 
     if ((dbus_message_get_args(message, NULL, DBUS_TYPE_UNIX_FD, &fd,
                                DBUS_TYPE_UINT16, &notify_io.mtu,
@@ -5306,7 +5306,7 @@ static void acquire_write_reply(DBusMessage *message, void *user_data) {
         write_io.io = NULL;
     }
 
-    write_io.mtu = 0;
+    write_io.mtu = 500;
 
     if ((dbus_message_get_args(message, NULL, DBUS_TYPE_UNIX_FD, &fd,
                                DBUS_TYPE_UINT16, &write_io.mtu,
