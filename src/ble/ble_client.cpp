@@ -87,6 +87,7 @@ static void client_ready(GDBusClient *client, void *user_data) {
 static void client_connect(GDBusClient *client, void *user_data) {
     int flag = *(int *)user_data;
     LOGD("client_connect: %d", flag);
+    isconnected = true;
     setdeviceState(STATE_ACTION_CONNECTED);
 }
 
@@ -99,7 +100,7 @@ static void notify_property_switch(GDBusClient *client, void *user_data) {
         // 一些特殊情况下：没有收到connected事件，直接进入了notify状态，居然能收到通知变化，说明已经能通信了，置位状态机为 STATE_ACTION_NOTIFY_ENABLE
         setdeviceState(STATE_ACTION_NOTIFY_ENABLE);
     } else {
-        isconnected = false;
+       // isconnected = false;
     }
 }
 
@@ -120,6 +121,7 @@ static void property_changed(const char *interface, const char *name, int value)
                 isconnected = true;
                 setdeviceState(STATE_ACTION_CONNECTED);
             } else {
+                isconnected = false;
                 setdeviceState(STATE_ACTION_DISCONNECTED);
             }
         }
@@ -136,18 +138,29 @@ static void property_changed(const char *interface, const char *name, int value)
 void recv_callback(const uint8_t *buf, int len) {
     BLE_CLIENT->RecvData(buf, len);
 }
-
+BleClient *BleClient::instance_= nullptr;
+std::mutex BleClient::instance_mutex_;
 ///////////////////////// 以下是BleClient类相关函数 /////////////////////////
 BleClient::BleClient() {
 }
 
 BleClient::~BleClient() {
+    if (instance_) {
+        delete instance_;
+        instance_ = nullptr;
+    }
 }
 
 // 单例模式
 BleClient *BleClient::GetInstance() {
-    static BleClient instance;
-    return &instance;
+    if (instance_ == nullptr) {
+        instance_mutex_.lock();
+        if (instance_ == nullptr) {
+            instance_ = new BleClient();
+        }
+        instance_mutex_.unlock();
+    }
+    return instance_;
 }
 
 // bool BleClient::GetMac(std::string &mac) {
@@ -183,6 +196,41 @@ BleClient *BleClient::GetInstance() {
 
 //      return true;
 // }
+static void StrRTrim(char *strIn, char *strOut) {
+    char *charTmp = strIn;
+    // delete all ':' is mac str
+    while (*charTmp != 0) {
+        if (*charTmp != ':')
+            *strOut++ = *charTmp;
+        charTmp++;
+    }
+    // delete all '\ ' & '\n'
+    charTmp = strOut;
+    charTmp = strOut + strlen(strOut) - 1;
+    while (*charTmp == ' ' || *charTmp == '\n') {
+        *charTmp = 0;
+        charTmp--;
+    }
+}
+std::string CreatBleAdName(void) {
+    std::string ap_name;
+    FILE *fp = popen("hciconfig hci0 | grep 'Address' | awk '{print $3}'", "r");
+    if (fp != NULL) {
+        char buf[32];
+        if (fgets(buf, sizeof(buf), fp) != NULL) // not using while,because right responce length is smaller than buf size
+        {
+            StrRTrim(buf, (char *)ap_name.c_str());
+        }
+        pclose(fp);
+        fp = NULL;
+    }
+    return ap_name;
+}
+
+void BleClient::SlaveDisconnect(void) {
+    cmd_disconn();
+}
+
 int32_t BleClient::Open() {
     LOGI("Open enable dbus-daemon and bluetoothd");
     int ret = -1;
@@ -192,21 +240,26 @@ int32_t BleClient::Open() {
         ret = system(str_ble_cmd.c_str());
         LOGD("Open %s ret: %d", str_ble_cmd.c_str(), ret);
         if (0 == ret) {
+            system("/usr/bin/hciconfig hci0 up");
             // 成功使能驱动后，置位对应标记位
             LOGD("start ok");
             Start();
-            system("/usr/bin/hciconfig hci0 up");
+
             
             const char *sn = "c202306080000001";
             // 定义两个 uint8_t 数组
-            const char *advertise_data_strings_[] = { "0x00", "0x00", "0x00", "0x00"};
+           // const char *advertise_data_strings_[] = { "0x00", "0x00", "0x00", "0x00"};
 
             // 转换为字符指针数组
             // const char **advertise_data_strings[] = {{"0x02", "0xfe", "0x09"}, {"0x05", "0xee", "0x00", "0x00", "0x00", "0x00"}};
 
             // 调用函数
-            cmd_advertise_data(0xfd, (char **)advertise_data_strings_, 4); // 假设0x03是设备名称的AD Type
-            cmd_advertise_name((char *)advertise_name.c_str());
+           // cmd_advertise_data(0xfd, (char **)advertise_data_strings_, 4); // 假设0x03是设备名称的AD Type
+            std::string ble_advertise_name = CreatBleAdName();
+            char ble_name_chr[16] = {0};
+            snprintf(ble_name_chr, 16, "MOWER_%s", ble_advertise_name.c_str() + 8);
+            LOGI("ble_ad_name:%s", ble_name_chr);
+            cmd_advertise_name((char *)ble_name_chr);
             // cmd_advertise_data(0x09, (char **)advertise_strings, );
             cmd_advertise_manufacturer(0xfe, (char *)sn, 16);
 
@@ -309,8 +362,15 @@ bool BleClient::Stop() {
 void BleClient::RecvData(const uint8_t *buf, int len) {
     int32_t ret = BASECOMPONENT->ParseCmd((const char *)buf);
     if (ret == 0) {
-        int32_t status = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
-        BLE_CLIENT->SendConnectSrting(status, "cmd", BASECOMPONENT->cmd_);
+        BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
+        /*需要解锁pin码才接收执行其他指令*/
+        // if (pin_input_success != 1){
+        //     if (strcmp("pin_input", BASECOMPONENT->cmd_) == 0)
+        //         pin_input_success = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
+
+        // }else{
+        //     BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
+        // }
     }
     
 }
@@ -335,7 +395,7 @@ int32_t BleClient::SendData(const uint8_t *p_data, uint16_t p_data_len) {
         return -1;
     }
 
-    LOGD("SendData: %s, len: %d", p_data, p_data_len);
+    //LOGD("SendData: %s, len: %d", p_data, p_data_len);
 
     // 转换为16进制发送
     std::string send_buf = Hex2String((uint8_t *)p_data, p_data_len, " ");

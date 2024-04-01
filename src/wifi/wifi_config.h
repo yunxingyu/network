@@ -13,16 +13,24 @@ public:
     bool GetHasConnectedToCloud() { return mHasConnectedToCloud; }
     void Connect2Ap(const char *ssid, const char *psw);
     void Connect2Ap();
+    std::string GetApSsid(void);
+    std::string GetApPwd(void);
+
 private:
+    void CreateAPWifiName(char *apName, int len);
+    void GetPswdFromFile(char *pswd, int len);
     static WifiConfig *mInstance;
     WifiConfig();
-    void StartApMode(char *ssid);
+    void StartApMode(void);
     void ConfigWifiSuccess();
+    std::string WifiNameFormatParse();
+    
     WifiPwdCheck mwifi_pwd_check;
 
 private:
     char mSsid[33];
     char mPwd[65];
     bool mHasConnectedToCloud{false};
-    
+    char mApSsid[32] = {0};
+    char mApPwd[32] = {0};
 };

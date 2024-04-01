@@ -43,8 +43,6 @@ int32_t BaseComponent::ParseCmd(const char *cmd_json_data) {
     memset(cmd_, 0, CMD_BUF_SIZE);
     memset(cmd_data_buffer_, 0, CMD_DATA_BUF_SIZE);
     cJSON *root = cJSON_Parse((const char *)cmd_json_data);
-    char *str = cJSON_Print(root);
-    LOGI("json_str:%s", str);
     if (root != NULL) {
         cJSON *state = cJSON_GetObjectItem(root, "state");
         cJSON *desired = cJSON_GetObjectItem(state, "desired");
@@ -103,21 +101,37 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
     // 将char*转换为std::string
     std::string str(key_path);
     std::string node_str;
-    // 使用find_last_of找到最后一个'/'的位置
+
+    // 去除字符串末尾的斜杠（如果有的话）
+    if (!str.empty() && str.back() == '/') {
+        str.pop_back(); // 移除最后一个字符（斜杠）
+    }
+
+    // 现在，无论原字符串是否以斜杠结尾，str都不应该以斜杠结尾
     size_t pos = str.find_last_of('/');
 
-    // 检查是否找到了'/'
     if (pos != std::string::npos) {
-        // 使用substr从最后一个'/'之后开始截取字符串，直到末尾
+        // 截取最后一个斜杠之后的部分
         node_str = str.substr(pos + 1);
-        LOGI("node/:%s,%s ", node_str.c_str(), key_path);
+        // LOGI("Node name: %s", node_str.c_str());
     } else {
-        LOGI("rssi not found");
+        // 如果没有找到斜杠，说明整个字符串就是我们要找的节点名
+        node_str = str;
+        LOGI("Node name: %s (no slash found, assuming whole string is the node name)", node_str.c_str());
     }
 
     if (Get(key_path, &node) == false) return NULL;
-
-    cJSON_AddItemToObject(property, node_str.c_str(), cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()), 0));
+    cJSON *data = NULL;
+    if(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str())==NULL){
+        data = cJSON_Duplicate(node, 1); // 复制整个node对象
+    }else{
+        data = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()), 1); // 复制整个node对象
+    }
+    // char *a_str = NULL;
+    // a_str = cJSON_Print(node);
+    // printf("%s", a_str);
+    // free(a_str);
+    cJSON_AddItemToObject(property, node_str.c_str(),data);
     cJSON_AddItemToObject(state, "reported", property);
     cJSON_AddItemToObject(head, "state", state);
     // cJSON_AddItemReferenceToObject();
@@ -127,8 +141,8 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
         max_json_string_len_ = len;
         LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
     }
-    LOGD("key_path:%s\n", key_path);
-    LOGI("json_str:%s\n", json_string_buffer_);
+    // LOGD("key_path:%s\n", key_path);
+    // LOGI("json_str:%s\n", json_string_buffer_);
     cJSON_Delete(head);
     return json_string_buffer_;
 }

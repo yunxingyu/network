@@ -42,7 +42,7 @@ AwsIot::~AwsIot() {
     if (mqtt_recv_buf_ != NULL) delete[] mqtt_recv_buf_;
 }
 void AwsIot::Init(){
-    BLE_CLIENT->Open();
+
 }
 void AwsIot::Start(){
     mqtt_init_reconnect(&mqtt_client_, MqttReconnect, this, PublishResponse);
@@ -56,6 +56,7 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     iot->mqtt_connected_ = false;
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT) {
         LOGW("MqttReconnect: reconnecting to %s:%s\n", iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str());
+        return;
         BIO_free_all(client->socketfd);
     }
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT)
@@ -67,7 +68,7 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
                    iot->mqtt_ca_file_.c_str(), iot->mqtt_cert_file_.c_str(), iot->mqtt_key_file_.c_str());
 
     if (sockfd == NULL) {
-        LOGE("Failed to open ssl socket");
+        //LOGE("Failed to open ssl socket");
         return;
     }
     iot->mqtt_sockfd_ = sockfd;
@@ -119,18 +120,23 @@ bool AwsIot::IsConnected() {
 // }
 int32_t AwsIot::PostJson(const char *key_path) {
     char *part_json_str = NULL;
+    
     if (key_path==NULL){
         part_json_str = BASECOMPONENT->PropertyToJson();
     }else{
         part_json_str = BASECOMPONENT->PropertyToJson(key_path);
     }if (part_json_str == NULL) return -1;
+
+    int32_t len = strlen(part_json_str);
     if (this->IsConnected()) {
-        MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, strlen(part_json_str), 0);
+        MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, len, 0);
         if (ret != MQTT_OK) return -3;
+        LOGI("mqtt_send:post_str:%s", part_json_str);
     }
-    if (BLE_CLIENT->IsConnected())
+    if (BLE_CLIENT->IsConnected() && len < 512){
         BLE_CLIENT->SendData((const uint8_t *)part_json_str, strlen(part_json_str));
-    
+        LOGI("ble_send:post_str:%s", part_json_str);
+    }
     return 0;
 }
 
@@ -168,7 +174,9 @@ int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
     std::string strJsonData = oss.str();
     LOGD("%s\n", strJsonData.c_str());
     HttpResponse response;
-    this->PostFile("http://192.168.160.69:19880/api/dev/device/bind", (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
+    http_request_.ResetHeaders();
+    http_request_.AddHeader("Content-Type:application/json");
+    this->PostFile("http://61.144.189.143:21489/api/dev/device/bind", (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
     LOGI("body:%s\n", response.body.c_str());
     for (const auto &header : response.headers) {
         LOGI("header:%s", header.c_str());
