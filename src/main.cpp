@@ -389,7 +389,11 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             wifi_client->Init();
             wifi_client->Start();
         } else if (root["state"].asString() == "build_map_process") {
-            remote_build_map_status = REMOTE_BUILD_MAP_PROCESS;
+            static bool send_once = false;
+            if (!send_once) {
+                remote_build_map_status = REMOTE_BUILD_MAP_PROCESS;
+                send_once = true;
+            }
             Json::Value speed;
             speed["speed_v"] = root["speed_v"].asInt();
             speed["speed_w"] = root["speed_w"].asInt();
@@ -441,7 +445,7 @@ return 1;
 }
 }
 ,
-    {"mow_start", EV_MOW_START, SendEventOnly},
+    {"mow_start", EV_MOW_ONOFF_KEY_PRESS, SendEventOnly},
     {"mow_pause", EV_STOP_KEY_PRESS, SendEventOnly},
     {"mow_continue", EV_MOW_RESUME, SendEventOnly},
     {"mow_point", EV_POINT_MOW_START, SendEventOnly},

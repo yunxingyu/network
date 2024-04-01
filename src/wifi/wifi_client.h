@@ -26,7 +26,7 @@ typedef struct {
     uint32_t data_len;      // 路径数据pathdata总的大小，当前包大小可以用data_len%pack_max得到
     uint32_t start_pos;     // 本包路径数据起始计数，
     uint32_t data_type;    // 数据类型，1:路径;2:遥控地图;3感知地图
-    uint32_t id;           // 数据ID（预留）
+    uint64_t id;           // 数据ID（预留）
     uint64_t time_stamp;   // 发送时候的时间戳
 
 } s_data_head_t;
