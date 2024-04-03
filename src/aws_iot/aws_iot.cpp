@@ -211,44 +211,49 @@ std::string AwsIot::GetSn(void) {
 int32_t AwsIot::UploadFile(void) {
     // int32_t send_ret = -1;
     std::ostringstream oss;
-    std::string key_id;
-    std::string key;
-    std::string policy;
-    std::string signature;
+    //std::string key_id = "AKIAV2C4RVIADYS66ESH";
+    std::string key = "MGC/device/c202306080000001/path/qyh_test_path.json";
+    std::string policy = "eyJleHBpcmF0aW9uIjogIjIwMjQtMDQtMDNUMTA6MDQ6MjdaIiwgImNvbmRpdGlvbnMiOiBbeyJidWNrZXQiOiAibW93ZXItZXUifSwgeyJrZXkiOiAiTUdDL2RldmljZS9jMjAyMzA2MDgwMDAwMDAxL3BhdGgvcXloX3Rlc3RfcGF0aC5qc29uIn0sIHsieC1hbXotYWxnb3JpdGhtIjogIkFXUzQtSE1BQy1TSEEyNTYifSwgeyJ4LWFtei1jcmVkZW50aWFsIjogIkFLSUFWMkM0UlZJQURZUzY2RVNILzIwMjQwNDAzL2V1LWNlbnRyYWwtMS9zMy9hd3M0X3JlcXVlc3QifSwgeyJ4LWFtei1kYXRlIjogIjIwMjQwNDAzVDA5MDQyN1oifV19";
+   // std::string signature = "2aa285cd018e2e0c719fa3778ff3afc31a1d330aab4a54330061e2c0a52a2a00";
+    std::string x_amz_algorithm = "AWS4-HMAC-SHA256";
+    std::string x_amz_credential = "AKIAV2C4RVIADYS66ESH/20240403/eu-central-1/s3/aws4_request";
+    std::string x_amz_date = "20240403T090427Z";
+    std::string x_amz_signature = "a07a135dce14ea08711c3276e8ea06ed446bff36f6f35a57df3f5a5474ed0774";
     oss << "{\"filenames\":[\"mgv_test.json\"]}";
-    std::string strJsonData = oss.str();
-    LOGD("%s\n", strJsonData.c_str());
-    http_request_.ResetHeaders();
-    http_request_.AddHeader("Content-Type:application/json");
-    HttpResponse response;
-    this->PostFile("http://192.168.160.69:19880/api/dev/presigned", (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
-    LOGI("body:%s\n", response.body.c_str());
-    for (const auto &header : response.headers) {
-        LOGI("header:%s", header.c_str());
-    }
-    cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
-    if (rec_json != NULL) {
-        cJSON *cjson_data = cJSON_GetObjectItem(rec_json, "data");
-        if (cjson_data != NULL) {
-            cJSON *cjson_array = cJSON_GetArrayItem(cjson_data, 0);
-            if (cjson_array != NULL) {
-                cJSON *cjson_fields = cJSON_GetObjectItem(cjson_array, "fields");
+    // std::string strJsonData = oss.str();
+    // LOGD("%s\n", strJsonData.c_str());
+    // http_request_.ResetHeaders();
+    // http_request_.AddHeader("Content-Type:application/json");
+    // HttpResponse response;
+    // this->PostFile("http://192.168.160.69:19880/api/dev/presigned", (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
+    // LOGI("body:%s\n", response.body.c_str());
+    // for (const auto &header : response.headers) {
+    //     LOGI("header:%s", header.c_str());
+    // }
+    // cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
+    // if (rec_json != NULL) {
+    //     cJSON *cjson_data = cJSON_GetObjectItem(rec_json, "data");
+    //     if (cjson_data != NULL) {
+    //         cJSON *cjson_array = cJSON_GetArrayItem(cjson_data, 0);
+    //         if (cjson_array != NULL) {
+    //             cJSON *cjson_fields = cJSON_GetObjectItem(cjson_array, "fields");
 
-                if (cjson_fields != NULL) {
-                    key_id = std::string(cJSON_GetObjectItem(cjson_fields, "AWSAccessKeyId")->valuestring);
-                    key = std::string(cJSON_GetObjectItem(cjson_fields, "key")->valuestring);
-                    policy = std::string(cJSON_GetObjectItem(cjson_fields, "policy")->valuestring);
-                    signature = std::string(cJSON_GetObjectItem(cjson_fields, "signature")->valuestring);
-                }
-            }
-        }
-    }
-    LOGI("key:%s\n", key.c_str());
-    LOGI("key_id:%s\n", key_id.c_str());
-    LOGI("policy:%s\n", policy.c_str());
-    LOGI("signature:%s\n", signature.c_str());
-    if (rec_json != NULL)
-        cJSON_Delete(rec_json);
+    //             if (cjson_fields != NULL) {
+    //                 key_id = std::string(cJSON_GetObjectItem(cjson_fields, "AWSAccessKeyId")->valuestring);
+    //                 key = std::string(cJSON_GetObjectItem(cjson_fields, "key")->valuestring);
+    //                 policy = std::string(cJSON_GetObjectItem(cjson_fields, "policy")->valuestring);
+    //                 signature = std::string(cJSON_GetObjectItem(cjson_fields, "signature")->valuestring);
+    //             }
+    //         }
+    //     }
+    // }
+   // LOGI("key:%s\n", key.c_str());
+    //LOGI("key_id:%s\n", key_id.c_str());
+   // LOGI("policy:%s\n", policy.c_str());
+    //LOGI("signature:%s\n", signature.c_str());
+    // if (rec_json != NULL)
+    //     cJSON_Delete(rec_json);
+    std::string strJsonData;
     http_request_.ResetHeaders();
     http_request_.AddHeader("User-Agent:");
     http_request_.AddHeader("Accept:*/*");
@@ -258,83 +263,89 @@ int32_t AwsIot::UploadFile(void) {
     http_request_.AddHeader("Content-Type:multipart/form-data; boundary=--------------------------138561244027065208543259");
     std::ostringstream oss_t;
     uint8_t data_test[] = {0x35, 0x22, 0x33, 0x02, 0x01};
-    // oss_t << "----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
-    //          "name=\"AWSAccessKeyId\"\r\n\r\n"
-    //       << key_id
-    //       << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
-    //          "name=\"key\"\r\n\r\n"
-    //       << key
-    //       << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
-    //          "name=\"policy\"\r\n\r\n"
-    //       << policy
-    //       << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
-    //          "name=\"signature\"\r\n\r\n"
-    //       << signature
-    //       << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
-    //          "name=\"file\"; filename=\"mgv_test.json\""
-    //       << "\r\nContent-Type: octet-stream\r\n\r\n"
-    //       << data_test
-    //       << "\r\n----------------------------138561244027065208543259--\r\n";
-    // strJsonData = oss_t.str();
-    // LOGI("%s\n,strlen:%ld", strJsonData.c_str(), strJsonData.size());
-    // this->PostFile("https://mower-ay.s3.amazonaws.com/", (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
-    uint32_t post_offset = 0;
-    char *global_post_buf = NULL;
-    global_post_buf = (char *)malloc(4096);
-    memset(global_post_buf, 0, 4096);
+    oss_t << "----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+             "name=\"x-amz-signature\"\r\n\r\n"
+          << x_amz_signature
+          << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+             "name=\"x-amz-date\"\r\n\r\n"
+          << x_amz_date
+          << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+             "name=\"x-amz-credential\"\r\n\r\n"
+          << x_amz_credential
+          << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+             "name=\"x-amz-algorithm\"\r\n\r\n"
+          << x_amz_algorithm
+          << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+             "name=\"policy\"\r\n\r\n"
+          << policy
+          << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+             "name=\"key\"\r\n\r\n"
+          << key
+          << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+             "name=\"file\"; filename=\"qyh_test_path.json\""
+          << "\r\nContent-Type: octet-stream\r\n\r\n"
+          << data_test
+          << "\r\n----------------------------138561244027065208543259--\r\n";
+    strJsonData = oss_t.str();
+    printf("%s\n,strlen:%ld", strJsonData.c_str(), strJsonData.size());
+    this->PostFile("https://mower-eu.s3.amazonaws.com/", (uint8_t *)strJsonData.c_str(), strJsonData.size(), NULL);
+    // uint32_t post_offset = 0;
+    // char *global_post_buf = NULL;
+    // global_post_buf = (char *)malloc(4096);
+    // memset(global_post_buf, 0, 4096);
 
-    memcpy(global_post_buf + post_offset,
-           "----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
-           "name=\"AWSAccessKeyId\"\r\n\r\n",
-           111);
-    post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset,
+    //        "----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+    //        "name=\"AWSAccessKeyId\"\r\n\r\n",
+    //        111);
+    // post_offset = strlen(global_post_buf);
 
-    memcpy(global_post_buf + post_offset, key_id.c_str(), key_id.size());
-    post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset, key_id.c_str(), key_id.size());
+    // post_offset = strlen(global_post_buf);
 
-    memcpy(global_post_buf + post_offset,
-           "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
-           "name=\"key\"\r\n\r\n",
-           102);
-    post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset,
+    //        "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+    //        "name=\"key\"\r\n\r\n",
+    //        102);
+    // post_offset = strlen(global_post_buf);
 
-    memcpy(global_post_buf + post_offset, key.c_str(), key.size());
-    post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset, key.c_str(), key.size());
+    // post_offset = strlen(global_post_buf);
 
-    memcpy(global_post_buf + post_offset,
-           "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
-           "name=\"policy\"\r\n\r\n",
-           105);
-    post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset,
+    //        "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+    //        "name=\"policy\"\r\n\r\n",
+    //        105);
+    // post_offset = strlen(global_post_buf);
 
-    memcpy(global_post_buf + post_offset, policy.c_str(), policy.size());
-    post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset, policy.c_str(), policy.size());
+    // post_offset = strlen(global_post_buf);
 
-    memcpy(global_post_buf + post_offset,
-           "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
-           "name=\"signature\"\r\n\r\n",
-           108);
-    post_offset = strlen(global_post_buf);
-    memcpy(global_post_buf + post_offset, signature.c_str(), signature.size());
-    post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset,
+    //        "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+    //        "name=\"signature\"\r\n\r\n",
+    //        108);
+    // post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset, signature.c_str(), signature.size());
+    // post_offset = strlen(global_post_buf);
 
-    memcpy(global_post_buf + post_offset,
-           "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
-           "name=\"file\"; filename=\"",
-           111);
-    post_offset = strlen(global_post_buf);
-    memcpy(global_post_buf + post_offset, "mgv_test", 9);
-    post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset,
+    //        "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
+    //        "name=\"file\"; filename=\"",
+    //        111);
+    // post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset, "qyh_test_path.json", 18);
+    // post_offset = strlen(global_post_buf);
 
-    memcpy(global_post_buf + post_offset, "\"\r\nContent-Type: application/octet-stream\r\n\r\n", 45);
-    post_offset = strlen(global_post_buf);
-    memcpy(global_post_buf + post_offset, data_test, sizeof(data_test));
-    post_offset += sizeof(data_test);
-    memcpy(global_post_buf + post_offset, "\r\n----------------------------138561244027065208543259--\r\n", 58);
-    post_offset += 58;
-    LOGI("buf_len:%ld,post_offset:%d\n", strlen(global_post_buf), post_offset);
-    printf("str:\n%s\n", global_post_buf);
-    this->PostFile("https://mower-ay.s3.amazonaws.com/", (uint8_t *)global_post_buf, post_offset, &response);
+    // memcpy(global_post_buf + post_offset, "\"\r\nContent-Type: application/octet-stream\r\n\r\n", 45);
+    // post_offset = strlen(global_post_buf);
+    // memcpy(global_post_buf + post_offset, data_test, sizeof(data_test));
+    // post_offset += sizeof(data_test);
+    // memcpy(global_post_buf + post_offset, "\r\n----------------------------138561244027065208543259--\r\n", 58);
+    // post_offset += 58;
+    // LOGI("buf_len:%ld,post_offset:%d\n", strlen(global_post_buf), post_offset);
+    // printf("str:\n%s\n", global_post_buf);
+    // this->PostFile("https://mower-eu.s3.amazonaws.com/", (uint8_t *)global_post_buf, post_offset, NULL);
     // LOGI("body:%s\n", response.body.c_str());
     // for (const auto &header : response.headers) {
     //     LOGI("header:%s", header.c_str());
