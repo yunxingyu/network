@@ -201,7 +201,7 @@ void WifiClient::SetSendAllPathFlag(bool status){
 }
 
 bool WifiClient::PushPath(bool all_path) {
-
+    static uint32_t all_path_len=-1;
     int start_offset = 0;
     if (all_path) {
         start_offset = 0;
@@ -215,6 +215,10 @@ bool WifiClient::PushPath(bool all_path) {
     int ret = SHM_PATH->GetPathPoint(start_offset, mow_path_);
     //LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, start_offset, mow_path_.path_points.size(), mow_path_.path_len);
     if (ret) {
+        if (all_path_len == mow_path_.path_len) {
+            return false;
+        }
+        all_path_len = mow_path_.path_len;
         int path_len = mow_path_.path_len * sizeof(Point2D);
         // for (size_t i = 0; i < mow_path_.path_points.size(); ++i) {
         //     const Point2D &point = mow_path_.path_points[i];
@@ -224,16 +228,30 @@ bool WifiClient::PushPath(bool all_path) {
         app_data_head.data_type = DT_PATH;
         app_data_head.data_len = path_len;
         app_data_head.time_stamp = NowMs();
-        app_data_head.start_pos = path_offset_;
+        app_data_head.start_pos = 0;
         app_data_head.id = mow_path_.path_id;
-        LOGI("head_len:%d\tdata_type:%d\tdata_len:%d\ttimestamp:%d\tstart_pos:%d\tpath_len:%d\n", app_data_head.header_len, app_data_head.data_type, app_data_head.data_len, app_data_head.time_stamp, app_data_head.start_pos,path_len);
 
-        if (((uint32_t)(ret = SendData((uint8_t *)(&app_data_head), sizeof(s_data_head_t), ZMQ_RCVMORE))) < app_data_head.header_len) {
-            LOGE("error path_info send, ret:%d, data_len:%d", ret, sizeof(s_data_head_t));
-            return -1;
-        }
-    
-        int32_t send_len = SendData((uint8_t *)mow_path_.path_points.data(), path_len, 0);
+        // 使用std::vector来存储合并后的数据
+        std::vector<uint8_t> combined_data(sizeof(s_data_head_t) + path_len);
+
+        // 将app_head的内容复制到vector的开始位置
+        memcpy(combined_data.data(), &app_data_head, sizeof(s_data_head_t));
+
+        // 将map数据的内容复制到vector的剩余位置
+        memcpy(combined_data.data() + sizeof(s_data_head_t), mow_path_.path_points.data(), path_len);
+
+        // 现在combined_data包含合并后的数据，可以直接使用它的data()方法获取指针
+        const uint8_t *data_ptr = combined_data.data();
+        int32_t data_len = combined_data.size();
+        
+        // if (((uint32_t)(ret = SendData((uint8_t *)(&app_data_head), sizeof(s_data_head_t), ZMQ_SNDMORE))) < app_data_head.header_len) {
+        //     LOGE("error path_info send, ret:%d, data_len:%d", ret, sizeof(s_data_head_t));
+        //     return -1;
+        // }
+
+
+        LOGI("head_len:%d\tdata_type:%d\tdata_len:%d\ttimestamp:%d\tstart_pos:%d\tdata_len:%d\n", app_data_head.header_len, app_data_head.data_type, app_data_head.data_len, app_data_head.time_stamp, app_data_head.start_pos, data_len);
+        int32_t send_len = SendData(data_ptr, data_len, 0);
         if (send_len < path_len) {
             LOGE("send path faile send_len:%d,path_len:%d", send_len, path_len);
             return false;
@@ -254,33 +272,52 @@ int WifiClient::PushMap(void) {
     LOGI("map data get ret = %d", ret);
     // LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, map_data_.GetId, mow_path_.path_points.size(), mow_path_.path_len);
     if (ret) {
-        uint32_t map_len = map_data_.DataSize();
+        uint32_t map_len = map_data_.MapSize();
         MapParam map_param = map_data_.GetMapParam();
-        static uint32_t has_one = 0;
+        uint32_t has_one = 0;
         for (uint32_t i = 0; i < map_len; i++) {
             if (map_data_.GetMapDataPtr()[i] != 0) {
                 has_one++;
             }
         }
         LOGI("one has :%u", has_one);
-        LOGI("map_len:%u,map_id:%lu,width:%u,height:%u\n", map_len, map_data_.GetId(), map_data_.Width(), map_data_.Height(), map_data_.GetMapParam());
+        LOGI("map_len:%u,map_id:%lu,width:%u,height:%u,resolution::%f\n", map_len, map_data_.GetId(), map_data_.Width(), map_data_.Height(), map_data_.GetMapParam().resolution_);
         LOGI("id:%d,x_min:%f,y_min:%f", map_param.GetId(), map_param.x_min_, map_param.y_min_);
         app_data_head.header_len = sizeof(s_data_head_t);
         app_data_head.data_type = DT_REMOTE_MAP;
         app_data_head.data_len = map_data_.DataSize();
         app_data_head.time_stamp = NowMs();
         app_data_head.start_pos = 0;
+        
         LOGI("head_len:%d\tdata_type:%d\tdata_len:%d\ttimestamp:%d\tstart_pos:%d\n", app_data_head.header_len, app_data_head.data_type, app_data_head.data_len, app_data_head.time_stamp, app_data_head.start_pos);
+        // 使用std::vector来存储合并后的数据
+        std::vector<uint8_t> combined_data(sizeof(s_data_head_t) + sizeof(MapParam) + map_len);
 
-        if (((uint32_t)(ret = SendData((uint8_t *)(&app_data_head), sizeof(s_data_head_t), ZMQ_RCVMORE))) < app_data_head.header_len) {
-            LOGE("error path_info send, ret:%d, data_len:%d", ret, sizeof(s_data_head_t));
+        // 将app_head的内容复制到vector的开始位置
+        memcpy(combined_data.data(), &app_data_head, sizeof(s_data_head_t));
+
+        memcpy(combined_data.data() + sizeof(s_data_head_t), &map_param, sizeof(MapParam));
+        // 将map数据的内容复制到vector的剩余位置
+        memcpy(combined_data.data() + sizeof(s_data_head_t) + sizeof(MapParam), map_data_.GetMapDataPtr(), map_len);
+
+        // 现在combined_data包含合并后的数据，可以直接使用它的data()方法获取指针
+        const uint8_t *data_ptr = combined_data.data();
+        int32_t data_len = combined_data.size();
+        
+        // 发送数据...
+        if (SendData(data_ptr, data_len, 0) != data_len) {
+            LOGE("error sending combined data, sent size does not match expected size");
             return -1;
         }
+        // if (((uint32_t)(ret = SendData((uint8_t *)(&app_data_head), sizeof(s_data_head_t), ZMQ_SNDMORE))) < app_data_head.header_len) {
+        //     LOGE("error path_info send, ret:%d, data_len:%d", ret, sizeof(s_data_head_t));
+        //     return -1;
+        // }
 
-        if (((uint32_t)(ret = SendData(map_data_.GetMapDataPtr(), map_len, 0))) < map_len) {
-            LOGE("error map send, ret:%d, data_len:%d", ret, map_len);
-            return -1;
-        }
+        // if (((uint32_t)(ret = SendData(map_data_.GetMapDataPtr(), map_len, 0))) < map_len) {
+        //     LOGE("error map send, ret:%d, data_len:%d", ret, map_len);
+        //     return -1;
+        // }
         return 0;
     }
     return -1; // 没有更新数据
@@ -307,13 +344,16 @@ void WifiClient::PushLocalLogToDebuger(void) {
                 ret = PushPath(false);
             }
             if (ret) {
+                
                 send_all_path = false;
-                last_send_path_time = cur_time;
+    
             }
+            last_send_path_time = cur_time;
         }
 
         // send perception map
         if (cur_time - last_send_perception_map_time >= 10000) {
+            
             // LOGD("PushPerceptionMap");
             if (PushPerceptionMap() == -1) {
             }

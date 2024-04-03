@@ -22,6 +22,7 @@
 #include "jsoncpp/json/json.h"
 #include "value_monitor.h"
 #include "wifi_client.h"
+#include "md5.h"
 // static bool IsWifiStaConnected = false;
 // static bool IsWifiApConnected = false;
 // static bool BtConnectedFlag = false;
@@ -209,7 +210,7 @@ void iot_loop(BaseIot *iot) {
     pthread_setname_np(pthread_self(), "iot_loop");
     while (mIotLoopThreadRunning) {
         iot->IotLoop();
-        sleep(5);
+        sleep(2);
     }
 }
 void iot_mqtt_connect(BaseIot *iot) {
@@ -322,10 +323,33 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
         return -1;
     }
     char* url = url_item->valuestring;
+    char *presign_url=NULL;
     //char* version = version_item->valuestring;
-    std::string destPath = "/tmp/mowpack_tmp/app_gz.gz";
+    std::string destPath = "/tmp/mowpack_tmp/mowpack_all.bin";
+    Json::Value get_presign_url;
+    get_presign_url["filename"] = url;
+    get_presign_url["sn"] = "c202306080000001";
+    get_presign_url["category"] = "firmware";
+    get_presign_url["sub_category"] = "";
+    LOGD("Save rtk posestion:%s", get_presign_url.toStyledString().c_str());
     HttpRequest http_request_;
-    int32_t ret = http_request_.DownloadFile((const char *)url, destPath.c_str(), [&](curl_off_t total, curl_off_t now) -> void {
+    HttpResponse response;
+    http_request_.ResetHeaders();
+    http_request_.AddHeader("Content-Type:application/json");
+    http_request_.Post("http://192.168.160.69:19881/api/dev/device/v2/presigned_url", (const uint8_t *)get_presign_url.toStyledString().c_str(), get_presign_url.toStyledString().size(), &response);
+    cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
+    if (rec_json != NULL) {
+        cJSON *cjson_data = cJSON_GetObjectItem(rec_json, "data");
+        if (cjson_data != NULL) {
+            presign_url = cjson_data->valuestring;
+        }
+    }
+
+    if(presign_url==NULL){
+        LOGE("ota_url error\n");
+        return -1;
+    }
+    int32_t ret = http_request_.DownloadFile((const char *)presign_url, destPath.c_str(), [&](curl_off_t total, curl_off_t now) -> void {
         if (total == 0) {
             return;
         }
@@ -338,6 +362,9 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
         mDownloadProgress = progress;
     });
     if (ret == 0) {
+        MD5 md5;
+        char *md5out = md5.digestFile((const char*)destPath.c_str());
+        LOGI("%s", md5out);
         Json::Value update_mode_json;
         update_mode_json["update_mode"] = "update_only";
         LOGD("Save rtk posestion:%s", update_mode_json.toStyledString().c_str());
@@ -389,7 +416,11 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             wifi_client->Init();
             wifi_client->Start();
         } else if (root["state"].asString() == "build_map_process") {
-            remote_build_map_status = REMOTE_BUILD_MAP_PROCESS;
+            static bool send_once = false;
+            if (!send_once) {
+                remote_build_map_status = REMOTE_BUILD_MAP_PROCESS;
+                send_once = true;
+            }
             Json::Value speed;
             speed["speed_v"] = root["speed_v"].asInt();
             speed["speed_w"] = root["speed_w"].asInt();
@@ -441,7 +472,7 @@ return 1;
 }
 }
 ,
-    {"mow_start", EV_MOW_START, SendEventOnly},
+    {"mow_start", EV_MOW_ONOFF_KEY_PRESS, SendEventOnly},
     {"mow_pause", EV_STOP_KEY_PRESS, SendEventOnly},
     {"mow_continue", EV_MOW_RESUME, SendEventOnly},
     {"mow_point", EV_POINT_MOW_START, SendEventOnly},
