@@ -6,6 +6,29 @@
 #include "http_client.h"
 #include <string>
 #include <ble_client.h>
+
+
+
+#define METHOD_POST 1
+#define METHOD_GET 2
+typedef enum {
+    HTTP_NULL=0,
+    POST_SUCCESS=1,
+    DOWNLOAD_SUCCESS,
+    HTTP_ERR = -1
+} http_status;
+typedef struct {
+    std::string data;             // 下载的预链接
+    std::string filename;
+    std::string key;              // 文件的路径
+    std::string policy;           // 预签名权限
+    std::string x_amz_algorithm;  // 固定为"AWS4-HMAC-SHA256"
+    std::string x_amz_credential; // AWSAccessKeyId/"YYYYMMDD"/region/service(s3)/aws4_request
+    std::string x_amz_date;       // 请求时间戳
+    std::string x_amz_signature;  // HMAC-SHA256 signing key = HMAC-SHA256(HMAC-SHA256(HMAC-SHA256(HMAC-SHA256("AWS4" + "<YourSecretAccessKey>","20130524"),"us-east-1"),"s3"),"aws4_request")
+    std::string url;
+} s3_rest_signature_v4;
+
 class AwsIot : public BaseIot
 {
 public:
@@ -22,7 +45,7 @@ public:
     bool IsConnected();
     int32_t IotLoop();
     std::string GetSn();
-    int32_t UploadFile(void);
+    int32_t HandleFile(const char *filename, const char *category, int32_t method, const uint8_t *data, uint32_t data_len, const char *dest_path = NULL);
     void Start();
     void Init();
     void Stop();
@@ -42,6 +65,7 @@ private:
     std::string mqtt_key_file_;
     std::string mqtt_servcie_topic_;
     std::string mqtt_property_topic_;
+    std::string url_prefix_;
     char *global_post_buf;
 
     // char *json_string_buffer_, *cmd_data_buffer_;
@@ -50,6 +74,9 @@ private:
     //cJSON *response_json_;
     static void PublishResponse(void** client_status, struct mqtt_response_publish *published);
     static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
+    int32_t DownloadFile(const char *remote_url, const char *dest_path);
+    int32_t PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method);
+    std::string CombinedData(const uint8_t *data, uint32_t data_len);
     void Connect2AP(const char *ssid, const char *psw);
     void Connect2AP();
     /**
@@ -61,5 +88,6 @@ private:
      */
     
    // int32_t PostFileToS3(char *file_name, char *json_to_str(void), s_upload_t *g_upload, uint32_t len);
+    s3_rest_signature_v4 s3_param;
     HttpRequest http_request_;
 }; 

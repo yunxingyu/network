@@ -14,7 +14,7 @@
 HttpRequest::HttpRequest() {
     // static bool is_init = false;
     // if (!is_init) curl_global_init(CURL_GLOBAL_DEFAULT);
-    curl_global_init(CURL_GLOBAL_ALL);
+   // curl_global_init(CURL_GLOBAL_ALL);
     curl_ = curl_easy_init();
     if (!curl_) LOGE("curl_easy_init() failed\n");
 
@@ -64,26 +64,26 @@ void HttpRequest::SetTimeout(int32_t timeout_ms) {
 }
 
 int32_t HttpRequest::Get(const char *url, HttpResponse *response) {
-    // AddHeader("Content-Type: text/html");
-    // PrepareRequest(url, response, HTTP_TYPE_GET);
-
-    // std::string strJsonData;
-    // strJsonData = "{\"sn\":\"c202306080000001\",\"user_id\":33}";
-    // AddHeader("Content-Type:application/json");
-    // curl_easy_setopt(curl_, CURLOPT_POST, 1);
-    // curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_chunk_);
-    // curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, strJsonData.c_str());
-    // curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, strJsonData.size());
-    // curl_easy_setopt(curl_, CURLOPT_URL, "http://192.168.160.69:19880/api/dev/device/bind");
-
-    curl_easy_setopt(curl_, CURLOPT_VERBOSE, 1); // 打印出具体http协议字段
-
-    CURLcode res = curl_easy_perform(curl_);
+    CURL *curl;
+    curl = curl_easy_init();
+    //PrepareRequest(url, response, HTTP_TYPE_GET);
+    curl_easy_setopt(curl, CURLOPT_HTTPGET, 1);
+    curl_easy_setopt(curl, CURLOPT_POST, 0);
+    curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_VERBOSE, 1); // 打印出具体http协议字段
+    if (response) {
+        curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, ResponseHeaderCallback);
+        curl_easy_setopt(curl, CURLOPT_HEADERDATA, response);
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, ResponseWriteCallback);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, response);
+        response->Reset();
+    }
+    CURLcode res = curl_easy_perform(curl);
     int HTTP_flag = 0;
-    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &HTTP_flag);
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &HTTP_flag);
     if (res != CURLE_OK) LOGE("curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
     LOGI("get success,http_flag:%d\n", HTTP_flag);
-    if (response) curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response->status_code);
+    if (response) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response->status_code);
     return res;
 }
 
@@ -297,13 +297,11 @@ int32_t HttpRequest::DownloadFile(const char *url, const char *destFile,
 size_t HttpRequest::ResponseWriteCallback(void *contents, size_t size, size_t nmemb, void *userp) {
     HttpResponse *response = (HttpResponse *)userp;
     response->body.append((char *)contents, size * nmemb);
-    LOGE("body:%s", response->body.c_str());
     return size * nmemb;
 }
 
 size_t HttpRequest::ResponseHeaderCallback(void *contents, size_t size, size_t nmemb, void *userp) {
     HttpResponse *response = (HttpResponse *)userp;
     response->headers.push_back((char *)contents);
-    LOGE("header:%s", (char*)contents);
     return size * nmemb;
 }
