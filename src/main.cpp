@@ -473,6 +473,7 @@ Evb.SendEvent(EV_HOME_ONOFF_KEY_PRESS);
             PinCode = atoi(cmd_data);
             LOGD("pincode reset to : %d\n", PinCode);
             MpCfg.SetInt("pin_code", PinCode);
+            BASECOMPONENT->Set("/state/reported/pin_code/", cmd_data);
             return 1;
         }
         return 1;
@@ -556,9 +557,9 @@ void UpdateIotData(BaseIot *iot) {
     }
 
     if (PinCode.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/pin_code/", PinCode);
+        
         iot->PostJson("/state/reported/pin_code");
-        LOGI("current_pin_code:%ld\n", PinCode);
+        LOGI("current_pin_code:%ld\n", PinCode.GetValue());
         PinCode.Reset();
     }
 
@@ -600,9 +601,9 @@ void UpdateIotData(BaseIot *iot) {
     // 每隔2s 发一次当前位置和OTA的进度
     if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
         last_send_path_time = NowMs();
-
-        // char data[50] = "{\"user_id\" : 15}";
-        // iot->PostFile("https://api.anthbot.com/api/v1/device/bind", (uint8_t*)data, strlen(data), NULL);
+        const char *curpath = "";
+        BASECOMPONENT->Set("/state/reported/curpath/", curpath);
+        // iot->PostJson("/state/reported/curpath");
         if (CurrentMowStatus == MS_OTA) {
             //  iot->PostJson("/state/reported/ota_status");
         }

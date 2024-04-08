@@ -333,7 +333,7 @@ int32_t AwsIot::PresignUrl(const char *filename, const char *category, const cha
         query_param["sn"] = sn_;
         query_param["category"] = category;
         query_param["sub_category"] = sub_category;
-        
+        LOGI("query_param:%s\n", query_param.toStyledString().c_str());
         PostFile(presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
         LOGI("body:%s\n", response.body.c_str());
         for (const auto &header : response.headers) {
@@ -341,6 +341,9 @@ int32_t AwsIot::PresignUrl(const char *filename, const char *category, const cha
         }
         cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
         if (rec_json != NULL) {
+            if (cJSON_GetObjectItem(rec_json, "code")->valueint!=0){
+                return HTTP_ERR;
+            }
             cJSON *cjson_data = cJSON_GetObjectItem(rec_json, "data");
             if (cjson_data != NULL) {
                 s3_param.url = cJSON_GetObjectItem(cjson_data, "url")->valuestring;
@@ -431,8 +434,11 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
 
     http_request_.ResetCurl();//频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
     int32_t ret = PresignUrl(filename, parent_category.c_str(), category, method); //请求后台获取预链接（下载或者上传的）
-    if(ret == HTTP_ERR)
+    if(ret == HTTP_ERR){
+        LOGE("data_err!!\n");
         return ret;
+    }
+        
     http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
     if (method == METHOD_POST) {
         std::string strJsonData;
