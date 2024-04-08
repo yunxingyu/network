@@ -322,46 +322,10 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
         cJSON_Delete(root);
         return -1;
     }
-    char* url = url_item->valuestring;
-    char *presign_url=NULL;
-    //char* version = version_item->valuestring;
+    char* ota_url = url_item->valuestring;
     std::string destPath = "/tmp/mowpack_tmp/mowpack_all.bin";
-    Json::Value get_presign_url;
-    get_presign_url["filename"] = url;
-    get_presign_url["sn"] = "c202306080000001";
-    get_presign_url["category"] = "firmware";
-    get_presign_url["sub_category"] = "";
-    LOGD("Save rtk posestion:%s", get_presign_url.toStyledString().c_str());
-    HttpRequest http_request_;
-    HttpResponse response;
-    http_request_.ResetHeaders();
-    http_request_.AddHeader("Content-Type:application/json");
-    http_request_.Post("http://192.168.160.69:19881/api/dev/device/v2/presigned_url", (const uint8_t *)get_presign_url.toStyledString().c_str(), get_presign_url.toStyledString().size(), &response);
-    cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
-    if (rec_json != NULL) {
-        cJSON *cjson_data = cJSON_GetObjectItem(rec_json, "data");
-        if (cjson_data != NULL) {
-            presign_url = cjson_data->valuestring;
-        }
-    }
-
-    if(presign_url==NULL){
-        LOGE("ota_url error\n");
-        return -1;
-    }
-    int32_t ret = http_request_.DownloadFile((const char *)presign_url, destPath.c_str(), [&](curl_off_t total, curl_off_t now) -> void {
-        if (total == 0) {
-            return;
-        }
-        int mDownloadProgress = 0;
-        int progress = (now * 100) / total;
-        progress = progress >= 100 ? 99 : progress;
-        if (progress % 5 == 0 && progress != mDownloadProgress) {
-            LOGD("HTTP curl download ota firmware progress [%d]/[%d], progress = %d%%", (int)now, (int)total, progress);
-        }
-        mDownloadProgress = progress;
-    });
-    if (ret == 0) {
+    int32_t ret = iot->HandleFile((const char *)ota_url, "firmware", METHOD_GET, NULL, 0, destPath.c_str());
+    if (ret == DOWNLOAD_SUCCESS) {
         MD5 md5;
         char *md5out = md5.digestFile((const char*)destPath.c_str());
         LOGI("%s", md5out);
@@ -369,7 +333,7 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
         update_mode_json["update_mode"] = "update_only";
         LOGD("Save rtk posestion:%s", update_mode_json.toStyledString().c_str());
         Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
-    } else if (ret == -1) {
+    } else {
         Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
     }
     cJSON_Delete(root);
@@ -624,14 +588,12 @@ void UpdateIotData(BaseIot *iot) {
         int32_t bin_len = 0;
         GetMapData((const uint8_t **)&bin_data, &bin_len);
         // if (bin_data != NULL && bin_len > 0) {
-        // iot->GetFile("https://example.com/", NULL);
-        // iot->UploadFile();
-        // iot->UploadFile(bin_data, bin_len, "www.baidu.com", "map");
+        // iot->HandleFile("qyh_map_data.txt", "map", METHOD_POST,bin_data, bin_len);
         // }
         //  upload path
         GetTotalPathData(&bin_data, &bin_len);
         if (bin_data != NULL && bin_len > 0) {
-            iot->UploadFile(bin_data, bin_len, "path", "path");
+            iot->HandleFile("qyh_path_data.txt", "path", METHOD_POST, bin_data, bin_len);
         }
     }
 
