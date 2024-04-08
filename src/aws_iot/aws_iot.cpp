@@ -304,8 +304,7 @@ std::string AwsIot::GetSn(void) {
     return sn_;
 }
 int32_t AwsIot::DownloadFile(const char* remote_url,const char* dest_path){
-    HttpRequest http_request;
-    int32_t ret = http_request.DownloadFile((const char *)remote_url, dest_path, [&](curl_off_t total, curl_off_t now) -> void {
+    int32_t ret = http_request_.DownloadFile((const char *)remote_url, dest_path, [&](curl_off_t total, curl_off_t now) -> void {
         if (total == 0) {
             return ;
         }
@@ -325,8 +324,7 @@ int32_t AwsIot::DownloadFile(const char* remote_url,const char* dest_path){
 //调用后台的接口获取链接预签名
 int32_t AwsIot::PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method) {
     std::string presign_url = url_prefix_ + "/api/dev/device/v2/presigned_url";
-    http_request_.ResetHeaders();
-    
+    http_request_.AddHeader("Content-Type:application/json"); //服务器后台要求为这一个格式
     HttpResponse response;
     if (method == 1) // POST
     {
@@ -335,7 +333,7 @@ int32_t AwsIot::PresignUrl(const char *filename, const char *category, const cha
         query_param["sn"] = sn_;
         query_param["category"] = category;
         query_param["sub_category"] = sub_category;
-        http_request_.AddHeader("Content-Type:application/json");
+        
         PostFile(presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
         LOGI("body:%s\n", response.body.c_str());
         for (const auto &header : response.headers) {
@@ -431,22 +429,21 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
     else if(strcmp(category,"firmware")==0)
         parent_category = "firmware";
 
-    
-    int32_t ret = PresignUrl(filename, parent_category.c_str(), category, method);
+    http_request_.ResetCurl();//频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
+    int32_t ret = PresignUrl(filename, parent_category.c_str(), category, method); //请求后台获取预链接（下载或者上传的）
     if(ret == HTTP_ERR)
         return ret;
-    
+    http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
     if (method == METHOD_POST) {
         std::string strJsonData;
         strJsonData = CombinedData(data, data_len);
         HttpResponse response;
-        PostFile(s3_param.url.c_str(), (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
-        printf("send_success\n");
-        LOGI("body:%s\n", response.body.c_str());
+        ret = PostFile(s3_param.url.c_str(), (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
+        LOGI("send_success\n");
+        return ret;
     } else if (method == METHOD_GET) {
-        
-        printf("url:%s,dest_path:%s",s3_param.data.c_str(), dest_path);
-        int32_t ret = DownloadFile(s3_param.data.c_str(), dest_path);
+        LOGI("url:%s,dest_path:%s",s3_param.data.c_str(), dest_path);
+        ret = DownloadFile(s3_param.data.c_str(), dest_path);
         
         return ret;
     }

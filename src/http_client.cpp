@@ -59,41 +59,32 @@ void HttpRequest::ResetHeaders() {
     header_count_ = 0;
 }
 
+void HttpRequest::ResetCurl(){
+    ResetHeaders();
+    curl_easy_reset(curl_);
+}
+
 void HttpRequest::SetTimeout(int32_t timeout_ms) {
     timeout_ms_ = timeout_ms;
 }
 
 int32_t HttpRequest::Get(const char *url, HttpResponse *response) {
-    CURL *curl;
-    curl = curl_easy_init();
-    //PrepareRequest(url, response, HTTP_TYPE_GET);
-    curl_easy_setopt(curl, CURLOPT_HTTPGET, 1);
-    curl_easy_setopt(curl, CURLOPT_POST, 0);
-    curl_easy_setopt(curl, CURLOPT_URL, url);
-    curl_easy_setopt(curl, CURLOPT_VERBOSE, 1); // 打印出具体http协议字段
-    if (response) {
-        curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, ResponseHeaderCallback);
-        curl_easy_setopt(curl, CURLOPT_HEADERDATA, response);
-        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, ResponseWriteCallback);
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, response);
-        response->Reset();
-    }
-    CURLcode res = curl_easy_perform(curl);
+    PrepareRequest(url, response);
+    curl_easy_setopt(curl_, CURLOPT_HTTPGET, 1);
+    CURLcode res = curl_easy_perform(curl_);
     int HTTP_flag = 0;
-    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &HTTP_flag);
+    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &HTTP_flag);
     if (res != CURLE_OK) LOGE("curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
     LOGI("get success,http_flag:%d\n", HTTP_flag);
-    if (response) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response->status_code);
+    if (response) curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response->status_code);
     return res;
 }
 
 int32_t HttpRequest::Post(const char *url, const char *str, HttpResponse *response) {
-
-    PrepareRequest(url, response, HTTP_TYPE_POST);
-
+    PrepareRequest(url, response);
+    curl_easy_setopt(curl_, CURLOPT_POST, 1);
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, strlen(str));
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, str);
-
     CURLcode res = curl_easy_perform(curl_);
     if (res != CURLE_OK) LOGE("curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
     if (response) curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response->status_code);
@@ -102,8 +93,8 @@ int32_t HttpRequest::Post(const char *url, const char *str, HttpResponse *respon
 }
 
 int32_t HttpRequest::Post(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) {
-    PrepareRequest(url, response, HTTP_TYPE_POST);
-
+    PrepareRequest(url, response);
+    curl_easy_setopt(curl_, CURLOPT_POST, 1);
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, data_size);
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, data);
 
@@ -116,7 +107,7 @@ int32_t HttpRequest::Post(const char *url, const uint8_t *data, int32_t data_siz
 
 int32_t HttpRequest::Upload(const char *url, const char *file_path, const char *file_type, HttpResponse *response) {
 
-    PrepareRequest(url, response, HTTP_TYPE_FILE);
+    PrepareRequest(url, response);
 
     curl_mime *mime;
     curl_mimepart *part;
@@ -139,7 +130,7 @@ int32_t HttpRequest::Upload(const char *url, const char *file_path, const char *
 
 int32_t HttpRequest::Upload(const char *url, const uint8_t *data, int32_t data_size, const char *file_name, const char *file_type, HttpResponse *response) {
 
-    PrepareRequest(url, response, HTTP_TYPE_FILE);
+    PrepareRequest(url, response);
 
     curl_mime *mime;
     curl_mimepart *part;
@@ -160,13 +151,7 @@ int32_t HttpRequest::Upload(const char *url, const uint8_t *data, int32_t data_s
     return res;
 }
 
-void HttpRequest::PrepareRequest(const char *url, HttpResponse *response, int32_t type) {
-    const int32_t type_values[][3] = {
-        {1L, 0L, 0L}, // GET
-        {0L, 1L, 0L}, // POST
-        {0L, 0L, 0L}, // FILE
-    };
-    
+void HttpRequest::PrepareRequest(const char *url, HttpResponse *response) {
     curl_easy_setopt(curl_, CURLOPT_URL, url);
     curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, timeout_ms_);
     curl_easy_setopt(curl_, CURLOPT_CONNECTTIMEOUT_MS, timeout_ms_);
@@ -175,9 +160,9 @@ void HttpRequest::PrepareRequest(const char *url, HttpResponse *response, int32_
     curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_chunk_);
     curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);
 
-    curl_easy_setopt(curl_, CURLOPT_HTTPGET, type_values[type][0]);
-    curl_easy_setopt(curl_, CURLOPT_POST, type_values[type][1]);
-    curl_easy_setopt(curl_, CURLOPT_MIMEPOST, type_values[type][2]);
+    // curl_easy_setopt(curl_, CURLOPT_HTTPGET, type_values[type][0]);
+    // curl_easy_setopt(curl_, CURLOPT_POST, type_values[type][1]);
+    // curl_easy_setopt(curl_, CURLOPT_MIMEPOST, type_values[type][2]);
     curl_easy_setopt(curl_, CURLOPT_VERBOSE, 1); // 打印出具体http协议字段
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, 0L);
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, NULL);

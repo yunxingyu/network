@@ -121,17 +121,17 @@ public:
      */
     int32_t Upload(const char *url, const uint8_t *data, int32_t data_size, const char *file_name, const char * file_type, HttpResponse *response);
     int32_t DownloadFile(const char *url, const char *destFile, std::function<void(curl_off_t dl_total, curl_off_t dl_now)> cb);
+    void ResetCurl();
 
 private:
-
     /**
      * @brief Prepares the HTTP request.
-     * 
+     *
      * @param url The URL to send the request to.
      * @param response The HttpResponse object to store the response.
      * @param type The type of the request (0 for GET, 1 for POST, 2 for FILE).
      */
-    void PrepareRequest(const char *url, HttpResponse *response, int32_t type = 0);
+    void PrepareRequest(const char *url, HttpResponse *response);
 
     /**
      * @brief Callback function for writing the HTTP response body.
