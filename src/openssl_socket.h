@@ -32,7 +32,9 @@ void open_nb_socket(BIO**       bio,
     /* load certificate */
     if (!SSL_CTX_load_verify_locations(*ssl_ctx, ca_file, NULL)) {
         printf("error: failed to load ca certificate\n");
+        return;
         exit(1);
+        
     }
 
     if (cert_file && key_file)
