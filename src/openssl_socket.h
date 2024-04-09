@@ -31,9 +31,8 @@ void open_nb_socket(BIO**       bio,
 
     /* load certificate */
     if (!SSL_CTX_load_verify_locations(*ssl_ctx, ca_file, NULL)) {
-        printf("error: failed to load ca certificate\n");
+        LOGE("error: failed to load ca certificate\n");
         return;
-        exit(1);
         
     }
 
@@ -41,14 +40,14 @@ void open_nb_socket(BIO**       bio,
     {
         if (!SSL_CTX_use_certificate_file(*ssl_ctx, cert_file, SSL_FILETYPE_PEM))
         {
-            printf("error: failed to load client certificate\n");
-            exit(1);
+            LOGE("error: failed to load client certificate\n");
+            return;
         }
 
         if (!SSL_CTX_use_PrivateKey_file(*ssl_ctx, key_file, SSL_FILETYPE_PEM))
         {
-            printf("error: failed to load client key\n");
-            exit(1);
+            LOGE("error: failed to load client key\n");
+            return;
         }
     }
 
@@ -75,7 +74,7 @@ void open_nb_socket(BIO**       bio,
         do_connect_rv = (int)BIO_do_connect(*bio);
     }
     if (do_connect_rv <= 0) {
-        printf("error: %s\n", ERR_reason_error_string(ERR_get_error()));
+        LOGE("error: %s\n", ERR_reason_error_string(ERR_get_error()));
         BIO_free_all(*bio);
         SSL_CTX_free(*ssl_ctx);
         *bio = NULL;
@@ -86,8 +85,8 @@ void open_nb_socket(BIO**       bio,
     /* verify certificate */
     if (SSL_get_verify_result(ssl) != X509_V_OK) {
         /* Handle the failed verification */
-        printf("error: x509 certificate verification failed\n");
-        exit(1);
+        LOGE("error: x509 certificate verification failed\n");
+        return;
     }
 }
 

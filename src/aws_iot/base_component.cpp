@@ -1,6 +1,9 @@
 #include "base_component.h"
+#include "base64_encode.h"
+#include "date_time.h"
 #include "file_utils.h"
 #include "ld_log.h"
+#include "lz4.h"
 #include "shm_cfg.h"
 #include <sstream>
 #include <unistd.h>
@@ -145,4 +148,144 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
     // LOGI("json_str:%s\n", json_string_buffer_);
     cJSON_Delete(head);
     return json_string_buffer_;
+}
+
+char *BaseComponent::GetPathData(uint32_t increment, int32_t *len) {
+    static uint32_t all_path_len = -1;
+    int start_offset = 0;
+    int32_t head_len = sizeof(file_data_head_t);
+    start_offset = (increment == 0) ? 0 : increment;
+    int ret = SHM_PATH->GetPathPoint(start_offset, mow_path_);
+    if (ret) {
+        if (all_path_len == mow_path_.path_len) {
+            return NULL;
+        }
+        all_path_len = mow_path_.path_len;
+        int path_len = mow_path_.path_len * sizeof(Point2D);
+        // for (size_t i = 0; i < mow_path_.path_points.size(); ++i) {
+        //     const Point2D &point = mow_path_.path_points[i];
+        //     LOGI("index:%d,point_x:%d,point_y:%d,type_id:%hhu\n", i, point.x, point.y, point.type);
+        // }
+        s3_file_head.header_len = head_len;
+        s3_file_head.mow_task_cnt = 0;
+        s3_file_head.pack_index = 0;
+        s3_file_head.pack_max = all_path_len;
+        s3_file_head.data_len = path_len;
+        s3_file_head.time_stamp = NowMs();
+        s3_file_head.init_x = mow_path_.path_points[0].x;
+        s3_file_head.init_y = mow_path_.path_points[0].y;
+        s3_file_head.angle = 0;
+        s3_file_head.start_pos = increment == 0 ? 0 : path_len - increment;
+        // 使用std::vector来存储合并后的数据
+        size_t new_size = (head_len + path_len);
+
+        lz4_buffer.resize(new_size);
+        base64_buffer.resize(new_size);
+        memcpy(lz4_buffer.data(), &s3_file_head, head_len);
+        int32_t lz4_out_len = LZ4_compress_default(lz4_buffer.data(), (char *)(lz4_buffer.data() + head_len),
+                                                   (head_len + path_len), new_size);
+        LOGI("head_len:%d\tx:%d\ty:%d,\tdata_len:%d\ttimestamp:%d\tstart_pos:%d\n", s3_file_head.header_len, s3_file_head.init_x, s3_file_head.init_y, s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos);
+        if (start_offset == 0) {
+            *len = lz4_out_len + head_len;
+            return lz4_buffer.data();
+        } else {
+            base64_encode((const uint8_t *)lz4_buffer.data(), head_len + lz4_out_len, base64_buffer.data());
+            *len = strlen(base64_buffer.data()) + head_len;
+            return base64_buffer.data();
+        }
+    }
+    return NULL; // 没有更新数据
+}
+
+char *BaseComponent::GetPerceptionMapData(void) {
+    // static uint64_t lastTimeStamp = 0; // 定义上一帧地图的时间戳
+    // int ret = 0;
+    // // std::vector<perception_map::BlockGrid> map_block;
+    // return -1;
+    // // bool getdataFlag = false;
+    // //  getdataFlag = SHM_PERCEPTIONMAP->getLocalInfoFromShm(&info);//获取局部地图信息
+    // //  getdataFlag = SHM_PERCEPTIONMAP->getGlobalInfoFromShm(&info);//获取全局
+    // //  getdataFlag = SHM_PERCEPTIONMAP->getBlockInfoFromShm(&info);//获取全局
+
+    // if (SHM_PERCEPTIONMAP->getLocalInfoFromShm(perception_map_info_) == false) {
+    //     LOGE("get local info from shm fail !!!");
+    //     return -1;
+    // }
+    // // LOGD("getLocalInfoFromShm");
+    // if (perception_map_info_.frameMsg_.timeStamp_ == lastTimeStamp) {
+    //     LOGE("local map info don`t updata !!!");
+    //     return 0; // 没有更新地图
+    // }
+    // // 更新局部地图
+    // // getdataFlag = SHM_PERCEPTIONMAP->getLocalMapFromShm(info, map); //
+    // // getdataFlag = SHM_PERCEPTIONMAP->getGlobalMapFromShm(&info, map);//全局地图
+    // // getdataFlag = SHM_PERCEPTIONMAP->getBlockMapFromShm(&info, map_block);//分块
+
+    // if (SHM_PERCEPTIONMAP->getLocalMapFromShm(perception_map_info_, perception_map_) == false) {
+    //     LOGE("get local map from shm fail !!!");
+    //     return -1;
+    // }
+    // // LOGD("getLocalMapFromShm");
+    // int32_t info_len = sizeof(perception_map_info_);
+    // int32_t map_data_len = perception_map_.size() * sizeof(perception_map::OccupancyGrid);
+
+    // // to do send map to mower_debuger
+    // // 处理地图map_local（发送或显示）
+    // // 解析数据与画图
+    // // cv::Mat grayImage_obs;
+    // // uchar typeMask = OBSTACLE_MASK;
+    // // getMapImage(grayImage_obs, info.width_, info.height_, map, typeMask); // 调用接口获取点云障碍物地图的画图。
+
+    // // cv::imwrite("grayImage_obs.jpg", grayImage_obs);
+
+    // // TODO:info&map写入文件，测试用后期删
+    // // char map_file_name[128] = {0};
+    // // tm *t = GetSystemLocalTime();
+    // // snprintf(map_file_name, sizeof(map_file_name), "%s/local_%02d%02d%02d_%02d%02d%02d.perception_map_", "/mnt/maps",
+    // //          t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    // // if (FileUtils::AppendBinaryToFile(map_file_name, (char *)(&perception_map_info_), sizeof(perception_map_info_)) != sizeof(perception_map_info_)) {
+    // //     FLOGE("error write len:%d", sizeof(perception_map_info_));
+    // // }
+    // // LOGD("%s, write info len:%d", map_file_name, sizeof(perception_map_info_));
+    // // int ret_len = FileUtils::AppendBinaryToFile(map_file_name, (char *)perception_map_.data(), map_data_len);
+    // // if (ret_len != map_data_len) {
+    // //     FLOGE("Error writting to %s file map_data_len:%d ret_len:%d\n", map_file_name, map_data_len, ret_len);
+    // // }
+    // // LOGD("perception_map_.size():%d file map_data_len:%d ret_len:%d\n", perception_map_.size(), map_data_len, ret_len);
+
+    // // 发送数据到上位机
+    // int32_t total_len = log_head_len_ + info_len + map_data_len;
+    // send_log_head_.protocol_head.systick_ms = GetCurrentTickMs();
+    // send_log_head_.protocol_head.len = total_len - sizeof(send_log_head_.protocol_head);
+    // send_log_head_.small_head.mod_offset = (total_len - sizeof(send_log_head_.protocol_head) - sizeof(send_log_head_.small_head)) / 256;
+    // send_log_head_.small_head.mod_len = (total_len - sizeof(send_log_head_.protocol_head) - sizeof(send_log_head_.small_head)) % 256;
+    // send_log_head_.data_type = LogType::PERCEP_SUBMAP;
+    // send_log_head_.real_len = info_len + map_data_len;
+
+    // // send data
+    // // LOGD("log_head");
+    // if ((ret = SendData((uint8_t *)(&send_log_head_), log_head_len_, ZMQ_RCVMORE)) < log_head_len_) {
+    //     LOGE("error log_head send, ret:%d, data_len:%d", ret, log_head_len_);
+    //     return -1;
+    // }
+    // // LOGD("map_info");
+    // if ((ret = SendData((uint8_t *)(&perception_map_info_), info_len, ZMQ_RCVMORE)) < info_len) {
+    //     LOGE("error map_info send, ret:%d, data_len:%d", ret, info_len);
+    //     return -1;
+    // }
+    // // LOGD("map");
+    // if ((ret = SendData((uint8_t *)perception_map_.data(), map_data_len, 0)) < map_data_len) {
+    //     LOGE("error map send, ret:%d, data_len:%d", ret, map_data_len);
+    //     return -1;
+    // }
+
+    // lastTimeStamp = perception_map_info_.frameMsg_.timeStamp_;
+
+    // FLOGD("log_head_len_:%d, info_len:%d, map_data_len:%d", log_head_len_, info_len, map_data_len);
+    // return total_len;
+    return NULL;
+}
+
+char *BaseComponent::GetRemoteMapData(void) {
+    return NULL;
 }

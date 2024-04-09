@@ -150,27 +150,28 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     iot->mqtt_connected_ = false;
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT) {
         LOGW("MqttReconnect: reconnecting to %s:%s\n", iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str());
-        return;
+        if(client->socketfd!=NULL)
         BIO_free_all(client->socketfd);
     }
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT)
         LOGE("MqttReconnect: called while client was in error state \"%s\"\n", mqtt_error_str(client->error));
-
+    LOGI("COME HERE\n");
     SSL_CTX *ssl_ctx;
     BIO *sockfd;
     open_nb_socket(&sockfd, &ssl_ctx, iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str(),
                    iot->mqtt_ca_file_.c_str(), iot->mqtt_cert_file_.c_str(), iot->mqtt_key_file_.c_str());
-
+    LOGI("COME HERE\n");
     if (sockfd == NULL) {
         //LOGE("Failed to open ssl socket");
         return;
     }
+    LOGI("COME HERE\n");
     iot->mqtt_sockfd_ = sockfd;
-
+    LOGI("COME HERE\n");
     mqtt_reinit(client, (mqtt_pal_socket_handle)iot->mqtt_sockfd_,
                 iot->mqtt_send_buf_, MQTT_BUF_SIZE,
                 iot->mqtt_recv_buf_, MQTT_BUF_SIZE);
-
+    LOGI("COME HERE\n");
     const char *client_id = NULL;
     uint8_t connect_flags = MQTT_CONNECT_CLEAN_SESSION;
     const char *lwt_topic = "mgv/things/c202306080000001/shadow/name/property/update";
@@ -391,8 +392,6 @@ std::string AwsIot::CombinedData(const uint8_t *data, uint32_t data_len) {
     http_request_.AddHeader("Connection:keep-alive");
     http_request_.AddHeader("Content-Type:multipart/form-data; boundary=--------------------------138561244027065208543259");
     std::ostringstream oss_t;
-    
-    uint8_t data_test[] = {0x35, 0x36, 0x33, 0x32, 0x31};
     oss_t << "----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
              "name=\"x-amz-signature\"\r\n\r\n"
           << s3_param.x_amz_signature
@@ -414,9 +413,10 @@ std::string AwsIot::CombinedData(const uint8_t *data, uint32_t data_len) {
           << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
              "name=\"file\"; filename=\""
           << s3_param.filename << "\""
-          << "\r\nContent-Type: octet-stream\r\n\r\n"
-          << data_test
-          << "\r\n----------------------------138561244027065208543259--\r\n";
+          << "\r\nContent-Type: octet-stream\r\n\r\n";
+    oss_t.write(reinterpret_cast<char *>((char *)data), data_len);
+
+    oss_t << "\r\n----------------------------138561244027065208543259--\r\n";
     strJsonData = oss_t.str();
     printf("%s\n,strlen:%ld", strJsonData.c_str(), strJsonData.size());
     
@@ -445,13 +445,18 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         strJsonData = CombinedData(data, data_len);
         HttpResponse response;
         ret = PostFile(s3_param.url.c_str(), (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
+        if(ret == 0){
         LOGI("send_success\n");
-        return ret;
+            return POST_SUCCESS;
+        }else{
+            LOGI("send_err\n");
+            return HTTP_ERR;
+        }
+        
     } else if (method == METHOD_GET) {
         LOGI("url:%s,dest_path:%s",s3_param.data.c_str(), dest_path);
         ret = DownloadFile(s3_param.data.c_str(), dest_path);
         
-        return ret;
     }
     // uint32_t post_offset = 0;
     // char *global_post_buf = NULL;

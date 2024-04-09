@@ -28,13 +28,68 @@
 // static bool BtConnectedFlag = false;
 // static bool HasBtUserId = false;
 static bool OtaRunningFlag = false;
-static bool MapUpdateFlag = true;
+static bool MapUpdateFlag = false;
 static bool PoseUpdateFlag = false;
 
 static bool CleanMapPathFlag = 0;
 static bool AppointmentChangeFlag = 0;
 static bool EnableUploadPath = false;
+const EV_ID iot_events_list[] = {
+    EV_WIFI_STA_CONNECTED_SUCCESS,
+    EV_WIFI_STA_CONNECTED_FAIL,
+    EV_WIFI_STA_DISCONNECTED,
+    EV_WIFI_AP_CREATE_SUCCESS,
 
+    EV_BT_CONNECTED,
+    EV_BT_DISCONNECTED,
+    EV_BT_DISTRIBUTION_NETWORK,
+    EV_BT_USER_ID,
+
+    EV_LOCATION_PATH_UPDATA,
+    EV_MAP_IOT_UPLOAD,
+    EV_MS_UPDATA,
+
+    EV_BREAKPOINT_POS_DATA_UPLOAD,
+
+    EV_FIRMWARE_UPGRADE_START,
+    EV_FIRMWARE_UPGRADE_DONE,
+    EV_FIRMWARE_UPGRADE_FAIL,
+
+    EV_SEND_ERRORSTR,
+    EV_ERROR_CLEARCODE,
+    EV_CHARGER_LOCATION,
+    EV_CHARGE_OK_RESUME_MOW,
+
+    EV_USER_SHUTDOWN,
+    EV_SYSTEM_SHUTDOWN,
+    EV_FACTORY_RESET_SUCCESS,
+    EV_WIFI_STA_DISCONNECTED,
+    EV_CHARGING,
+    EV_BATTERY_FULL,
+    EV_LOW_BATTERY_FIND_CHARGER,
+    EV_MOW_START,
+    EV_MOW_PAUSED,
+    EV_MOW_RESUME,
+    EV_MOW_END,
+    EV_POINT_MOW_START,
+    EV_AREA_MOW_START,
+    EV_SCHEDULE_MOW_START,
+    EV_SCHEDULE_AREA_MOW_START,
+    EV_FIRMWARE_UPGRADE_DONE,
+    EV_FIRMWARE_UPGRADE_NO_CONDITION,
+    EV_RAIN,
+    EV_OTA_FIRMWARE_START,
+    EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS,
+    EV_LOW_BATTERY_FIND_CHARGER,
+    EV_LOW_BAT_POWEROFF,
+    EV_BATTERY_POWER_CHANGE,
+    EV_RAIN_END,
+    EV_TRY_POWEROFF_ON_CHARGER,
+    EV_TOO_LOW_BATTERY_TO_MOW,
+    EV_FACTORY_RESET_START,
+    EV_ERROR_SAFETY,
+
+};
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
 WifiClient *wifi_client  = NULL;
@@ -98,6 +153,42 @@ typedef struct {
     uint8_t push_notification;         // 消息推送更新
 } s_state_t;
 s_state_t st_state;
+typedef struct {
+    uint8_t ble_is_connected; // 蓝牙连接状态
+    uint8_t last_ble_state;
+    uint8_t rainer_ctl;       // 雨水传感器开关
+    uint8_t breakpoint_state; // 断点状态
+    char mod_str_save[20];
+    char ota_state_string[16];      // "","donwloading","success","failed"
+    char ui_board_fw_ver[16];       // uiboard版本号
+    char motor_board_fw_ver[16];    // mainborad版本号
+    char charge_station_fw_ver[16]; // charge_sta版本号
+    char pos_board_fw_ver[16];      // charge_sta版本号
+    char sta_ip_addr[16];           //  sta_ip_addr
+    char ota_version[16];           // ota下发指令的版本号
+    char url[100];
+    char pin_code[4];         // pin码
+    uint32_t cut_height;      // 刀盘高度
+    uint32_t last_cut_height; // 上一个刀盘高度
+    uint32_t batt_level;      // 电量
+    int32_t rssi;             // wifi信号强度
+    uint32_t map_update_time; // 地图更新时间戳
+    uint32_t app_heart_time;  // App心跳时间戳
+    uint32_t app_list_time;   // 当前app在选择机器界面，需要发送电量、mode、wifi信号
+    uint32_t err_code;        // 错误号
+    uint32_t event_code;      // 事件码
+    uint32_t update_his_path; // 历史路径更新时间戳，通知APP去S3拿路径
+    float mowing_area;        // 割草进度
+    float coverage_rate;      // 覆盖率
+    uint32_t mow_delay_time;  // 延时割草配置时间
+    uint32_t mow_task_cnt;   // 累计割草任务次数
+    uint32_t pin_correct;    // pin码解锁成功
+    uint32_t rainer_effect;  // 雨水感应生效，app需要弹窗
+    uint32_t safety_trigger; // 安规触发，提醒app需要告诉客户人工干预
+    uint32_t last_mow_done;  // 上一次割草结束的原因，0：任务开始清零，1：正常结束，2：异常结束；
+    uint32_t mow_direction;  // 割草方向
+} s_pro_t;
+ s_pro_t st_property;
 const EV_ID EventCodeList[] = {
     EV_USER_SHUTDOWN,
     EV_SYSTEM_SHUTDOWN,
@@ -424,6 +515,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
     {"req_all_path", -1, ACT_FUNC{
         if(wifi_client!=NULL)
             wifi_client->SetSendAllPathFlag(true);
+    st_state.need_send_his_path=true;
 return 1;
 }
 }
@@ -581,31 +673,62 @@ void UpdateIotData(BaseIot *iot) {
         AppointmentChangeFlag = false;
         iot->PostJson("/state/reported/appointment");
     }
-
+#define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
+    static uint8_t send_fail_flag = 0;
+    static uint64_t send_fail_time = 0;
+    if ((NowMs() - st_property.update_his_path > HIS_PATH_SEND_INTERVAL) ||
+        send_fail_flag == 1) {
+        if (NowMs() <= 8000) // 如果任务小于8s有路径也直接发送
+            st_state.need_send_his_path = true;
+        if (NowMs() - send_fail_time > 8000) // 距离上次发送失败大于8s后才发
+            st_state.need_send_his_path = true;
+    }
+    if (st_state.need_send_his_path) { // 测试时需要去掉st_state.new_mow_task
+        if (0) { // 即使一直请求发，如果已经发送成功了且数据没有递增就不发了
+            LOGI("need_upload_his_path\n");
+            send_fail_flag = 0;
+            //  upload path
+            int32_t data_len = 0;
+            char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
+            LOGI("data:%p,data:%d\n", send_str, data_len);
+            if (send_str != NULL && data_len > 0) {
+                LOGI("come here\n");
+                int32_t ret = iot->HandleFile("qyh_path_data.txt", "path", METHOD_POST, (const uint8_t *)send_str, data_len);
+                if (ret == POST_SUCCESS) {
+                    st_property.update_his_path = NowMs();
+                } else {
+                    send_fail_time = NowMs();
+                    send_fail_flag = 1;
+                    st_state.need_send_his_path = false;
+                    LOGI("path_s3_fail\n");
+                }
+            }
+        }
+    }
     if (MapUpdateFlag || CleanMapPathFlag) {
-        MapUpdateFlag = false;
-        // upload map
+        // MapUpdateFlag = false;
+        //  upload map
         const uint8_t *bin_data = NULL;
         int32_t bin_len = 0;
         GetMapData((const uint8_t **)&bin_data, &bin_len);
         // if (bin_data != NULL && bin_len > 0) {
         // iot->HandleFile("qyh_map_data.txt", "map", METHOD_POST,bin_data, bin_len);
         // }
-        //  upload path
-        GetTotalPathData(&bin_data, &bin_len);
-        if (bin_data != NULL && bin_len > 0) {
-            iot->HandleFile("qyh_path_data.txt", "path", METHOD_POST, bin_data, bin_len);
-        }
+        
     }
 
     // 每隔2s 发一次当前位置和OTA的进度
     if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
         last_send_path_time = NowMs();
-        const char *curpath = "";
-        BASECOMPONENT->Set("/state/reported/curpath/", curpath);
-        // iot->PostJson("/state/reported/curpath");
-        if (CurrentMowStatus == MS_OTA) {
-            //  iot->PostJson("/state/reported/ota_status");
+        // const char *curpath = "";
+        int32_t data_len = 0;
+        char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
+        if (curpath != NULL && data_len > 0) {
+            BASECOMPONENT->Set("/state/reported/curpath/", curpath);
+            iot->PostJson("/state/reported/curpath");
+            if (CurrentMowStatus == MS_OTA) {
+                //  iot->PostJson("/state/reported/ota_status");
+            }
         }
     }
 
@@ -626,7 +749,7 @@ int main(int argc, char *argv[]) {
     iot->Init();
     BLE_CLIENT->Open();
     BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
-    EventBus evb(NULL, -1, NULL, NULL); // 监听所有事件
+    EventBus evb(iot_events_list, sizeof(iot_events_list) / sizeof(EV_ID)); // 监听所有事件
     uint8_t event_buffer[1024];
     st_state.iot_state = STATE_IOT_CONNECT_MQTT;
 
