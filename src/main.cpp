@@ -88,7 +88,8 @@ const EV_ID iot_events_list[] = {
     EV_TOO_LOW_BATTERY_TO_MOW,
     EV_FACTORY_RESET_START,
     EV_ERROR_SAFETY,
-
+    EV_RECORD_REMOTE_CONTROL_PATH_DONE,
+    EV_START_RECORD_REMOTE_CONTROL_PATH,
 };
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
@@ -464,9 +465,9 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             reported["data"] = data;      // 将data对象添加到reported中
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
+            Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
             WIFICONFIG->ResetWifi();
-            Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             wifi_client = new WifiClient();
             wifi_client->Init();
             wifi_client->Start();
@@ -491,8 +492,12 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
         } else if (root["state"].asString() == "build_map_stop") {
             remote_build_map_status = REMOTE_BUILD_MAP_STOP;
             Evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
-            if(wifi_client)
+            if(wifi_client){
                 wifi_client->Stop();
+                delete wifi_client;
+                wifi_client = NULL;
+            }
+                
             LOGI("finish control mapping\n");
         }
     } else {
