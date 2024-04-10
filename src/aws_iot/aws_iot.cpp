@@ -155,23 +155,22 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     }
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT)
         LOGE("MqttReconnect: called while client was in error state \"%s\"\n", mqtt_error_str(client->error));
-    LOGI("COME HERE\n");
+
     SSL_CTX *ssl_ctx;
     BIO *sockfd;
     open_nb_socket(&sockfd, &ssl_ctx, iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str(),
                    iot->mqtt_ca_file_.c_str(), iot->mqtt_cert_file_.c_str(), iot->mqtt_key_file_.c_str());
-    LOGI("COME HERE\n");
     if (sockfd == NULL) {
         //LOGE("Failed to open ssl socket");
         return;
     }
-    LOGI("COME HERE\n");
+
     iot->mqtt_sockfd_ = sockfd;
-    LOGI("COME HERE\n");
+
     mqtt_reinit(client, (mqtt_pal_socket_handle)iot->mqtt_sockfd_,
                 iot->mqtt_send_buf_, MQTT_BUF_SIZE,
                 iot->mqtt_recv_buf_, MQTT_BUF_SIZE);
-    LOGI("COME HERE\n");
+
     const char *client_id = NULL;
     uint8_t connect_flags = MQTT_CONNECT_CLEAN_SESSION;
     const char *lwt_topic = "mgv/things/c202306080000001/shadow/name/property/update";
