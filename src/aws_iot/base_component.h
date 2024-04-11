@@ -6,6 +6,7 @@
 #include "shm_mod.h"
 #include "shm_mpmc_frame.h"
 #include "shm_path.h"
+#include "shm_perception_map.h"
 #include <map>
 #include <vector>
 
@@ -44,7 +45,7 @@ public:
     cJSON *response_json_;
     int32_t cmd_len_;
     char *GetPathData(uint32_t increment, int32_t *len);
-    char *GetPerceptionMapData(void);
+    char *GetPerceptionMapData(int32_t *len);
     char *GetRemoteMapData(void);
     int32_t (*new_ctrl_msg_callback_)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
     void *new_ctrl_msg_callback_user_arg_;
@@ -56,5 +57,5 @@ private:
     file_data_head_t s3_file_head;
     std::vector<char> lz4_buffer;
     std::vector<char> base64_buffer;
-    std::vector<char> global_buffer;
+    std::vector<char> global_buffer; 
 };

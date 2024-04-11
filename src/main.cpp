@@ -678,6 +678,7 @@ void UpdateIotData(BaseIot *iot) {
         AppointmentChangeFlag = false;
         iot->PostJson("/state/reported/appointment");
     }
+    if(iot->IsConnected()){
 // #define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
 //     static uint8_t send_fail_flag = 0;
 //     static uint64_t send_fail_time = 0;
@@ -710,45 +711,39 @@ void UpdateIotData(BaseIot *iot) {
 //             }
 //         }
 //     }
-    if (MapUpdateFlag || CleanMapPathFlag) {
-        // MapUpdateFlag = false;
-        //  upload map
-        
-        // int32_t data_len = 0;
-        // char *send_str = BASECOMPONENT->GetPerceptionMapData(&data_len);
-        // LOGI("data:%p,data:%d\n", send_str, data_len);
-        // if (send_str != NULL && data_len > 0) {
-        //     int32_t ret = iot->HandleFile("qyh_perception_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);
-        //     if (ret == POST_SUCCESS) {
-        //         LOGI("map_send_success\n");
-        //     } else {
-        //         send_fail_time = NowMs();
-        //         send_fail_flag = 1;
-        //         st_state.need_send_his_path = false;
-        //         LOGI("map_send_fail\n");
-        //     }
-        // }
-        // GetMapData((const uint8_t **)&bin_data, &bin_len);
-        //  if (bin_data != NULL && bin_len > 0) {
-        //  iot->HandleFile("qyh_map_data.txt", "map", METHOD_POST,bin_data, bin_len);
-        //  }
-    }
+//     if (MapUpdateFlag || CleanMapPathFlag ) {
+//         MapUpdateFlag = false;
+//         //  upload map
+//         if()
+//         int32_t data_len = 0;
+//         char *send_str = BASECOMPONENT->GetPerceptionMapData(&data_len);
+//         LOGI("data:%p,data:%d\n", send_str, data_len);
+//         if (send_str != NULL && data_len > 0) {
+//             int32_t ret = iot->HandleFile("qyh_perception_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);
+//             if (ret == POST_SUCCESS) {
+                
+//                 LOGI("map_send_success\n");
+//             } else {
+//                 LOGI("map_send_fail\n");
+//             }
+//         }
+//     }
 
-    // 每隔2s 发一次当前位置和OTA的进度
-    if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
-        last_send_path_time = NowMs();
-        // const char *curpath = "";
-        // int32_t data_len = 0;
-        // char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
-        // if (curpath != NULL && data_len > 0) {
-        //     BASECOMPONENT->Set("/state/reported/curpath/", curpath);
-        //     iot->PostJson("/state/reported/curpath");
-        //     if (CurrentMowStatus == MS_OTA) {
-        //         //  iot->PostJson("/state/reported/ota_status");
-        //     }
-        // }
+//     // 每隔2s 发一次当前位置和OTA的进度
+//     if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
+//         last_send_path_time = NowMs();
+//         // const char *curpath = "";
+//         // int32_t data_len = 0;
+//         // char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
+//         // if (curpath != NULL && data_len > 0) {
+//         //     BASECOMPONENT->Set("/state/reported/curpath/", curpath);
+//         //     iot->PostJson("/state/reported/curpath");
+//         //     if (CurrentMowStatus == MS_OTA) {
+//         //         //  iot->PostJson("/state/reported/ota_status");
+//         //     }
+//         // }
+//     }
     }
-
     if (BreakPointUpdateFlag.HasChanged()) {
         BreakPointUpdateFlag.Reset();
         iot->PostJson("/state/reported/breakpoint");
