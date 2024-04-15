@@ -150,6 +150,7 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     iot->mqtt_connected_ = false;
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT) {
         LOGW("MqttReconnect: reconnecting to %s:%s\n", iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str());
+        return;
         if(client->socketfd!=NULL)
         BIO_free_all(client->socketfd);
     }
