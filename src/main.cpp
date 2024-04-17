@@ -492,11 +492,11 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
         } else if (root["state"].asString() == "build_map_stop") {
             remote_build_map_status = REMOTE_BUILD_MAP_STOP;
             Evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
-            if(wifi_client){
-                wifi_client->Stop();
-                delete wifi_client;
-                wifi_client = NULL;
-            }
+            // if(wifi_client){
+            //     wifi_client->Stop();
+            //     delete wifi_client;
+            //     wifi_client = NULL;
+            // }
                 
             LOGI("finish control mapping\n");
         }

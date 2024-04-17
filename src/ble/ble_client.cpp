@@ -12,7 +12,7 @@
 #include <thread>
 #include <unistd.h>
 #include <wifi_config.h>
-#define BLE_OPERATE_SH "./load_ble_env.sh"
+#define BLE_OPERATE_SH "../scripts/load_ble_env.sh"
 typedef enum {
     STATE_ACTION_INIT = 0,
     STATE_ACTION_POWER_OFF,

@@ -74,7 +74,13 @@ void open_nb_socket(BIO**       bio,
         do_connect_rv = (int)BIO_do_connect(*bio);
     }
     if (do_connect_rv <= 0) {
-        LOGE("error: %s\n", ERR_reason_error_string(ERR_get_error()));
+        static unsigned long last_err = 0;
+        unsigned long err = ERR_get_error();
+        if (last_err != err) {
+            LOGE("error: %s\n", ERR_reason_error_string(err));
+            last_err = err;
+        }
+
         BIO_free_all(*bio);
         SSL_CTX_free(*ssl_ctx);
         *bio = NULL;
