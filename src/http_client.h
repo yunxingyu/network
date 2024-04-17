@@ -121,6 +121,7 @@ public:
      */
     int32_t Upload(const char *url, const uint8_t *data, int32_t data_size, const char *file_name, const char * file_type, HttpResponse *response);
     int32_t DownloadFile(const char *url, const char *destFile, std::function<void(curl_off_t dl_total, curl_off_t dl_now)> cb);
+    int32_t Put(char *url,const uint8_t *data, int data_size, HttpResponse *response);
     void ResetCurl();
 
 private:
@@ -153,6 +154,7 @@ private:
      * @param userp A pointer to the HttpResponse object.
      * @return size_t The size of the response headers.
      */
+    static size_t ReadDataCallBack(void *contents, size_t size, size_t nmemb, void *userp);
     static size_t ResponseHeaderCallback(void *contents, size_t size, size_t nmemb, void *userp);
     static size_t HttpCurlDownloadFile_write_data_cb(void *ptr, size_t size, size_t nmemb, FILE *stream);
     static int HttpCurlDownloadFile_progress_func_cb(void *bar,

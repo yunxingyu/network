@@ -679,54 +679,55 @@ void UpdateIotData(BaseIot *iot) {
         iot->PostJson("/state/reported/appointment");
     }
     if(iot->IsConnected()){
-// #define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
-//     static uint8_t send_fail_flag = 0;
-//     static uint64_t send_fail_time = 0;
-//     if ((NowMs() - st_property.update_his_path > HIS_PATH_SEND_INTERVAL) ||
-//         send_fail_flag == 1) {
-//         if (NowMs() <= 8000) // 如果任务小于8s有路径也直接发送
-//             st_state.need_send_his_path = true;
-//         if (NowMs() - send_fail_time > 8000) // 距离上次发送失败大于8s后才发
-//             st_state.need_send_his_path = true;
-//     }
-//     if (st_state.need_send_his_path) { // 测试时需要去掉st_state.new_mow_task
-//         if (0) { // 即使一直请求发，如果已经发送成功了且数据没有递增就不发了
-//             LOGI("need_upload_his_path\n");
-//             send_fail_flag = 0;
-//             //  upload path
-//             int32_t data_len = 0;
-//             char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
-//             LOGI("data:%p,data:%d\n", send_str, data_len);
-//             if (send_str != NULL && data_len > 0) {
-//                 LOGI("come here\n");
-//                 int32_t ret = iot->HandleFile("qyh_path_data.txt", "path", METHOD_POST, (const uint8_t *)send_str, data_len);
-//                 if (ret == POST_SUCCESS) {
-//                     st_property.update_his_path = NowMs();
-//                 } else {
-//                     send_fail_time = NowMs();
-//                     send_fail_flag = 1;
-//                     st_state.need_send_his_path = false;
-//                     LOGI("path_s3_fail\n");
-//                 }
-//             }
-//         }
-//     }
-//     if (MapUpdateFlag || CleanMapPathFlag ) {
-//         MapUpdateFlag = false;
+        // #define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
+        //     static uint8_t send_fail_flag = 0;
+        //     static uint64_t send_fail_time = 0;
+        //     if ((NowMs() - st_property.update_his_path > HIS_PATH_SEND_INTERVAL) ||
+        //         send_fail_flag == 1) {
+        //         if (NowMs() <= 8000) // 如果任务小于8s有路径也直接发送
+        //             st_state.need_send_his_path = true;
+        //         if (NowMs() - send_fail_time > 8000) // 距离上次发送失败大于8s后才发
+        //             st_state.need_send_his_path = true;
+        //     }
+        //     if (st_state.need_send_his_path) { // 测试时需要去掉st_state.new_mow_task
+        //         if (0) { // 即使一直请求发，如果已经发送成功了且数据没有递增就不发了
+        //             LOGI("need_upload_his_path\n");
+        //             send_fail_flag = 0;
+        //             //  upload path
+        //             int32_t data_len = 0;
+        //             char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
+        //             LOGI("data:%p,data:%d\n", send_str, data_len);
+        //             iot->PutFile("device/path/qyh.txt", NULL, 0, NULL);
+        //             if (send_str != NULL && data_len > 0) {
+        //                 LOGI("come here\n");
+        //                 int32_t ret = iot->HandleFile("qyh_path_data.txt", "path", METHOD_POST, (const uint8_t *)send_str, data_len);
+        //                 if (ret == POST_SUCCESS) {
+        //                     st_property.update_his_path = NowMs();
+        //                 } else {
+        //                     send_fail_time = NowMs();
+        //                     send_fail_flag = 1;
+        //                     st_state.need_send_his_path = false;
+        //                     LOGI("path_s3_fail\n");
+        //                 }
+        //             }
+        //         }
+        //     }
+        // if (MapUpdateFlag || CleanMapPathFlag) {
+        //     MapUpdateFlag = false;
 //         //  upload map
 //         if()
-//         int32_t data_len = 0;
-//         char *send_str = BASECOMPONENT->GetPerceptionMapData(&data_len);
-//         LOGI("data:%p,data:%d\n", send_str, data_len);
-//         if (send_str != NULL && data_len > 0) {
-//             int32_t ret = iot->HandleFile("qyh_perception_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);
-//             if (ret == POST_SUCCESS) {
-                
-//                 LOGI("map_send_success\n");
-//             } else {
-//                 LOGI("map_send_fail\n");
-//             }
-//         }
+            // int32_t data_len = 0;
+            // char *send_str = BASECOMPONENT->GetPerceptionMapData(&data_len);
+            // LOGI("data:%p,data:%d\n", send_str, data_len);
+            // if (send_str != NULL && data_len > 0) {
+            //     int32_t ret = iot->HandleFile("qyh_perception_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);
+            //     if (ret == POST_SUCCESS) {
+
+            //         LOGI("map_send_success\n");
+            //     } else {
+            //         LOGI("map_send_fail\n");
+            //     }
+            // }
 //     }
 
 //     // 每隔2s 发一次当前位置和OTA的进度

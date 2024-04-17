@@ -2,6 +2,7 @@ project(mower_iot)
 
 file(GLOB_RECURSE SRC_LIST
     "${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/aws_v4/*.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ble/ble_client.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ble/application_frame.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ble/ble_sdk/*.c"
@@ -28,6 +29,7 @@ INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/ble/)
 INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/)
 INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/wifi/)
 INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/)
+INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/aws_v4/)
 MAKE_BINARY_OBJECT(iot.json)
 
 ADD_EXECUTABLE(iot ${SRC_LIST} ${CMAKE_BINARY_DIR}/iot.json.o)
