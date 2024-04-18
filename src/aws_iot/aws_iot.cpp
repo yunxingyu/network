@@ -144,25 +144,25 @@ void AwsIot::Start(){
 void AwsIot::Stop(){
 
 }
-
+SSL_CTX *ssl_ctx;
 void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     AwsIot *iot = *((AwsIot **)reconnect_state_vptr);
     iot->mqtt_connected_ = false;
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT) {
         LOGW("MqttReconnect: reconnecting to %s:%s\n", iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str());
-        return;
-        if(client->socketfd!=NULL)
+        LOGE("MqttReconnect: called while client was in error state \"%s\"\n", mqtt_error_str(client->error));
+        if (ssl_ctx != NULL)
+            SSL_CTX_free(ssl_ctx);
+        if (client->socketfd!=NULL){
         BIO_free_all(client->socketfd);
     }
-    if (client->error != MQTT_ERROR_INITIAL_RECONNECT)
-        LOGE("MqttReconnect: called while client was in error state \"%s\"\n", mqtt_error_str(client->error));
+    }
 
-    SSL_CTX *ssl_ctx;
     BIO *sockfd;
     open_nb_socket(&sockfd, &ssl_ctx, iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str(),
                    iot->mqtt_ca_file_.c_str(), iot->mqtt_cert_file_.c_str(), iot->mqtt_key_file_.c_str());
     if (sockfd == NULL) {
-        //LOGE("Failed to open ssl socket");
+        LOGE("Failed to open ssl socket");
         return;
     }
 
