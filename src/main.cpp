@@ -244,8 +244,8 @@ void GetTotalPathData(const uint8_t **path_ptr, int32_t *path_len) {
 void UpdateIotData(BaseIot *iot);
 int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
 void iot_bind(BaseIot *iot) {
-    // LOGI("is_sta_success:%d,is_bt_connect:%d,is_wifi_ap_success:%d\n", st_state.is_wifi_sta_success,
-    //          st_state.is_bt_connect, st_state.is_wifi_ap_success);
+    LOGI("is_sta_success:%d,is_bt_connect:%d,is_wifi_ap_success:%d\n", st_state.is_wifi_sta_success,
+         st_state.is_bt_connect, st_state.is_wifi_ap_success);
     int32_t send_ret = -1;
     if (st_state.is_wifi_sta_success) {
         // 非蓝牙配网
@@ -435,22 +435,22 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
 int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     // 创建一个根 JSON 对象
     Json::Value root;
-    LOGI("com here\n");
+
     // 创建一个数组，用于存放割草区域
     Json::Value mow_active_areas(Json::arrayValue);
-    LOGI("com here\n");
+   
     // 创建一个对象，用于表示一个割草区域
     Json::Value area;
     area["id"] = 100;      // 设置区域标识
     area["mow_count"] = 2; // 设置割草次数
-    LOGI("com here\n");
+ 
     // 创建一个数组，用于存放区域坐标
     Json::Value vertexs(Json::arrayValue);
     Json::Value topleft(Json::arrayValue);
     Json::Value topright(Json::arrayValue);
     Json::Value bottomleft(Json::arrayValue);
     Json::Value bottomright(Json::arrayValue);
-    LOGI("com here\n");
+  
     // 对于每个坐标点，创建一个包含两个元素的数组，并添加到 vertexs 中
     topleft.append(0);
     topleft.append(0);
@@ -461,18 +461,12 @@ int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len
     bottomright.append(-10);
     bottomright.append(0);
     vertexs.append(topleft); // [0,0]
-    LOGI("com here\n");
     vertexs.append(topright); // [0,10]
-    LOGI("com here\n");
     vertexs.append(bottomleft); // [-10,10]
-    LOGI("com here\n");
     vertexs.append(bottomright); // [-10,0]
-    LOGI("com here\n");
     area["vertexs"] = vertexs; // 将坐标数组添加到区域对象中
-    LOGI("com here\n");
     // 将区域对象添加到割草区域数组中
     mow_active_areas.append(area);
-    LOGI("com here\n");
     // 将割草区域数组添加到根 JSON 对象中
     root["mow_active_areas"] = mow_active_areas;
 
@@ -803,7 +797,7 @@ void UpdateIotData(BaseIot *iot) {
 
 int main(int argc, char *argv[]) {
     
-    iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
+    const static iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
                               .action = {iot_bind, iot_mqtt_connect, iot_run, iot_error}};
     LOGD("ble_service start...");
     iot = new IOT_TYPE();
@@ -847,6 +841,8 @@ int main(int argc, char *argv[]) {
                 case EV_BT_DISTRIBUTION_NETWORK:
                     st_state.is_bt_connect = true;
                     LOGI("get blufi distribution network event\n");
+                    st_state.iot_state =
+                        STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
                     break;
                 case EV_WIFI_AP_CREATE_SUCCESS:
                     st_state.is_wifi_sta_success = false;
@@ -965,8 +961,11 @@ int main(int argc, char *argv[]) {
                 LOGE("recv event msg incomplete,recv_len:%d,msg.id:%d,msg.from:%s,msg.data_len:%d", recv_len, msg.id, msg.from, msg.data_len);
             }
         }
+        // for (int i = 0; i < STATE_IOT_MAX;i++){
+        //     LOGI("%p", fsm_table.action[i]);
+        // }
         fsm_table.action[st_state.iot_state](iot);
-        
+            
         
     }
     if(wifi_client !=NULL)
