@@ -802,7 +802,7 @@ void UpdateIotData(BaseIot *iot) {
 }
 
 int main(int argc, char *argv[]) {
-    // WIFICONFIG->Init();
+    
     iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
                               .action = {iot_bind, iot_mqtt_connect, iot_run, iot_error}};
     LOGD("ble_service start...");
@@ -812,13 +812,20 @@ int main(int argc, char *argv[]) {
     BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
     EventBus evb(iot_events_list, sizeof(iot_events_list) / sizeof(EV_ID)); // 监听所有事件
     uint8_t event_buffer[1024];
-    st_state.iot_state = STATE_IOT_CONNECT_MQTT;
-
+    st_state.iot_state = STATE_IOT_BIND;
+    WIFICONFIG->CheckNetState();
     while (1) {
         int32_t recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 1000);
         if (recv_len > 0) {
             EvMsg msg(event_buffer, recv_len);
             if (msg.valid) {
+                // 判断是否为app关注的事件
+                for (uint32_t i = 0; i < sizeof(EventCodeList) / sizeof(EV_ID); i++) {
+                    if (msg.id == EventCodeList[i]) {
+                        EventCode = msg.id;
+                        break;
+                    }
+                }
                 LOGD("msg.id:%d,msg.from:%s,msg.data_len:%d", msg.id, msg.from, msg.data_len);
                 switch (msg.id) {
                 case EV_WIFI_STA_CONNECTED_SUCCESS:
@@ -952,13 +959,6 @@ int main(int argc, char *argv[]) {
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
                 default:
-                    // 判断是否为app关注的事件
-                    for (uint32_t i = 0; i < sizeof(EventCodeList) / sizeof(EV_ID); i++) {
-                        if (msg.id == EventCodeList[i]) {
-                            EventCode = msg.id;
-                            break;
-                        }
-                    }
                     break;
                 }
             } else {

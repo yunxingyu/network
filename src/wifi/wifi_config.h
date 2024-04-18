@@ -15,6 +15,7 @@ public:
     void Connect2Ap();
     std::string GetApSsid(void);
     std::string GetApPwd(void);
+    void CheckNetState(void);
 
 private:
     void CreateAPWifiName(char *apName, int len);

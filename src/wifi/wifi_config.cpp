@@ -204,3 +204,7 @@ void WifiConfig::ConfigWifiSuccess() {
     // ZmqMgr->PostEvent(EID_I_CONFIG_WIFI_SUCCESS, "bind success");
     // FLOGD("ConfigWifiBegin");
 }
+void WifiConfig::CheckNetState(void){
+    mwifi_pwd_check.StopCheck();
+    mwifi_pwd_check.StartCheck();
+}
