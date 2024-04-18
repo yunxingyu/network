@@ -20,9 +20,10 @@
 #include "hci_service.h"
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
+#include "md5.h"
+#include "shm_area.h"
 #include "value_monitor.h"
 #include "wifi_client.h"
-#include "md5.h"
 // static bool IsWifiStaConnected = false;
 // static bool IsWifiApConnected = false;
 // static bool BtConnectedFlag = false;
@@ -431,6 +432,58 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
     cJSON_Delete(root);
     return 1;
 }
+int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    // 创建一个根 JSON 对象
+    Json::Value root;
+    LOGI("com here\n");
+    // 创建一个数组，用于存放割草区域
+    Json::Value mow_active_areas(Json::arrayValue);
+    LOGI("com here\n");
+    // 创建一个对象，用于表示一个割草区域
+    Json::Value area;
+    area["id"] = 100;      // 设置区域标识
+    area["mow_count"] = 2; // 设置割草次数
+    LOGI("com here\n");
+    // 创建一个数组，用于存放区域坐标
+    Json::Value vertexs(Json::arrayValue);
+    Json::Value topleft(Json::arrayValue);
+    Json::Value topright(Json::arrayValue);
+    Json::Value bottomleft(Json::arrayValue);
+    Json::Value bottomright(Json::arrayValue);
+    LOGI("com here\n");
+    // 对于每个坐标点，创建一个包含两个元素的数组，并添加到 vertexs 中
+    topleft.append(0);
+    topleft.append(0);
+    topright.append(0);
+    topright.append(10);
+    bottomleft.append(-10);
+    bottomleft.append(10);
+    bottomright.append(-10);
+    bottomright.append(0);
+    vertexs.append(topleft); // [0,0]
+    LOGI("com here\n");
+    vertexs.append(topright); // [0,10]
+    LOGI("com here\n");
+    vertexs.append(bottomleft); // [-10,10]
+    LOGI("com here\n");
+    vertexs.append(bottomright); // [-10,0]
+    LOGI("com here\n");
+    area["vertexs"] = vertexs; // 将坐标数组添加到区域对象中
+    LOGI("com here\n");
+    // 将区域对象添加到割草区域数组中
+    mow_active_areas.append(area);
+    LOGI("com here\n");
+    // 将割草区域数组添加到根 JSON 对象中
+    root["mow_active_areas"] = mow_active_areas;
+
+    // 将 JSON 对象转换为字符串并输出
+    LOGI("mow_point:%s\n", root.toStyledString().c_str());
+    ShmArea mow_point_area;
+    if (mow_point_area.Set(root)){
+        Evb.SendEvent(EV_POINT_MOW_START);
+    }
+    return 1;
+}
 int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     // 解析 JSON 字符串
     Json::Reader reader;
@@ -513,14 +566,9 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
 }
 ,
     {"ctl_remote", -1, ControlChassis},
-    {"mow_point", -1, ACT_FUNC{return 1;
-}
-}
-,
-    {"req_all_path", -1, ACT_FUNC{
-        if(wifi_client!=NULL)
-            wifi_client->SetSendAllPathFlag(true);
-    st_state.need_send_his_path=true;
+    {"mow_point", -1, MowPointCtl},
+    {"req_all_path", -1, ACT_FUNC{if (wifi_client != NULL) wifi_client->SetSendAllPathFlag(true);
+st_state.need_send_his_path = true;
 return 1;
 }
 }
