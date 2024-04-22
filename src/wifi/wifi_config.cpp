@@ -133,6 +133,12 @@ void WifiConfig::ResetWifi() {
     // make sure wifi pwd check thread stoped!
     
 }
+void WifiConfig::Reset(){
+    system("killall -9 wpa_supplicant");
+    system("killall -9 hostapd");
+    system("killall -9 dnsmasq");
+    system("rm -f /data/cfg/wifi/wpa_supplicant.conf");
+}
 void WifiConfig::CreateAPWifiName(char *apName, int len) {
     std::string wifiName = WifiNameFormatParse();
     snprintf(apName, len, "%s", wifiName.c_str());

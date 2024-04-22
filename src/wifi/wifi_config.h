@@ -10,6 +10,7 @@ public:
     ~WifiConfig();
     void Init();
     void ResetWifi();
+    void Reset();
     bool GetHasConnectedToCloud() { return mHasConnectedToCloud; }
     void Connect2Ap(const char *ssid, const char *psw);
     void Connect2Ap();

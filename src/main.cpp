@@ -36,15 +36,21 @@ static bool CleanMapPathFlag = 0;
 static bool AppointmentChangeFlag = 0;
 static bool EnableUploadPath = false;
 const EV_ID iot_events_list[] = {
-    EV_WIFI_STA_CONNECTED_SUCCESS,
-    EV_WIFI_STA_CONNECTED_FAIL,
-    EV_WIFI_STA_DISCONNECTED,
-    EV_WIFI_AP_CREATE_SUCCESS,
-
-    EV_BT_CONNECTED,
-    EV_BT_DISCONNECTED,
-    EV_BT_DISTRIBUTION_NETWORK,
-    EV_BT_USER_ID,
+    EV_WIFI_CONFIG_RESET,          // 重置WiFi
+    EV_WIFI_STA_CONNECTED_SUCCESS, // WIFI 连接路由器成功
+    EV_WIFI_STA_CONNECTING,        // WIFI 连接路由器中
+    EV_WIFI_STA_CONNECTED_FAIL,    // WIFI 连接路由器失败
+    EV_WIFI_STA_DISCONNECTED,      // WIFI 路由器连接断开
+    EV_WIFI_AP_CREATE_SUCCESS,     // WIFI AP设置成功
+    EV_WIFI_CONFIG_SUCCESS,        // 配网成功
+    EV_WIFI_CONFIG_BEGIN,          // 配网时APP给机器下发参数
+    EV_BT_CONNECTED,               // 蓝牙已连接
+    EV_BT_CONNECTING,              // 蓝牙连接中
+    EV_BT_DISCONNECTED,            // 蓝牙已断开
+    EV_BT_DISTRIBUTION_NETWORK,    // 蓝牙请求配网
+    EV_BT_USER_ID,                 // 蓝牙用户ID
+    EV_BT_USER_DATA,               // 蓝牙配网传递用户数据
+    EV_TIMER_NET_TIME_UPDATE,      // 网络时间更新
 
     EV_LOCATION_PATH_UPDATA,
     EV_MAP_IOT_UPLOAD,
@@ -272,6 +278,7 @@ void iot_bind(BaseIot *iot) {
                     st_state.is_bt_connect = false;
                     st_state.is_get_user_id = false;
                     LOGI("http post userid success\n");
+                    Evb.SendEvent(EV_WIFI_CONFIG_SUCCESS);
                 } else {
                     if (++st_state.bind_times >= 3) {
                         st_state.bind_times = 0;
@@ -796,9 +803,12 @@ int main(int argc, char *argv[]) {
                     break;
                 case EV_BT_DISTRIBUTION_NETWORK:
                     st_state.is_bt_connect = true;
+                    st_state.is_wifi_sta_success = false;
+                    st_state.is_wifi_ap_success = false;
                     LOGI("get blufi distribution network event\n");
                     st_state.iot_state =
                         STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
+                    WIFICONFIG->Reset();
                     break;
                 case EV_WIFI_AP_CREATE_SUCCESS:
                     st_state.is_wifi_sta_success = false;
