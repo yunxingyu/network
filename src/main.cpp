@@ -416,19 +416,12 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
         return -1;
     }
     char* ota_url = url_item->valuestring;
-    std::string destPath = "/tmp/mowpack_tmp/mowpack_all.bin";
-    int32_t ret = iot->HandleFile((const char *)ota_url, "firmware", METHOD_GET, NULL, 0, destPath.c_str());
-    if (ret == DOWNLOAD_SUCCESS) {
-        MD5 md5;
-        char *md5out = md5.digestFile((const char*)destPath.c_str());
-        LOGI("%s", md5out);
-        Json::Value update_mode_json;
-        update_mode_json["update_mode"] = "update_only";
-        LOGD("Save rtk posestion:%s", update_mode_json.toStyledString().c_str());
-        Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
-    } else {
-        Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
-    }
+
+    iot->HandleFile((const char *)ota_url, "firmware", METHOD_GET, NULL, 0);
+    Json::Value update_mode_json;
+    update_mode_json["update_mode"] = "wait_download";
+    LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+    Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
     cJSON_Delete(root);
     return 1;
 }
@@ -473,7 +466,7 @@ int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len
     // 将 JSON 对象转换为字符串并输出
     LOGI("mow_point:%s\n", root.toStyledString().c_str());
     ShmArea mow_point_area;
-    if (mow_point_area.Set(root)){
+    if (mow_point_area.Set(root)) {
         Evb.SendEvent(EV_POINT_MOW_START);
     }
     return 1;
@@ -780,12 +773,18 @@ void UpdateIotData(BaseIot *iot) {
 //         // char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
 //         // if (curpath != NULL && data_len > 0) {
 //         //     BASECOMPONENT->Set("/state/reported/curpath/", curpath);
-//         //     iot->PostJson("/state/reported/curpath");
-//         //     if (CurrentMowStatus == MS_OTA) {
-//         //         //  iot->PostJson("/state/reported/ota_status");
 //         //     }
 //         // }
-//     }
+//      }
+    }
+    if (OtaRunningFlag) {
+        int progress = 0;
+        static int last_progress = 0;
+        BASECOMPONENT->Get("/state/reported/ota_status/ota_progress/", &progress);
+        if (progress != last_progress) {
+            last_progress = progress;
+            iot->PostJson("/state/reported/ota_status");
+        }
     }
     if (BreakPointUpdateFlag.HasChanged()) {
         BreakPointUpdateFlag.Reset();
@@ -909,9 +908,9 @@ int main(int argc, char *argv[]) {
                 case EV_OTA_FIRMWARE_START:
                     LOGI("publish ota start\n");
                     OtaRunningFlag = true;
-                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
-                    BASECOMPONENT->Set("/state/reported/mode/", "ota");
-                    iot->PostJson("/state/reported/mode");
+                    // BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
+                    // BASECOMPONENT->Set("/state/reported/mode/", "ota");
+                    // iot->PostJson("/state/reported/mode");
                     break;
                 case EV_OTA_FIRMWARE_UPGRADING: {
                     *(msg.data + 4) = 0; // add string end sprintf(showstr, "C-%02d", progress);

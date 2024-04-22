@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
 #define METHOD_POST 1
 #define METHOD_GET 2
 typedef enum {
@@ -55,7 +56,7 @@ public:
     bool IsConnected();
     int32_t IotLoop();
     std::string GetSn();
-    int32_t HandleFile(const char *filename, const char *category, int32_t method, const uint8_t *data, uint32_t data_len, const char *dest_path = NULL);
+    int32_t HandleFile(const char *filename, const char *category, int32_t method, const uint8_t *data, uint32_t data_len);
     void Start();
     void Init();
     void Stop();
@@ -77,14 +78,14 @@ private:
     std::string mqtt_property_topic_;
     std::string url_prefix_;
     char *global_post_buf;
-
+    std::string ota_file_dest_path;
     // char *json_string_buffer_, *cmd_data_buffer_;
     // int32_t max_json_string_len_;
 
     //cJSON *response_json_;
     static void PublishResponse(void** client_status, struct mqtt_response_publish *published);
     static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
-    int32_t DownloadFile(const char *remote_url, const char *dest_path);
+    static int32_t DownloadFile(const char *remote_url, const char *dest_path);
     int32_t PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method);
     int32_t PresignStsUrl(void);
     std::string CombinedData(const uint8_t *data, uint32_t data_len);

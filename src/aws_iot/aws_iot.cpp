@@ -1,16 +1,17 @@
 
 #include "aws_iot.h"
+#include "aws_sigv4.h"
+#include "base_component.h"
+#include "event_bus.h"
+#include "event_def.h"
 #include "file_utils.h"
+#include "http_client.h"
+#include "jsoncpp/json/json.h"
 #include "ld_log.h"
+#include "openssl_socket.h"
 #include "shm_cfg.h"
 #include <sstream>
 #include <unistd.h>
-
-#include "aws_sigv4.h"
-#include "base_component.h"
-#include "http_client.h"
-#include "jsoncpp/json/json.h"
-#include "openssl_socket.h"
 
 #define MQTT_BUF_SIZE (4 * 1024)
 
@@ -39,6 +40,7 @@ AwsIot::AwsIot() {
     ShmCfg shm_cfg;
     sn_ = "c202306080000001";
     // shm_cfg.GetString("sn", "c202306080000001");
+    ota_file_dest_path = OTA_FILE_DEST_PATH;
     mqtt_host_ = shm_cfg.GetString("aws_iot_host", "a2bhy9nr7jkgaj-ats.iot.us-east-1.amazonaws.com");
     mqtt_port_ = shm_cfg.GetString("aws_iot_port", "8883");
     mqtt_ca_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_ca_file", "certs/aws_mqtt.ca");
@@ -334,22 +336,48 @@ std::string AwsIot::GetSn(void) {
     return sn_;
 }
 int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path) {
-    int32_t ret = http_request_.DownloadFile((const char *)remote_url, dest_path, [&](curl_off_t total, curl_off_t now) -> void {
+    HttpRequest http_request;
+    int32_t ret = http_request.DownloadFile((const char *)remote_url, dest_path, [&](curl_off_t total, curl_off_t now) -> void {
         if (total == 0) {
             return;
         }
-        int mDownloadProgress = 0;
+        static uint32_t ota_start_time = 0;
+        if (now == 0) {
+            ota_start_time = NowMs();
+        }
+        static int download_progress = 0;
+        static uint32_t ota_complete_time_estimate = 0;
         int progress = (now * 100) / total;
         progress = progress >= 100 ? 99 : progress;
-        if (progress % 2 == 0 && progress != mDownloadProgress) {
-            LOGD("HTTP curl download ota firmware progress [%d]/[%d], progress = %d%%", (int)now, (int)total, progress);
+        if (progress % 2 == 0 && progress != download_progress) {
+            ota_complete_time_estimate = (uint32_t)(1.0 * (total - now) /
+                                                    (now / (NowMs() - ota_start_time)));
+            LOGD("download ota firmware progress [%d]/[%d], progress = %d%%, remain = %u", (int)now, (int)total, progress, ota_complete_time_estimate);
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", progress);
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)ota_complete_time_estimate);
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", (int32_t)ota_start_time);
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", (int32_t)total);
+            BASECOMPONENT->Set("/state/reported/mode/", "ota");
         }
-        mDownloadProgress = progress;
+        download_progress = progress;
+        // LOGI("publish ota start\n");
     });
-    if (ret == 0)
+    EventBus Evb;
+    if (ret == 0) {
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 100);
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)0);
+        Json::Value update_mode_json;
+        update_mode_json["update_mode"] = "update_only";
+        LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+        Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
         return DOWNLOAD_SUCCESS;
-    else
+    } else {
+        LOGI("Download Fail");
+        Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         return HTTP_ERR;
+    }
 }
 // 调用后台的接口获取链接预签名
 int32_t AwsIot::PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method) {
@@ -452,7 +480,7 @@ std::string AwsIot::CombinedData(const uint8_t *data, uint32_t data_len) {
     return strJsonData;
 }
 
-int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t method, const uint8_t *data, uint32_t data_len, const char *dest_path) {
+int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t method, const uint8_t *data, uint32_t data_len) {
     std::string parent_category;
     if (strcmp(category, "map") == 0 || strcmp(category, "path") == 0)
         parent_category = "device";
@@ -483,8 +511,9 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         }
 
     } else if (method == METHOD_GET) {
-        LOGI("url:%s,dest_path:%s", s3_param.data.c_str(), dest_path);
-        ret = DownloadFile(s3_param.data.c_str(), dest_path);
+        LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", s3_param.data.c_str(), ota_file_dest_path.c_str(), ota_file_dest_path.c_str());
+        std::thread download_thread(DownloadFile, s3_param.data.c_str(), ota_file_dest_path.c_str());
+        download_thread.detach();
     }
     return 0;
 }
