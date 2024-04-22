@@ -55,7 +55,7 @@ const EV_ID iot_events_list[] = {
     EV_FIRMWARE_UPGRADE_START,
     EV_FIRMWARE_UPGRADE_DONE,
     EV_FIRMWARE_UPGRADE_FAIL,
-
+    EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL,
     EV_SEND_ERRORSTR,
     EV_ERROR_CLEARCODE,
     EV_CHARGER_LOCATION,
@@ -416,7 +416,11 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
         return -1;
     }
     char* ota_url = url_item->valuestring;
-
+    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "");
+    BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 0);
+    BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", 0);
+    BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", 0);
+    BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", 0);
     iot->HandleFile((const char *)ota_url, "firmware", METHOD_GET, NULL, 0);
     Json::Value update_mode_json;
     update_mode_json["update_mode"] = "wait_download";
@@ -863,7 +867,7 @@ int main(int argc, char *argv[]) {
                     OtaRunningFlag = true;
                     // BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
                     // BASECOMPONENT->Set("/state/reported/mode/", "ota");
-                    // iot->PostJson("/state/reported/mode");
+                    iot->PostJson("/state/reported/ota_status/");
                     break;
                 case EV_OTA_FIRMWARE_UPGRADING: {
                     *(msg.data + 4) = 0; // add string end sprintf(showstr, "C-%02d", progress);
@@ -874,12 +878,15 @@ int main(int argc, char *argv[]) {
                     BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
                     BASECOMPONENT->Set("/state/reported/mode/", "idle");
                     iot->PostJson("/state/reported/mode");
+                    iot->PostJson("/state/reported/ota_status/");
                     break;
+                case EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL:
                 case EV_FIRMWARE_UPGRADE_FAIL:
                     LOGI("publish ota failed\n");
                     BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                     BASECOMPONENT->Set("/state/reported/mode/", "idle");
                     iot->PostJson("/state/reported/mode");
+                    iot->PostJson("/state/reported/ota_status/");
                     break;
                 case EV_SEND_ERRORSTR:
                     ErrorCode = *((int32_t *)msg.data);

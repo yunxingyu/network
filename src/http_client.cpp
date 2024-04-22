@@ -274,7 +274,7 @@ int32_t HttpRequest::DownloadFile(const char *url, const char *destFile,
             return -1;
         }
     } else {
-        LOGE("curl curl_easy_perform failed");
+        LOGE("curl curl_easy_perform failed:%d",res);
         FileUtils::RemoveFile(destFile);
         return -1;
     }

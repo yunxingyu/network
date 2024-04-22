@@ -486,8 +486,13 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         parent_category = "device";
     else if (strcmp(category, "picture") == 0 || strcmp(category, "log") == 0)
         parent_category = "log";
-    else if (strcmp(category, "firmware") == 0)
+    else if (strcmp(category, "firmware") == 0) {
         parent_category = "firmware";
+        LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", filename, ota_file_dest_path.c_str(), ota_file_dest_path.c_str());
+        std::thread download_thread(DownloadFile, filename, ota_file_dest_path.c_str());
+        download_thread.detach();
+        return 0;
+    }
 
     http_request_.ResetCurl();                                                     // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
     int32_t ret = PresignUrl(filename, parent_category.c_str(), category, method); // 请求后台获取预链接（下载或者上传的）
