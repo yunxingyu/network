@@ -51,7 +51,7 @@ static bool notifySwitch = false;
 static int deviceState = STATE_ACTION_INIT;
 static EventBus Evb;
 ///////////////////////// 以下是全局函数：蓝牙状态机相关处理函数 /////////////////////////
-std::string Hex2String(uint8_t *buf, const int len, std::string delim) {
+std::string Hex2String(uint8_t *buf, const int len, const std::string delim) {
     const char *zEncode = "0123456789ABCDEF";
     int i = 0;
     std::string retStr = "";
