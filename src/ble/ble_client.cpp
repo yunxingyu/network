@@ -88,6 +88,7 @@ static void client_connect(GDBusClient *client, void *user_data) {
     int flag = *(int *)user_data;
     LOGD("client_connect: %d", flag);
     isconnected = true;
+    Evb.SendEvent(EV_BT_CONNECTED);
     setdeviceState(STATE_ACTION_CONNECTED);
 }
 
@@ -121,6 +122,7 @@ static void property_changed(const char *interface, const char *name, int value)
                 isconnected = true;
                 setdeviceState(STATE_ACTION_CONNECTED);
             } else {
+                Evb.SendEvent(EV_BT_DISCONNECTED);
                 isconnected = false;
                 setdeviceState(STATE_ACTION_DISCONNECTED);
             }
