@@ -30,8 +30,8 @@ private:
     WifiPwdCheck mwifi_pwd_check;
 
 private:
-    char mSsid[33];
-    char mPwd[65];
+    char mSsid[33] = {0};
+    char mPwd[65] = {0};
     bool mHasConnectedToCloud{false};
     char mApSsid[32] = {0};
     char mApPwd[32] = {0};

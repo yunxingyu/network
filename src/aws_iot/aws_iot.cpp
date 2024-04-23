@@ -36,11 +36,9 @@ void InitTls(const char *file_path, const char *key) {
 
 AwsIot::AwsIot() {
     // url_prefix_ = "https://api.anthbot.com";
-    url_prefix_ = "http://192.168.160.69:19881";
     ShmCfg shm_cfg;
     sn_ = "c202306080000001";
     // shm_cfg.GetString("sn", "c202306080000001");
-    ota_file_dest_path = OTA_FILE_DEST_PATH;
     mqtt_host_ = shm_cfg.GetString("aws_iot_host", "a2bhy9nr7jkgaj-ats.iot.us-east-1.amazonaws.com");
     mqtt_port_ = shm_cfg.GetString("aws_iot_port", "8883");
     mqtt_ca_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_ca_file", "certs/aws_mqtt.ca");

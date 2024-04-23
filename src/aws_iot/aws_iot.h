@@ -10,6 +10,7 @@
 #include <vector>
 
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
+#define PREFIX "http://192.168.160.69:19881"
 #define METHOD_POST 1
 #define METHOD_GET 2
 typedef enum {
@@ -62,11 +63,11 @@ public:
     void Stop();
 
 private:
-    std::string sn_;
+    std::string sn_="";
 
     struct mqtt_client mqtt_client_;
-    void *mqtt_sockfd_;
-    bool mqtt_connected_;
+    void *mqtt_sockfd_ = NULL;
+    bool mqtt_connected_ = false;
     uint8_t * mqtt_send_buf_;
     uint8_t * mqtt_recv_buf_;
     std::string mqtt_host_;
@@ -76,9 +77,9 @@ private:
     std::string mqtt_key_file_;
     std::string mqtt_servcie_topic_;
     std::string mqtt_property_topic_;
-    std::string url_prefix_;
-    char *global_post_buf;
-    std::string ota_file_dest_path;
+    std::string url_prefix_="";
+    char *global_post_buf = NULL;
+    std::string ota_file_dest_path = OTA_FILE_DEST_PATH;
     // char *json_string_buffer_, *cmd_data_buffer_;
     // int32_t max_json_string_len_;
 
@@ -109,7 +110,7 @@ private:
         std::string endpoint;    // endpoint
         s3_sts_s device_sts_;
         s3_sts_s log_sts_;
-    } s3_sts_total;
+    } s3_sts_total={0};
 
     HttpRequest http_request_;
 }; 
