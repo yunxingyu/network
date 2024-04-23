@@ -77,7 +77,7 @@ private:
     std::string mqtt_key_file_;
     std::string mqtt_servcie_topic_;
     std::string mqtt_property_topic_;
-    std::string url_prefix_="";
+    std::string url_prefix_ = PREFIX;
     char *global_post_buf = NULL;
     std::string ota_file_dest_path = OTA_FILE_DEST_PATH;
     // char *json_string_buffer_, *cmd_data_buffer_;
