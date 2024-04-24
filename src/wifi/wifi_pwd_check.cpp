@@ -6,6 +6,7 @@
 #include <thread>
 #include <unistd.h>
 #include "default_config.h"
+#include "string.h"
 static EventBus Evb;
 WifiPwdCheck::WifiPwdCheck() {
 }
@@ -35,22 +36,33 @@ void WifiPwdCheck::process(void *param) {
     while (pThis->mWifiPwdCheckThreadRunning) {
         bool ret = SystemUtils::GetIp(IpAddress, WIFI_NETWORK_INTERFACE, sizeof(IpAddress));
         if(ret==0){
-            LOGE("no ip get");
+            Evb.SendEvent(EV_WIFI_STA_CONNECTING);
+            // todo
+            // 重连机制，并且拿到是什么错误，并反馈
+            LOGI("this is %d reconnect", check_times);
+            check_times++;
+            if (check_times > 7) {
+                Evb.SendEvent(EV_WIFI_STA_CONNECTED_FAIL);
+                Evb.SendEvent(EV_WIFI_CONFIG_ERROR);
+
+                pThis->mWifiPwdCheckThreadRunning = false;
+                
+            }
         } else {
             LOGI("ip:%s\nget wifi connect event\n", IpAddress);
             if (IpAddress[0] != 0) {
                 pThis->mWifiPwdCheckThreadRunning = false;
-                Evb.SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
-            } else {
-                check_times++;
-                if (check_times > 7) {
-                    Evb.SendEvent(EV_WIFI_STA_CONNECTED_FAIL);
-                    pThis->mWifiPwdCheckThreadRunning = false;
+                if (strcmp(IpAddress, "192.168.78.1") == 0){
+                    LOGI("now is ap\n");
+                    Evb.SendEvent(EV_WIFI_AP_CREATE_SUCCESS);
+                } else{
+                    LOGI("now is sta\n");
+                    Evb.SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
                 }
+            } else {
+               
 
-                // todo
-                // 重连机制，并且拿到是什么错误，并反馈
-                LOGI("this is %d reconnect", check_times);
+                
             }
         }
 

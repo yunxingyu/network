@@ -133,6 +133,12 @@ void WifiConfig::ResetWifi() {
     // make sure wifi pwd check thread stoped!
     
 }
+void WifiConfig::Reset(){
+    system("killall -9 wpa_supplicant");
+    system("killall -9 hostapd");
+    system("killall -9 dnsmasq");
+    system("rm -f /data/cfg/wifi/wpa_supplicant.conf");
+}
 void WifiConfig::CreateAPWifiName(char *apName, int len) {
     std::string wifiName = WifiNameFormatParse();
     snprintf(apName, len, "%s", wifiName.c_str());
@@ -203,4 +209,8 @@ std::string WifiConfig::WifiNameFormatParse() {
 void WifiConfig::ConfigWifiSuccess() {
     // ZmqMgr->PostEvent(EID_I_CONFIG_WIFI_SUCCESS, "bind success");
     // FLOGD("ConfigWifiBegin");
+}
+void WifiConfig::CheckNetState(void){
+    mwifi_pwd_check.StopCheck();
+    mwifi_pwd_check.StartCheck();
 }

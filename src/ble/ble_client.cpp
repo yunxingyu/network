@@ -51,7 +51,7 @@ static bool notifySwitch = false;
 static int deviceState = STATE_ACTION_INIT;
 static EventBus Evb;
 ///////////////////////// 以下是全局函数：蓝牙状态机相关处理函数 /////////////////////////
-std::string Hex2String(uint8_t *buf, int len, std::string delim) {
+std::string Hex2String(uint8_t *buf, const int len, const std::string delim) {
     const char *zEncode = "0123456789ABCDEF";
     int i = 0;
     std::string retStr = "";
@@ -88,6 +88,7 @@ static void client_connect(GDBusClient *client, void *user_data) {
     int flag = *(int *)user_data;
     LOGD("client_connect: %d", flag);
     isconnected = true;
+    Evb.SendEvent(EV_BT_CONNECTED);
     setdeviceState(STATE_ACTION_CONNECTED);
 }
 
@@ -121,6 +122,7 @@ static void property_changed(const char *interface, const char *name, int value)
                 isconnected = true;
                 setdeviceState(STATE_ACTION_CONNECTED);
             } else {
+                Evb.SendEvent(EV_BT_DISCONNECTED);
                 isconnected = false;
                 setdeviceState(STATE_ACTION_DISCONNECTED);
             }
@@ -399,7 +401,7 @@ int32_t BleClient::SendData(const uint8_t *p_data, uint16_t p_data_len) {
     LOGD("SendData: %s, len: %d", p_data, p_data_len);
 
     // 转换为16进制发送
-    std::string send_buf = Hex2String((uint8_t *)p_data, p_data_len, " ");
+    std::string send_buf = Hex2String((uint8_t *)p_data, (const int)p_data_len, " ");
     bluez_slave_send_data(p_data, p_data_len);
 
     return p_data_len;

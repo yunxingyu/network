@@ -20,9 +20,10 @@
 #include "hci_service.h"
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
+#include "md5.h"
+#include "shm_area.h"
 #include "value_monitor.h"
 #include "wifi_client.h"
-#include "md5.h"
 // static bool IsWifiStaConnected = false;
 // static bool IsWifiApConnected = false;
 // static bool BtConnectedFlag = false;
@@ -35,15 +36,21 @@ static bool CleanMapPathFlag = 0;
 static bool AppointmentChangeFlag = 0;
 static bool EnableUploadPath = false;
 const EV_ID iot_events_list[] = {
-    EV_WIFI_STA_CONNECTED_SUCCESS,
-    EV_WIFI_STA_CONNECTED_FAIL,
-    EV_WIFI_STA_DISCONNECTED,
-    EV_WIFI_AP_CREATE_SUCCESS,
-
-    EV_BT_CONNECTED,
-    EV_BT_DISCONNECTED,
-    EV_BT_DISTRIBUTION_NETWORK,
-    EV_BT_USER_ID,
+    EV_WIFI_CONFIG_RESET,          // 重置WiFi
+    EV_WIFI_STA_CONNECTED_SUCCESS, // WIFI 连接路由器成功
+    EV_WIFI_STA_CONNECTING,        // WIFI 连接路由器中
+    EV_WIFI_STA_CONNECTED_FAIL,    // WIFI 连接路由器失败
+    EV_WIFI_STA_DISCONNECTED,      // WIFI 路由器连接断开
+    EV_WIFI_AP_CREATE_SUCCESS,     // WIFI AP设置成功
+    EV_WIFI_CONFIG_SUCCESS,        // 配网成功
+    EV_WIFI_CONFIG_BEGIN,          // 配网时APP给机器下发参数
+    EV_BT_CONNECTED,               // 蓝牙已连接
+    EV_BT_CONNECTING,              // 蓝牙连接中
+    EV_BT_DISCONNECTED,            // 蓝牙已断开
+    EV_BT_DISTRIBUTION_NETWORK,    // 蓝牙请求配网
+    EV_BT_USER_ID,                 // 蓝牙用户ID
+    EV_BT_USER_DATA,               // 蓝牙配网传递用户数据
+    EV_TIMER_NET_TIME_UPDATE,      // 网络时间更新
 
     EV_LOCATION_PATH_UPDATA,
     EV_MAP_IOT_UPLOAD,
@@ -54,7 +61,7 @@ const EV_ID iot_events_list[] = {
     EV_FIRMWARE_UPGRADE_START,
     EV_FIRMWARE_UPGRADE_DONE,
     EV_FIRMWARE_UPGRADE_FAIL,
-
+    EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL,
     EV_SEND_ERRORSTR,
     EV_ERROR_CLEARCODE,
     EV_CHARGER_LOCATION,
@@ -243,8 +250,8 @@ void GetTotalPathData(const uint8_t **path_ptr, int32_t *path_len) {
 void UpdateIotData(BaseIot *iot);
 int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
 void iot_bind(BaseIot *iot) {
-    // LOGI("is_sta_success:%d,is_bt_connect:%d,is_wifi_ap_success:%d\n", st_state.is_wifi_sta_success,
-    //          st_state.is_bt_connect, st_state.is_wifi_ap_success);
+    LOGI("is_sta_success:%d,is_bt_connect:%d,is_wifi_ap_success:%d\n", st_state.is_wifi_sta_success,
+         st_state.is_bt_connect, st_state.is_wifi_ap_success);
     int32_t send_ret = -1;
     if (st_state.is_wifi_sta_success) {
         // 非蓝牙配网
@@ -271,6 +278,7 @@ void iot_bind(BaseIot *iot) {
                     st_state.is_bt_connect = false;
                     st_state.is_get_user_id = false;
                     LOGI("http post userid success\n");
+                    Evb.SendEvent(EV_WIFI_CONFIG_SUCCESS);
                 } else {
                     if (++st_state.bind_times >= 3) {
                         st_state.bind_times = 0;
@@ -415,22 +423,20 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
         return -1;
     }
     char* ota_url = url_item->valuestring;
-    std::string destPath = "/tmp/mowpack_tmp/mowpack_all.bin";
-    int32_t ret = iot->HandleFile((const char *)ota_url, "firmware", METHOD_GET, NULL, 0, destPath.c_str());
-    if (ret == DOWNLOAD_SUCCESS) {
-        MD5 md5;
-        char *md5out = md5.digestFile((const char*)destPath.c_str());
-        LOGI("%s", md5out);
-        Json::Value update_mode_json;
-        update_mode_json["update_mode"] = "update_only";
-        LOGD("Save rtk posestion:%s", update_mode_json.toStyledString().c_str());
-        Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
-    } else {
-        Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
-    }
+    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "");
+    BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 0);
+    BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", 0);
+    BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", 0);
+    BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", 0);
+    iot->HandleFile((const char *)ota_url, "firmware", METHOD_GET, NULL, 0);
+    Json::Value update_mode_json;
+    update_mode_json["update_mode"] = "wait_download";
+    LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+    Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
     cJSON_Delete(root);
     return 1;
 }
+
 int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     // 解析 JSON 字符串
     Json::Reader reader;
@@ -497,7 +503,15 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             //     delete wifi_client;
             //     wifi_client = NULL;
             // }
-                
+
+            LOGI("finish control mapping\n");
+        } else if (root["state"].asString() == "build_map_bridge_start") {
+            Evb.SendEvent(EV_START_RECORD_USER_AREA_TRANSITION_PATH);
+
+            LOGI("finish control mapping\n");
+        } else if (root["state"].asString() == "build_map_bridge_stop") {
+            Evb.SendEvent(EV_STOP_RECORD_USER_AREA_TRANSITION_PATH);
+
             LOGI("finish control mapping\n");
         }
     } else {
@@ -513,14 +527,8 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
 }
 ,
     {"ctl_remote", -1, ControlChassis},
-    {"mow_point", -1, ACT_FUNC{return 1;
-}
-}
-,
-    {"req_all_path", -1, ACT_FUNC{
-        if(wifi_client!=NULL)
-            wifi_client->SetSendAllPathFlag(true);
-    st_state.need_send_his_path=true;
+    {"req_all_path", -1, ACT_FUNC{if (wifi_client != NULL) wifi_client->SetSendAllPathFlag(true);
+st_state.need_send_his_path = true;
 return 1;
 }
 }
@@ -536,7 +544,6 @@ return 1;
     {"mow_start", EV_MOW_ONOFF_KEY_PRESS, SendEventOnly},
     {"mow_pause", EV_STOP_KEY_PRESS, SendEventOnly},
     {"mow_continue", EV_MOW_RESUME, SendEventOnly},
-    {"mow_point", EV_POINT_MOW_START, SendEventOnly},
     {"charge_pause", EV_STOP_KEY_PRESS, SendEventOnly},
     {"ota_start", EV_FIRMWARE_UPGRADE_START, OTAProgress},
     {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
@@ -679,54 +686,55 @@ void UpdateIotData(BaseIot *iot) {
         iot->PostJson("/state/reported/appointment");
     }
     if(iot->IsConnected()){
-// #define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
-//     static uint8_t send_fail_flag = 0;
-//     static uint64_t send_fail_time = 0;
-//     if ((NowMs() - st_property.update_his_path > HIS_PATH_SEND_INTERVAL) ||
-//         send_fail_flag == 1) {
-//         if (NowMs() <= 8000) // 如果任务小于8s有路径也直接发送
-//             st_state.need_send_his_path = true;
-//         if (NowMs() - send_fail_time > 8000) // 距离上次发送失败大于8s后才发
-//             st_state.need_send_his_path = true;
-//     }
-//     if (st_state.need_send_his_path) { // 测试时需要去掉st_state.new_mow_task
-//         if (0) { // 即使一直请求发，如果已经发送成功了且数据没有递增就不发了
-//             LOGI("need_upload_his_path\n");
-//             send_fail_flag = 0;
-//             //  upload path
-//             int32_t data_len = 0;
-//             char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
-//             LOGI("data:%p,data:%d\n", send_str, data_len);
-//             if (send_str != NULL && data_len > 0) {
-//                 LOGI("come here\n");
-//                 int32_t ret = iot->HandleFile("qyh_path_data.txt", "path", METHOD_POST, (const uint8_t *)send_str, data_len);
-//                 if (ret == POST_SUCCESS) {
-//                     st_property.update_his_path = NowMs();
-//                 } else {
-//                     send_fail_time = NowMs();
-//                     send_fail_flag = 1;
-//                     st_state.need_send_his_path = false;
-//                     LOGI("path_s3_fail\n");
-//                 }
-//             }
-//         }
-//     }
-//     if (MapUpdateFlag || CleanMapPathFlag ) {
-//         MapUpdateFlag = false;
+        // #define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
+        //     static uint8_t send_fail_flag = 0;
+        //     static uint64_t send_fail_time = 0;
+        //     if ((NowMs() - st_property.update_his_path > HIS_PATH_SEND_INTERVAL) ||
+        //         send_fail_flag == 1) {
+        //         if (NowMs() <= 8000) // 如果任务小于8s有路径也直接发送
+        //             st_state.need_send_his_path = true;
+        //         if (NowMs() - send_fail_time > 8000) // 距离上次发送失败大于8s后才发
+        //             st_state.need_send_his_path = true;
+        //     }
+        //     if (st_state.need_send_his_path) { // 测试时需要去掉st_state.new_mow_task
+        //         if (0) { // 即使一直请求发，如果已经发送成功了且数据没有递增就不发了
+        //             LOGI("need_upload_his_path\n");
+        //             send_fail_flag = 0;
+        //             //  upload path
+        //             int32_t data_len = 0;
+        //             char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
+        //             LOGI("data:%p,data:%d\n", send_str, data_len);
+        //             iot->PutFile("device/path/qyh.txt", NULL, 0, NULL);
+        //             if (send_str != NULL && data_len > 0) {
+        //                 LOGI("come here\n");
+        //                 int32_t ret = iot->HandleFile("qyh_path_data.txt", "path", METHOD_POST, (const uint8_t *)send_str, data_len);
+        //                 if (ret == POST_SUCCESS) {
+        //                     st_property.update_his_path = NowMs();
+        //                 } else {
+        //                     send_fail_time = NowMs();
+        //                     send_fail_flag = 1;
+        //                     st_state.need_send_his_path = false;
+        //                     LOGI("path_s3_fail\n");
+        //                 }
+        //             }
+        //         }
+        //     }
+        // if (MapUpdateFlag || CleanMapPathFlag) {
+        //     MapUpdateFlag = false;
 //         //  upload map
 //         if()
-//         int32_t data_len = 0;
-//         char *send_str = BASECOMPONENT->GetPerceptionMapData(&data_len);
-//         LOGI("data:%p,data:%d\n", send_str, data_len);
-//         if (send_str != NULL && data_len > 0) {
-//             int32_t ret = iot->HandleFile("qyh_perception_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);
-//             if (ret == POST_SUCCESS) {
-                
-//                 LOGI("map_send_success\n");
-//             } else {
-//                 LOGI("map_send_fail\n");
-//             }
-//         }
+            // int32_t data_len = 0;
+            // char *send_str = BASECOMPONENT->GetPerceptionMapData(&data_len);
+            // LOGI("data:%p,data:%d\n", send_str, data_len);
+            // if (send_str != NULL && data_len > 0) {
+            //     int32_t ret = iot->HandleFile("qyh_perception_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);
+            //     if (ret == POST_SUCCESS) {
+
+            //         LOGI("map_send_success\n");
+            //     } else {
+            //         LOGI("map_send_fail\n");
+            //     }
+            // }
 //     }
 
 //     // 每隔2s 发一次当前位置和OTA的进度
@@ -737,12 +745,18 @@ void UpdateIotData(BaseIot *iot) {
 //         // char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
 //         // if (curpath != NULL && data_len > 0) {
 //         //     BASECOMPONENT->Set("/state/reported/curpath/", curpath);
-//         //     iot->PostJson("/state/reported/curpath");
-//         //     if (CurrentMowStatus == MS_OTA) {
-//         //         //  iot->PostJson("/state/reported/ota_status");
 //         //     }
 //         // }
-//     }
+//      }
+    }
+    if (OtaRunningFlag) {
+        int progress = 0;
+        static int last_progress = 0;
+        BASECOMPONENT->Get("/state/reported/ota_status/ota_progress/", &progress);
+        if (progress != last_progress) {
+            last_progress = progress;
+            iot->PostJson("/state/reported/ota_status");
+        }
     }
     if (BreakPointUpdateFlag.HasChanged()) {
         BreakPointUpdateFlag.Reset();
@@ -753,8 +767,8 @@ void UpdateIotData(BaseIot *iot) {
 }
 
 int main(int argc, char *argv[]) {
-    // WIFICONFIG->Init();
-    iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
+    
+    const static iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
                               .action = {iot_bind, iot_mqtt_connect, iot_run, iot_error}};
     LOGD("ble_service start...");
     iot = new IOT_TYPE();
@@ -763,13 +777,20 @@ int main(int argc, char *argv[]) {
     BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
     EventBus evb(iot_events_list, sizeof(iot_events_list) / sizeof(EV_ID)); // 监听所有事件
     uint8_t event_buffer[1024];
-    st_state.iot_state = STATE_IOT_CONNECT_MQTT;
-
+    st_state.iot_state = STATE_IOT_BIND;
+    WIFICONFIG->CheckNetState();
     while (1) {
         int32_t recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 1000);
         if (recv_len > 0) {
             EvMsg msg(event_buffer, recv_len);
             if (msg.valid) {
+                // 判断是否为app关注的事件
+                for (uint32_t i = 0; i < sizeof(EventCodeList) / sizeof(EV_ID); i++) {
+                    if (msg.id == EventCodeList[i]) {
+                        EventCode = msg.id;
+                        break;
+                    }
+                }
                 LOGD("msg.id:%d,msg.from:%s,msg.data_len:%d", msg.id, msg.from, msg.data_len);
                 switch (msg.id) {
                 case EV_WIFI_STA_CONNECTED_SUCCESS:
@@ -790,7 +811,12 @@ int main(int argc, char *argv[]) {
                     break;
                 case EV_BT_DISTRIBUTION_NETWORK:
                     st_state.is_bt_connect = true;
+                    st_state.is_wifi_sta_success = false;
+                    st_state.is_wifi_ap_success = false;
                     LOGI("get blufi distribution network event\n");
+                    st_state.iot_state =
+                        STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
+                    WIFICONFIG->Reset();
                     break;
                 case EV_WIFI_AP_CREATE_SUCCESS:
                     st_state.is_wifi_sta_success = false;
@@ -857,9 +883,9 @@ int main(int argc, char *argv[]) {
                 case EV_OTA_FIRMWARE_START:
                     LOGI("publish ota start\n");
                     OtaRunningFlag = true;
-                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
-                    BASECOMPONENT->Set("/state/reported/mode/", "ota");
-                    iot->PostJson("/state/reported/mode");
+                    // BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
+                    // BASECOMPONENT->Set("/state/reported/mode/", "ota");
+                    iot->PostJson("/state/reported/ota_status/");
                     break;
                 case EV_OTA_FIRMWARE_UPGRADING: {
                     *(msg.data + 4) = 0; // add string end sprintf(showstr, "C-%02d", progress);
@@ -870,12 +896,15 @@ int main(int argc, char *argv[]) {
                     BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
                     BASECOMPONENT->Set("/state/reported/mode/", "idle");
                     iot->PostJson("/state/reported/mode");
+                    iot->PostJson("/state/reported/ota_status/");
                     break;
+                case EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL:
                 case EV_FIRMWARE_UPGRADE_FAIL:
                     LOGI("publish ota failed\n");
                     BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                     BASECOMPONENT->Set("/state/reported/mode/", "idle");
                     iot->PostJson("/state/reported/mode");
+                    iot->PostJson("/state/reported/ota_status/");
                     break;
                 case EV_SEND_ERRORSTR:
                     ErrorCode = *((int32_t *)msg.data);
@@ -903,21 +932,17 @@ int main(int argc, char *argv[]) {
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
                 default:
-                    // 判断是否为app关注的事件
-                    for (uint32_t i = 0; i < sizeof(EventCodeList) / sizeof(EV_ID); i++) {
-                        if (msg.id == EventCodeList[i]) {
-                            EventCode = msg.id;
-                            break;
-                        }
-                    }
                     break;
                 }
             } else {
                 LOGE("recv event msg incomplete,recv_len:%d,msg.id:%d,msg.from:%s,msg.data_len:%d", recv_len, msg.id, msg.from, msg.data_len);
             }
         }
+        // for (int i = 0; i < STATE_IOT_MAX;i++){
+        //     LOGI("%p", fsm_table.action[i]);
+        // }
         fsm_table.action[st_state.iot_state](iot);
-        
+            
         
     }
     if(wifi_client !=NULL)

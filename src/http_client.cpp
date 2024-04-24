@@ -274,10 +274,34 @@ int32_t HttpRequest::DownloadFile(const char *url, const char *destFile,
             return -1;
         }
     } else {
-        LOGE("curl curl_easy_perform failed");
+        LOGE("curl curl_easy_perform failed:%d",res);
         FileUtils::RemoveFile(destFile);
         return -1;
     }
+}
+
+int32_t HttpRequest::Put(char *url,const uint8_t *data, int data_size, HttpResponse *response) {
+    PrepareRequest(url, response);
+    curl_easy_setopt(curl_, CURLOPT_UPLOAD, 1);
+    curl_easy_setopt(curl_, CURLOPT_READFUNCTION, &ReadDataCallBack);
+    curl_easy_setopt(curl_, CURLOPT_READDATA, (void *)data);
+    curl_easy_setopt(curl_, CURLOPT_INFILESIZE_LARGE, (curl_off_t)data_size); // 上传的字节数
+    int32_t response_code = 0;
+    CURLcode ret = curl_easy_perform(curl_); // 执行请求
+    if (ret == 0) {
+        curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response_code);
+        curl_easy_cleanup(curl_);
+        return 0;
+    } else {
+        curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response_code);
+        return response_code;
+    }
+}
+size_t HttpRequest::ReadDataCallBack(void *contents, size_t size, size_t nmemb, void *userp) {
+    size_t bytesToRead = size * nmemb;
+    memcpy(contents, userp, strlen((char*)userp));
+    LOGI("\n\nsize:%ld,%ld,%ld\n\n", bytesToRead, size, nmemb);
+    return bytesToRead;
 }
 size_t HttpRequest::ResponseWriteCallback(void *contents, size_t size, size_t nmemb, void *userp) {
     HttpResponse *response = (HttpResponse *)userp;
