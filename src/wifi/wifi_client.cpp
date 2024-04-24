@@ -92,7 +92,7 @@ int WifiClient::SendData(const uint8_t *log_buffer, int32_t log_buffer_len, int 
     zmq_pollitem_t item = {log_pub_socket_, 0, ZMQ_POLLOUT, 0};
     int32_t ret = 0;
     int32_t time = time_out / count;
-    while (send_total <= log_buffer_len) {
+    while (send_total < log_buffer_len) {
         ret = zmq_poll(&item, 1, time);
         if ((ret > 0) && (item.revents & ZMQ_POLLOUT)) {
             int send_len = zmq_send(log_pub_socket_, log_buffer + send_total, log_buffer_len - send_total, flag);
