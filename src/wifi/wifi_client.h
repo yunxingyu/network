@@ -60,9 +60,9 @@ private:
     bool isconnected{false};
     static WifiClient *instance_;
     static std::mutex instance_mutex_;
-    void *zmq_context_;
-    void *control_pull_socket_;
-    void *log_pub_socket_;
+    void *zmq_context_{NULL};
+    void *control_pull_socket_{NULL};
+    void *log_pub_socket_{NULL};
 
     bool control_thread_status_{false};
     std::thread control_thread_;
@@ -74,13 +74,13 @@ private:
     bool push_log_thread_status_{false};
     std::thread push_log_thread_;
     const int32_t log_head_len_{sizeof(LogHead)};
-    int32_t buffer_size_;
+    int32_t buffer_size_{0};
     uint8_t *frame_buffer_{NULL};
     perception_map::GridMapInfo perception_map_info_;
     std::vector<perception_map::OccupancyGrid> perception_map_;
     bool send_all_path{false};
     
-    s_data_head_t app_data_head;
+    s_data_head_t app_data_head{0};
 };
 
 #endif // _MOWER_DEBUGER_SERVICE_H_
