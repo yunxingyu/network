@@ -340,6 +340,11 @@ int32_t SendEventOnly(ControlAction *action, const char *cmd_data, int32_t cmd_l
     if (action->event_id > 0) Evb.SendEvent(action->event_id);
     return 1;
 }
+int32_t SendEventAndRData(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    printf("cmd_data:%s", cmd_data);
+    if (action->event_id > 0) Evb.SendEvent(action->event_id,(const char*)cmd_data,cmd_len);
+    return 1;
+}
 int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     ShmCfg shm_cfg;
     static uint8_t connect_time = 0;
@@ -566,11 +571,8 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
     return -1;
 }
 #define ACT_FUNC [](ControlAction * action, const char *cmd_data, int32_t cmd_len) -> int32_t
-    static ControlAction ControlActionLut[] = {
-        {"mow_regular", -1, ACT_FUNC{return 1;
-}
-}
-,
+static ControlAction ControlActionLut[] = {
+    {"mow_regular", EV_SET_TIMETACTICS, SendEventAndRData},
     {"ctl_remote", -1, ControlChassis},
     {"mow_point", -1, MowPointCtl},
     {"req_all_path", -1, ACT_FUNC{if (wifi_client != NULL) wifi_client->SetSendAllPathFlag(true);
@@ -590,7 +592,6 @@ return 1;
     {"mow_start", EV_MOW_ONOFF_KEY_PRESS, SendEventOnly},
     {"mow_pause", EV_STOP_KEY_PRESS, SendEventOnly},
     {"mow_continue", EV_MOW_RESUME, SendEventOnly},
-    {"mow_point", EV_POINT_MOW_START, SendEventOnly},
     {"charge_pause", EV_STOP_KEY_PRESS, SendEventOnly},
     {"ota_start", EV_FIRMWARE_UPGRADE_START, OTAProgress},
     {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
