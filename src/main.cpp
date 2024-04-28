@@ -97,6 +97,7 @@ const EV_ID iot_events_list[] = {
     EV_ERROR_SAFETY,
     EV_RECORD_REMOTE_CONTROL_PATH_DONE,
     EV_START_RECORD_REMOTE_CONTROL_PATH,
+    EV_BACK_TO_CHARGER_START,
 };
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
@@ -575,6 +576,7 @@ static ControlAction ControlActionLut[] = {
     {"mow_regular", EV_SET_TIMETACTICS, SendEventAndRData},
     {"ctl_remote", -1, ControlChassis},
     {"mow_point", -1, MowPointCtl},
+    //{"local_time", EV_APP_SET_SYSTEM_TIME,SendEventAndRData},
     {"req_all_path", -1, ACT_FUNC{if (wifi_client != NULL) wifi_client->SetSendAllPathFlag(true);
 st_state.need_send_his_path = true;
 return 1;
@@ -589,10 +591,11 @@ return 1;
 }
 }
 ,
-    {"mow_start", EV_MOW_ONOFF_KEY_PRESS, SendEventOnly},
-    {"mow_pause", EV_STOP_KEY_PRESS, SendEventOnly},
+    {"mow_start", EV_MOW_START, SendEventOnly},
+    {"mow_pause", EV_MOW_PAUSED, SendEventOnly},
     {"mow_continue", EV_MOW_RESUME, SendEventOnly},
     {"charge_pause", EV_STOP_KEY_PRESS, SendEventOnly},
+    {"factory_resume", EV_FACTORY_RESET_CMD, SendEventOnly},
     {"ota_start", EV_FIRMWARE_UPGRADE_START, OTAProgress},
     {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
     {"ctl_mapping", -1, ApControlMapping},
@@ -895,10 +898,12 @@ int main(int argc, char *argv[]) {
                     LOGI("iot_map_update\n");
                     break;
                 case EV_MS_UPDATA: // 割草机工作状态发生变化
-                    CurrentMowStatus = (MowStatus) * ((uint8_t *)msg.data);
+                    ModUIBoardStatusFb mow_status;
+                    Mods.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
+                    CurrentMowStatus = (MowStatus)mow_status.MowerStatus;
                     BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[CurrentMowStatus]);
                     // iot->PostJson("/state/reported/mode");
-                    if (CurrentMowStatus == MS_SHUTDOWN) {
+                    if (CurrentMowStatus == MS_SHUTDOWN && OtaRunningFlag) {
                         BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                         iot->PostJson("/state/reported/ota_status");
                     }
