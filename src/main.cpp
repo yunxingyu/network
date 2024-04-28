@@ -97,6 +97,7 @@ const EV_ID iot_events_list[] = {
     EV_ERROR_SAFETY,
     EV_RECORD_REMOTE_CONTROL_PATH_DONE,
     EV_START_RECORD_REMOTE_CONTROL_PATH,
+    EV_BACK_TO_CHARGER_START,
 };
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
@@ -340,6 +341,11 @@ int32_t SendEventOnly(ControlAction *action, const char *cmd_data, int32_t cmd_l
     if (action->event_id > 0) Evb.SendEvent(action->event_id);
     return 1;
 }
+int32_t SendEventAndRData(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    printf("cmd_data:%s", cmd_data);
+    if (action->event_id > 0) Evb.SendEvent(action->event_id,(const char*)cmd_data,cmd_len);
+    return 1;
+}
 int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     ShmCfg shm_cfg;
     static uint8_t connect_time = 0;
@@ -436,7 +442,52 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
     cJSON_Delete(root);
     return 1;
 }
+int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    // 创建一个根 JSON 对象
+    Json::Value root;
 
+    // 创建一个数组，用于存放割草区域
+    Json::Value mow_active_areas(Json::arrayValue);
+   
+    // 创建一个对象，用于表示一个割草区域
+    Json::Value area;
+    area["id"] = 100;      // 设置区域标识
+    area["mow_count"] = 2; // 设置割草次数
+ 
+    // 创建一个数组，用于存放区域坐标
+    Json::Value vertexs(Json::arrayValue);
+    Json::Value topleft(Json::arrayValue);
+    Json::Value topright(Json::arrayValue);
+    Json::Value bottomleft(Json::arrayValue);
+    Json::Value bottomright(Json::arrayValue);
+  
+    // 对于每个坐标点，创建一个包含两个元素的数组，并添加到 vertexs 中
+    topleft.append(0);
+    topleft.append(0);
+    topright.append(0);
+    topright.append(10);
+    bottomleft.append(-10);
+    bottomleft.append(10);
+    bottomright.append(-10);
+    bottomright.append(0);
+    vertexs.append(topleft); // [0,0]
+    vertexs.append(topright); // [0,10]
+    vertexs.append(bottomleft); // [-10,10]
+    vertexs.append(bottomright); // [-10,0]
+    area["vertexs"] = vertexs; // 将坐标数组添加到区域对象中
+    // 将区域对象添加到割草区域数组中
+    mow_active_areas.append(area);
+    // 将割草区域数组添加到根 JSON 对象中
+    root["mow_active_areas"] = mow_active_areas;
+
+    // 将 JSON 对象转换为字符串并输出
+    LOGI("mow_point:%s\n", root.toStyledString().c_str());
+    ShmArea mow_point_area;
+    if (mow_point_area.Set(root)) {
+        Evb.SendEvent(EV_POINT_MOW_START);
+    }
+    return 1;
+}
 int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     // 解析 JSON 字符串
     Json::Reader reader;
@@ -521,12 +572,11 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
     return -1;
 }
 #define ACT_FUNC [](ControlAction * action, const char *cmd_data, int32_t cmd_len) -> int32_t
-    static ControlAction ControlActionLut[] = {
-        {"mow_regular", -1, ACT_FUNC{return 1;
-}
-}
-,
+static ControlAction ControlActionLut[] = {
+    {"mow_regular", EV_SET_TIMETACTICS, SendEventAndRData},
     {"ctl_remote", -1, ControlChassis},
+    {"mow_point", -1, MowPointCtl},
+    //{"local_time", EV_APP_SET_SYSTEM_TIME,SendEventAndRData},
     {"req_all_path", -1, ACT_FUNC{if (wifi_client != NULL) wifi_client->SetSendAllPathFlag(true);
 st_state.need_send_his_path = true;
 return 1;
@@ -541,10 +591,11 @@ return 1;
 }
 }
 ,
-    {"mow_start", EV_MOW_ONOFF_KEY_PRESS, SendEventOnly},
-    {"mow_pause", EV_STOP_KEY_PRESS, SendEventOnly},
+    {"mow_start", EV_MOW_START, SendEventOnly},
+    {"mow_pause", EV_MOW_PAUSED, SendEventOnly},
     {"mow_continue", EV_MOW_RESUME, SendEventOnly},
     {"charge_pause", EV_STOP_KEY_PRESS, SendEventOnly},
+    {"factory_resume", EV_FACTORY_RESET_CMD, SendEventOnly},
     {"ota_start", EV_FIRMWARE_UPGRADE_START, OTAProgress},
     {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
     {"ctl_mapping", -1, ApControlMapping},
@@ -847,10 +898,12 @@ int main(int argc, char *argv[]) {
                     LOGI("iot_map_update\n");
                     break;
                 case EV_MS_UPDATA: // 割草机工作状态发生变化
-                    CurrentMowStatus = (MowStatus) * ((uint8_t *)msg.data);
+                    ModUIBoardStatusFb mow_status;
+                    Mods.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
+                    CurrentMowStatus = (MowStatus)mow_status.MowerStatus;
                     BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[CurrentMowStatus]);
                     // iot->PostJson("/state/reported/mode");
-                    if (CurrentMowStatus == MS_SHUTDOWN) {
+                    if (CurrentMowStatus == MS_SHUTDOWN && OtaRunningFlag) {
                         BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                         iot->PostJson("/state/reported/ota_status");
                     }
