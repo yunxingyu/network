@@ -127,12 +127,20 @@ zJYLqRzbwsPWUBDYwJcs+BDWkUuLw52LVD2Mb3VmtFgB3VsCDV87WAFCmiM+7zzM\n\
     mqtt_send_buf_ = new uint8_t[MQTT_BUF_SIZE];
     mqtt_recv_buf_ = new uint8_t[MQTT_BUF_SIZE];
     mqtt_client_.publish_response_callback_state = this;
+    int res = 0;
+    res = sem_init(&sem, 0, 0);
+    if (res) {
+        LOGE("Semaphore initialization failed!!\n");
+    }
 }
 
 AwsIot::~AwsIot() {
     if (mqtt_sockfd_ != NULL) BIO_free_all((BIO *)mqtt_sockfd_);
     if (mqtt_send_buf_ != NULL) delete[] mqtt_send_buf_;
     if (mqtt_recv_buf_ != NULL) delete[] mqtt_recv_buf_;
+    mAwsIotResponseThreadRunning = false;
+    if (mAwsIotResponseThread.joinable())
+        mAwsIotResponseThread.join();
 }
 void AwsIot::Init() {
 }
@@ -176,29 +184,49 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     if (MQTT_OK == mqtt_connect(client, client_id, lwt_topic, lwt_msg, strlen(lwt_msg), NULL, NULL, connect_flags, 400))
         iot->mqtt_connected_ = true;
     mqtt_subscribe(client, iot->mqtt_servcie_topic_.c_str(), 0);
+    iot->mAwsIotResponseThreadRunning = true;
+    iot->mAwsIotResponseThread = std::thread(AwsIot::ResponseJson, iot);
 }
 
 void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published) {
-    // AwsIot *iot = *((AwsIot **)client_iot);
+    AwsIot *iot = *((AwsIot **)client_iot);
     LOGD("MQTT Rx: %s\n", published->application_message);
     if (published->application_message && BASECOMPONENT->new_ctrl_msg_callback_) { // need callback and has message
         int32_t ret = BASECOMPONENT->ParseCmd((const char *)published->application_message);
         if (ret == 0) {
-            BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
+            int32_t status = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
+            if (status == 1) {
+                LOGI("status =1\n");
+                cJSON *state = cJSON_GetObjectItem(BASECOMPONENT->response_json_, "state");
+                cJSON *reported = cJSON_GetObjectItem(state, "reported");
+                cJSON *res_cmd_node = cJSON_GetObjectItem(reported, "cmd");
+                cJSON *res_state_node = cJSON_GetObjectItem(reported, "state");
+                cJSON_SetValuestring(res_cmd_node, BASECOMPONENT->cmd_);
+                cJSON_SetNumberValue(res_state_node, status);
+                sem_post(&iot->sem);
+            }
+
             // send response
-            //  cJSON *state = cJSON_GetObjectItem(iot->response_json_, "state");
-            //  cJSON *reported = cJSON_GetObjectItem(state, "reported");
-            //  cJSON *res_cmd_node = cJSON_GetObjectItem(reported, "cmd");
-            //  cJSON *res_state_node = cJSON_GetObjectItem(reported, "state");
-            //  cJSON_SetValuestring(res_cmd_node, iot->cmd_);
-            //  cJSON_SetNumberValue(res_state_node, status);
+
             //  if (cJSON_PrintPreallocated(iot->response_json_, (char *)iot->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)) {
             //      mqtt_publish(&iot->mqtt_client_, iot->mqtt_property_topic_.c_str(), iot->cmd_data_buffer_, strlen(iot->cmd_data_buffer_), 0);
             //  }
         }
+        
     }
 }
-
+void AwsIot::ResponseJson(void *param) {
+    AwsIot *iot = (AwsIot *)param;
+    while (iot->mAwsIotResponseThreadRunning) {
+        LOGI("waite sem\n");
+        sem_wait(&iot->sem);
+        LOGI("get sem\n");
+        if (cJSON_PrintPreallocated(BASECOMPONENT->response_json_, (char *)BASECOMPONENT->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)) {
+            LOGI("response:%s,topic:%s", BASECOMPONENT->cmd_data_buffer_, iot->mqtt_servcie_topic_.c_str());
+            mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), BASECOMPONENT->cmd_data_buffer_, strlen(BASECOMPONENT->cmd_data_buffer_), 0);
+        }
+    }
+}
 bool AwsIot::IsConnected() {
     return mqtt_connected_;
 }

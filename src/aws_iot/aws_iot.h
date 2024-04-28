@@ -3,12 +3,13 @@
 
 #include "base_iot.h"
 #include "http_client.h"
+#include <semaphore.h>
 #include <ble_client.h>
 #include <map>
 #include <mqtt.h>
 #include <string>
 #include <vector>
-
+#include <thread>
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
 #define PREFIX "http://192.168.160.69:19881"
 #define METHOD_POST 1
@@ -86,6 +87,7 @@ private:
     //cJSON *response_json_;
     static void PublishResponse(void** client_status, struct mqtt_response_publish *published);
     static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
+    static void ResponseJson(void *param);
     static int32_t DownloadFile(const char *remote_url, const char *dest_path);
     int32_t PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method);
     int32_t PresignStsUrl(void);
@@ -93,6 +95,9 @@ private:
     int32_t AwsStsPut(const char *category, const char *dest_path, const uint8_t *data, uint32_t data_len,HttpResponse *response);
     void Connect2AP(const char *ssid, const char *psw);
     void Connect2AP();
+    std::thread mAwsIotResponseThread;
+    bool mAwsIotResponseThreadRunning{false};
+    sem_t sem;
     /**
      * @brief 发送文件到S3
      * @param file_name   文件名，会发送到/map的地址
