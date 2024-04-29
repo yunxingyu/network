@@ -290,7 +290,6 @@ int32_t HttpRequest::Put(char *url,const uint8_t *data, int data_size, HttpRespo
     CURLcode ret = curl_easy_perform(curl_); // 执行请求
     if (ret == 0) {
         curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response_code);
-        curl_easy_cleanup(curl_);
         return 0;
     } else {
         curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response_code);
@@ -300,7 +299,6 @@ int32_t HttpRequest::Put(char *url,const uint8_t *data, int data_size, HttpRespo
 size_t HttpRequest::ReadDataCallBack(void *contents, size_t size, size_t nmemb, void *userp) {
     size_t bytesToRead = size * nmemb;
     memcpy(contents, userp, strlen((char*)userp));
-    LOGI("\n\nsize:%ld,%ld,%ld\n\n", bytesToRead, size, nmemb);
     return bytesToRead;
 }
 size_t HttpRequest::ResponseWriteCallback(void *contents, size_t size, size_t nmemb, void *userp) {

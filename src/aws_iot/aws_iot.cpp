@@ -184,8 +184,10 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     if (MQTT_OK == mqtt_connect(client, client_id, lwt_topic, lwt_msg, strlen(lwt_msg), NULL, NULL, connect_flags, 400))
         iot->mqtt_connected_ = true;
     mqtt_subscribe(client, iot->mqtt_servcie_topic_.c_str(), 0);
-    iot->mAwsIotResponseThreadRunning = true;
-    iot->mAwsIotResponseThread = std::thread(AwsIot::ResponseJson, iot);
+    if (iot->mAwsIotResponseThreadRunning==false){
+        iot->mAwsIotResponseThreadRunning = true;
+        iot->mAwsIotResponseThread = std::thread(AwsIot::ResponseJson, iot);
+    }
 }
 
 void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published) {
@@ -279,6 +281,7 @@ int32_t AwsIot::PostFile(const char *url, const uint8_t *data, int32_t data_size
     return 0;
 }
 int32_t AwsIot::PutFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) {
+    int32_t ret = -1;
     std::string first_part;
     std::string second_part;
     std::istringstream iss(url);
@@ -305,8 +308,8 @@ int32_t AwsIot::PutFile(const char *url, const uint8_t *data, int32_t data_size,
     // 现在first_part应该包含"device"，second_part应该包含"map/xxx.txt"
     LOGI("First part:%s\n ", first_part.c_str());
     LOGI("Second part:%s ", second_part.c_str());
-    AwsStsPut(first_part.c_str(), second_part.c_str(), (const uint8_t*)data, data_size, response);
-    return 0;
+    ret = AwsStsPut(first_part.c_str(), second_part.c_str(), (const uint8_t *)data, data_size, response);
+    return ret;
 }
 int32_t AwsIot::IotLoop() {
     MQTTErrors ret = mqtt_sync(&mqtt_client_);
@@ -511,6 +514,10 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         parent_category = "device";
     else if (strcmp(category, "picture") == 0 || strcmp(category, "log") == 0)
         parent_category = "log";
+    else if (strcmp(category, "record")==0){
+        parent_category = "record";
+        
+    }
     else if (strcmp(category, "firmware") == 0) {
         parent_category = "firmware";
         LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", filename, ota_file_dest_path.c_str(), ota_file_dest_path.c_str());
@@ -549,6 +556,13 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
 }
 // 调用后台的接口获取链接预签名
 int32_t AwsIot::PresignStsUrl(void) {
+    LOGI("nowms:%ld", NowMs());
+    if (s3_sts_total.expiration != 0) {
+        if (NowMs() - s3_sts_total.expiration_time < (s3_sts_total.expiration - (uint64_t)1000) * 1000) {
+            LOGI("no need to update sts nowms:%ld,expirtion_time:%ld", NowMs(), s3_sts_total.expiration_time);
+            return 0;
+        }
+    }
     std::string presign_url = url_prefix_ + "/api/dev/device/v2/role/arn";
     http_request_.AddHeader("Content-Type:application/json"); // 服务器后台要求为这一个格式
     HttpResponse response;
@@ -573,11 +587,7 @@ int32_t AwsIot::PresignStsUrl(void) {
         s3_sts_total.endpoint = root["data"]["endpoint"].asString();
         s3_sts_total.region_id = root["data"]["region_id"].asString();
     }
-    LOGI("nowms:%ld", NowMs());
-    if (NowMs() - s3_sts_total.expiration_time < (s3_sts_total.expiration - (uint64_t)1000) * 1000) {
-        LOGI("no need to update sts nowms:%ld,expirtion_time:%ld", NowMs(), s3_sts_total.expiration_time);
-        return -1;
-    } 
+   
     // 访问并输出解析后的数据
     if (root.isMember("data") && root["data"].isMember("device_arn")) {
         const Json::Value &deviceArn = root["data"]["device_arn"];
@@ -587,8 +597,8 @@ int32_t AwsIot::PresignStsUrl(void) {
         s3_sts_total.device_sts_.session_token = deviceArn["session_token"].asString();
         s3_sts_total.device_sts_.bucket_name = deviceArn["bucket_name"].asString();
         s3_sts_total.device_sts_.target_path["device"] = deviceArn["dir"]["device"].asString();
-        s3_sts_total.device_sts_.target_path["record"] = deviceArn["dir"]["device"].asString();
-        LOGI("Device ARN Session Token:%s ", s3_sts_total.device_sts_.session_token.c_str());
+        s3_sts_total.device_sts_.target_path["record"] = deviceArn["dir"]["record"].asString();
+        printf("Device ARN Session Token:%s ", s3_sts_total.device_sts_.session_token.c_str());
         LOGI("Device ARN Access Key:%s ", s3_sts_total.device_sts_.secret_access_key.c_str());
         LOGI("Device ARN Key Id:%s ", s3_sts_total.device_sts_.access_key_id.c_str());
         // LOGI("Device ARN Record Directory: ", deviceArn["dir"]["record"].asString().c_str());
@@ -650,7 +660,7 @@ int32_t AwsIot::AwsStsPut(const char *category, const char *dest_path, const uin
     getTime(time);
     std::string url_host = sts->bucket_name;
     std::string url_request = s3_sts_total.endpoint;
-    std::string target_path = "/" + sts->target_path["device"] + std::string(dest_path);
+    std::string target_path = "/" + sts->target_path[category] + std::string(dest_path);
     std::string url = url_request + target_path;
     printf("s3 put url   :%s\n", url.c_str());
     printf("s3_access_key:%s\n", sts->secret_access_key.c_str());
@@ -691,15 +701,13 @@ int32_t AwsIot::AwsStsPut(const char *category, const char *dest_path, const uin
     http_request_.AddHeader(request_Authorization);
     http_request_.AddHeader(request_token.c_str());
 
-    int status_code = http_request_.Put((char *)url.c_str(),data, data_len,response); // s3 restful api (PUT)
-    printf("body:%s\n", response->body.c_str());
-    for (const auto &header : response->headers) {
-        LOGI("header:%s", header.c_str());
-    }
+    int32_t status_code = http_request_.Put((char *)url.c_str(), data, data_len, response); // s3 restful api (PUT)
+    LOGI("response code:%d\n", status_code);
     if ((status_code != CURLE_OK) && (status_code != 200)) {
+        s3_sts_total.expiration = 0;
         return -1;
     } else {
-        LOGI("response code:%d\n", status_code);
+        return 0;
     }
-    return 0;
+    return -1;
 }

@@ -2,6 +2,7 @@
 #include "base64_encode.h"
 #include "date_time.h"
 #include "file_utils.h"
+#include "jsoncpp/json/json.h"
 #include "ld_log.h"
 #include "lz4.h"
 #include "shm_cfg.h"
@@ -307,4 +308,55 @@ char *BaseComponent::GetPerceptionMapData(int32_t *len) {
 
 char *BaseComponent::GetRemoteMapData(void) {
     return NULL;
+}
+
+char *BaseComponent::GetRecordData(void) {
+    // 创建一个Json::Value对象作为根对象
+    Json::Value root;
+    // 为mow_record_data创建一个子对象
+    Json::Value mow_record_data;
+    mow_record_data["mow_cnt"]= mow_record.mow_cnt;
+    mow_record_data["charge_cnt"]= mow_record.charge_cnt;
+    mow_record_data["mow_time"]= mow_record.mow_time;
+    mow_record_data["mowing_area"] = mow_record.mowing_area;
+    mow_record_data["mowing_progress"] = mow_record.mowing_progress;
+    mow_record_data["start_cause"] = mow_record.start_cause.c_str();
+    mow_record_data["finish_cause"] = mow_record.finish_cause.c_str();
+    mow_record_data["mow_mode"] = mow_record.mow_mode.c_str();
+    mow_record_data["sn"] = mow_record.sn.c_str();
+
+    // 为位置数据创建一个子对象
+    Json::Value pos;
+    pos["x"] = mow_record.pos.x;
+    pos["y"] = mow_record.pos.y;
+    pos["angle"] = 0;
+
+    // 将位置数据添加到mow_record_data中
+    mow_record_data["pos"] = pos;
+
+    // 为时间数据创建一个子对象
+    Json::Value rtc;
+    ShmMod Mods;
+    Mods.GetModByID(MOD_ID_RTC_FB, &mow_record.rtc);
+    rtc["year"] = mow_record.rtc.Year;
+    rtc["month"] = mow_record.rtc.Month;
+    rtc["date"] = mow_record.rtc.Date;
+    rtc["weekday"] = mow_record.rtc.WeekDay;
+    rtc["hour"] = mow_record.rtc.Hours;
+    rtc["min"] = mow_record.rtc.Minutes;
+    rtc["sec"] = mow_record.rtc.Seconds;
+    rtc["rtc"] = mow_record.rtc.power;
+
+    // 将时间数据添加到mow_record_data中
+    mow_record_data["tm"] = rtc;
+
+    // 将mow_record_data添加到根对象中
+    root["mow_record_data"] = mow_record_data;
+
+    // 最后，你可以将Json::Value对象转换为字符串以便输出或保存
+    Json::StreamWriterBuilder writer;
+    std::string json_string = Json::writeString(writer, root);
+    global_buffer.resize(strlen(json_string.c_str()));
+    memcpy(global_buffer.data(),json_string.c_str(),strlen(json_string.c_str()));
+    return global_buffer.data();
 }

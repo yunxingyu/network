@@ -160,6 +160,7 @@ typedef struct {
     uint8_t is_ble_direct_connect;     // 蓝牙直连
     uint8_t noneed_send_evtrack;       // 不需要上传evtrack
     uint8_t push_notification;         // 消息推送更新
+    uint8_t need_send_mowrec;
 } s_state_t;
 s_state_t st_state;
 typedef struct {
@@ -813,6 +814,19 @@ void UpdateIotData(BaseIot *iot) {
         BreakPointUpdateFlag.Reset();
         iot->PostJson("/state/reported/breakpoint");
     }
+    if (st_state.need_send_mowrec) {
+        char *send_str = BASECOMPONENT->GetRecordData();
+        LOGI("send_mowrec:%s\n",send_str);
+        //st_state.need_send_mowrec = iot->PutFile("record/qyh.txt", (const uint8_t *)send_str, strlen(send_str), NULL);
+        int32_t ret = iot->HandleFile("qyh_record_data.txt", "record", METHOD_POST, (const uint8_t *)send_str, strlen(send_str));
+        if (ret == POST_SUCCESS) {
+            st_state.need_send_mowrec = 0;
+            LOGI("map_send_success\n");
+        } else {
+            LOGI("map_send_fail\n");
+        }
+        LOGI("put mowrec ret = %d\n", st_state.need_send_mowrec);
+    }
 
     CleanMapPathFlag = false;
 }
@@ -984,6 +998,8 @@ int main(int argc, char *argv[]) {
                     LOGI("sub map has done\n");
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
+                case EV_MOW_END:
+                    st_state.need_send_mowrec = 1;
                 default:
                     break;
                 }
