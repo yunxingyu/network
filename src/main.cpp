@@ -357,10 +357,10 @@ int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd
     } else {
         connect_time++;
         if(connect_time >=3){ // 连接三次失败直接断开连接，重新广播
-            BLE_CLIENT->SlaveDisconnect();
+           // BLE_CLIENT->SlaveDisconnect();
             connect_time = 0;
         }
-        return 0;
+        return -1;
     }
    
 }
@@ -383,7 +383,6 @@ int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_
     if (user_id) {
         Evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
     }
-    BLE_CLIENT->SendConnectSrting(1, "sn", "c202306080000001", "err_code:12");
     WIFICONFIG->Connect2Ap(ssid, password);
     // 构建并执行命令
     char command[256];
