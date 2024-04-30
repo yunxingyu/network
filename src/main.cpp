@@ -649,15 +649,20 @@ int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd
 }
 void UpdateIotData(BaseIot *iot) {
     static int32_t last_rssi = -1, last_battery_level = 0;
-    //static int32_t last_send_path_time = NowMs();
-
-    if (!iot->IsConnected() && !BLE_CLIENT->IsConnected()) return;
     static uint8_t connect_flag = 0;
+    //static int32_t last_send_path_time = NowMs();
+    if(!iot->IsConnected()){
+        connect_flag = 0;
+    }
+    if (!iot->IsConnected() && !BLE_CLIENT->IsConnected()) return;
+    
     if(!connect_flag){
         connect_flag = 1;
         iot->PostJson();
-        LOGI("global_send ok!!!\n");
-    }
+        LOGI("publish global property ok!!!\n");
+        LOGI("this is %d connect_net\n", st_state.connect_count);
+        st_state.connect_count++;
+        }
     ModBatteryFb bat;
     Mods.GetModByID(MOD_ID_BATTERY_FB, &bat);
 
