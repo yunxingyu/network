@@ -20,7 +20,6 @@
 #include "hci_service.h"
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
-#include "md5.h"
 #include "shm_area.h"
 #include "value_monitor.h"
 #include "wifi_client.h"
@@ -418,27 +417,34 @@ int32_t ControlChassis(ControlAction *action, const char *cmd_data, int32_t cmd_
     return 0;
 }
 int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len){
-    LOGI("%s,%d,%d",cmd_data,cmd_len,strlen(cmd_data));
+    // LOGI("%s,%d,%d",cmd_data,cmd_len,strlen(cmd_data));
     cJSON *root = cJSON_Parse(cmd_data);
     if (root == NULL) return -1;
     cJSON *url_item = cJSON_GetObjectItemCaseSensitive(root, "url");
+    cJSON *category_item = cJSON_GetObjectItemCaseSensitive(root, "category");
     cJSON *version_item = cJSON_GetObjectItemCaseSensitive(root, "version");
-    if (!url_item || !version_item) {
-        LOGE("speed error");
+    cJSON *md5_item = cJSON_GetObjectItemCaseSensitive(root, "md5");
+    if (!url_item || !version_item || !category_item || !md5_item) {
+        LOGE("data error");
         cJSON_Delete(root);
         return -1;
     }
     char* ota_url = url_item->valuestring;
-    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "");
-    BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 0);
-    BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", 0);
-    BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", 0);
-    BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", 0);
-    iot->HandleFile((const char *)ota_url, "firmware", METHOD_GET, NULL, 0);
-    Json::Value update_mode_json;
-    update_mode_json["update_mode"] = "wait_download";
-    LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
-    Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+    char *md5_str = md5_item->valuestring;
+    char *category_str = category_item->valuestring;
+    iot->HandleFile((const char *)ota_url, (const char *)category_str, METHOD_GET, (const uint8_t *)md5_str, strlen(md5_str));
+    if (strcmp(category_str, "firmware") == 0) {
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "");
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 0);
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", 0);
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", 0);
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", 0);
+        Json::Value update_mode_json;
+        update_mode_json["update_mode"] = "wait_download";
+        LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+        Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+    }
+    SleepMs(1000); //参数传入到要下载的url后再删除root
     cJSON_Delete(root);
     return 1;
 }

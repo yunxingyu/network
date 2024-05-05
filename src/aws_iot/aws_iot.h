@@ -11,9 +11,10 @@
 #include <vector>
 #include <thread>
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
+#define VOICE_PACK_DEST_PATH "/tmp/mowpack_tmp/voice_pack.bin"
 #define PREFIX "http://192.168.160.69:19881"
 #define METHOD_POST 1
-#define METHOD_GET 2
+#define METHOD_GET 2 
 typedef enum {
     HTTP_NULL=0,
     POST_SUCCESS=1,
@@ -80,7 +81,9 @@ private:
     std::string mqtt_property_topic_;
     std::string url_prefix_ = PREFIX;
     char *global_post_buf = NULL;
-    std::string ota_file_dest_path = OTA_FILE_DEST_PATH;
+    std::string download_file_dest_path = "";
+    std::string download_file_category = "";
+    std::string download_file_md5 = "";
     // char *json_string_buffer_, *cmd_data_buffer_;
     // int32_t max_json_string_len_;
 
@@ -88,7 +91,7 @@ private:
     static void PublishResponse(void** client_status, struct mqtt_response_publish *published);
     static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
     static void ResponseJson(void *param);
-    static int32_t DownloadFile(const char *remote_url, const char *dest_path);
+    static int32_t DownloadFile(const char *remote_url, const char *dest_path, const char *category, const char *md5);
     int32_t PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method);
     int32_t PresignStsUrl(void);
     std::string CombinedData(const uint8_t *data, uint32_t data_len);

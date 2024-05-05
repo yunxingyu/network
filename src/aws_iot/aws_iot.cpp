@@ -8,11 +8,12 @@
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
 #include "ld_log.h"
+#include "md5.h"
 #include "openssl_socket.h"
 #include "shm_cfg.h"
+#include <fstream>
 #include <sstream>
 #include <unistd.h>
-
 #define MQTT_BUF_SIZE (4 * 1024)
 
 void InitTls(const char *file_path, const char *key) {
@@ -214,7 +215,7 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
             //      mqtt_publish(&iot->mqtt_client_, iot->mqtt_property_topic_.c_str(), iot->cmd_data_buffer_, strlen(iot->cmd_data_buffer_), 0);
             //  }
         }
-        
+        memset((char*)published->application_message, 0, strlen((const char *)published->application_message));
     }
 }
 void AwsIot::ResponseJson(void *param) {
@@ -363,9 +364,12 @@ int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
 std::string AwsIot::GetSn(void) {
     return sn_;
 }
-int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path) {
+int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, const char *category, const char *md5) {
     HttpRequest http_request;
-    int32_t ret = http_request.DownloadFile((const char *)remote_url, dest_path, [&](curl_off_t total, curl_off_t now) -> void {
+    char dest_path_tmp[100];
+    strcpy(dest_path_tmp, dest_path);
+    strcat(dest_path_tmp, "_tmp");
+    int32_t ret = http_request.DownloadFile((const char *)remote_url, dest_path_tmp, [&](curl_off_t total, curl_off_t now) -> void {
         if (total == 0) {
             return;
         }
@@ -381,31 +385,77 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path) {
             ota_complete_time_estimate = (uint32_t)(1.0 * (total - now) /
                                                     (now / (NowMs() - ota_start_time)));
             LOGD("download ota firmware progress [%d]/[%d], progress = %d%%, remain = %u", (int)now, (int)total, progress, ota_complete_time_estimate);
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", progress);
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)ota_complete_time_estimate);
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", (int32_t)ota_start_time);
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", (int32_t)total);
-            BASECOMPONENT->Set("/state/reported/mode/", "ota");
+            if (strcmp(category, "firmware") == 0) {
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", progress);
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)ota_complete_time_estimate);
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", (int32_t)ota_start_time);
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", (int32_t)total);
+                BASECOMPONENT->Set("/state/reported/mode/", "ota");
+            }
         }
         download_progress = progress;
         // LOGI("publish ota start\n");
     });
     EventBus Evb;
+
     if (ret == 0) {
-        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
-        BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 100);
-        BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)0);
-        Json::Value update_mode_json;
-        update_mode_json["update_mode"] = "update_only";
-        LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
-        Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
-        return DOWNLOAD_SUCCESS;
+        MD5 md5_t;
+        char *md5out = md5_t.digestFile((const char *)dest_path_tmp);
+        LOGI("has downloaded file md5:%s", md5out);
+        if (strcmp(md5out, md5) == 0) {
+            std::ifstream aFile(std::string(dest_path_tmp), std::ios::binary);
+            if (!aFile) {
+                LOGE("can't open tmp::%s ", dest_path_tmp);
+            }
+
+            // 打开B文件以写入内容（这会覆盖B文件）
+            std::ofstream bFile(std::string(dest_path), std::ios::binary | std::ios::trunc);
+            if (!bFile) {
+                LOGE("can't open true::%s ", dest_path);
+                aFile.close(); // 关闭A文件
+            }
+            char buffer[4096]; // 缓冲区大小，可以根据需要调整
+            while (aFile.read(buffer, sizeof(buffer))) {
+                bFile.write(buffer, aFile.gcount()); // gcount()返回实际读取的字符数
+            }
+            if (aFile.gcount() > 0) {
+                bFile.write(buffer, aFile.gcount());
+            }
+
+            // 关闭文件
+            aFile.close();
+            bFile.close();
+            LOGI("copy %s to %s success\n", dest_path_tmp, dest_path);
+            int result = std::remove(dest_path_tmp); // 使用c_str()获取C风格的字符串
+            if (result != 0) {
+                LOGE("tmp delete error\n");
+            }
+            LOGI("delete success:%s\n", dest_path_tmp);
+            if (strcmp(category, "firmware") == 0) {
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success"); // 因为是非阻塞，所以要在这里赋值
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 100);
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)0);
+                Json::Value update_mode_json;
+                update_mode_json["update_mode"] = "update_only";
+                LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+                Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+            }
+            return DOWNLOAD_SUCCESS;
+        } else {
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
+            LOGI("Download Fail");
+            Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+        }
     } else {
-        LOGI("Download Fail");
-        Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+        if (strcmp(category, "firmware") == 0) {
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
+            LOGI("Download Fail");
+            Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+        }
         return HTTP_ERR;
     }
+    return HTTP_ERR;
 }
 // 调用后台的接口获取链接预签名
 int32_t AwsIot::PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method) {
@@ -514,14 +564,22 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         parent_category = "device";
     else if (strcmp(category, "picture") == 0 || strcmp(category, "log") == 0)
         parent_category = "log";
-    else if (strcmp(category, "record")==0){
+    else if (strcmp(category, "record") == 0) {
         parent_category = "record";
-        
-    }
-    else if (strcmp(category, "firmware") == 0) {
-        parent_category = "firmware";
-        LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", filename, ota_file_dest_path.c_str(), ota_file_dest_path.c_str());
-        std::thread download_thread(DownloadFile, filename, ota_file_dest_path.c_str());
+
+    } else if (strcmp(category, "firmware") == 0 || strcmp(category, "voice_pack") == 0) {
+        strcpy((char *)download_file_category.c_str(), category);
+        strcpy((char *)download_file_md5.c_str(), (const char *)data);
+        if (strcmp(category, "firmware") == 0) {
+            download_file_dest_path = OTA_FILE_DEST_PATH;
+            parent_category = "firmware";
+        }
+        if (strcmp(category, "voice_pack") == 0) {
+            download_file_dest_path = VOICE_PACK_DEST_PATH;
+            parent_category = "voice_pack";
+        }
+        // LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", filename, download_file_dest_path.c_str(), download_file_dest_path.c_str());
+        std::thread download_thread(DownloadFile, filename, download_file_dest_path.c_str(), download_file_category.c_str(), download_file_md5.c_str());
         download_thread.detach();
         return 0;
     }
@@ -548,9 +606,9 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         }
 
     } else if (method == METHOD_GET) {
-        LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", s3_param.data.c_str(), ota_file_dest_path.c_str(), ota_file_dest_path.c_str());
-        std::thread download_thread(DownloadFile, s3_param.data.c_str(), ota_file_dest_path.c_str());
-        download_thread.detach();
+        // LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", s3_param.data.c_str(), ota_file_dest_path.c_str(), ota_file_dest_path.c_str());
+        // std::thread download_thread(DownloadFile, s3_param.data.c_str(), ota_file_dest_path.c_str());
+        // download_thread.detach();
     }
     return 0;
 }

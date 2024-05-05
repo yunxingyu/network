@@ -228,8 +228,7 @@ int32_t HttpRequest::DownloadFile(const char *url, const char *destFile,
     std::string url_string = url;
     auto pos = url_string.find(":");
     std::string http_type = url_string.substr(0, pos);
-    FLOGD("http_type = %s,dest : %s\n", http_type.c_str(),destFile);
-
+    FLOGI("url:%s,http_type = %s,dest : %s\n",url,http_type.c_str(),destFile);
     FILE *fp;
     // 确保目录存在
     if (ensure_directory(destFile) == -1) {
