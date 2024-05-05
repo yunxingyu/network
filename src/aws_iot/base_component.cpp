@@ -18,8 +18,7 @@ BaseComponent *BaseComponent::GetInstance() {
 BaseComponent::BaseComponent() {
     extern const unsigned char _binary_iot_json_start[];
     extern const unsigned char _binary_iot_json_end[];
-    // cppcheck-suppress comparePointers
-    int32_t _binary_iot_json_size = _binary_iot_json_end - _binary_iot_json_start;
+    uintptr_t _binary_iot_json_size = (uintptr_t)_binary_iot_json_end - (uintptr_t)_binary_iot_json_start;
     json_root_ = cJSON_ParseWithLength((const char *)_binary_iot_json_start, _binary_iot_json_size);
     new_ctrl_msg_callback_ = NULL;
     new_ctrl_msg_callback_user_arg_ = NULL;
