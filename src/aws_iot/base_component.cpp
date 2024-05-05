@@ -18,6 +18,7 @@ BaseComponent *BaseComponent::GetInstance() {
 BaseComponent::BaseComponent() {
     extern const unsigned char _binary_iot_json_start[];
     extern const unsigned char _binary_iot_json_end[];
+    // cppcheck-suppress comparePointers
     int32_t _binary_iot_json_size = _binary_iot_json_end - _binary_iot_json_start;
     json_root_ = cJSON_ParseWithLength((const char *)_binary_iot_json_start, _binary_iot_json_size);
     new_ctrl_msg_callback_ = NULL;
@@ -226,7 +227,7 @@ char *BaseComponent::GetPerceptionMapData(int32_t *len) {
     }
     int32_t head_len = sizeof(file_data_head_t);
     int32_t info_len = sizeof(perception_map::GridMapInfo);
-    int32_t map_len = sizeof(sizeof(perception_map::OccupancyGrid)) * perception_map_info_.maxsize_;
+    int32_t map_len = sizeof(perception_map::OccupancyGrid) * perception_map_info_.maxsize_;
     size_t new_size = (map_len + info_len + head_len);
     file_data_head_t s3_file_head;
     s3_file_head.header_len = head_len + info_len;

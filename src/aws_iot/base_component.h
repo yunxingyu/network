@@ -70,7 +70,7 @@ private:
     perception_map::GridMapInfo perception_map_info_;
     std::vector<perception_map::OccupancyGrid> perception_map_;
     MowPath mow_path_;
-    file_data_head_t s3_file_head;
+    file_data_head_t s3_file_head = {0};
     std::vector<char> lz4_buffer;
     std::vector<char> base64_buffer;
     std::vector<char> global_buffer;
