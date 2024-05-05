@@ -970,7 +970,7 @@ int main(int argc, char *argv[]) {
                 } break;
                 case EV_FIRMWARE_UPGRADE_DONE:
                     LOGI("publish ota success\n");
-                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
+                    //BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
                     BASECOMPONENT->Set("/state/reported/mode/", "idle");
                     iot->PostJson("/state/reported/mode");
                     iot->PostJson("/state/reported/ota_status/");
@@ -978,7 +978,7 @@ int main(int argc, char *argv[]) {
                 case EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL:
                 case EV_FIRMWARE_UPGRADE_FAIL:
                     LOGI("publish ota failed\n");
-                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
+                    //BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                     BASECOMPONENT->Set("/state/reported/mode/", "idle");
                     iot->PostJson("/state/reported/mode");
                     iot->PostJson("/state/reported/ota_status/");
