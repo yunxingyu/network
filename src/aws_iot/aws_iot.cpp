@@ -8,11 +8,12 @@
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
 #include "ld_log.h"
+#include "md5.h"
 #include "openssl_socket.h"
 #include "shm_cfg.h"
+#include <fstream>
 #include <sstream>
 #include <unistd.h>
-
 #define MQTT_BUF_SIZE (4 * 1024)
 
 void InitTls(const char *file_path, const char *key) {
@@ -184,8 +185,10 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     if (MQTT_OK == mqtt_connect(client, client_id, lwt_topic, lwt_msg, strlen(lwt_msg), NULL, NULL, connect_flags, 400))
         iot->mqtt_connected_ = true;
     mqtt_subscribe(client, iot->mqtt_servcie_topic_.c_str(), 0);
-    iot->mAwsIotResponseThreadRunning = true;
-    iot->mAwsIotResponseThread = std::thread(AwsIot::ResponseJson, iot);
+    if (iot->mAwsIotResponseThreadRunning==false){
+        iot->mAwsIotResponseThreadRunning = true;
+        iot->mAwsIotResponseThread = std::thread(AwsIot::ResponseJson, iot);
+    }
 }
 
 void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published) {
@@ -212,7 +215,7 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
             //      mqtt_publish(&iot->mqtt_client_, iot->mqtt_property_topic_.c_str(), iot->cmd_data_buffer_, strlen(iot->cmd_data_buffer_), 0);
             //  }
         }
-        
+        memset((char*)published->application_message, 0, strlen((const char *)published->application_message));
     }
 }
 void AwsIot::ResponseJson(void *param) {
@@ -279,6 +282,7 @@ int32_t AwsIot::PostFile(const char *url, const uint8_t *data, int32_t data_size
     return 0;
 }
 int32_t AwsIot::PutFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) {
+    int32_t ret = -1;
     std::string first_part;
     std::string second_part;
     std::istringstream iss(url);
@@ -305,8 +309,8 @@ int32_t AwsIot::PutFile(const char *url, const uint8_t *data, int32_t data_size,
     // 现在first_part应该包含"device"，second_part应该包含"map/xxx.txt"
     LOGI("First part:%s\n ", first_part.c_str());
     LOGI("Second part:%s ", second_part.c_str());
-    AwsStsPut(first_part.c_str(), second_part.c_str(), (const uint8_t*)data, data_size, response);
-    return 0;
+    ret = AwsStsPut(first_part.c_str(), second_part.c_str(), (const uint8_t *)data, data_size, response);
+    return ret;
 }
 int32_t AwsIot::IotLoop() {
     MQTTErrors ret = mqtt_sync(&mqtt_client_);
@@ -360,9 +364,12 @@ int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
 std::string AwsIot::GetSn(void) {
     return sn_;
 }
-int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path) {
+int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, const char *category, const char *md5) {
     HttpRequest http_request;
-    int32_t ret = http_request.DownloadFile((const char *)remote_url, dest_path, [&](curl_off_t total, curl_off_t now) -> void {
+    char dest_path_tmp[100];
+    strcpy(dest_path_tmp, dest_path);
+    strcat(dest_path_tmp, "_tmp");
+    int32_t ret = http_request.DownloadFile((const char *)remote_url, dest_path_tmp, [&](curl_off_t total, curl_off_t now) -> void {
         if (total == 0) {
             return;
         }
@@ -378,31 +385,79 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path) {
             ota_complete_time_estimate = (uint32_t)(1.0 * (total - now) /
                                                     (now / (NowMs() - ota_start_time)));
             LOGD("download ota firmware progress [%d]/[%d], progress = %d%%, remain = %u", (int)now, (int)total, progress, ota_complete_time_estimate);
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", progress);
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)ota_complete_time_estimate);
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", (int32_t)ota_start_time);
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", (int32_t)total);
-            BASECOMPONENT->Set("/state/reported/mode/", "ota");
+            if (strcmp(category, "firmware") == 0) {
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", progress);
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)ota_complete_time_estimate);
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", (int32_t)ota_start_time);
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", (int32_t)total);
+                BASECOMPONENT->Set("/state/reported/mode/", "ota");
+            }
         }
         download_progress = progress;
         // LOGI("publish ota start\n");
     });
     EventBus Evb;
+
     if (ret == 0) {
-        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
-        BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 100);
-        BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)0);
-        Json::Value update_mode_json;
-        update_mode_json["update_mode"] = "update_only";
-        LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
-        Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
-        return DOWNLOAD_SUCCESS;
+        MD5 md5_t;
+        char *md5out = md5_t.digestFile((const char *)dest_path_tmp);
+        LOGI("has downloaded file md5:%s", md5out);
+        if (strcmp(md5out, md5) == 0) {
+            std::ifstream aFile(std::string(dest_path_tmp), std::ios::binary);
+            if (!aFile) {
+                LOGE("can't open tmp::%s ", dest_path_tmp);
+            }
+
+            // 打开B文件以写入内容（这会覆盖B文件）
+            std::ofstream bFile(std::string(dest_path), std::ios::binary | std::ios::trunc);
+            if (!bFile) {
+                LOGE("can't open true::%s ", dest_path);
+                aFile.close(); // 关闭A文件
+            }
+            char buffer[4096]; // 缓冲区大小，可以根据需要调整
+            while (aFile.read(buffer, sizeof(buffer))) {
+                bFile.write(buffer, aFile.gcount()); // gcount()返回实际读取的字符数
+            }
+            if (aFile.gcount() > 0) {
+                bFile.write(buffer, aFile.gcount());
+            }
+
+            // 关闭文件
+            aFile.close();
+            bFile.close();
+            LOGI("copy %s to %s success\n", dest_path_tmp, dest_path);
+            int result = std::remove(dest_path_tmp); // 使用c_str()获取C风格的字符串
+            if (result != 0) {
+                LOGE("tmp delete error\n");
+            }
+            LOGI("delete success:%s\n", dest_path_tmp);
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success"); // 因为是非阻塞，所以要在这里赋值
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 100);
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)0);
+            if (strcmp(category, "firmware") == 0) {
+                Json::Value update_mode_json;
+                update_mode_json["update_mode"] = "update_only";
+                LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+                Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+            }
+            return DOWNLOAD_SUCCESS;
+        } else {
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "md5_error");
+            LOGE("md5 verify failed\n");
+            if (strcmp(category, "firmware") == 0) {
+            Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+        }
+        }
     } else {
-        LOGI("Download Fail");
-        Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
+            LOGI("Download Fail");
+        if (strcmp(category, "firmware") == 0) {
+            Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+        }
         return HTTP_ERR;
     }
+    return HTTP_ERR;
 }
 // 调用后台的接口获取链接预签名
 int32_t AwsIot::PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method) {
@@ -511,10 +566,22 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         parent_category = "device";
     else if (strcmp(category, "picture") == 0 || strcmp(category, "log") == 0)
         parent_category = "log";
-    else if (strcmp(category, "firmware") == 0) {
-        parent_category = "firmware";
-        LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", filename, ota_file_dest_path.c_str(), ota_file_dest_path.c_str());
-        std::thread download_thread(DownloadFile, filename, ota_file_dest_path.c_str());
+    else if (strcmp(category, "record") == 0) {
+        parent_category = "record";
+
+    } else if (strcmp(category, "firmware") == 0 || strcmp(category, "voice_pack") == 0) {
+        strcpy((char *)download_file_category.c_str(), category);
+        strcpy((char *)download_file_md5.c_str(), (const char *)data);
+        if (strcmp(category, "firmware") == 0) {
+            download_file_dest_path = OTA_FILE_DEST_PATH;
+            parent_category = "firmware";
+        }
+        if (strcmp(category, "voice_pack") == 0) {
+            download_file_dest_path = VOICE_PACK_DEST_PATH;
+            parent_category = "voice_pack";
+        }
+        // LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", filename, download_file_dest_path.c_str(), download_file_dest_path.c_str());
+        std::thread download_thread(DownloadFile, filename, download_file_dest_path.c_str(), download_file_category.c_str(), download_file_md5.c_str());
         download_thread.detach();
         return 0;
     }
@@ -541,14 +608,21 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         }
 
     } else if (method == METHOD_GET) {
-        LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", s3_param.data.c_str(), ota_file_dest_path.c_str(), ota_file_dest_path.c_str());
-        std::thread download_thread(DownloadFile, s3_param.data.c_str(), ota_file_dest_path.c_str());
-        download_thread.detach();
+        // LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", s3_param.data.c_str(), ota_file_dest_path.c_str(), ota_file_dest_path.c_str());
+        // std::thread download_thread(DownloadFile, s3_param.data.c_str(), ota_file_dest_path.c_str());
+        // download_thread.detach();
     }
     return 0;
 }
 // 调用后台的接口获取链接预签名
 int32_t AwsIot::PresignStsUrl(void) {
+    LOGI("nowms:%ld", NowMs());
+    if (s3_sts_total.expiration != 0) {
+        if (NowMs() - s3_sts_total.expiration_time < (s3_sts_total.expiration - (uint64_t)1000) * 1000) {
+            LOGI("no need to update sts nowms:%ld,expirtion_time:%ld", NowMs(), s3_sts_total.expiration_time);
+            return 0;
+        }
+    }
     std::string presign_url = url_prefix_ + "/api/dev/device/v2/role/arn";
     http_request_.AddHeader("Content-Type:application/json"); // 服务器后台要求为这一个格式
     HttpResponse response;
@@ -573,11 +647,7 @@ int32_t AwsIot::PresignStsUrl(void) {
         s3_sts_total.endpoint = root["data"]["endpoint"].asString();
         s3_sts_total.region_id = root["data"]["region_id"].asString();
     }
-    LOGI("nowms:%ld", NowMs());
-    if (NowMs() - s3_sts_total.expiration_time < (s3_sts_total.expiration - (uint64_t)1000) * 1000) {
-        LOGI("no need to update sts nowms:%ld,expirtion_time:%ld", NowMs(), s3_sts_total.expiration_time);
-        return -1;
-    } 
+   
     // 访问并输出解析后的数据
     if (root.isMember("data") && root["data"].isMember("device_arn")) {
         const Json::Value &deviceArn = root["data"]["device_arn"];
@@ -587,8 +657,8 @@ int32_t AwsIot::PresignStsUrl(void) {
         s3_sts_total.device_sts_.session_token = deviceArn["session_token"].asString();
         s3_sts_total.device_sts_.bucket_name = deviceArn["bucket_name"].asString();
         s3_sts_total.device_sts_.target_path["device"] = deviceArn["dir"]["device"].asString();
-        s3_sts_total.device_sts_.target_path["record"] = deviceArn["dir"]["device"].asString();
-        LOGI("Device ARN Session Token:%s ", s3_sts_total.device_sts_.session_token.c_str());
+        s3_sts_total.device_sts_.target_path["record"] = deviceArn["dir"]["record"].asString();
+        printf("Device ARN Session Token:%s ", s3_sts_total.device_sts_.session_token.c_str());
         LOGI("Device ARN Access Key:%s ", s3_sts_total.device_sts_.secret_access_key.c_str());
         LOGI("Device ARN Key Id:%s ", s3_sts_total.device_sts_.access_key_id.c_str());
         // LOGI("Device ARN Record Directory: ", deviceArn["dir"]["record"].asString().c_str());
@@ -650,7 +720,7 @@ int32_t AwsIot::AwsStsPut(const char *category, const char *dest_path, const uin
     getTime(time);
     std::string url_host = sts->bucket_name;
     std::string url_request = s3_sts_total.endpoint;
-    std::string target_path = "/" + sts->target_path["device"] + std::string(dest_path);
+    std::string target_path = "/" + sts->target_path[category] + std::string(dest_path);
     std::string url = url_request + target_path;
     printf("s3 put url   :%s\n", url.c_str());
     printf("s3_access_key:%s\n", sts->secret_access_key.c_str());
@@ -691,15 +761,13 @@ int32_t AwsIot::AwsStsPut(const char *category, const char *dest_path, const uin
     http_request_.AddHeader(request_Authorization);
     http_request_.AddHeader(request_token.c_str());
 
-    int status_code = http_request_.Put((char *)url.c_str(),data, data_len,response); // s3 restful api (PUT)
-    printf("body:%s\n", response->body.c_str());
-    for (const auto &header : response->headers) {
-        LOGI("header:%s", header.c_str());
-    }
+    int32_t status_code = http_request_.Put((char *)url.c_str(), data, data_len, response); // s3 restful api (PUT)
+    LOGI("response code:%d\n", status_code);
     if ((status_code != CURLE_OK) && (status_code != 200)) {
+        s3_sts_total.expiration = 0;
         return -1;
     } else {
-        LOGI("response code:%d\n", status_code);
+        return 0;
     }
-    return 0;
+    return -1;
 }

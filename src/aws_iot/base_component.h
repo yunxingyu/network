@@ -28,6 +28,21 @@ typedef struct {           // 为了兼容一代的app尽量不修改一代的�
     int32_t angle;         // 位姿角度，
     uint32_t time_stamp;   // 发送时候的时间戳
 } file_data_head_t;
+typedef struct {
+    uint32_t mow_cnt;         // 割草次数，单位次
+    uint32_t mow_time;        // 割草任务执行时长，单位ms
+    float mowing_area;        // 此次割草任务的时长
+    float mowing_progress;    // 割草进度
+    uint32_t charge_cnt;      // 割草任务中的充电次数
+    uint32_t charge_time;     // 割草任务充电时长，单位ms
+    Pose2D pos;               // 当前机器位置
+    ModRtcFb rtc;             // 割草开始时间，RTC
+    std::string sn;           // 机器的SN
+    std::string start_cause;  // 此次割草任务开始的原因:按键，app，预约割草
+    std::string finish_cause; // 此次割草任务结束原因:割草完成，人为按键关机，被困休眠关机
+    std::string mow_mode;     // 割草模式:全局割草，区域割
+} mow_record_data;
+
 #define BASECOMPONENT BaseComponent::GetInstance()
 class BaseComponent :public JsonKeyPath{
 public:
@@ -46,6 +61,7 @@ public:
     int32_t cmd_len_;
     char *GetPathData(uint32_t increment, int32_t *len);
     char *GetPerceptionMapData(int32_t *len);
+    char *GetRecordData();
     char *GetRemoteMapData(void);
     int32_t (*new_ctrl_msg_callback_)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
     void *new_ctrl_msg_callback_user_arg_;
@@ -54,8 +70,9 @@ private:
     perception_map::GridMapInfo perception_map_info_;
     std::vector<perception_map::OccupancyGrid> perception_map_;
     MowPath mow_path_;
-    file_data_head_t s3_file_head;
+    file_data_head_t s3_file_head = {0};
     std::vector<char> lz4_buffer;
     std::vector<char> base64_buffer;
-    std::vector<char> global_buffer; 
+    std::vector<char> global_buffer;
+    mow_record_data mow_record = {0};
 };

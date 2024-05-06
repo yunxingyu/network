@@ -20,7 +20,6 @@
 #include "hci_service.h"
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
-#include "md5.h"
 #include "shm_area.h"
 #include "value_monitor.h"
 #include "wifi_client.h"
@@ -160,6 +159,7 @@ typedef struct {
     uint8_t is_ble_direct_connect;     // 蓝牙直连
     uint8_t noneed_send_evtrack;       // 不需要上传evtrack
     uint8_t push_notification;         // 消息推送更新
+    uint8_t need_send_mowrec;
 } s_state_t;
 s_state_t st_state;
 typedef struct {
@@ -356,10 +356,10 @@ int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd
     } else {
         connect_time++;
         if(connect_time >=3){ // 连接三次失败直接断开连接，重新广播
-            BLE_CLIENT->SlaveDisconnect();
+           // BLE_CLIENT->SlaveDisconnect();
             connect_time = 0;
         }
-        return 0;
+        return -1;
     }
    
 }
@@ -382,7 +382,6 @@ int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_
     if (user_id) {
         Evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
     }
-    BLE_CLIENT->SendConnectSrting(1, "sn", "c202306080000001", "err_code:12");
     WIFICONFIG->Connect2Ap(ssid, password);
     // 构建并执行命令
     char command[256];
@@ -418,27 +417,34 @@ int32_t ControlChassis(ControlAction *action, const char *cmd_data, int32_t cmd_
     return 0;
 }
 int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len){
-    LOGI("%s,%d,%d",cmd_data,cmd_len,strlen(cmd_data));
+    // LOGI("%s,%d,%d",cmd_data,cmd_len,strlen(cmd_data));
     cJSON *root = cJSON_Parse(cmd_data);
     if (root == NULL) return -1;
     cJSON *url_item = cJSON_GetObjectItemCaseSensitive(root, "url");
+    cJSON *category_item = cJSON_GetObjectItemCaseSensitive(root, "category");
     cJSON *version_item = cJSON_GetObjectItemCaseSensitive(root, "version");
-    if (!url_item || !version_item) {
-        LOGE("speed error");
+    cJSON *md5_item = cJSON_GetObjectItemCaseSensitive(root, "md5");
+    if (!url_item || !version_item || !category_item || !md5_item) {
+        LOGE("data error");
         cJSON_Delete(root);
         return -1;
     }
     char* ota_url = url_item->valuestring;
-    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "");
-    BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 0);
-    BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", 0);
-    BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", 0);
-    BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", 0);
-    iot->HandleFile((const char *)ota_url, "firmware", METHOD_GET, NULL, 0);
-    Json::Value update_mode_json;
-    update_mode_json["update_mode"] = "wait_download";
-    LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
-    Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+    char *md5_str = md5_item->valuestring;
+    char *category_str = category_item->valuestring;
+    iot->HandleFile((const char *)ota_url, (const char *)category_str, METHOD_GET, (const uint8_t *)md5_str, strlen(md5_str));
+    if (strcmp(category_str, "firmware") == 0) {
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "");
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 0);
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", 0);
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", 0);
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", 0);
+        Json::Value update_mode_json;
+        update_mode_json["update_mode"] = "wait_download";
+        LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+        Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+    }
+    SleepMs(1000); //参数传入到要下载的url后再删除root
     cJSON_Delete(root);
     return 1;
 }
@@ -649,15 +655,20 @@ int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd
 }
 void UpdateIotData(BaseIot *iot) {
     static int32_t last_rssi = -1, last_battery_level = 0;
-    //static int32_t last_send_path_time = NowMs();
-
-    if (!iot->IsConnected() && !BLE_CLIENT->IsConnected()) return;
     static uint8_t connect_flag = 0;
+    //static int32_t last_send_path_time = NowMs();
+    if(!iot->IsConnected()){
+        connect_flag = 0;
+    }
+    if (!iot->IsConnected() && !BLE_CLIENT->IsConnected()) return;
+    
     if(!connect_flag){
         connect_flag = 1;
         iot->PostJson();
-        LOGI("global_send ok!!!\n");
-    }
+        LOGI("publish global property ok!!!\n");
+        LOGI("this is %d connect_net\n", st_state.connect_count);
+        st_state.connect_count++;
+        }
     ModBatteryFb bat;
     Mods.GetModByID(MOD_ID_BATTERY_FB, &bat);
 
@@ -813,6 +824,19 @@ void UpdateIotData(BaseIot *iot) {
         BreakPointUpdateFlag.Reset();
         iot->PostJson("/state/reported/breakpoint");
     }
+    if (st_state.need_send_mowrec) {
+        char *send_str = BASECOMPONENT->GetRecordData();
+        LOGI("send_mowrec:%s\n",send_str);
+        //st_state.need_send_mowrec = iot->PutFile("record/qyh.txt", (const uint8_t *)send_str, strlen(send_str), NULL);
+        int32_t ret = iot->HandleFile("qyh_record_data.txt", "record", METHOD_POST, (const uint8_t *)send_str, strlen(send_str));
+        if (ret == POST_SUCCESS) {
+            st_state.need_send_mowrec = 0;
+            LOGI("map_send_success\n");
+        } else {
+            LOGI("map_send_fail\n");
+        }
+        LOGI("put mowrec ret = %d\n", st_state.need_send_mowrec);
+    }
 
     CleanMapPathFlag = false;
 }
@@ -946,7 +970,7 @@ int main(int argc, char *argv[]) {
                 } break;
                 case EV_FIRMWARE_UPGRADE_DONE:
                     LOGI("publish ota success\n");
-                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
+                    //BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
                     BASECOMPONENT->Set("/state/reported/mode/", "idle");
                     iot->PostJson("/state/reported/mode");
                     iot->PostJson("/state/reported/ota_status/");
@@ -954,7 +978,7 @@ int main(int argc, char *argv[]) {
                 case EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL:
                 case EV_FIRMWARE_UPGRADE_FAIL:
                     LOGI("publish ota failed\n");
-                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
+                    //BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                     BASECOMPONENT->Set("/state/reported/mode/", "idle");
                     iot->PostJson("/state/reported/mode");
                     iot->PostJson("/state/reported/ota_status/");
@@ -984,6 +1008,8 @@ int main(int argc, char *argv[]) {
                     LOGI("sub map has done\n");
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
+                case EV_MOW_END:
+                    st_state.need_send_mowrec = 1;
                 default:
                     break;
                 }
