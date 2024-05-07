@@ -13,6 +13,7 @@
             "wifi_ssid": "ssid",
             "wifi_pwd": "pwd",
             "sta_ip_addr": "127.0.0.1",
+            "online":1,
             "fw_version": {
                 "ui_board": "1.0.0",
                 "motor_board": "1.0.0",
