@@ -265,8 +265,7 @@ void iot_bind(BaseIot *iot) {
         } else {
             // 获取到user id
             if (st_state.is_get_user_id) { // todo，修改蓝牙配网失败的bug
-                
-                std::string sn = "c202306080000001";
+                std::string sn = iot->GetSn();
                 send_ret = iot->BindServer(sn.c_str(), st_state.user_id);
                 if (send_ret != -1) {
                     if (st_state.is_mqtt_init) {
@@ -656,12 +655,13 @@ int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd
 void UpdateIotData(BaseIot *iot) {
     static int32_t last_rssi = -1, last_battery_level = 0;
     static uint8_t connect_flag = 0;
-    //static int32_t last_send_path_time = NowMs();
-    if(!iot->IsConnected()){
+    static int32_t last_send_path_time = NowMs();
+    static int32_t last_send_map_time = NowMs();
+    if (!iot->IsConnected() && !BLE_CLIENT->IsConnected()) {
         connect_flag = 0;
+        return;
     }
-    if (!iot->IsConnected() && !BLE_CLIENT->IsConnected()) return;
-    
+
     if(!connect_flag){
         connect_flag = 1;
         iot->PostJson();
@@ -747,69 +747,67 @@ void UpdateIotData(BaseIot *iot) {
         AppointmentChangeFlag = false;
         iot->PostJson("/state/reported/appointment");
     }
-    if(iot->IsConnected()){
-        // #define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
-        //     static uint8_t send_fail_flag = 0;
-        //     static uint64_t send_fail_time = 0;
-        //     if ((NowMs() - st_property.update_his_path > HIS_PATH_SEND_INTERVAL) ||
-        //         send_fail_flag == 1) {
-        //         if (NowMs() <= 8000) // 如果任务小于8s有路径也直接发送
-        //             st_state.need_send_his_path = true;
-        //         if (NowMs() - send_fail_time > 8000) // 距离上次发送失败大于8s后才发
-        //             st_state.need_send_his_path = true;
-        //     }
-        //     if (st_state.need_send_his_path) { // 测试时需要去掉st_state.new_mow_task
-        //         if (0) { // 即使一直请求发，如果已经发送成功了且数据没有递增就不发了
-        //             LOGI("need_upload_his_path\n");
-        //             send_fail_flag = 0;
-        //             //  upload path
-        //             int32_t data_len = 0;
-        //             char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
-        //             LOGI("data:%p,data:%d\n", send_str, data_len);
-        //             iot->PutFile("device/path/qyh.txt", NULL, 0, NULL);
-        //             if (send_str != NULL && data_len > 0) {
-        //                 LOGI("come here\n");
-        //                 int32_t ret = iot->HandleFile("qyh_path_data.txt", "path", METHOD_POST, (const uint8_t *)send_str, data_len);
-        //                 if (ret == POST_SUCCESS) {
-        //                     st_property.update_his_path = NowMs();
-        //                 } else {
-        //                     send_fail_time = NowMs();
-        //                     send_fail_flag = 1;
-        //                     st_state.need_send_his_path = false;
-        //                     LOGI("path_s3_fail\n");
-        //                 }
-        //             }
-        //         }
-        //     }
-        // if (MapUpdateFlag || CleanMapPathFlag) {
-        //     MapUpdateFlag = false;
-//         //  upload map
-//         if()
-            // int32_t data_len = 0;
-            // char *send_str = BASECOMPONENT->GetPerceptionMapData(&data_len);
+    if (iot->IsConnected()) {
+#define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
+        static uint8_t send_fail_flag = 0;
+        static uint64_t send_fail_time = 0;
+        if ((NowMs() - st_property.update_his_path > HIS_PATH_SEND_INTERVAL) ||
+            send_fail_flag == 1) {
+            if (NowMs() <= 8000) // 如果任务小于8s有路径也直接发送
+                st_state.need_send_his_path = true;
+            if (NowMs() - send_fail_time > 8000) // 距离上次发送失败大于8s后才发
+                st_state.need_send_his_path = true;
+        }
+        if (st_state.need_send_his_path) { // 测试时需要去掉st_state.new_mow_task
+            if (0) {                       // 即使一直请求发，如果已经发送成功了且数据没有递增就不发了
+                LOGI("need_upload_his_path\n");
+                send_fail_flag = 0;
+                //  upload path
+                int32_t data_len = 0;
+                char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
+                LOGI("data:%p,data:%d\n", send_str, data_len);
+                // iot->PutFile("device/path/qyh.txt", NULL, 0, NULL);
+                if (send_str != NULL && data_len > 0) {
+                    LOGI("come here\n");
+                    int32_t ret = iot->HandleFile("path.txt", "path", METHOD_POST, (const uint8_t *)send_str, data_len);
+                    if (ret == POST_SUCCESS) {
+                        st_property.update_his_path = NowMs();
+                    } else {
+                        send_fail_time = NowMs();
+                        send_fail_flag = 1;
+                        st_state.need_send_his_path = false;
+                        LOGI("path_s3_fail\n");
+                    }
+                }
+            }
+        }
+        if (NowMs() - last_send_map_time > 5000) {
+            last_send_map_time = NowMs();
+            MapUpdateFlag = false;
+            //  upload map
+            int32_t data_len = 0;
+            char *send_str = BASECOMPONENT->GetPerceptionMapData(&data_len);
             // LOGI("data:%p,data:%d\n", send_str, data_len);
-            // if (send_str != NULL && data_len > 0) {
-            //     int32_t ret = iot->HandleFile("qyh_perception_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);
-            //     if (ret == POST_SUCCESS) {
+            if (send_str != NULL && data_len > 0) {
+                int32_t ret = iot->HandleFile("perception_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);
+                if (ret == POST_SUCCESS) {
 
-            //         LOGI("map_send_success\n");
-            //     } else {
-            //         LOGI("map_send_fail\n");
-            //     }
-            // }
-//     }
+                    LOGI("map_send_success\n");
+                } else {
+                    LOGI("map_send_fail\n");
+                }
+            }
+        }
 
-//     // 每隔2s 发一次当前位置和OTA的进度
-//     if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
-//         last_send_path_time = NowMs();
-//         // const char *curpath = "";
-//         // int32_t data_len = 0;
-//         // char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
-//         // if (curpath != NULL && data_len > 0) {
-//         //     BASECOMPONENT->Set("/state/reported/curpath/", curpath);
-//         //     }
-//         // }
-//      }
+        // 每隔2s 发一次当前位置和OTA的进度
+        if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
+            last_send_path_time = NowMs();
+            int32_t data_len = 0;
+            char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
+            if (curpath != NULL && data_len > 0) {
+                BASECOMPONENT->Set("/state/reported/curpath/", curpath);
+            }
+        }
     }
     if (OtaRunningFlag) {
         int progress = 0;
@@ -828,7 +826,11 @@ void UpdateIotData(BaseIot *iot) {
         char *send_str = BASECOMPONENT->GetRecordData();
         LOGI("send_mowrec:%s\n",send_str);
         //st_state.need_send_mowrec = iot->PutFile("record/qyh.txt", (const uint8_t *)send_str, strlen(send_str), NULL);
-        int32_t ret = iot->HandleFile("qyh_record_data.txt", "record", METHOD_POST, (const uint8_t *)send_str, strlen(send_str));
+        char record_file_name[128] = {0};
+        tm *t = GetSystemLocalTime();
+        snprintf(record_file_name, sizeof(record_file_name), "record_data_%02d%02d%02d_%02d%02d%02d",
+                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+        int32_t ret = iot->HandleFile("record_data.txt", "record", METHOD_POST, (const uint8_t *)send_str, strlen(send_str));
         if (ret == POST_SUCCESS) {
             st_state.need_send_mowrec = 0;
             LOGI("map_send_success\n");
@@ -850,7 +852,8 @@ int main(int argc, char *argv[]) {
     iot->Init();
     BLE_CLIENT->Open();
     BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
-    EventBus evb(iot_events_list, sizeof(iot_events_list) / sizeof(EV_ID)); // 监听所有事件
+    EventBus evb(iot_events_list, sizeof(iot_events_list) / sizeof(EV_ID)); // 监听指定事件
+    // EventBus evb(NULL, -1, NULL, NULL); // 监听所有事件
     uint8_t event_buffer[1024];
     st_state.iot_state = STATE_IOT_BIND;
     WIFICONFIG->CheckNetState();
@@ -933,29 +936,7 @@ int main(int argc, char *argv[]) {
                     }
                     LOGI("get ms_state change, cur_state = %ld\n", CurrentMowStatus);
                     break;
-                case EV_BREAKPOINT_POS_DATA_UPLOAD: {
-                    BreakPointData *ptr = (BreakPointData *)msg.data;
-                    int32_t x = (int32_t)(ptr->x * 1000);
-                    int32_t y = (int32_t)(ptr->y * 1000);
-                    int32_t ratio = (int32_t)(ptr->ratio / 100);
-                    LOGI("get EV_BREAKPOINT_POS_DATA_UPLOAD, = %f,%f,%f,%f,%f\n", ptr->x, ptr->y, ptr->ratio, ptr->precision, ptr->radius);
-                    BreakPointUpdateFlag = true;
-                    if (x || y || (ratio != 100 && ratio != 0)) { // 坐标(0,0)无效或者断电为100%
-                        BASECOMPONENT->Set("/state/reported/breakpoint/x/", x);
-                        BASECOMPONENT->Set("/state/reported/breakpoint/y/", y);
-                        BASECOMPONENT->Set("/state/reported/breakpoint/ratio/", ratio);
-                        BASECOMPONENT->Set("/state/reported/breakpoint/state/", true);                                // 保持该状态上传，直至收到（0，0）后更改状态
-                        BASECOMPONENT->Set("/state/reported/breakpoint/precision/", (int32_t)(ptr->precision / 100)); // 用回波幅值来代替比例精度，由基站决定
-                        BASECOMPONENT->Set("/state/reported/breakpoint/radius/", (int32_t)(ptr->radius));
-                    } else {
-                        BASECOMPONENT->Set("/state/reported/breakpoint/x/", 0);
-                        BASECOMPONENT->Set("/state/reported/breakpoint/y/", 0);
-                        BASECOMPONENT->Set("/state/reported/breakpoint/ratio/", 0);
-                        BASECOMPONENT->Set("/state/reported/breakpoint/state/", false); // 保持该状态上传，直至收到（0，0）后更改状态
-                        BASECOMPONENT->Set("/state/reported/breakpoint/precision/", 0); // 用回波幅值来代替比例精度，由基站决定
-                        BASECOMPONENT->Set("/state/reported/breakpoint/radius/", 0);
-                    }
-                } break;
+
                 case EV_FIRMWARE_UPGRADE_START:
                 case EV_OTA_FIRMWARE_START:
                     LOGI("publish ota start\n");
@@ -985,9 +966,7 @@ int main(int argc, char *argv[]) {
                     break;
                 case EV_SEND_ERRORSTR:
                     ErrorCode = *((int32_t *)msg.data);
-                    break;
-                    // case EV_NAVI_BUILD_MAP: // 正在建图的时候，不发路径
-                    //     EnableUploadPath = false;
+                    LOGI("error_code:%d", ErrorCode.GetValue());
                     break;
                 case EV_CHARGER_LOCATION:
                     LOGI("build map and get charger station\n");

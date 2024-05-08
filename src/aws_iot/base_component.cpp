@@ -212,8 +212,8 @@ char *BaseComponent::GetPerceptionMapData(int32_t *len) {
     }
     uint64_t currentTimeStamp = perception_map_info_.frameMsg_.timeStamp_;
     if (currentTimeStamp == lastTimeStamp) {
-        LOGI("no need update");
-        // return NULL; // 不更新
+        //LOGI("no need update");
+        return NULL; // 不更新
     } else {
         lastTimeStamp = currentTimeStamp;
     }

@@ -180,9 +180,10 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
 
     const char *client_id = NULL;
     uint8_t connect_flags = MQTT_CONNECT_CLEAN_SESSION;
-    const char *lwt_topic = "mgv/things/c202306080000001/shadow/name/property/update";
+    std::string lwt_topic = "mgv/things/"+iot->sn_+"/shadow/name/property/update";
+    LOGD("lwt_topic:%s\n", lwt_topic.c_str());
     const char *lwt_msg = "{\"online\":0}";
-    if (MQTT_OK == mqtt_connect(client, client_id, lwt_topic, lwt_msg, strlen(lwt_msg), NULL, NULL, connect_flags, 400))
+    if (MQTT_OK == mqtt_connect(client, client_id, lwt_topic.c_str(), lwt_msg, strlen(lwt_msg), NULL, NULL, connect_flags, 400))
         iot->mqtt_connected_ = true;
     mqtt_subscribe(client, iot->mqtt_servcie_topic_.c_str(), 0);
     if (iot->mAwsIotResponseThreadRunning==false){
