@@ -387,10 +387,13 @@ void BleClient::SendConnectSrting(uint32_t num, const char *property,const char*
     cJSON *cjson_ack_head = cJSON_CreateObject();
     cJSON *cjson_ack_state = cJSON_CreateObject();
     cJSON *cjson_ack_report = cJSON_CreateObject();
-    cJSON_AddStringToObject(cjson_ack_report, property, data);
-    cJSON_AddNumberToObject(cjson_ack_report, "state", num);
+    cJSON *cjson_ack_data = cJSON_CreateObject();
+    cJSON_AddStringToObject(cjson_ack_data, property, data);
+    cJSON_AddNumberToObject(cjson_ack_data, "state", num);
     if (info != NULL)
-        cJSON_AddStringToObject(cjson_ack_report, "info", info);
+        cJSON_AddStringToObject(cjson_ack_data, "info", info);
+    cJSON_AddStringToObject(cjson_ack_report, "cmd", "distribution_net");
+    cJSON_AddItemToObject(cjson_ack_report, "data", cjson_ack_data);
     cJSON_AddItemToObject(cjson_ack_state, "reported", cjson_ack_report);
     cJSON_AddItemToObject(cjson_ack_head, "state", cjson_ack_state);
     str_post = cJSON_Print(cjson_ack_head);

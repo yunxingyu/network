@@ -14,7 +14,7 @@
 #include <fstream>
 #include <sstream>
 #include <unistd.h>
-#define MQTT_BUF_SIZE (4 * 1024)
+#define MQTT_BUF_SIZE (40 * 1024)
 
 void InitTls(const char *file_path, const char *key) {
     FILE *file = fopen(file_path, "r");
@@ -150,25 +150,31 @@ void AwsIot::Start() {
 }
 void AwsIot::Stop() {
 }
-SSL_CTX *ssl_ctx;
+SSL_CTX *ssl_ctx=NULL;
 void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     AwsIot *iot = *((AwsIot **)reconnect_state_vptr);
     iot->mqtt_connected_ = false;
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT) {
         LOGW("MqttReconnect: reconnecting to %s:%s\n", iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str());
         LOGE("MqttReconnect: called while client was in error state \"%s\"\n", mqtt_error_str(client->error));
-        if (ssl_ctx != NULL)
+        if (ssl_ctx != NULL){
+            LOGD("free ssl ctx\n");
             SSL_CTX_free(ssl_ctx);
+            ssl_ctx = NULL;
+        }
+            
         if (client->socketfd != NULL) {
+            LOGD("free bio ctx\n");
             BIO_free_all(client->socketfd);
+            client->socketfd = NULL;
         }
     }
 
-    BIO *sockfd;
+    BIO *sockfd = NULL;
     open_nb_socket(&sockfd, &ssl_ctx, iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str(),
                    iot->mqtt_ca_file_.c_str(), iot->mqtt_cert_file_.c_str(), iot->mqtt_key_file_.c_str());
     if (sockfd == NULL) {
-        // LOGE("Failed to open ssl socket");
+        LOGE("Failed to open ssl socket");
         return;
     }
 
@@ -250,7 +256,11 @@ int32_t AwsIot::PostJson(const char *key_path) {
     } else {
         part_json_str = BASECOMPONENT->PropertyToJson(key_path);
     }
-    if (part_json_str == NULL) return -1;
+    if (part_json_str == NULL) 
+    {
+        LOGE("json err\n");
+        return -1;
+    }
 
     int32_t len = strlen(part_json_str);
     if (this->IsConnected()) {

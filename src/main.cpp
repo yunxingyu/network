@@ -310,7 +310,7 @@ void iot_loop(BaseIot *iot) {
     pthread_setname_np(pthread_self(), "iot_loop");
     while (mIotLoopThreadRunning) {
         iot->IotLoop();
-        sleep(2);
+        sleep(1);
     }
 }
 void iot_mqtt_connect(BaseIot *iot) {
@@ -530,9 +530,11 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
             WIFICONFIG->ResetWifi();
+            if (wifi_client == NULL) {
             wifi_client = new WifiClient();
             wifi_client->Init();
             wifi_client->Start();
+            }
         } else if (root["state"].asString() == "build_map_process") {
             static bool send_once = false;
             if (!send_once) {
@@ -805,7 +807,9 @@ void UpdateIotData(BaseIot *iot) {
             int32_t data_len = 0;
             char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
             if (curpath != NULL && data_len > 0) {
+                LOGI("cur_path:%s", curpath);
                 BASECOMPONENT->Set("/state/reported/curpath/", curpath);
+                iot->PostJson("/state/reported/curpath");
             }
         }
     }
@@ -934,7 +938,7 @@ int main(int argc, char *argv[]) {
                         BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                         iot->PostJson("/state/reported/ota_status");
                     }
-                    LOGI("get ms_state change, cur_state = %ld\n", CurrentMowStatus);
+                    LOGI("get ms_state change, cur_state = %ld\n", CurrentMowStatus.GetValue());
                     break;
 
                 case EV_FIRMWARE_UPGRADE_START:

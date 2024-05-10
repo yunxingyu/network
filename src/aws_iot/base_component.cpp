@@ -164,7 +164,7 @@ char *BaseComponent::GetPathData(uint32_t increment, int32_t *len) {
             return NULL;
         }
         all_path_len = mow_path_.path_len;
-        int path_len = mow_path_.path_len * sizeof(Point2D);
+        int path_len = mow_path_.path_len * (sizeof(Point2D)+1);
         // for (size_t i = 0; i < mow_path_.path_points.size(); ++i) {
         //     const Point2D &point = mow_path_.path_points[i];
         //     LOGI("index:%d,point_x:%d,point_y:%d,type_id:%hhu\n", i, point.x, point.y, point.type);
@@ -178,16 +178,16 @@ char *BaseComponent::GetPathData(uint32_t increment, int32_t *len) {
         s3_file_head.init_x = mow_path_.path_points[0].x;
         s3_file_head.init_y = mow_path_.path_points[0].y;
         s3_file_head.angle = 0;
-        s3_file_head.start_pos = increment == 0 ? 0 : path_len - increment;
+        s3_file_head.start_pos = increment == 0 ? 0 : ((mow_path_.path_len < increment) ? 0 : mow_path_.path_len - increment);
         // 使用std::vector来存储合并后的数据
         size_t new_size = (head_len + path_len);
 
         lz4_buffer.resize(new_size);
-        base64_buffer.resize(new_size);
+        base64_buffer.resize(new_size*2);
         memcpy(lz4_buffer.data(), &s3_file_head, head_len);
         int32_t lz4_out_len = LZ4_compress_default((const char *)mow_path_.path_points.data(), (char *)(lz4_buffer.data() + head_len),
                                                    path_len, new_size);
-        LOGI("head_len:%d\nx:%d\ny:%d,\ndata_len:%d\ntimestamp:%d\nstart_pos:%d\n", s3_file_head.header_len, s3_file_head.init_x, s3_file_head.init_y, s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos);
+        LOGI("head_len:%d\nx:%d\ny:%d,\ndata_len:%d\ntimestamp:%d\nstart_pos:%d,lz4_out_len:%d\n", s3_file_head.header_len, s3_file_head.init_x, s3_file_head.init_y, s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos,lz4_out_len);
         if (start_offset == 0) {
             *len = lz4_out_len + head_len;
             return lz4_buffer.data();
