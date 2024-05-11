@@ -301,7 +301,7 @@ void iot_bind(BaseIot *iot) {
             st_state.is_bt_connect = false;
             st_state.is_get_user_id = false;
         }
-        st_state.iot_state = STATE_IOT_ERROR;
+        st_state.iot_state = STATE_IOT_RUN;
     } else if (st_state.is_ble_direct_connect) {
         st_state.iot_state = STATE_IOT_RUN;
     }
@@ -348,7 +348,7 @@ int32_t SendEventAndRData(ControlAction *action, const char *cmd_data, int32_t c
 int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     ShmCfg shm_cfg;
     static uint8_t connect_time = 0;
-    std::string pin_ = shm_cfg.GetString("pin_code", "1234");
+    std::string pin_ = shm_cfg.GetString("pin_code", "0000");
     LOGI("pin_input:%s,pin:%s", cmd_data, pin_.c_str());
     if(strncmp(pin_.c_str(),cmd_data,cmd_len)==0){
         return 1;
@@ -515,7 +515,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
         BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_v/", root["speed_v"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_w/", root["speed_w"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/timestamp/", root["timestamp"].asInt());
-        if (root["state"].asString() == "build_map_init") {
+        if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_INIT]) {
             Json::Value root;
             Json::Value state;
             Json::Value reported;
@@ -539,7 +539,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             }
             BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
             return 1;
-        } else if (root["state"].asString() == "build_map_process") {
+        } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_PROCESS]) {
             static bool send_once = false;
             if (!send_once) {
                 remote_build_map_status = REMOTE_BUILD_MAP_PROCESS;
@@ -553,11 +553,11 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             int32_t cutter_switch = root["speed_w"].asInt();
             Evb.SendEvent(EV_ON_OFF_CUTTER, &cutter_switch, sizeof(int32_t));
             LOGI("process control mapping\n");
-        } else if (root["state"].asString() == "build_map_continue") {
+        } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_CONTINUE]) {
             remote_build_map_status = REMOTE_BUILD_MAP_CONTINUE;
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             LOGI("continue control mapping\n");
-        } else if (root["state"].asString() == "build_map_stop") {
+        } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_STOP]) {
             remote_build_map_status = REMOTE_BUILD_MAP_STOP;
             Evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
             if(wifi_client){

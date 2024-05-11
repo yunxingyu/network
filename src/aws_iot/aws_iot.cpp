@@ -205,7 +205,7 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
         int32_t ret = BASECOMPONENT->ParseCmd((const char *)published->application_message);
         if (ret == 0) {
             int32_t status = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
-            if (status == 1) {
+            if (status == 1 && strcmp(BASECOMPONENT->cmd_,"ota_start")!=0) { //不知道为什么OTA升级每次都会发送一次信号量，排除掉这个
                 LOGI("status =1\n");
                 cJSON *state = cJSON_GetObjectItem(BASECOMPONENT->response_json_, "state");
                 cJSON *reported = cJSON_GetObjectItem(state, "reported");

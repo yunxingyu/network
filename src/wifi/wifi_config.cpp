@@ -47,7 +47,6 @@ WifiConfig::WifiConfig() {
         file.close();
     } else {
         std::cerr << "Unable to open file" << std::endl;
-        return;
     }
 
     std::cout << "SSID: " << ssid << std::endl;
@@ -113,6 +112,8 @@ void WifiConfig::Connect2Ap() {
     mwifi_pwd_check.StopCheck();
     char cmd[256] = {0};
     snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", mSsid, mPwd);
+    LOGD(" ====== generated bash script to reset wifi into STA mode : [%s]", cmd);
+    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
     system(cmd);
     mwifi_pwd_check.StartCheck();
     // remove("/tmp/wpa.log");
