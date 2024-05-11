@@ -447,10 +447,11 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 100);
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)0);
             if (strcmp(category, "firmware") == 0) {
-                Json::Value update_mode_json;
-                update_mode_json["update_mode"] = "update_only";
-                LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
-                Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+                // Json::Value update_mode_json;
+                // update_mode_json["update_mode"] = "update_only";
+                // LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+                // Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+                Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
             }
             return DOWNLOAD_SUCCESS;
         } else {

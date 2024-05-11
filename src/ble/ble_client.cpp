@@ -363,7 +363,7 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
         } else {
             logic_ret = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
         }
-        if (logic_ret != 0) {
+        if (logic_ret != 0 && strcmp(BASECOMPONENT->cmd_,"ctl_mapping")!=0) {
             cJSON *state = cJSON_GetObjectItem(BASECOMPONENT->response_json_, "state");
             cJSON *reported = cJSON_GetObjectItem(state, "reported");
             cJSON *res_cmd_node = cJSON_GetObjectItem(reported, "cmd");

@@ -9,34 +9,6 @@
 #include <string>
 #define EXEC_WIFICONFIG "/data/bin/wifi_config"
 WifiConfig *WifiConfig::mInstance = nullptr;
-
-WifiConfig *WifiConfig::Instance() {
-    if (mInstance == nullptr) {
-        mInstance = new WifiConfig();
-    }
-    return mInstance;
-}
-
-WifiConfig::WifiConfig() {
-    memset(mApSsid, 0, sizeof(mApSsid));
-    memset(mApPwd, 0, sizeof(mApPwd));
-    CreateAPWifiName(mApSsid, sizeof(mApSsid));
-    GetPswdFromFile(mApPwd, sizeof(mApPwd));
-}
-
-WifiConfig::~WifiConfig() {
-    if (mInstance) {
-        delete mInstance;
-        mInstance = nullptr;
-    }
-}
-
-std::string WifiConfig::GetApSsid(void){
-    return mApSsid;
-}
-std::string WifiConfig::GetApPwd(void){
-    return mApPwd;
-}
 std::string extractValue(const std::string &line, const std::string &key) {
     std::size_t pos = line.find(key + "=\"");
     if (pos != std::string::npos) {
@@ -48,9 +20,14 @@ std::string extractValue(const std::string &line, const std::string &key) {
     }
     return "";
 }
+WifiConfig *WifiConfig::Instance() {
+    if (mInstance == nullptr) {
+        mInstance = new WifiConfig();
+    }
+    return mInstance;
+}
 
-// 这个函数看情况，应该脚本自己存好就拉起来了，不需要每次都要iot来拉。
-void WifiConfig::Init() {
+WifiConfig::WifiConfig() {
     std::string ssid, psk;
     std::ifstream file("/data/cfg/wifi/wpa_supplicant.conf");
     std::string line;
@@ -77,11 +54,38 @@ void WifiConfig::Init() {
     std::cout << "PSK: " << psk << std::endl;
     memset(mSsid, 0, sizeof(mSsid));
     memset(mPwd, 0, sizeof(mPwd));
-   
-    system("killall -9 wpa_supplicant");
-    system("killall -9 hostapd");
-    system("killall -9 dnsmasq");
-    this->Connect2Ap(ssid.c_str(), psk.c_str());
+    memcpy(mSsid, ssid.c_str(), sizeof(mSsid));
+    memcpy(mPwd, psk.c_str(), sizeof(mPwd));
+    printf("ssid:%s,psw:%s", mSsid, mPwd);
+    memset(mApSsid, 0, sizeof(mApSsid));
+    memset(mApPwd, 0, sizeof(mApPwd));
+    CreateAPWifiName(mApSsid, sizeof(mApSsid));
+    GetPswdFromFile(mApPwd, sizeof(mApPwd));
+}
+
+WifiConfig::~WifiConfig() {
+    if (mInstance) {
+        delete mInstance;
+        mInstance = nullptr;
+    }
+}
+
+std::string WifiConfig::GetApSsid(void){
+    return mApSsid;
+}
+std::string WifiConfig::GetApPwd(void){
+    return mApPwd;
+}
+
+
+// 这个函数看情况，应该脚本自己存好就拉起来了，不需要每次都要iot来拉。
+void WifiConfig::Init() {
+    
+
+    // system("killall -9 wpa_supplicant");
+    // system("killall -9 hostapd");
+    // system("killall -9 dnsmasq");
+    // this->Connect2Ap(ssid.c_str(), psk.c_str());
     // if (ssid[0] != 0) {
     //     strncpy(WIFICONFIG->mSsid, ssid.c_str(), sizeof(WIFICONFIG->mSsid));
     // }
@@ -92,23 +96,35 @@ void WifiConfig::Init() {
 }
 
 void WifiConfig::Connect2Ap() {
+    // char cmd[256] = {0};
+    // char ssid_enc[256] = {0};
+    // char pwd_enc[256] = {0};
+    // if (mSsid[0] != 0) {
+    //     if (mPwd[0] != 0) {
+    //         snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid_enc, pwd_enc);
+    //     } else {
+    //         snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" ", ssid_enc);
+    //     }
+    //     system(cmd);
+    // }
+    system("killall -9 hostapd");
+    system("killall -9 dnsmasq");
+    system("killall -9 wpa_supplicant");
+    mwifi_pwd_check.StopCheck();
     char cmd[256] = {0};
-    char ssid_enc[256] = {0};
-    char pwd_enc[256] = {0};
-    if (mSsid[0] != 0) {
-        if (mPwd[0] != 0) {
-            snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid_enc, pwd_enc);
-        } else {
-            snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" ", ssid_enc);
-        }
-        system(cmd);
-    }
+    snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", mSsid, mPwd);
+    system(cmd);
+    mwifi_pwd_check.StartCheck();
     // remove("/tmp/wpa.log");
 }
 void WifiConfig::Connect2Ap(const char *ssid, const char *psw) {
     mwifi_pwd_check.StopCheck();
+    memcpy(mSsid, ssid, sizeof(mSsid));
+    memcpy(mPwd, psw, sizeof(mPwd));
     char cmd[256] = {0};
     snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid, psw);
+    LOGD(" ====== generated bash script to reset wifi into STA mode : [%s]", cmd);
+    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
     system(cmd);
     mwifi_pwd_check.StartCheck();
     // remove("/tmp/wpa.log");}

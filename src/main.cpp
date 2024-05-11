@@ -522,19 +522,23 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             Json::Value data;
             // 设置字段值
             reported["cmd"] = "ctl_mapping";
+            reported["state"] = 1;
+            data["state"] = "build_map_init";
             data["ssid"] = WIFICONFIG->GetApSsid();
             data["password"] = WIFICONFIG->GetApPwd();
             reported["data"] = data;      // 将data对象添加到reported中
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            
             WIFICONFIG->ResetWifi();
             if (wifi_client == NULL) {
-            wifi_client = new WifiClient();
-            wifi_client->Init();
-            wifi_client->Start();
+                wifi_client = new WifiClient();
+                wifi_client->Init();
+                wifi_client->Start();
             }
+            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            return 1;
         } else if (root["state"].asString() == "build_map_process") {
             static bool send_once = false;
             if (!send_once) {
@@ -556,12 +560,24 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
         } else if (root["state"].asString() == "build_map_stop") {
             remote_build_map_status = REMOTE_BUILD_MAP_STOP;
             Evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
-            // if(wifi_client){
-            //     wifi_client->Stop();
-            //     delete wifi_client;
-            //     wifi_client = NULL;
-            // }
-
+            if(wifi_client){
+                wifi_client->Stop();
+                delete wifi_client;
+                wifi_client = NULL;
+            }
+            Json::Value root;
+            Json::Value state;
+            Json::Value reported;
+            Json::Value data;
+            // 设置字段值
+            reported["cmd"] = "ctl_mapping";
+            reported["state"] = 1;
+            data["state"] = "build_map_stop";
+            reported["data"] = data;      // 将data对象添加到reported中
+            state["reported"] = reported; // 将reported对象添加到state中
+            root["state"] = state;        // 将state对象添加到root中
+            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            WIFICONFIG->Connect2Ap();
             LOGI("finish control mapping\n");
         } else if (root["state"].asString() == "build_map_bridge_start") {
             Evb.SendEvent(EV_START_RECORD_USER_AREA_TRANSITION_PATH);
