@@ -348,9 +348,11 @@ int32_t SendEventAndRData(ControlAction *action, const char *cmd_data, int32_t c
 int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     ShmCfg shm_cfg;
     static uint8_t connect_time = 0;
-    std::string pin_ = shm_cfg.GetString("pin_code", "0000");
-    LOGI("pin_input:%s,pin:%s", cmd_data, pin_.c_str());
-    if(strncmp(pin_.c_str(),cmd_data,cmd_len)==0){
+    int32_t pin_raw = shm_cfg.GetInt("pin_code",0000);
+    int32_t pin_rec = atoi(cmd_data);
+    LOGI("pin_raw:%ld,pin_rec:%ld,rec:%s,", pin_raw,pin_rec, cmd_data);
+
+    if (pin_raw == pin_rec) {
         return 1;
     } else {
         connect_time++;

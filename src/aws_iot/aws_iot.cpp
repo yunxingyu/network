@@ -214,6 +214,9 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
                 cJSON_SetValuestring(res_cmd_node, BASECOMPONENT->cmd_);
                 cJSON_SetNumberValue(res_state_node, status);
                 sem_post(&iot->sem);
+                int sval;
+                sem_getvalue(&iot->sem, &sval);
+                printf("post_sem:%d\n", sval);
             }
 
             // send response
@@ -230,12 +233,16 @@ void AwsIot::ResponseJson(void *param) {
     while (iot->mAwsIotResponseThreadRunning) {
         LOGI("waite sem\n");
         sem_wait(&iot->sem);
+        int sval;
+        sem_getvalue(&iot->sem, &sval);
+        printf("wait_sem:%d\n",sval);
         LOGI("get sem\n");
         if (cJSON_PrintPreallocated(BASECOMPONENT->response_json_, (char *)BASECOMPONENT->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)) {
             LOGI("response:%s,topic:%s", BASECOMPONENT->cmd_data_buffer_, iot->mqtt_servcie_topic_.c_str());
             mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), BASECOMPONENT->cmd_data_buffer_, strlen(BASECOMPONENT->cmd_data_buffer_), 0);
         }
     }
+    sem_destroy(&iot->sem);
 }
 bool AwsIot::IsConnected() {
     return mqtt_connected_;
