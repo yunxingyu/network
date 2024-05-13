@@ -577,15 +577,6 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
             BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
-            WIFICONFIG->Connect2Ap();
-            LOGI("finish control mapping\n");
-        } else if (root["state"].asString() == "build_map_bridge_start") {
-            Evb.SendEvent(EV_START_RECORD_USER_AREA_TRANSITION_PATH);
-
-            LOGI("finish control mapping\n");
-        } else if (root["state"].asString() == "build_map_bridge_stop") {
-            Evb.SendEvent(EV_STOP_RECORD_USER_AREA_TRANSITION_PATH);
-
             LOGI("finish control mapping\n");
         }
     } else {
