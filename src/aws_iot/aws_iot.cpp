@@ -36,14 +36,49 @@ void InitTls(const char *file_path, const char *key) {
 }
 
 AwsIot::AwsIot() {
-    ShmCfg shm_cfg;
-    
-    sn_ = shm_cfg.GetString("sn", "c202306080000001");
-    mqtt_host_ = shm_cfg.GetString("aws_iot_host", "a2bhy9nr7jkgaj-ats.iot.us-east-1.amazonaws.com");
-    mqtt_port_ = shm_cfg.GetString("aws_iot_port", "8883");
-    mqtt_ca_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_ca_file", "certs/aws_mqtt.ca");
-    mqtt_cert_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_cert_file", "certs/aws_mqtt.cert");
-    mqtt_key_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_key_file", "certs/aws_mqtt.key");
+    // 文件路径
+    std::string file_path = "/oem/bin/sys_data/factory/machine_info.json";
+
+    // 读取文件内容
+    std::ifstream ifs(file_path);
+    if (ifs.fail()) {
+        LOGE("Failed to open file:\n ");
+    }
+    std::ostringstream ss;
+    ss << ifs.rdbuf();
+    std::string content = ss.str();
+    ifs.close();
+    // 解析JSON字符串
+    Json::Value root;
+    Json::Reader reader;
+    bool parsingSuccessful = reader.parse(content, root);
+    if (!parsingSuccessful) {
+        LOGE("Failed to parse JSON:%s\n", reader.getFormattedErrorMessages());
+    }
+
+    // 提取sn字段的值
+    if (root.isMember("sn") && root["sn"].isString()) {
+        sn_ = root["sn"].asString();
+        LOGI("Serial Number (SN):%s\n", sn_.c_str());
+    } else {
+        LOGE("Failed to find 'sn' field in the JSON or it's not a string.\n");
+       
+    }
+    if (root.isMember("aws_iot_host") && root["aws_iot_host"].isString()) {
+        mqtt_host_ = root["aws_iot_host"].asString();
+        LOGI("aws_iot_host:%s\n", mqtt_host_.c_str());
+    } else {
+        LOGE("Failed to find 'aws_iot_host' field in the JSON or it's not a string.\n");
+    }
+    if (root.isMember("aws_iot_port") && root["aws_iot_port"].isString()) {
+        mqtt_port_ = root["aws_iot_port"].asString();
+        LOGI("aws_iot_port:%s\n", mqtt_port_.c_str());
+    } else {
+        LOGE("Failed to find 'aws_iot_port' field in the JSON or it's not a string.\n");
+    }
+    mqtt_ca_file_ = FileUtils::GetCurAppPath() +"certs/aws_mqtt.ca";
+    mqtt_cert_file_ = FileUtils::GetCurAppPath() + "certs/aws_mqtt.cert";
+    mqtt_key_file_ = FileUtils::GetCurAppPath() + "aws_iot_key_file";
     const char *mqtt_ca = "-----BEGIN CERTIFICATE-----\n\
 MIIDQTCCAimgAwIBAgITBmyfz5m/jAo54vB4ikPmljZbyjANBgkqhkiG9w0BAQsF\n\
 ADA5MQswCQYDVQQGEwJVUzEPMA0GA1UEChMGQW1hem9uMRkwFwYDVQQDExBBbWF6\n\
