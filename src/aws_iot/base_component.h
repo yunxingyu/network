@@ -62,7 +62,7 @@ public:
     char *GetPathData(uint32_t increment, int32_t *len);
     char *GetPerceptionMapData(int32_t *len);
     char *GetRecordData();
-    char *GetRemoteMapData(void);
+    char *GetRemoteMapData(int32_t *len);
     int32_t (*new_ctrl_msg_callback_)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
     void *new_ctrl_msg_callback_user_arg_;
 private:
@@ -70,6 +70,7 @@ private:
     perception_map::GridMapInfo perception_map_info_;
     std::vector<perception_map::OccupancyGrid> perception_map_;
     MowPath mow_path_;
+    MapData map_data_;
     file_data_head_t s3_file_head = {0};
     std::vector<char> lz4_buffer;
     std::vector<char> base64_buffer;

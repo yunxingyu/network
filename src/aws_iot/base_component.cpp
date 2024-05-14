@@ -6,6 +6,7 @@
 #include "ld_log.h"
 #include "lz4.h"
 #include "shm_cfg.h"
+#include "shm_navi_map.h"
 #include <sstream>
 #include <unistd.h>
 BaseComponent *BaseComponent::instance = nullptr;
@@ -306,7 +307,56 @@ char *BaseComponent::GetPerceptionMapData(int32_t *len) {
     return NULL;
 }
 
-char *BaseComponent::GetRemoteMapData(void) {
+char *BaseComponent::GetRemoteMapData(int32_t *len) {
+    int32_t ret = SHM_NAVIMAP->getRemoteMapFromShm(map_data_);
+    LOGI("map data get ret = %d", ret);
+    // LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, map_data_.GetId, mow_path_.path_points.size(), mow_path_.path_len);
+    if (ret) {
+        uint32_t map_len = map_data_.MapSize();
+        MapParam map_param = map_data_.GetMapParam();
+        uint32_t has_one = 0;
+        for (uint32_t i = 0; i < map_len; i++) {
+            if (map_data_.GetMapDataPtr()[i] != 0) {
+                has_one++;
+            }
+        }
+        LOGI("one has :%u", has_one);
+        LOGI("map_len:%u,map_id:%lu,width:%u,height:%u,resolution::%f\n", map_len, map_data_.GetId(), map_data_.Width(), map_data_.Height(), map_data_.GetMapParam().resolution_);
+        LOGI("id:%d,x_min:%f,y_min:%f", map_param.GetId(), map_param.x_min_, map_param.y_min_);
+ 
+        
+
+        int32_t head_len = sizeof(file_data_head_t);
+        int32_t info_len = sizeof(MapParam);
+        size_t new_size = (map_len + info_len + head_len);
+        file_data_head_t s3_file_head;
+        s3_file_head.header_len = head_len + info_len;
+        s3_file_head.mow_task_cnt = 0;
+        s3_file_head.pack_index = head_len;
+        s3_file_head.pack_max = info_len;
+        s3_file_head.data_len = map_len;
+        s3_file_head.time_stamp = NowMs();
+        s3_file_head.init_x = 0;
+        s3_file_head.init_y = 0;
+        s3_file_head.angle = 0;
+        s3_file_head.start_pos = 0;
+        lz4_buffer.clear();
+        base64_buffer.clear();
+        // 处理地图map_local（发送或显示）
+
+        LOGI("signal_map_len :%d,head_len:%d,info_len:%d,data:%d,size:%d\n", sizeof(MapParam), head_len, info_len, new_size, perception_map_.size());
+        lz4_buffer.resize(new_size);
+        // base64_buffer.resize(new_size);
+        memcpy(lz4_buffer.data(), &s3_file_head, head_len);
+
+        memcpy(lz4_buffer.data() + head_len, &map_param, info_len);
+
+        int32_t lz4_out_len = LZ4_compress_default((const char *)map_data_.GetMapDataPtr(), (char *)(lz4_buffer.data() + head_len + info_len),
+                                                   map_len, new_size);
+        LOGI("head_len:%d\nwidth_meter:%f\nheightmeter:%f\nsteplength:%f\nwidth:%d\nheight:%d\nsize:%d\nmapleft_top_x:%f\nmapleft_top_y:%f\n:drawlefttop_x:%f\ndrawlefttop_y:%f\nrighttop_x:%f\nrighttop_y:%f\n", info_len, perception_map_info_.widthMeter_, perception_map_info_.heightMeter_, perception_map_info_.stepLength_, perception_map_info_.width_, perception_map_info_.height_, perception_map_info_.maxsize_, perception_map_info_.mapLeftTop_.x, perception_map_info_.mapLeftTop_.y, perception_map_info_.drawLeftTop_.x, perception_map_info_.drawLeftTop_.y, perception_map_info_.drawRightDown_.x, perception_map_info_.drawRightDown_.y);
+        *len = lz4_out_len + head_len + info_len;
+        return lz4_buffer.data();
+    }
     return NULL;
 }
 
