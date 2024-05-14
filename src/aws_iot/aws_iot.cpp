@@ -14,7 +14,7 @@
 #include <fstream>
 #include <sstream>
 #include <unistd.h>
-#define MQTT_BUF_SIZE (4 * 1024)
+#define MQTT_BUF_SIZE (40 * 1024)
 
 void InitTls(const char *file_path, const char *key) {
     FILE *file = fopen(file_path, "r");
@@ -36,14 +36,49 @@ void InitTls(const char *file_path, const char *key) {
 }
 
 AwsIot::AwsIot() {
-    ShmCfg shm_cfg;
-    
-    sn_ = shm_cfg.GetString("sn", "c202306080000001");
-    mqtt_host_ = shm_cfg.GetString("aws_iot_host", "a2bhy9nr7jkgaj-ats.iot.us-east-1.amazonaws.com");
-    mqtt_port_ = shm_cfg.GetString("aws_iot_port", "8883");
-    mqtt_ca_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_ca_file", "certs/aws_mqtt.ca");
-    mqtt_cert_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_cert_file", "certs/aws_mqtt.cert");
-    mqtt_key_file_ = FileUtils::GetCurAppPath() + shm_cfg.GetString("aws_iot_key_file", "certs/aws_mqtt.key");
+    // 文件路径
+    std::string file_path = "/oem/bin/sys_data/factory/machine_info.json";
+
+    // 读取文件内容
+    std::ifstream ifs(file_path);
+    if (ifs.fail()) {
+        LOGE("Failed to open file:\n ");
+    }
+    std::ostringstream ss;
+    ss << ifs.rdbuf();
+    std::string content = ss.str();
+    ifs.close();
+    // 解析JSON字符串
+    Json::Value root;
+    Json::Reader reader;
+    bool parsingSuccessful = reader.parse(content, root);
+    if (!parsingSuccessful) {
+        LOGE("Failed to parse JSON:%s\n", reader.getFormattedErrorMessages());
+    }
+
+    // 提取sn字段的值
+    if (root.isMember("sn") && root["sn"].isString()) {
+        sn_ = root["sn"].asString();
+        LOGI("Serial Number (SN):%s\n", sn_.c_str());
+    } else {
+        LOGE("Failed to find 'sn' field in the JSON or it's not a string.\n");
+       
+    }
+    if (root.isMember("aws_iot_host") && root["aws_iot_host"].isString()) {
+        mqtt_host_ = root["aws_iot_host"].asString();
+        LOGI("aws_iot_host:%s\n", mqtt_host_.c_str());
+    } else {
+        LOGE("Failed to find 'aws_iot_host' field in the JSON or it's not a string.\n");
+    }
+    if (root.isMember("aws_iot_port") && root["aws_iot_port"].isString()) {
+        mqtt_port_ = root["aws_iot_port"].asString();
+        LOGI("aws_iot_port:%s\n", mqtt_port_.c_str());
+    } else {
+        LOGE("Failed to find 'aws_iot_port' field in the JSON or it's not a string.\n");
+    }
+    mqtt_ca_file_ = FileUtils::GetCurAppPath() +"certs/aws_mqtt.ca";
+    mqtt_cert_file_ = FileUtils::GetCurAppPath() + "certs/aws_mqtt.cert";
+    mqtt_key_file_ = FileUtils::GetCurAppPath() + "aws_iot_key_file";
     const char *mqtt_ca = "-----BEGIN CERTIFICATE-----\n\
 MIIDQTCCAimgAwIBAgITBmyfz5m/jAo54vB4ikPmljZbyjANBgkqhkiG9w0BAQsF\n\
 ADA5MQswCQYDVQQGEwJVUzEPMA0GA1UEChMGQW1hem9uMRkwFwYDVQQDExBBbWF6\n\
@@ -150,25 +185,31 @@ void AwsIot::Start() {
 }
 void AwsIot::Stop() {
 }
-SSL_CTX *ssl_ctx;
+SSL_CTX *ssl_ctx=NULL;
 void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     AwsIot *iot = *((AwsIot **)reconnect_state_vptr);
     iot->mqtt_connected_ = false;
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT) {
         LOGW("MqttReconnect: reconnecting to %s:%s\n", iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str());
         LOGE("MqttReconnect: called while client was in error state \"%s\"\n", mqtt_error_str(client->error));
-        if (ssl_ctx != NULL)
+        if (ssl_ctx != NULL){
+            LOGD("free ssl ctx\n");
             SSL_CTX_free(ssl_ctx);
+            ssl_ctx = NULL;
+        }
+            
         if (client->socketfd != NULL) {
+            LOGD("free bio ctx\n");
             BIO_free_all(client->socketfd);
+            client->socketfd = NULL;
         }
     }
 
-    BIO *sockfd;
+    BIO *sockfd = NULL;
     open_nb_socket(&sockfd, &ssl_ctx, iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str(),
                    iot->mqtt_ca_file_.c_str(), iot->mqtt_cert_file_.c_str(), iot->mqtt_key_file_.c_str());
     if (sockfd == NULL) {
-        // LOGE("Failed to open ssl socket");
+        LOGE("Failed to open ssl socket");
         return;
     }
 
@@ -199,7 +240,7 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
         int32_t ret = BASECOMPONENT->ParseCmd((const char *)published->application_message);
         if (ret == 0) {
             int32_t status = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
-            if (status == 1) {
+            if (status == 1 && strcmp(BASECOMPONENT->cmd_,"ota_start")!=0) { //不知道为什么OTA升级每次都会发送一次信号量，排除掉这个
                 LOGI("status =1\n");
                 cJSON *state = cJSON_GetObjectItem(BASECOMPONENT->response_json_, "state");
                 cJSON *reported = cJSON_GetObjectItem(state, "reported");
@@ -208,6 +249,9 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
                 cJSON_SetValuestring(res_cmd_node, BASECOMPONENT->cmd_);
                 cJSON_SetNumberValue(res_state_node, status);
                 sem_post(&iot->sem);
+                int sval;
+                sem_getvalue(&iot->sem, &sval);
+                printf("post_sem:%d\n", sval);
             }
 
             // send response
@@ -224,12 +268,16 @@ void AwsIot::ResponseJson(void *param) {
     while (iot->mAwsIotResponseThreadRunning) {
         LOGI("waite sem\n");
         sem_wait(&iot->sem);
+        int sval;
+        sem_getvalue(&iot->sem, &sval);
+        printf("wait_sem:%d\n",sval);
         LOGI("get sem\n");
         if (cJSON_PrintPreallocated(BASECOMPONENT->response_json_, (char *)BASECOMPONENT->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)) {
             LOGI("response:%s,topic:%s", BASECOMPONENT->cmd_data_buffer_, iot->mqtt_servcie_topic_.c_str());
             mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), BASECOMPONENT->cmd_data_buffer_, strlen(BASECOMPONENT->cmd_data_buffer_), 0);
         }
     }
+    sem_destroy(&iot->sem);
 }
 bool AwsIot::IsConnected() {
     return mqtt_connected_;
@@ -250,7 +298,11 @@ int32_t AwsIot::PostJson(const char *key_path) {
     } else {
         part_json_str = BASECOMPONENT->PropertyToJson(key_path);
     }
-    if (part_json_str == NULL) return -1;
+    if (part_json_str == NULL) 
+    {
+        LOGE("json err\n");
+        return -1;
+    }
 
     int32_t len = strlen(part_json_str);
     if (this->IsConnected()) {
@@ -437,10 +489,11 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 100);
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)0);
             if (strcmp(category, "firmware") == 0) {
-                Json::Value update_mode_json;
-                update_mode_json["update_mode"] = "update_only";
-                LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
-                Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+                // Json::Value update_mode_json;
+                // update_mode_json["update_mode"] = "update_only";
+                // LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+                // Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
+                Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
             }
             return DOWNLOAD_SUCCESS;
         } else {

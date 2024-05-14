@@ -301,7 +301,7 @@ void iot_bind(BaseIot *iot) {
             st_state.is_bt_connect = false;
             st_state.is_get_user_id = false;
         }
-        st_state.iot_state = STATE_IOT_ERROR;
+        st_state.iot_state = STATE_IOT_RUN;
     } else if (st_state.is_ble_direct_connect) {
         st_state.iot_state = STATE_IOT_RUN;
     }
@@ -310,7 +310,7 @@ void iot_loop(BaseIot *iot) {
     pthread_setname_np(pthread_self(), "iot_loop");
     while (mIotLoopThreadRunning) {
         iot->IotLoop();
-        sleep(2);
+        sleep(1);
     }
 }
 void iot_mqtt_connect(BaseIot *iot) {
@@ -348,9 +348,11 @@ int32_t SendEventAndRData(ControlAction *action, const char *cmd_data, int32_t c
 int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     ShmCfg shm_cfg;
     static uint8_t connect_time = 0;
-    std::string pin_ = shm_cfg.GetString("pin_code", "1234");
-    LOGI("pin_input:%s,pin:%s", cmd_data, pin_.c_str());
-    if(strncmp(pin_.c_str(),cmd_data,cmd_len)==0){
+    int32_t pin_raw = shm_cfg.GetInt("pin_code",0000);
+    int32_t pin_rec = atoi(cmd_data);
+    LOGI("pin_raw:%ld,pin_rec:%ld,rec:%s,", pin_raw,pin_rec, cmd_data);
+
+    if (pin_raw == pin_rec) {
         return 1;
     } else {
         connect_time++;
@@ -515,25 +517,31 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
         BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_v/", root["speed_v"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_w/", root["speed_w"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/timestamp/", root["timestamp"].asInt());
-        if (root["state"].asString() == "build_map_init") {
+        if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_INIT]) {
             Json::Value root;
             Json::Value state;
             Json::Value reported;
             Json::Value data;
             // 设置字段值
             reported["cmd"] = "ctl_mapping";
+            reported["state"] = 1;
+            data["state"] = "build_map_init";
             data["ssid"] = WIFICONFIG->GetApSsid();
             data["password"] = WIFICONFIG->GetApPwd();
             reported["data"] = data;      // 将data对象添加到reported中
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            
             WIFICONFIG->ResetWifi();
-            wifi_client = new WifiClient();
-            wifi_client->Init();
-            wifi_client->Start();
-        } else if (root["state"].asString() == "build_map_process") {
+            if (wifi_client == NULL) {
+                wifi_client = new WifiClient();
+                wifi_client->Init();
+                wifi_client->Start();
+            }
+            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            return 1;
+        } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_PROCESS]) {
             static bool send_once = false;
             if (!send_once) {
                 remote_build_map_status = REMOTE_BUILD_MAP_PROCESS;
@@ -547,27 +555,30 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             int32_t cutter_switch = root["speed_w"].asInt();
             Evb.SendEvent(EV_ON_OFF_CUTTER, &cutter_switch, sizeof(int32_t));
             LOGI("process control mapping\n");
-        } else if (root["state"].asString() == "build_map_continue") {
+        } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_CONTINUE]) {
             remote_build_map_status = REMOTE_BUILD_MAP_CONTINUE;
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             LOGI("continue control mapping\n");
-        } else if (root["state"].asString() == "build_map_stop") {
+        } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_STOP]) {
             remote_build_map_status = REMOTE_BUILD_MAP_STOP;
             Evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
-            // if(wifi_client){
-            //     wifi_client->Stop();
-            //     delete wifi_client;
-            //     wifi_client = NULL;
-            // }
-
-            LOGI("finish control mapping\n");
-        } else if (root["state"].asString() == "build_map_bridge_start") {
-            Evb.SendEvent(EV_START_RECORD_USER_AREA_TRANSITION_PATH);
-
-            LOGI("finish control mapping\n");
-        } else if (root["state"].asString() == "build_map_bridge_stop") {
-            Evb.SendEvent(EV_STOP_RECORD_USER_AREA_TRANSITION_PATH);
-
+            if(wifi_client){
+                wifi_client->Stop();
+                delete wifi_client;
+                wifi_client = NULL;
+            }
+            Json::Value root;
+            Json::Value state;
+            Json::Value reported;
+            Json::Value data;
+            // 设置字段值
+            reported["cmd"] = "ctl_mapping";
+            reported["state"] = 1;
+            data["state"] = "build_map_stop";
+            reported["data"] = data;      // 将data对象添加到reported中
+            state["reported"] = reported; // 将reported对象添加到state中
+            root["state"] = state;        // 将state对象添加到root中
+            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
             LOGI("finish control mapping\n");
         }
     } else {
@@ -805,7 +816,9 @@ void UpdateIotData(BaseIot *iot) {
             int32_t data_len = 0;
             char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
             if (curpath != NULL && data_len > 0) {
+                LOGI("cur_path:%s", curpath);
                 BASECOMPONENT->Set("/state/reported/curpath/", curpath);
+                iot->PostJson("/state/reported/curpath");
             }
         }
     }
@@ -934,7 +947,7 @@ int main(int argc, char *argv[]) {
                         BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                         iot->PostJson("/state/reported/ota_status");
                     }
-                    LOGI("get ms_state change, cur_state = %ld\n", CurrentMowStatus);
+                    LOGI("get ms_state change, cur_state = %ld\n", CurrentMowStatus.GetValue());
                     break;
 
                 case EV_FIRMWARE_UPGRADE_START:

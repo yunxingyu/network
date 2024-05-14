@@ -58,6 +58,9 @@ void open_nb_socket(BIO**       bio,
     strcpy(port_copy,port);
 
     *bio = BIO_new_ssl_connect(*ssl_ctx);
+    if (bio == NULL) {
+        LOGE("connect error\n");
+    }
     BIO_get_ssl(*bio, &ssl);
     SSL_set_mode(ssl, SSL_MODE_AUTO_RETRY);
     BIO_set_conn_hostname(*bio, addr_copy);
@@ -76,6 +79,7 @@ void open_nb_socket(BIO**       bio,
     if (do_connect_rv <= 0) {
         static unsigned long last_err = 0;
         unsigned long err = ERR_get_error();
+        LOGE("err:%d", err);
         if (last_err != err) {
             LOGE("error: %s\n", ERR_reason_error_string(err));
             last_err = err;

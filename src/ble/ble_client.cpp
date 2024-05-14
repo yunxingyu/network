@@ -363,7 +363,7 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
         } else {
             logic_ret = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
         }
-        if (logic_ret != 0) {
+        if (logic_ret != 0 && strcmp(BASECOMPONENT->cmd_,"ctl_mapping")!=0) {
             cJSON *state = cJSON_GetObjectItem(BASECOMPONENT->response_json_, "state");
             cJSON *reported = cJSON_GetObjectItem(state, "reported");
             cJSON *res_cmd_node = cJSON_GetObjectItem(reported, "cmd");
@@ -387,10 +387,13 @@ void BleClient::SendConnectSrting(uint32_t num, const char *property,const char*
     cJSON *cjson_ack_head = cJSON_CreateObject();
     cJSON *cjson_ack_state = cJSON_CreateObject();
     cJSON *cjson_ack_report = cJSON_CreateObject();
-    cJSON_AddStringToObject(cjson_ack_report, property, data);
-    cJSON_AddNumberToObject(cjson_ack_report, "state", num);
+    cJSON *cjson_ack_data = cJSON_CreateObject();
+    cJSON_AddStringToObject(cjson_ack_data, property, data);
+    cJSON_AddNumberToObject(cjson_ack_data, "state", num);
     if (info != NULL)
-        cJSON_AddStringToObject(cjson_ack_report, "info", info);
+        cJSON_AddStringToObject(cjson_ack_data, "info", info);
+    cJSON_AddStringToObject(cjson_ack_report, "cmd", "distribution_net");
+    cJSON_AddItemToObject(cjson_ack_report, "data", cjson_ack_data);
     cJSON_AddItemToObject(cjson_ack_state, "reported", cjson_ack_report);
     cJSON_AddItemToObject(cjson_ack_head, "state", cjson_ack_state);
     str_post = cJSON_Print(cjson_ack_head);

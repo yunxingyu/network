@@ -41,7 +41,7 @@ void WifiPwdCheck::process(void *param) {
             // 重连机制，并且拿到是什么错误，并反馈
             LOGI("this is %d reconnect", check_times);
             check_times++;
-            if (check_times > 7) {
+            if (check_times > 10) {
                 Evb.SendEvent(EV_WIFI_STA_CONNECTED_FAIL);
                 Evb.SendEvent(EV_WIFI_CONFIG_ERROR);
 
