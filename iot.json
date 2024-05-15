@@ -13,6 +13,8 @@
             "wifi_ssid": "ssid",
             "wifi_pwd": "pwd",
             "sta_ip_addr": "127.0.0.1",
+            "4g_state":0,
+            "rtk_state":0,
             "online":1,
             "fw_version": {
                 "ui_board": "1.0.0",
@@ -25,14 +27,6 @@
             "mowing_time": 0,
             "mowing_area": 0,
             "cutter_height": 0,
-            "breakpoint": {
-                "state": 0,
-                "x": 0,
-                "y": 0,
-                "ratio": 0,
-                "precision": 0,
-                "radius": 0
-            },
             "event_code": 0,
             "sn": "sn",
             "ota_status": {
@@ -46,7 +40,6 @@
             "pin_code": "1234",
             "rain_switch": 0,
             "mowing_progress": 0,
-            "coverage_rate": 0,
             "appointment": {
                 "timezone": 0,
                 "timezone_sec": 0,

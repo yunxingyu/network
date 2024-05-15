@@ -49,6 +49,10 @@ const EV_ID iot_events_list[] = {
     EV_BT_DISTRIBUTION_NETWORK,    // 蓝牙请求配网
     EV_BT_USER_ID,                 // 蓝牙用户ID
     EV_BT_USER_DATA,               // 蓝牙配网传递用户数据
+    EV_4G_CONNECTED,               // 4G已连接
+    EV_4G_DISCONNECTED,            // 4G已断开
+    EV_GPS_CONNECTED,              // GPS已连接
+    EV_GPS_DISCONNECTED,           // GPS已断开
     EV_TIMER_NET_TIME_UPDATE,      // 网络时间更新
 
     EV_LOCATION_PATH_UPDATA,
@@ -121,8 +125,9 @@ typedef enum {
     REMOTE_BUILD_MAP_CONTINUE,          // 遥控建图继续 app->robot
     REMOTE_BUILD_MAP_PAUSE,             // 遥控建图暂停 app->robot/robot->app
     REMOTE_BUILD_MAP_STOP,              // 遥控建图结束 app->robot
+    REMOTE_BUILD_MAP_ACC,               // ACC自动建图
 } ControlMapStatus;
-const char *buildmap_srings[] = {"build_map_init","build_map_start", "build_map_process", "build_map_sub_complete","build_map_continue", "build_map_pause", "build_map_stop"};
+const char *buildmap_srings[] = {"build_map_init", "build_map_start", "build_map_process", "build_map_sub_complete", "build_map_continue", "build_map_pause", "build_map_stop", "build_map_acc"};
 typedef struct {
     iotState iot_state;
     uint8_t is_wifi_sta_success;       // wifi_sta状态成功
@@ -180,6 +185,7 @@ typedef struct {
     uint32_t cut_height;      // 刀盘高度
     uint32_t last_cut_height; // 上一个刀盘高度
     uint32_t batt_level;      // 电量
+    uint32_t mowing_time;     // 割草时间
     int32_t rssi;             // wifi信号强度
     uint32_t map_update_time; // 地图更新时间戳
     uint32_t app_heart_time;  // App心跳时间戳
@@ -187,8 +193,7 @@ typedef struct {
     uint32_t err_code;        // 错误号
     uint32_t event_code;      // 事件码
     uint32_t update_his_path; // 历史路径更新时间戳，通知APP去S3拿路径
-    float mowing_area;        // 割草进度
-    float coverage_rate;      // 覆盖率
+    uint16_t mowing_area;     // 割草进度
     uint32_t mow_delay_time;  // 延时割草配置时间
     uint32_t mow_task_cnt;   // 累计割草任务次数
     uint32_t pin_correct;    // pin码解锁成功
@@ -225,7 +230,7 @@ static char IpAddress[16] = "";
 static ValueMonitor<int32_t> UserId = 0, ErrorCode = 0, EventCode = 0, CutterHeight = 0, PinCode = 0, RainSwith = 0;
 static ValueMonitor<MowStatus> CurrentMowStatus = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
-static ValueMonitor<bool> BleConnectedFlag = false, BreakPointUpdateFlag = false;
+static ValueMonitor<bool> BleConnectedFlag = false, BreakPointUpdateFlag = false, Connected4GFlag = false, ConnectedRTKFlag = false;
 
 static int32_t OtaProgress = 0;
 
@@ -362,7 +367,6 @@ int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd
         }
         return -1;
     }
-   
 }
 int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     Evb.SendEvent(EV_BT_DISTRIBUTION_NETWORK);
@@ -525,16 +529,15 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             // 设置字段值
             reported["cmd"] = "ctl_mapping";
             reported["state"] = 1;
-            data["state"] = "build_map_init";
+            data["state"] = buildmap_srings[REMOTE_BUILD_MAP_INIT];
             data["ssid"] = WIFICONFIG->GetApSsid();
             data["password"] = WIFICONFIG->GetApPwd();
             reported["data"] = data;      // 将data对象添加到reported中
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-            
-            WIFICONFIG->ResetWifi();
             if (wifi_client == NULL) {
+                WIFICONFIG->ResetWifi();
                 wifi_client = new WifiClient();
                 wifi_client->Init();
                 wifi_client->Start();
@@ -574,12 +577,38 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             // 设置字段值
             reported["cmd"] = "ctl_mapping";
             reported["state"] = 1;
-            data["state"] = "build_map_stop";
+            data["state"] = buildmap_srings[REMOTE_BUILD_MAP_STOP];
             reported["data"] = data;      // 将data对象添加到reported中
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
             BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            WIFICONFIG->Connect2Ap();
             LOGI("finish control mapping\n");
+        } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_ACC]) {
+            Json::Value root;
+            Json::Value state;
+            Json::Value reported;
+            Json::Value data;
+            // 设置字段值
+            reported["cmd"] = "ctl_mapping";
+            reported["state"] = 1;
+            data["state"] = buildmap_srings[REMOTE_BUILD_MAP_ACC];
+            data["ssid"] = WIFICONFIG->GetApSsid();
+            data["password"] = WIFICONFIG->GetApPwd();
+            reported["data"] = data;      // 将data对象添加到reported中
+            state["reported"] = reported; // 将reported对象添加到state中
+            root["state"] = state;        // 将state对象添加到root中
+            if (wifi_client == NULL) {
+                WIFICONFIG->ResetWifi();
+                wifi_client = new WifiClient();
+                wifi_client->Init();
+                wifi_client->Start();
+            }
+            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            remote_build_map_status = REMOTE_BUILD_MAP_ACC;
+            Evb.SendEvent(EV_APP_START_ACC_MAP);
+            LOGI("app start acc mapping\n");
+            return 1;
         }
     } else {
         LOGE("ctl_mapping data error\n");
@@ -667,7 +696,6 @@ void UpdateIotData(BaseIot *iot) {
     static int32_t last_rssi = -1, last_battery_level = 0;
     static uint8_t connect_flag = 0;
     static int32_t last_send_path_time = NowMs();
-    static int32_t last_send_map_time = NowMs();
     if (!iot->IsConnected() && !BLE_CLIENT->IsConnected()) {
         connect_flag = 0;
         return;
@@ -699,12 +727,24 @@ void UpdateIotData(BaseIot *iot) {
         remote_build_map_status.Reset();
     }
     if (BleConnectedFlag.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/bt_state/", BleConnectedFlag);
+        BASECOMPONENT->Set("/state/reported/bt_state/", (int32_t)BleConnectedFlag.GetValue());
         iot->PostJson("/state/reported/bt_state");
-        LOGI("iot_ble_connected:%ld\n", BleConnectedFlag);
+        LOGI("iot_ble_connected:%ld\n", BleConnectedFlag.GetValue());
         BleConnectedFlag.Reset();
     }
-
+    if (Connected4GFlag.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/4g_state/", (int32_t)Connected4GFlag.GetValue());
+        iot->PostJson("/state/reported/4g_state");
+        LOGI("iot_4G_connected:%ld\n", Connected4GFlag.GetValue());
+        Connected4GFlag.Reset();
+    }
+    if (ConnectedRTKFlag.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/rtk_state/", (int32_t)ConnectedRTKFlag.GetValue());
+        iot->PostJson("/state/reported/rtk_state");
+        LOGI("iot_RTK_connected:%ld\n", ConnectedRTKFlag.GetValue());
+        ConnectedRTKFlag.Reset();
+    }
+    
     if (CurrentMowStatus.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[CurrentMowStatus]);
         iot->PostJson("/state/reported/mode");
@@ -753,6 +793,13 @@ void UpdateIotData(BaseIot *iot) {
         LOGI("current_cutter_height:%ld\n", CutterHeight);
         CutterHeight.Reset();
     }
+    static uint32_t last_mowing_time = 0;
+    SHM_PATH->GetMowTime(st_property.mowing_time);
+    if (st_property.mowing_time - last_mowing_time > 60) {
+        last_mowing_time = st_property.mowing_time;
+        BASECOMPONENT->Set("/state/reported/mowing_time/", (int32_t)st_property.mowing_time);
+        iot->PostJson("/state/reported/mowing_time");
+    }
 
     if (AppointmentChangeFlag) {
         AppointmentChangeFlag = false;
@@ -792,18 +839,21 @@ void UpdateIotData(BaseIot *iot) {
                 }
             }
         }
-        if (NowMs() - last_send_map_time > 5000) {
-            last_send_map_time = NowMs();
+        if (st_state.need_send_map) {
             MapUpdateFlag = false;
             //  upload map
             int32_t data_len = 0;
-            char *send_str = BASECOMPONENT->GetPerceptionMapData(&data_len);
+            char *send_str = BASECOMPONENT->GetRemoteMapData(&data_len);
             // LOGI("data:%p,data:%d\n", send_str, data_len);
             if (send_str != NULL && data_len > 0) {
-                int32_t ret = iot->HandleFile("perception_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);
+                int32_t ret = iot->HandleFile("remote_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);
                 if (ret == POST_SUCCESS) {
-
                     LOGI("map_send_success\n");
+                    SHM_PATH->GetMowArea(st_property.mowing_area);
+                    LOGI("mowing_area:%d\n", st_property.mowing_area);
+                    BASECOMPONENT->Set("/state/reported/mowing_area/", st_property.mowing_area);
+                    iot->PostJson("/state/reported/mowing_area");
+                    st_state.need_send_map = false;
                 } else {
                     LOGI("map_send_fail\n");
                 }
@@ -831,10 +881,7 @@ void UpdateIotData(BaseIot *iot) {
             iot->PostJson("/state/reported/ota_status");
         }
     }
-    if (BreakPointUpdateFlag.HasChanged()) {
-        BreakPointUpdateFlag.Reset();
-        iot->PostJson("/state/reported/breakpoint");
-    }
+
     if (st_state.need_send_mowrec) {
         char *send_str = BASECOMPONENT->GetRecordData();
         LOGI("send_mowrec:%s\n",send_str);
@@ -916,13 +963,31 @@ int main(int argc, char *argv[]) {
                     break;
                 case EV_BT_CONNECTED:
                     //st_property.ble_is_connected = 1;
+                    BleConnectedFlag = true;
                     LOGI("get bt event connect\n");
                     break;
                 case EV_BT_DISCONNECTED:
                     //st_property.ble_is_connected = 0;
                     st_state.is_ble_direct_connect = 0;
                     st_state.is_bt_connect = false;
+                    BleConnectedFlag = false;
                     LOGI("get bt event disconnect\n");
+                    break;
+                case EV_4G_CONNECTED:
+                    Connected4GFlag = true;
+                    LOGI("get 4g event connect\n");
+                    break;
+                case EV_4G_DISCONNECTED:
+                    Connected4GFlag = false;
+                    LOGI("get 4g event disconnect\n");
+                    break;
+                case EV_GPS_CONNECTED:
+                    ConnectedRTKFlag = true;
+                    LOGI("get rtk event connect\n");
+                    break;
+                case EV_GPS_DISCONNECTED:
+                    ConnectedRTKFlag = false;
+                    LOGI("get rtk event disconnect\n");
                     break;
                 case EV_BT_USER_ID:
                     st_state.is_get_user_id = true;
@@ -997,6 +1062,7 @@ int main(int argc, char *argv[]) {
                     remote_build_map_status = REMOTE_BUILD_MAP_START;
                     break;
                 case EV_RECORD_REMOTE_CONTROL_PATH_DONE:
+                    st_state.need_send_map = true;
                     LOGI("sub map has done\n");
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
