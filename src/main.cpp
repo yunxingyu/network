@@ -125,8 +125,9 @@ typedef enum {
     REMOTE_BUILD_MAP_CONTINUE,          // 遥控建图继续 app->robot
     REMOTE_BUILD_MAP_PAUSE,             // 遥控建图暂停 app->robot/robot->app
     REMOTE_BUILD_MAP_STOP,              // 遥控建图结束 app->robot
+    REMOTE_BUILD_MAP_ACC,               // ACC自动建图
 } ControlMapStatus;
-const char *buildmap_srings[] = {"build_map_init","build_map_start", "build_map_process", "build_map_sub_complete","build_map_continue", "build_map_pause", "build_map_stop"};
+const char *buildmap_srings[] = {"build_map_init", "build_map_start", "build_map_process", "build_map_sub_complete", "build_map_continue", "build_map_pause", "build_map_stop", "build_map_acc"};
 typedef struct {
     iotState iot_state;
     uint8_t is_wifi_sta_success;       // wifi_sta状态成功
@@ -528,16 +529,15 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             // 设置字段值
             reported["cmd"] = "ctl_mapping";
             reported["state"] = 1;
-            data["state"] = "build_map_init";
+            data["state"] = buildmap_srings[REMOTE_BUILD_MAP_INIT];
             data["ssid"] = WIFICONFIG->GetApSsid();
             data["password"] = WIFICONFIG->GetApPwd();
             reported["data"] = data;      // 将data对象添加到reported中
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-
-            WIFICONFIG->ResetWifi();
             if (wifi_client == NULL) {
+                WIFICONFIG->ResetWifi();
                 wifi_client = new WifiClient();
                 wifi_client->Init();
                 wifi_client->Start();
@@ -577,13 +577,38 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             // 设置字段值
             reported["cmd"] = "ctl_mapping";
             reported["state"] = 1;
-            data["state"] = "build_map_stop";
+            data["state"] = buildmap_srings[REMOTE_BUILD_MAP_STOP];
             reported["data"] = data;      // 将data对象添加到reported中
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
             BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
             // WIFICONFIG->Connect2Ap();
             LOGI("finish control mapping\n");
+        } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_ACC]) {
+            Json::Value root;
+            Json::Value state;
+            Json::Value reported;
+            Json::Value data;
+            // 设置字段值
+            reported["cmd"] = "ctl_mapping";
+            reported["state"] = 1;
+            data["state"] = buildmap_srings[REMOTE_BUILD_MAP_ACC];
+            data["ssid"] = WIFICONFIG->GetApSsid();
+            data["password"] = WIFICONFIG->GetApPwd();
+            reported["data"] = data;      // 将data对象添加到reported中
+            state["reported"] = reported; // 将reported对象添加到state中
+            root["state"] = state;        // 将state对象添加到root中
+            if (wifi_client == NULL) {
+                WIFICONFIG->ResetWifi();
+                wifi_client = new WifiClient();
+                wifi_client->Init();
+                wifi_client->Start();
+            }
+            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            remote_build_map_status = REMOTE_BUILD_MAP_ACC;
+            Evb.SendEvent(EV_APP_START_ACC_MAP);
+            LOGI("app start acc mapping\n");
+            return 1;
         }
     } else {
         LOGE("ctl_mapping data error\n");
@@ -671,7 +696,6 @@ void UpdateIotData(BaseIot *iot) {
     static int32_t last_rssi = -1, last_battery_level = 0;
     static uint8_t connect_flag = 0;
     static int32_t last_send_path_time = NowMs();
-    static int32_t last_send_map_time = NowMs();
     if (!iot->IsConnected() && !BLE_CLIENT->IsConnected()) {
         connect_flag = 0;
         return;
@@ -815,7 +839,7 @@ void UpdateIotData(BaseIot *iot) {
                 }
             }
         }
-        if (NowMs() - last_send_map_time > 5000) {
+        if (st_state.need_send_map) {
             last_send_map_time = NowMs();
             MapUpdateFlag = false;
             //  upload map
@@ -830,6 +854,7 @@ void UpdateIotData(BaseIot *iot) {
                     LOGI("mowing_area:%d\n", st_property.mowing_area);
                     BASECOMPONENT->Set("/state/reported/mowing_area/", st_property.mowing_area);
                     iot->PostJson("/state/reported/mowing_area");
+                    st_state.need_send_map = false;
                 } else {
                     LOGI("map_send_fail\n");
                 }
@@ -1038,6 +1063,7 @@ int main(int argc, char *argv[]) {
                     remote_build_map_status = REMOTE_BUILD_MAP_START;
                     break;
                 case EV_RECORD_REMOTE_CONTROL_PATH_DONE:
+                    st_state.need_send_map = true;
                     LOGI("sub map has done\n");
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
