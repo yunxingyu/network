@@ -840,7 +840,6 @@ void UpdateIotData(BaseIot *iot) {
             }
         }
         if (st_state.need_send_map) {
-            last_send_map_time = NowMs();
             MapUpdateFlag = false;
             //  upload map
             int32_t data_len = 0;
