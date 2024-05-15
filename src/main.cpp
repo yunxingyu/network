@@ -582,7 +582,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
             BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
-            // WIFICONFIG->Connect2Ap();
+            WIFICONFIG->Connect2Ap();
             LOGI("finish control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_ACC]) {
             Json::Value root;
