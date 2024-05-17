@@ -1,12 +1,15 @@
 #include "ble_client.h"
-#include "ld_log.h"
 #include "cJSON.h"
 #include "event_bus.h"
+#include "jsoncpp/json/json.h"
+#include "ld_log.h"
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <file_utils.h>
+#include <fstream>
 #include <gatt_service.h>
+#include <sstream>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <thread>
@@ -235,8 +238,33 @@ int32_t BleClient::Open() {
             LOGD("start ok");
             Start();
 
-            
-            const char *sn = "c202306080000001";
+            std::string file_path = "/oem/bin/sys_data/factory/machine_info.json";
+
+            // 读取文件内容
+            std::ifstream ifs(file_path);
+            if (ifs.fail()) {
+                LOGE("Failed to open file:\n ");
+            }
+            std::ostringstream ss;
+            ss << ifs.rdbuf();
+            std::string content = ss.str();
+            ifs.close();
+            // 解析JSON字符串
+            Json::Value root;
+            Json::Reader reader;
+            std::string sn;
+            bool parsingSuccessful = reader.parse(content, root);
+            if (!parsingSuccessful) {
+                LOGE("Failed to parse JSON:%s\n", reader.getFormattedErrorMessages());
+            }
+
+            // 提取sn字段的值
+            if (root.isMember("sn") && root["sn"].isString()) {
+                sn = root["sn"].asString();
+                LOGI("Serial Number (SN):%s\n", sn.c_str());
+            } else {
+                LOGE("Failed to find 'sn' field in the JSON or it's not a string.\n");
+            }
             // 定义两个 uint8_t 数组
            // const char *advertise_data_strings_[] = { "0x00", "0x00", "0x00", "0x00"};
 
@@ -251,7 +279,7 @@ int32_t BleClient::Open() {
             LOGI("ble_ad_name:%s", ble_name_chr);
             cmd_advertise_name((char *)ble_name_chr);
             // cmd_advertise_data(0x09, (char **)advertise_strings, );
-            cmd_advertise_manufacturer(0xfe, (char *)sn, 16);
+            cmd_advertise_manufacturer(0xfe, (char *)sn.c_str(), 16);
 
             // 开启广播发现
             cmd_advertise_discoverable(true);
