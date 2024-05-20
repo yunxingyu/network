@@ -282,6 +282,9 @@ void AwsIot::ResponseJson(void *param) {
 bool AwsIot::IsConnected() {
     return mqtt_connected_;
 }
+void AwsIot::SetConnected(bool status){
+    mqtt_connected_ = status;
+}
 
 // int32_t AwsIot::PostJson(void) {
 //     char *part_json_str = BASECOMPONENT->PropertyToJson();

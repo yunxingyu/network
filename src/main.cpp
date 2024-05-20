@@ -536,6 +536,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
             Evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
+            Evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
             if (wifi_client == NULL) {
                 WIFICONFIG->ResetWifi();
                 wifi_client = new WifiClient();
@@ -946,6 +947,7 @@ int main(int argc, char *argv[]) {
                     st_state.is_wifi_sta_success = false;
                     st_state.is_wifi_ap_success = false;
                     LOGI("get wifi disconnect event\n");
+                    iot->SetConnected(false);
                     break;
                 case EV_BT_DISTRIBUTION_NETWORK:
                     st_state.is_bt_connect = true;

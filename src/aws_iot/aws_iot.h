@@ -57,6 +57,7 @@ public:
     int32_t PutFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response);
     int32_t BindServer(const char *sn,int32_t user_id);
     bool IsConnected();
+    void SetConnected(bool status);
     int32_t IotLoop();
     std::string GetSn();
     int32_t HandleFile(const char *filename, const char *category, int32_t method, const uint8_t *data, uint32_t data_len);

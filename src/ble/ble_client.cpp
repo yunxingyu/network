@@ -109,6 +109,7 @@ static void property_changed(const char *interface, const char *name, int value)
         // Device has connected or disconnected.
         if (!strcmp(name, "Connected")) {
             if (yes) {
+                Evb.SendEvent(EV_BT_CONNECTED);
                 isconnected = true;
                 setdeviceState(STATE_ACTION_CONNECTED);
             } else {
