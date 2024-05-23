@@ -48,10 +48,13 @@ using namespace std;
 #define BLE_CLIENT BleClient::GetInstance()
 class BleClient{
 public:
-    BleClient();
+    BleClient(const BleClient &p_BleClient) = delete;
+    BleClient &operator=(const BleClient &p_BleClient) = delete;
     ~ BleClient();
     static BleClient *GetInstance();
-    bool IsConnected();
+    void UpdateConnected(bool connect_flag);
+    bool IsConnected(void) const;
+
     // bool GetMac(std::string &mac);
 
     /**
@@ -100,7 +103,7 @@ public:
      * @param p_data_len 
      * @return int32_t 
      */
-    int32_t SendData(const uint8_t *p_data, uint16_t p_data_len);
+    int32_t SendData(char *p_data, int p_data_len);
     /**
      * @brief 发送绑定成功与否给app
      * @param num 
@@ -112,17 +115,23 @@ public:
     void SlaveDisconnect(void);
 
 private:
-
+    BleClient();
+    
+    void BroadcastThread(void); 
+    
+private:
     static BleClient *instance_;
     static std::mutex instance_mutex_;
+    bool connect_flag_{false};      // 有设备连接蓝牙
+    bool broadcast_flag_{true};     // 重新开启蓝牙广播
     // // 蓝牙后台驱动使能标记
     // bool daemon_driver_enable_ = false;
     // // 从模式线程启动标记
-    // bool slave_thread_flag_ = false;
-    // std::thread gLoopThread_;
+    bool thread_flag_{false};
+    std::thread broadcast_thread_;
     // //资源锁，用于保护事件处理线程和Loop线程之间会相互使用的某些资源
     // std::mutex loop_mutex_;    
     // std::string task_manager_run_mode_;
-    // int32_t pin_input_success = 0;
+    int32_t pin_input_success = 0;
     // std::unordered_map<std::string, std::function<void(BleClient *, const std::string, const std::string &)>> event_map_;
 };

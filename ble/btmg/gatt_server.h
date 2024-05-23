@@ -8,6 +8,8 @@ extern int bt_init();
 extern void bt_gatt_server_register_callback(btmg_callback_t *cb);
 extern int bt_gatt_server_init();
 extern int bt_gatt_server_deinit();
+extern int bt_send_indication(int attr_handle, char *data, int len);
+extern int bt_send_notify(int attr_handle, char *data, int len);
 #ifdef __cplusplus
 }
 #endif

@@ -321,9 +321,10 @@ int bt_gatt_server_init() {
     bt_gatt_server_register_bt_test_svc();
     set_adv_param();
     le_set_adv_data(device_name, 0);
-    bt_manager_le_enable_adv(true);
+    //bt_manager_le_enable_adv(true);
     return 0;
 }
+
 int bt_init(){
     if (bt_manager_preinit(&bt_callback) != 0) {
         printf("bt preinit failed!\n");
@@ -347,12 +348,13 @@ int bt_init(){
 
     return 0;
 }
+
 int bt_gatt_server_deinit() {
     bt_manager_gatt_server_deinit();
     return 0;
 }
 
-static int bt_send_indication(int attr_handle, char *data, int len) {
+int bt_send_indication(int attr_handle, char *data, int len) {
     char default_data[] = "hello";
     gatts_indication_data_t indication_data;
     indication_data.attr_handle = attr_handle;
@@ -363,11 +365,11 @@ static int bt_send_indication(int attr_handle, char *data, int len) {
         indication_data.value = default_data;
         indication_data.value_len = strlen(default_data);
     }
-    bt_manager_gatt_server_send_indication(&indication_data);
-    return 0;
+    int ret = bt_manager_gatt_server_send_indication(&indication_data);
+    return ret;
 }
 
-static int bt_send_notify(int attr_handle, char *data, int len) {
+int bt_send_notify(int attr_handle, char *data, int len) {
     char default_data[] = "hello";
 
     gatts_notify_data_t notify_data;
@@ -379,8 +381,8 @@ static int bt_send_notify(int attr_handle, char *data, int len) {
         notify_data.value = default_data;
         notify_data.value_len = strlen(default_data);
     }
-    bt_manager_gatt_server_send_notify(&notify_data);
-    return 0;
+    int ret = bt_manager_gatt_server_send_notify(&notify_data);
+    return ret;
 }
 
 
