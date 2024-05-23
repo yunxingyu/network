@@ -16,8 +16,6 @@
 #include "wifi_config.h"
 // #include "application_frame.h"
 #include "aws_iot.h"
-#include "gatt_service.h"
-#include "hci_service.h"
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
 #include "shm_area.h"

@@ -1,37 +1,34 @@
 project(mower_iot)
 
+option (BUILD_DBUS_BLE      "BUILD DBUS BLE"      OFF)
+message("BUILD_DBUS_BLE:${BUILD_DBUS_BLE}")
+
+include("./ble/ble_build.cmake")
+
 file(GLOB_RECURSE SRC_LIST
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/aws_v4/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/ble/ble_client.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/ble/application_frame.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/ble/ble_sdk/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/wifi/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
 )
-get_filename_component(PARENT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)  
-get_filename_component(GRANDPARENT_DIR "${PARENT_DIR}/.." ABSOLUTE)
-# message(${PARENT_DIR})
-set(LIB_SOURCES
-    ${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/lib/libglib-2.0.a
-    ${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/lib/libbluetooth.a
-    ${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/lib/libdbus-1.so
-    ${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/lib/libgdbus-internal.a
-    ${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/lib/libiconv-stub/lib/libiconv.a
-)
-INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/include/)
-INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/include/dbus-1.0/)
-INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/lib/dbus-1.0/include/)
-INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/include/glib-2.0/)
-INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/include/glib-2.0/glib/)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/ble/ble_sdk/)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/ble/)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/wifi/)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/src/aws_iot/aws_v4/)
+
+
+# 使用 file(GLOB ...) 获取路径下的所有文件  
+file(GLOB_RECURSE IOT_INC_LISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h")  
+# message("IOT_INC_LISTS:${IOT_INC_LISTS}")
+# 遍历所有文件，并添加它们的路径到编译器的 include 路径中  
+foreach(IOT_INC_LIST ${IOT_INC_LISTS})  
+  # 获取文件的相对路径  
+  get_filename_component(RELATIVE_PATH "${IOT_INC_LIST}" PATH)  
+  # message("RELATIVE_PATH:${RELATIVE_PATH}")
+  # 将相对路径添加到 include 路径中  
+  include_directories("${RELATIVE_PATH}")  
+endforeach()
+
 MAKE_BINARY_OBJECT(iot.json)
 
+message("COMMON_LIB:${COMMON_LIB}")
+message("LIB_SOURCES:${LIB_SOURCES}")
+
+LIST(APPEND SRC_LIST ${BLE_SRC_LIST})
 ADD_EXECUTABLE(iot ${SRC_LIST} ${CMAKE_BINARY_DIR}/iot.json.o)
 TARGET_LINK_LIBRARIES(iot mpc curl mqttc ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES})
 
