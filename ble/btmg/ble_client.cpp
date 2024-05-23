@@ -1,13 +1,17 @@
 #include "ble_client.h"
 #include "cJSON.h"
 #include "event_bus.h"
+#include "file_utils.h"
 #include "ld_log.h"
 #include <bt_manager.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <fstream>
 #include <getopt.h>
 #include <poll.h>
 #include <signal.h>
+#include "jsoncpp/json/json.h"
+#include <sstream>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,20 +21,19 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-#include "file_utils.h"
-
 #include "bt_dev_list.h"
 #include "bt_log.h"
 #include "gatt_server.h"
 
 #define BLE_OPERATE_SH "../scripts/load_ble_env.sh"
-
+static EventBus Evb;
 static void bt_gatt_connection_cb(char *addr, gatts_connection_event_t event, int err) {
     if (event == BT_GATT_CONNECTION) {
         BLE_CLIENT->UpdateConnected(true);
         LOGD("gatt server Connected: %s.", addr);
     } else if (event == BT_GATT_DISCONNECT) {
         BLE_CLIENT->UpdateConnected(false);
+        Evb.SendEvent(EV_BT_DISCONNECTED);
         LOGD("gatt server Disconnected: %s (reason UNKONW)", addr);
     } else {
         LOGD("gatt server event unkown.");
@@ -95,7 +98,7 @@ std::string notify_uuid = LD_NET_CFG_NOTIFY_UUID;
 std::string write_uuid = LD_NET_CFG_WRITE_UUID;
 // 蓝牙广播名字
 std::string advertise_name = "MOWER_SN0_527";
-static EventBus Evb;
+
 static btmg_callback_t *bt_callback = NULL;
 ///////////////////////// 以下是全局函数：蓝牙状态机相关处理函数 /////////////////////////
 
@@ -227,7 +230,42 @@ bool BleClient::Init() {
     system("/etc/bluetooth/bt_init.sh ble_start");
     /*gatt server*/
     bt_gatt_server_init();
+    std::string file_path = "/oem/bin/sys_data/factory/machine_info.json";
 
+    // 读取文件内容
+    std::ifstream ifs(file_path);
+    if (ifs.fail()) {
+        LOGE("Failed to open file:\n ");
+    }
+    std::ostringstream ss;
+    ss << ifs.rdbuf();
+    std::string content = ss.str();
+    ifs.close();
+    // 解析JSON字符串
+    Json::Value root;
+    Json::Reader reader;
+    std::string sn;
+    bool parsingSuccessful = reader.parse(content, root);
+    if (!parsingSuccessful) {
+        LOGE("Failed to parse JSON:%s\n", reader.getFormattedErrorMessages());
+    }
+
+    // 提取sn字段的值
+    if (root.isMember("sn") && root["sn"].isString()) {
+        sn = root["sn"].asString();
+        LOGI("Serial Number (SN):%s\n", sn.c_str());
+    } else {
+        sn = "c202306080000001";
+        LOGE("Failed to find 'sn' field in the JSON or it's not a string.\n");
+    }
+   
+    std::string ble_advertise_name = CreatBleAdName();
+    char ble_name_chr[16] = {0};
+    snprintf(ble_name_chr, 16, "MOWER_%s", ble_advertise_name.c_str() + 8);
+    LOGI("ble_ad_name:%s", ble_name_chr);
+
+    bt_set_adv_data(ble_name_chr,0xfff1);
+    bt_set_scan_rsp((char *)sn.c_str(),0xff);
     return 0;
 }
 
@@ -292,6 +330,7 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
             if (strcmp("pin_input", BASECOMPONENT->cmd_) == 0) {
                 pin_input_success = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
                 logic_ret = pin_input_success;
+                Evb.SendEvent(EV_BT_CONNECTED);
             }
         } else {
             logic_ret = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);

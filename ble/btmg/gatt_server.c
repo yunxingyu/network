@@ -24,22 +24,13 @@
 #include "bt_log.h"
 #include "gatt_server.h"
 
-#define TEST_SERVICE_UUID ((char *)"1112")
-#define TEST_CHAR_UUID1 ((char *)"2223")
-#define TEST_CHAR_UUID2 ((char *)"3334")
-#define DEV_NAME_CHAR_UUID2 ((char *)"5555")
+#define TEST_SERVICE_UUID ((char *)"FFF0")
+#define TEST_CHAR_UUID1 ((char *)"FFF2")
+#define TEST_CHAR_UUID2 ((char *)"FFF1")
 #define CCCD_UUID ((char *)"2902")
-
-#define TEST_DESC_UUID ((char *)"00006666-0000-1000-8000-00805F9B34FB")
-
-#define NORDIC_UART_SERVICE_UUID ((char *)"6e400001-b5a3-f393-e0a9-e50e24dcca9e")
-#define NORDIC_UART_CHAR_RX_UUID ((char *)"6e400002-b5a3-f393-e0a9-e50e24dcca9e")
-#define NORDIC_UART_CHAR_TX_UUID ((char *)"6e400003-b5a3-f393-e0a9-e50e24dcca9e")
-
 #define TEST_BLE_RATE 0
 
 static uint16_t service_handle;
-char device_name[28] = "aw-ble-test-007";
 
 static void bt_test_gatt_connection_cb(char *addr, gatts_connection_event_t event, int err) {
     if (event == BT_GATT_CONNECTION) {
@@ -60,16 +51,13 @@ static void bt_test_gatt_add_service_cb(gatts_add_svc_msg_t *msg) {
 }
 
 static int char_handle = 0;
-static int dev_name_char_handle = 0;
 static int notify_handle = 0;
 static int indicate_handle = 0;
 
 static void bt_test_gatts_add_char_cb(gatts_add_char_msg_t *msg) {
     if (msg != NULL) {
         printf("add char,uuid: %s,chr handle is 0x%04x\n", msg->uuid, msg->char_handle);
-        if (strcmp(msg->uuid, DEV_NAME_CHAR_UUID2) == 0) {
-            dev_name_char_handle = msg->char_handle;
-        } else if (strcmp(msg->uuid, TEST_CHAR_UUID2) == 0) {
+        if (strcmp(msg->uuid, TEST_CHAR_UUID2) == 0) {
             notify_handle = msg->char_handle;
         } else if (strcmp(msg->uuid, TEST_CHAR_UUID1) == 0) {
             indicate_handle = msg->char_handle;
@@ -94,18 +82,6 @@ static void bt_test_gatt_char_read_request_cb(gatts_char_read_req_t *chr_read) {
            chr_read->offset);
 
     if (chr_read) {
-        if (chr_read->attr_handle == dev_name_char_handle) {
-            gatts_send_read_rsp_t data;
-            data.trans_id = chr_read->trans_id;
-            data.attr_handle = chr_read->attr_handle;
-            data.status = 0x0b;
-            data.auth_req = 0x00;
-            value[0] = count;
-            data.value = dev_name;
-            data.value_len = strlen(dev_name);
-            bt_manager_gatt_server_send_read_response(&data);
-            return;
-        }
         gatts_send_read_rsp_t data;
         data.trans_id = chr_read->trans_id;
         data.attr_handle = chr_read->attr_handle;
@@ -145,11 +121,11 @@ static void bt_test_gatt_char_write_request_cb(gatts_char_write_req_t *char_writ
                   char_write->trans_id, char_write->value_len, read_buf);
     }
 #else
-    BTMG_INFO("write need rsp: %d", char_write->need_rsp);
-    if (char_write) {
-        BTMG_INFO("attr_handle: 0x%04x, tran_id: %d, len: %d", char_write->attr_handle, char_write->trans_id, char_write->value_len);
-        bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
-    }
+    // BTMG_INFO("write need rsp: %d", char_write->need_rsp);
+    // if (char_write) {
+    //     BTMG_INFO("attr_handle: 0x%04x, tran_id: %d, len: %d", char_write->attr_handle, char_write->trans_id, char_write->value_len);
+    //     bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
+    // }
 #endif
 
     if (char_write->need_rsp) {
@@ -221,7 +197,7 @@ static void set_adv_param(void) {
     bt_manager_le_set_adv_param(&adv_params);
 }
 
-static void le_set_adv_data(const char *ble_name, uint16_t uuid) {
+void bt_set_adv_data(const char *ble_name, uint16_t uuid) {
     int index, ret;
     char advdata[31] = {0};
     index = 0;
@@ -244,15 +220,20 @@ static void le_set_adv_data(const char *ble_name, uint16_t uuid) {
     advdata[index + 2] = (char)(uuid & 0xFF);
     advdata[index + 3] = (char)((uuid >> 8) & 0xFF);
     index += advdata[index] + 1;
-
-    BTMG_INFO("ble name = [%s]", ble_name);
-
-    btmg_scan_rsp_data_t adv;
+    btmg_adv_data_t adv;
     adv.data_len = index;
     memcpy(adv.data, advdata, 31);
+    bt_manager_le_set_adv_data(&adv);
+}
+void bt_set_scan_rsp(const char *rspdata, const uint8_t type) {
+    btmg_scan_rsp_data_t adv;
+    char rsp_data[31] = {0};
+    rsp_data[0] = strlen(rspdata) + sizeof(uint8_t);
+    rsp_data[1] = type;
+    strcpy(&(rsp_data[2]), rspdata);
+    memcpy(adv.data, rsp_data, 31);
     bt_manager_le_set_scan_rsp_data(&adv);
 }
-
 void bt_gatt_server_register_callback(btmg_callback_t *cb) {
     cb->btmg_gatt_server_cb.gatts_add_svc_cb = bt_test_gatt_add_service_cb;
     cb->btmg_gatt_server_cb.gatts_add_char_cb = bt_test_gatts_add_char_cb;
@@ -280,8 +261,7 @@ static int bt_gatt_server_register_bt_test_svc() {
     bt_manager_gatt_server_create_service(&svc);
 
     chr1.permissions = BT_GATT_PERM_READ | BT_GATT_PERM_WRITE;
-    chr1.properties = BT_GATT_CHAR_PROPERTY_READ | BT_GATT_CHAR_PROPERTY_WRITE |
-                      BT_GATT_CHAR_PROPERTY_INDICATE;
+    chr1.properties = BT_GATT_CHAR_PROPERTY_WRITE;
     chr1.svc_handle = service_handle;
     chr1.uuid = TEST_CHAR_UUID1;
     bt_manager_gatt_server_add_characteristic(&chr1);
@@ -303,25 +283,17 @@ static int bt_gatt_server_register_bt_test_svc() {
     desc2.svc_handle = service_handle;
     bt_manager_gatt_server_add_descriptor(&desc2);
 
-    chr3.permissions = BT_GATT_PERM_READ;
-    chr3.properties = BT_GATT_CHAR_PROPERTY_READ;
-    chr3.svc_handle = service_handle;
-    chr3.uuid = DEV_NAME_CHAR_UUID2;
-    bt_manager_gatt_server_add_characteristic(&chr3);
-
     return 0;
 }
 
 static btmg_callback_t *bt_callback = NULL;
 
 int bt_gatt_server_init() {
-  
+
     bt_manager_gatt_server_init();
 
     bt_gatt_server_register_bt_test_svc();
     set_adv_param();
-    le_set_adv_data(device_name, 0);
-    //bt_manager_le_enable_adv(true);
     return 0;
 }
 
