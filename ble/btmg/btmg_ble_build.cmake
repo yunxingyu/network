@@ -37,7 +37,9 @@ endforeach()
 # INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/include/glib-2.0/)
 # INCLUDE_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/include/glib-2.0/glib/)
 
-SET(BTMG_LIB asound gio-2.0 json-c bluetooth dbus-1 wirelesscom resolv btmg)
+#LINK_DIRECTORIES(${PARENT_DIR}/toolchains/mr527-aarch64-gcc-12.3/usr/lib/)
+
+SET(BTMG_LIB z m gcc_s  c asound gio-2.0 json-c bluetooth dbus-1 wirelesscom resolv btmg)
 SET(BTMG_LIB_A libshared-mainloop.a bluetooth-internal.a)
 
 set(LIB_SOURCES ${BTMG_LIB} ${BTMG_LIB_A})
