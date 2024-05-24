@@ -79,7 +79,7 @@ void open_nb_socket(BIO**       bio,
     if (do_connect_rv <= 0) {
         static unsigned long last_err = 0;
         unsigned long err = ERR_get_error();
-        LOGE("err:%d", err);
+        //LOGE("err:%d", err);
         if (last_err != err) {
             LOGE("error: %s\n", ERR_reason_error_string(err));
             last_err = err;

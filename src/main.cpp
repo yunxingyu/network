@@ -16,14 +16,13 @@
 #include "wifi_config.h"
 // #include "application_frame.h"
 #include "aws_iot.h"
-#include "gatt_service.h"
-#include "hci_service.h"
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
 #include "shm_area.h"
 #include "value_monitor.h"
 #include "wifi_client.h"
 #include "jsoncpp/jsonparse.h"
+#include <dirent.h>
 // static bool IsWifiStaConnected = false;
 // static bool IsWifiApConnected = false;
 // static bool BtConnectedFlag = false;
@@ -550,7 +549,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
                 wifi_client->Init();
                 wifi_client->Start();
             }
-            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             return 1;
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_PROCESS]) {
             static bool send_once = false;
@@ -589,7 +588,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             reported["data"] = data;      // 将data对象添加到reported中
             state["reported"] = reported; // 将reported对象添加到state中
             root["state"] = state;        // 将state对象添加到root中
-            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             WIFICONFIG->Connect2Ap();
             LOGI("finish control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_ACC]) {
@@ -612,7 +611,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
                 wifi_client->Init();
                 wifi_client->Start();
             }
-            BLE_CLIENT->SendData((const uint8_t *)root.toStyledString().c_str(), root.toStyledString().size());
+            BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             remote_build_map_status = REMOTE_BUILD_MAP_ACC;
             evb.SendEvent(EV_APP_START_ACC_MAP);
             LOGI("app start acc mapping\n");

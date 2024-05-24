@@ -216,7 +216,7 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     open_nb_socket(&sockfd, &ssl_ctx, iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str(),
                    iot->mqtt_ca_file_.c_str(), iot->mqtt_cert_file_.c_str(), iot->mqtt_key_file_.c_str());
     if (sockfd == NULL) {
-        LOGE("Failed to open ssl socket");
+        // LOGE("Failed to open ssl socket");
         return;
     }
 
@@ -329,8 +329,8 @@ int32_t AwsIot::PostJson(const char *key_path) {
         LOGD("mqtt_send:post_str:%s,len:%d", part_json_str,len);
     }
     if (BLE_CLIENT->IsConnected() && len < 512) {
-        BLE_CLIENT->SendData((const uint8_t *)part_json_str, strlen(part_json_str));
-        LOGD("ble_send:post_str:%s,len:%d", part_json_str,strlen(part_json_str));
+        BLE_CLIENT->SendData((char*)part_json_str, strlen(part_json_str));
+        LOGI("ble_send:post_str:%s", part_json_str);
     }
     return 0;
 }
