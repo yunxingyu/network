@@ -152,53 +152,64 @@ char *BaseComponent::PropertyToJson(const char *key_path) {
     return json_string_buffer_;
 }
 
+/**
+ * @brief 获取路径信息
+ * @param increment 路径点个数
+ * @param len 
+ * @return char* 
+ */
 char *BaseComponent::GetPathData(uint32_t increment, int32_t *len) {
-    static uint32_t all_path_len = -1;
-    int start_offset = 0;
-    int32_t head_len = sizeof(file_data_head_t);
-    start_offset = (increment == 0) ? 0 : increment;
-    int ret = SHM_PATH->GetPathPoint(start_offset, mow_path_);
-    if (ret) {
-        lz4_buffer.clear();
-        base64_buffer.clear();
-        if (all_path_len == mow_path_.path_len) {
-            return NULL;
-        }
-        all_path_len = mow_path_.path_len;
-        int path_len = mow_path_.path_len * (sizeof(Point2D)+1);
-        // for (size_t i = 0; i < mow_path_.path_points.size(); ++i) {
-        //     const Point2D &point = mow_path_.path_points[i];
-        //     LOGI("index:%d,point_x:%d,point_y:%d,type_id:%hhu\n", i, point.x, point.y, point.type);
-        // }
-        s3_file_head.header_len = head_len;
-        s3_file_head.mow_task_cnt = 0;
-        s3_file_head.pack_index = 0;
-        s3_file_head.pack_max = all_path_len; // 有效路径点数
-        s3_file_head.data_len = path_len;     // 有效点数所占字节数单位B
-        s3_file_head.time_stamp = NowMs();
-        s3_file_head.init_x = mow_path_.path_points[0].x;
-        s3_file_head.init_y = mow_path_.path_points[0].y;
-        s3_file_head.angle = 0;
-        s3_file_head.start_pos = increment == 0 ? 0 : ((mow_path_.path_len < increment) ? 0 : mow_path_.path_len - increment);
-        // 使用std::vector来存储合并后的数据
-        size_t new_size = (head_len + path_len);
-
-        lz4_buffer.resize(new_size);
-        base64_buffer.resize(new_size*2);
-        memcpy(lz4_buffer.data(), &s3_file_head, head_len);
-        int32_t lz4_out_len = LZ4_compress_default((const char *)mow_path_.path_points.data(), (char *)(lz4_buffer.data() + head_len),
-                                                   path_len, new_size);
-        LOGI("head_len:%d\nx:%d\ny:%d,\ndata_len:%d\ntimestamp:%d\nstart_pos:%d,lz4_out_len:%d\n", s3_file_head.header_len, s3_file_head.init_x, s3_file_head.init_y, s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos,lz4_out_len);
-        if (start_offset == 0) {
-            *len = lz4_out_len + head_len;
-            return lz4_buffer.data();
-        } else {
-            base64_encode((const uint8_t *)lz4_buffer.data(), head_len + lz4_out_len, base64_buffer.data());
-            *len = strlen(base64_buffer.data()) + head_len;
-            return base64_buffer.data();
-        }
+    static int32_t last_start_pos = 0;
+    if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        return nullptr;
     }
-    return NULL; // 没有更新数据
+    uint32_t total_pos = mow_path_.path_len;
+    if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
+        return nullptr;
+    }
+    int32_t cur_start_pos = increment == 0 ? 0 : ((total_pos <= increment) ? 0 : total_pos - mow_path_.path_len); // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
+    if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
+        return nullptr;
+    }
+    LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
+
+    int32_t head_len = sizeof(file_data_head_t);
+    uint32_t all_path_len = mow_path_.path_len;
+    int path_len = all_path_len * sizeof(Point2D);
+    s3_file_head.header_len = head_len;
+    s3_file_head.mow_task_cnt = 0;
+    s3_file_head.pack_index = 0;
+    s3_file_head.pack_max = all_path_len; // 有效路径点数
+    s3_file_head.data_len = path_len;     // 有效点数所占字节数单位B
+    s3_file_head.time_stamp = NowMs();
+    s3_file_head.init_x = mow_path_.path_points[0].x;
+    s3_file_head.init_y = mow_path_.path_points[0].y;
+    s3_file_head.angle = 0;
+    s3_file_head.start_pos = cur_start_pos; // 起始点位 0[全部]
+    last_start_pos = s3_file_head.start_pos;
+    // 使用std::vector来存储合并后的数据
+    size_t total_len = head_len + path_len;
+
+    // 路径数据不需要压缩
+    lz4_buffer.clear();
+    base64_buffer.clear();
+    lz4_buffer.resize(total_len);
+    base64_buffer.resize(total_len * 2);
+    memcpy(lz4_buffer.data(), &s3_file_head, head_len);
+    memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), path_len);
+    // int32_t lz4_out_len = LZ4_compress_default((const char *)mow_path_.path_points.data(), (char *)(lz4_buffer.data() + head_len), path_len, new_size);
+    LOGI("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d", head_len, all_path_len, path_len, total_len);
+    LOGD("head_len:%d\nx:%d\ny:%d,\ndata_len:%d\ntimestamp:%d\nstart_pos:%d", s3_file_head.header_len, s3_file_head.init_x, s3_file_head.init_y,
+         s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos);
+    if (increment == 0) {
+        *len = total_len;
+        return lz4_buffer.data();
+    } else {
+        base64_encode((const uint8_t *)lz4_buffer.data(), total_len, base64_buffer.data());
+        *len = strlen(base64_buffer.data());
+        return base64_buffer.data();
+    }
+    return nullptr; // 没有更新数据
 }
 
 char *BaseComponent::GetPerceptionMapData(int32_t *len) {
@@ -309,7 +320,7 @@ char *BaseComponent::GetPerceptionMapData(int32_t *len) {
 
 char *BaseComponent::GetRemoteMapData(int32_t *len) {
     int32_t ret = SHM_NAVIMAP->getRemoteMapFromShm(map_data_);
-    LOGI("map data get ret = %d", ret);
+    LOGD("map data get ret = %d", ret);
     // LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, map_data_.GetId, mow_path_.path_points.size(), mow_path_.path_len);
     if (ret) {
         uint32_t map_len = map_data_.MapSize();
@@ -320,12 +331,9 @@ char *BaseComponent::GetRemoteMapData(int32_t *len) {
                 has_one++;
             }
         }
-        LOGI("one has :%u", has_one);
-        LOGI("map_len:%u,map_id:%lu,width:%u,height:%u,resolution::%f\n", map_len, map_data_.GetId(), map_data_.Width(), map_data_.Height(), map_data_.GetMapParam().resolution_);
+        LOGI("one has:%u,map_len:%u,map_id:%lu,width:%u,height:%u,resolution::%f",has_one, map_len, map_data_.GetId(), map_data_.Width(), map_data_.Height(), map_data_.GetMapParam().resolution_);
         LOGI("id:%d,x_min:%f,y_min:%f", map_param.GetId(), map_param.x_min_, map_param.y_min_);
  
-        
-
         int32_t head_len = sizeof(file_data_head_t);
         int32_t info_len = sizeof(MapParam);
         size_t new_size = (map_len + info_len + head_len);
@@ -342,18 +350,18 @@ char *BaseComponent::GetRemoteMapData(int32_t *len) {
         s3_file_head.start_pos = 0;
         lz4_buffer.clear();
         base64_buffer.clear();
-        // 处理地图map_local（发送或显示）
 
-        LOGI("signal_map_len :%d,head_len:%d,info_len:%d,data:%d,size:%d\n", sizeof(MapParam), head_len, info_len, new_size, perception_map_.size());
+        LOGI("head_len:%d,info_len:%d,map_len:%u,new_size:%d", head_len, info_len, map_len, new_size);
         lz4_buffer.resize(new_size);
         // base64_buffer.resize(new_size);
         memcpy(lz4_buffer.data(), &s3_file_head, head_len);
-
         memcpy(lz4_buffer.data() + head_len, &map_param, info_len);
 
-        int32_t lz4_out_len = LZ4_compress_default((const char *)map_data_.GetMapDataPtr(), (char *)(lz4_buffer.data() + head_len + info_len),
-                                                   map_len, new_size);
-        LOGI("head_len:%d\nwidth_meter:%f\nheightmeter:%f\nsteplength:%f\nwidth:%d\nheight:%d\nsize:%d\nmapleft_top_x:%f\nmapleft_top_y:%f\n:drawlefttop_x:%f\ndrawlefttop_y:%f\nrighttop_x:%f\nrighttop_y:%f\n", info_len, perception_map_info_.widthMeter_, perception_map_info_.heightMeter_, perception_map_info_.stepLength_, perception_map_info_.width_, perception_map_info_.height_, perception_map_info_.maxsize_, perception_map_info_.mapLeftTop_.x, perception_map_info_.mapLeftTop_.y, perception_map_info_.drawLeftTop_.x, perception_map_info_.drawLeftTop_.y, perception_map_info_.drawRightDown_.x, perception_map_info_.drawRightDown_.y);
+        // int LZ4_compress_default(const void* source, void* dest, int inputSize,int maxOutputSize); 源数据指针、缓冲区指针、源数据大小、缓冲区最大空间
+        int32_t lz4_out_len = LZ4_compress_default((const char *)map_data_.GetMapDataPtr(), (char *)(lz4_buffer.data() + head_len + info_len), map_len, new_size);
+        LOGI("head_len:%d\nwidth_meter:%f\nheightmeter:%f\nsteplength:%f\nwidth:%d\nheight:%d\nsize:%d\nmapleft_top_x:%f\nmapleft_top_y:%f\n:drawlefttop_x:%f\ndrawlefttop_y:%f\nrighttop_x:%f\nrighttop_y:%f", 
+            info_len, perception_map_info_.widthMeter_, perception_map_info_.heightMeter_, perception_map_info_.stepLength_, perception_map_info_.width_, perception_map_info_.height_, perception_map_info_.maxsize_, 
+            perception_map_info_.mapLeftTop_.x, perception_map_info_.mapLeftTop_.y, perception_map_info_.drawLeftTop_.x, perception_map_info_.drawLeftTop_.y, perception_map_info_.drawRightDown_.x, perception_map_info_.drawRightDown_.y);
         *len = lz4_out_len + head_len + info_len;
         return lz4_buffer.data();
     }

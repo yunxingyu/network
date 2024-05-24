@@ -3700,7 +3700,7 @@ static void write_attribute(GDBusProxy *proxy, char *val_str, uint16_t offset) {
 
         val = strtol(entry, &endptr, 0);
         if (!endptr || *endptr != '\0' || val > UINT8_MAX) {
-            bt_shell_printf("Invalid value at index %d\n", i);
+            bt_shell_printf("Invalid value at index %u\n", i);
             return bt_shell_noninteractive_quit(EXIT_FAILURE);
         }
 
@@ -4669,7 +4669,7 @@ static bool ad_add_data(struct ad_data *data, int argc, char *argv[]) {
 
         val = strtol(argv[i], &endptr, 0);
         if (!endptr || *endptr != '\0' || val > UINT8_MAX) {
-            bt_shell_printf("Invalid value at index %d\n", i);
+            bt_shell_printf("Invalid value at index %u\n", i);
             return false;
         }
 
@@ -4731,7 +4731,10 @@ void cmd_advertise_manufacturer(uint16_t id, char *data, uint8_t len) {
     // if (!ad_add_data(&tmp_data, len, (char **)tmp)) {
     //     return bt_shell_noninteractive_quit(EXIT_FAILURE);
     // }
-    memcpy(tmp_data.data, data + 2, strlen(data) - 2);
+    printf("strlen(data):%d,len:%d,sizeof(tmp_data.data):%d\n", strlen(data),len,sizeof(tmp_data.data));
+    if (strlen(data) - 2 < sizeof(tmp_data.data)) {
+        memcpy(tmp_data.data, data + 2, strlen(data) - 2);
+    }
     tmp_data.len = strlen(data) - 2;
     ad_clear_manufacturer();
     ad.manufacturer.id = data[1];
