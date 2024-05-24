@@ -4731,7 +4731,10 @@ void cmd_advertise_manufacturer(uint16_t id, char *data, uint8_t len) {
     // if (!ad_add_data(&tmp_data, len, (char **)tmp)) {
     //     return bt_shell_noninteractive_quit(EXIT_FAILURE);
     // }
-    memcpy(tmp_data.data, data + 2, strlen(data) - 2);
+    printf("strlen(data):%d,len:%d,sizeof(tmp_data.data):%d\n", strlen(data),len,sizeof(tmp_data.data));
+    if (strlen(data) - 2 < sizeof(tmp_data.data)) {
+        memcpy(tmp_data.data, data + 2, strlen(data) - 2);
+    }
     tmp_data.len = strlen(data) - 2;
     ad_clear_manufacturer();
     ad.manufacturer.id = data[1];

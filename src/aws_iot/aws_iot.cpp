@@ -151,8 +151,8 @@ zJYLqRzbwsPWUBDYwJcs+BDWkUuLw52LVD2Mb3VmtFgB3VsCDV87WAFCmiM+7zzM\n\
     InitTls(mqtt_cert_file_.c_str(), mqtt_cert);
     InitTls(mqtt_key_file_.c_str(), mqtt_key);
 
-    mqtt_servcie_topic_ = "$aws/things/" + sn_ + "/shadow/name/service/update";
-    mqtt_property_topic_ = "$aws/things/" + sn_ + "/shadow/name/property/update";
+    mqtt_servcie_topic_ = "$aws/things/" + sn_ + "/shadow/name/service/update";     // 服务器下发
+    mqtt_property_topic_ = "$aws/things/" + sn_ + "/shadow/name/property/update";   // 客户端上报
     LOGI("sn:%s\n", mqtt_servcie_topic_.c_str());
     /* Load OpenSSL */
     SSL_load_error_strings();
@@ -181,11 +181,18 @@ AwsIot::~AwsIot() {
 void AwsIot::Init() {
 }
 void AwsIot::Start() {
-    mqtt_init_reconnect(&mqtt_client_, MqttReconnect, this, PublishResponse);
+    mqtt_init_reconnect(&mqtt_client_, MqttReconnect, this, PublishResponse);   // 注册回调函数
 }
-void AwsIot::Stop() {
-}
+void AwsIot::Stop() {}
+
 SSL_CTX *ssl_ctx=NULL;
+
+/**
+ * @brief 亚马逊连接断开重新连接回调函数
+ * 打开回复线程PublishResponse
+ * @param client 
+ * @param reconnect_state_vptr 
+ */
 void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     AwsIot *iot = *((AwsIot **)reconnect_state_vptr);
     iot->mqtt_connected_ = false;
@@ -233,6 +240,12 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     }
 }
 
+/**
+ * @brief 亚马逊消息响应回调函数
+ * 根据"cmd"再次调用回调函数
+ * @param client_iot 
+ * @param published 
+ */
 void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published) {
     AwsIot *iot = *((AwsIot **)client_iot);
     LOGD("MQTT Rx: %s\n", published->application_message);
@@ -241,7 +254,7 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
         if (ret == 0) {
             int32_t status = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
             if (status == 1 && strcmp(BASECOMPONENT->cmd_,"ota_start")!=0) { //不知道为什么OTA升级每次都会发送一次信号量，排除掉这个
-                LOGI("status =1\n");
+                // LOGI("status =1\n");
                 cJSON *state = cJSON_GetObjectItem(BASECOMPONENT->response_json_, "state");
                 cJSON *reported = cJSON_GetObjectItem(state, "reported");
                 cJSON *res_cmd_node = cJSON_GetObjectItem(reported, "cmd");
@@ -251,7 +264,7 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
                 sem_post(&iot->sem);
                 int sval;
                 sem_getvalue(&iot->sem, &sval);
-                printf("post_sem:%d\n", sval);
+                // printf("post_sem:%d\n", sval);
             }
 
             // send response
@@ -263,15 +276,16 @@ void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published
         memset((char*)published->application_message, 0, strlen((const char *)published->application_message));
     }
 }
+
 void AwsIot::ResponseJson(void *param) {
     AwsIot *iot = (AwsIot *)param;
     while (iot->mAwsIotResponseThreadRunning) {
-        LOGI("waite sem\n");
+        // LOGI("waite sem\n");
         sem_wait(&iot->sem);
         int sval;
         sem_getvalue(&iot->sem, &sval);
-        printf("wait_sem:%d\n",sval);
-        LOGI("get sem\n");
+        // printf("wait_sem:%d\n",sval);
+        // LOGI("get sem\n");
         if (cJSON_PrintPreallocated(BASECOMPONENT->response_json_, (char *)BASECOMPONENT->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)) {
             LOGI("response:%s,topic:%s", BASECOMPONENT->cmd_data_buffer_, iot->mqtt_servcie_topic_.c_str());
             mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), BASECOMPONENT->cmd_data_buffer_, strlen(BASECOMPONENT->cmd_data_buffer_), 0);
@@ -308,14 +322,15 @@ int32_t AwsIot::PostJson(const char *key_path) {
     }
 
     int32_t len = strlen(part_json_str);
+    // 目前三种方式通讯：亚马逊iot、WiFi、蓝牙，有数据要发送的话，三种方式都判断一次，若连接均发送
     if (this->IsConnected()) {
         MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, len, 0);
         if (ret != MQTT_OK) return -3;
-        LOGI("mqtt_send:post_str:%s", part_json_str);
+        LOGD("mqtt_send:post_str:%s,len:%d", part_json_str,len);
     }
     if (BLE_CLIENT->IsConnected() && len < 512) {
         BLE_CLIENT->SendData((const uint8_t *)part_json_str, strlen(part_json_str));
-        LOGI("ble_send:post_str:%s", part_json_str);
+        LOGD("ble_send:post_str:%s,len:%d", part_json_str,strlen(part_json_str));
     }
     return 0;
 }
@@ -521,18 +536,17 @@ int32_t AwsIot::PresignUrl(const char *filename, const char *category, const cha
     std::string presign_url = url_prefix_ + "/api/dev/device/v2/presigned_url";
     http_request_.AddHeader("Content-Type:application/json"); // 服务器后台要求为这一个格式
     HttpResponse response;
-    if (method == 1) // POST
-    {
+    if (method == 1) {  // POST
         Json::Value query_param;
         query_param["filename"] = filename;
         query_param["sn"] = sn_;
         query_param["category"] = category;
         query_param["sub_category"] = sub_category;
-        LOGI("query_param:%s\n", query_param.toStyledString().c_str());
+        LOGD("query_param:%s", query_param.toStyledString().c_str());
         PostFile(presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
-        LOGI("body:%s\n", response.body.c_str());
+        LOGD("body:%s\n", response.body.c_str());
         for (const auto &header : response.headers) {
-            LOGI("header:%s", header.c_str());
+            LOGD("header:%s", header.c_str());
         }
         cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
         if (rec_json != NULL) {
@@ -617,6 +631,15 @@ std::string AwsIot::CombinedData(const uint8_t *data, uint32_t data_len) {
     return strJsonData;
 }
 
+/**
+ * @brief 文件处理函数
+ * @param filename 文件名字
+ * @param category 属性
+ * @param method   1[发送],2[接收]
+ * @param data
+ * @param data_len 
+ * @return int32_t 
+ */
 int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t method, const uint8_t *data, uint32_t data_len) {
     std::string parent_category;
     if (strcmp(category, "map") == 0 || strcmp(category, "path") == 0)
@@ -629,17 +652,18 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
     } else if (strcmp(category, "firmware") == 0 || strcmp(category, "voice_pack") == 0) {
         strcpy((char *)download_file_category.c_str(), category);
         strcpy((char *)download_file_md5.c_str(), (const char *)data);
+        // LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", filename, download_file_dest_path.c_str(), download_file_dest_path.c_str());
         if (strcmp(category, "firmware") == 0) {
             download_file_dest_path = OTA_FILE_DEST_PATH;
             parent_category = "firmware";
+            std::thread download_thread(DownloadFile, filename, download_file_dest_path.c_str(), download_file_category.c_str(), download_file_md5.c_str());
+            download_thread.detach();
         }
         if (strcmp(category, "voice_pack") == 0) {
             download_file_dest_path = VOICE_PACK_DEST_PATH;
             parent_category = "voice_pack";
+            return DownloadFile(filename, download_file_dest_path.c_str(), download_file_category.c_str(), download_file_md5.c_str());
         }
-        // LOGI("url:%s,dest_path:%s,dest_ptah:%p\n", filename, download_file_dest_path.c_str(), download_file_dest_path.c_str());
-        std::thread download_thread(DownloadFile, filename, download_file_dest_path.c_str(), download_file_category.c_str(), download_file_md5.c_str());
-        download_thread.detach();
         return 0;
     }
 
