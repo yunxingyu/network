@@ -107,6 +107,7 @@ const EV_ID iot_events_list[] = {
     EV_RECORD_REMOTE_CONTROL_PATH_DONE,
     EV_START_RECORD_REMOTE_CONTROL_PATH,
     EV_BACK_TO_CHARGER_START,
+    EV_SET_TIMETACTICS_DONE,
 };
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
@@ -236,7 +237,7 @@ static char IpAddress[16] = "";
 static ValueMonitor<int32_t> UserId = 0, ErrorCode = 0, EventCode = 0, CutterHeight = 0, PinCode = 0, RainSwith = 0, rain_continue_time = 0;
 static ValueMonitor<MowStatus> CurrentMowStatus = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
-static ValueMonitor<bool> BleConnectedFlag = false, BreakPointUpdateFlag = false, Connected4GFlag = false, ConnectedRTKFlag = false;
+static ValueMonitor<bool> BleConnectedFlag = false, BreakPointUpdateFlag = false, Connected4GFlag = false, ConnectedRTKFlag = false, mow_regular_flag = false;
 static ValueMonitor<uint8_t> volume = 0, music_package = 0;
 
 static int32_t OtaProgress = 0;
@@ -888,6 +889,18 @@ void UpdateIotData(BaseIot *iot) {
         rain_continue_time.Reset();
     }
 
+    if (mow_regular_flag.HasChanged()) {
+        int len = FileUtils::GetFileSize(TIMING_CONFIG);
+        char *set_time = new char[len];
+        FileUtils::ReadBinaryFile(TIMING_CONFIG, set_time, len);
+        BASECOMPONENT->Set("/state/reported/regular_set_time/", set_time);
+        iot->PostJson("/state/reported/regular_set_time");
+        LOGI("current_regular_set_time:\n%s\n", set_time);
+        mow_regular_flag.Reset();
+        delete[] set_time;
+        set_time = nullptr;
+    }
+
     if (CutterHeight.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/cutter_height/", CutterHeight);
         iot->PostJson("/state/reported/cutter_height");
@@ -1164,6 +1177,10 @@ int main(int argc, char *argv[]) {
                     break;
                 case EV_MOW_END:
                     st_state.need_send_mowrec = 1;
+                    break;
+                case EV_SET_TIMETACTICS_DONE:
+                    mow_regular_flag = true;
+                    break;
                 default:
                     break;
                 }
