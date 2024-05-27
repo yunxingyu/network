@@ -108,6 +108,7 @@ const EV_ID iot_events_list[] = {
     EV_START_RECORD_REMOTE_CONTROL_PATH,
     EV_BACK_TO_CHARGER_START,
     EV_SET_TIMETACTICS_DONE,
+    EV_REQ_SAVE_CLEAN_RECORD,
 };
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
@@ -266,6 +267,7 @@ int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd
 void iot_bind(BaseIot *iot) {
     LOGD("is_sta_success:%d,is_bt_connect:%d,is_wifi_ap_success:%d", st_state.is_wifi_sta_success, st_state.is_bt_connect, st_state.is_wifi_ap_success);
     int32_t send_ret = -1;
+    BASECOMPONENT->SetSn(iot->GetSn());
     if (st_state.is_wifi_sta_success) {
         // 非蓝牙配网
         if (!st_state.is_bt_connect) {
@@ -460,52 +462,77 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
     cJSON_Delete(root);
     return 1;
 }
+// int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+//     // 创建一个根 JSON 对象
+//     Json::Value root;
+
+//     // 创建一个数组，用于存放割草区域
+//     Json::Value mow_active_areas(Json::arrayValue);
+   
+//     // 创建一个对象，用于表示一个割草区域
+//     Json::Value area;
+//     area["id"] = 100;      // 设置区域标识
+//     area["mow_count"] = 2; // 设置割草次数
+ 
+//     // 创建一个数组，用于存放区域坐标
+//     Json::Value vertexs(Json::arrayValue);
+//     Json::Value topleft(Json::arrayValue);
+//     Json::Value topright(Json::arrayValue);
+//     Json::Value bottomleft(Json::arrayValue);
+//     Json::Value bottomright(Json::arrayValue);
+  
+//     // 对于每个坐标点，创建一个包含两个元素的数组，并添加到 vertexs 中
+//     topleft.append(0);
+//     topleft.append(0);
+//     topright.append(0);
+//     topright.append(10);
+//     bottomleft.append(-10);
+//     bottomleft.append(10);
+//     bottomright.append(-10);
+//     bottomright.append(0);
+//     vertexs.append(topleft); // [0,0]
+//     vertexs.append(topright); // [0,10]
+//     vertexs.append(bottomleft); // [-10,10]
+//     vertexs.append(bottomright); // [-10,0]
+//     area["vertexs"] = vertexs; // 将坐标数组添加到区域对象中
+//     // 将区域对象添加到割草区域数组中
+//     mow_active_areas.append(area);
+//     // 将割草区域数组添加到根 JSON 对象中
+//     root["mow_active_areas"] = mow_active_areas;
+
+//     // 将 JSON 对象转换为字符串并输出
+//     LOGI("mow_point:%s\n", root.toStyledString().c_str());
+//     ShmArea mow_point_area;
+//     if (mow_point_area.Set(root)) {
+//         evb.SendEvent(EV_POINT_MOW_START);
+//     }
+//     return 1;
+// }
+
 int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     // 创建一个根 JSON 对象
+    printf("%s", cmd_data);
+    // 解析 JSON 字符串
+    Json::Reader reader;
     Json::Value root;
-
-    // 创建一个数组，用于存放割草区域
-    Json::Value mow_active_areas(Json::arrayValue);
-   
-    // 创建一个对象，用于表示一个割草区域
-    Json::Value area;
-    area["id"] = 100;      // 设置区域标识
-    area["mow_count"] = 2; // 设置割草次数
- 
-    // 创建一个数组，用于存放区域坐标
-    Json::Value vertexs(Json::arrayValue);
-    Json::Value topleft(Json::arrayValue);
-    Json::Value topright(Json::arrayValue);
-    Json::Value bottomleft(Json::arrayValue);
-    Json::Value bottomright(Json::arrayValue);
-  
-    // 对于每个坐标点，创建一个包含两个元素的数组，并添加到 vertexs 中
-    topleft.append(0);
-    topleft.append(0);
-    topright.append(0);
-    topright.append(10);
-    bottomleft.append(-10);
-    bottomleft.append(10);
-    bottomright.append(-10);
-    bottomright.append(0);
-    vertexs.append(topleft); // [0,0]
-    vertexs.append(topright); // [0,10]
-    vertexs.append(bottomleft); // [-10,10]
-    vertexs.append(bottomright); // [-10,0]
-    area["vertexs"] = vertexs; // 将坐标数组添加到区域对象中
-    // 将区域对象添加到割草区域数组中
-    mow_active_areas.append(area);
-    // 将割草区域数组添加到根 JSON 对象中
-    root["mow_active_areas"] = mow_active_areas;
-
-    // 将 JSON 对象转换为字符串并输出
-    LOGI("mow_point:%s\n", root.toStyledString().c_str());
-    ShmArea mow_point_area;
-    if (mow_point_area.Set(root)) {
-        evb.SendEvent(EV_POINT_MOW_START);
+    if (!reader.parse(cmd_data, root)) {
+        LOGE("Failed to parse JSON: \n");
+        return -1;
     }
+    // 提取 state 字段
+    if (root.isMember("x") && root.isMember("y")) {
+        // 创建一个根 JSON 对象
+        Json::Value mow_pont;
+        mow_pont["x"] = root["x"].asInt(); // 设置区域标识
+        mow_pont["y"] = root["y"].asInt(); // 设置割草次数
+        // 将 JSON 对象转换为字符串并输出
+        LOGI("mow_point:%s\n", mow_pont.toStyledString().c_str());
+        // Evb.SendEvent(EV_START_GO_TARGET_POINT_CMD, (const char *)mow_pont.toStyledString().c_str(), mow_pont.toStyledString().size());
+    }
+
     return 1;
 }
+
 int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     // 解析 JSON 字符串
     Json::Reader reader;
@@ -712,7 +739,7 @@ int32_t SetVoice(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
 static ControlAction ControlActionLut[] = {
     {"mow_regular", EV_SET_TIMETACTICS, SendEventAndRData},
     {"ctl_remote", -1, ControlChassis},
-    {"mow_point", -1, MowPointCtl},
+    {"mow_point", -1, MowPointCtl}, // 定点到达
     //{"local_time", EV_APP_SET_SYSTEM_TIME,SendEventAndRData},
     {"req_all_path", -1, ACT_FUNC {
         if (wifi_client != NULL) wifi_client->SetSendAllPathFlag(true);
@@ -991,9 +1018,10 @@ void UpdateIotData(BaseIot *iot) {
     }
 
     if (st_state.need_send_mowrec) {
+        LOGD("put mowrec ret = %d\n", st_state.need_send_mowrec);
+        BASECOMPONENT->is_need_update_record_ = true;
         char *send_str = BASECOMPONENT->GetRecordData();
-        LOGI("send_mowrec:%s\n",send_str);
-        //st_state.need_send_mowrec = iot->PutFile("record/qyh.txt", (const uint8_t *)send_str, strlen(send_str), NULL);
+        LOGI("send_mowrec:\n%s\n",send_str);
         char record_file_name[128] = {0};
         tm *t = GetSystemLocalTime();
         snprintf(record_file_name, sizeof(record_file_name), "record_data_%02d%02d%02d_%02d%02d%02d",
@@ -1001,11 +1029,12 @@ void UpdateIotData(BaseIot *iot) {
         int32_t ret = iot->HandleFile("record_data.txt", "record", METHOD_POST, (const uint8_t *)send_str, strlen(send_str));
         if (ret == POST_SUCCESS) {
             st_state.need_send_mowrec = 0;
-            LOGI("map_send_success\n");
+            BASECOMPONENT->is_need_update_record_ = false;
+            evb.SendEvent(EV_SAVE_CLEAN_RECORD_DONE);
+            LOGI("map_send_success");
         } else {
-            LOGI("map_send_fail\n");
+            LOGE("map_send_fail");
         }
-        LOGI("put mowrec ret = %d\n", st_state.need_send_mowrec);
     }
 
     CleanMapPathFlag = false;
@@ -1037,7 +1066,7 @@ int main(int argc, char *argv[]) {
                         break;
                     }
                 }
-                LOGD("msg.id:%d,msg.from:%s,msg.data_len:%d", msg.id, msg.from, msg.data_len);
+                LOGD("msg.id:%d(%s),msg.from:%s,msg.data_len:%d", msg.id, GetEventStr(msg.id), msg.from, msg.data_len);
                 switch (msg.id) {
                 case EV_WIFI_STA_CONNECTED_SUCCESS:
                     st_state.is_wifi_sta_success = true;
@@ -1175,11 +1204,14 @@ int main(int argc, char *argv[]) {
                     LOGI("sub map has done\n");
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
-                case EV_MOW_END:
+                case EV_REQ_SAVE_CLEAN_RECORD:
                     st_state.need_send_mowrec = 1;
                     break;
                 case EV_SET_TIMETACTICS_DONE:
                     mow_regular_flag = true;
+                    break;
+                case EV_MOW_START:
+                    BASECOMPONENT->SetStartTime();  // 设置割草开始时间
                     break;
                 default:
                     break;

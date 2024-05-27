@@ -369,41 +369,68 @@ char *BaseComponent::GetRemoteMapData(int32_t *len) {
 }
 
 char *BaseComponent::GetRecordData(void) {
+    if (is_need_update_record_ == true) {
+        // 更新本地割草记录
+        if (SHM_PATH->GetMowTime(mow_record.mow_time) == false) {
+            LOGD("get mow_time fail");
+            return nullptr;
+        }
+        if (SHM_PATH->GetMowArea(mow_record.mowing_area) == false) {
+            LOGD("get mowing_area fail");
+            return nullptr;
+        }
+        if (SHM_PATH->GetRechargeTime(mow_record.charge_cnt) == false) {
+            LOGD("get charge_cnt fail");
+            return nullptr;
+        }
+        if (SHM_PATH->GetEndReason(mow_record.finish_cause) == false) {
+            LOGD("get finish_cause fail");
+            return nullptr;
+        }
+        mow_record.mow_cnt++;
+        mow_record.mowing_progress = 100;
+        mow_record.charge_time = 0;
+        mow_record.pos.x = 0;
+        mow_record.pos.y = 0;
+        ModFusionPoseFb fusion_pose_fb;
+        shm_mod_.GetModByID(MOD_ID_FUSION_POSE_FB, &fusion_pose_fb);
+        mow_record.pos = Pose2D(fusion_pose_fb.trans_x / 1000.0f, fusion_pose_fb.trans_y / 1000.0f, fusion_pose_fb.yaw / 1000.0f);
+        mow_record.sn = sn_;
+        // TODO:charge_time,start_cause,mow_mode
+    }
     // 创建一个Json::Value对象作为根对象
     Json::Value root;
     // 为mow_record_data创建一个子对象
     Json::Value mow_record_data;
-    mow_record_data["mow_cnt"]= mow_record.mow_cnt;
-    mow_record_data["charge_cnt"]= mow_record.charge_cnt;
-    mow_record_data["mow_time"]= mow_record.mow_time;
-    mow_record_data["mowing_area"] = mow_record.mowing_area;
-    mow_record_data["mowing_progress"] = mow_record.mowing_progress;
-    mow_record_data["start_cause"] = mow_record.start_cause.c_str();
-    mow_record_data["finish_cause"] = mow_record.finish_cause.c_str();
-    mow_record_data["mow_mode"] = mow_record.mow_mode.c_str();
-    mow_record_data["sn"] = mow_record.sn.c_str();
+    mow_record_data["mow_cnt"]          = mow_record.mow_cnt;
+    mow_record_data["charge_cnt"]       = mow_record.charge_cnt;
+    mow_record_data["mow_time"]         = mow_record.mow_time;
+    mow_record_data["mowing_area"]      = mow_record.mowing_area;
+    mow_record_data["mowing_progress"]  = mow_record.mowing_progress;
+    mow_record_data["start_cause"]      = mow_record.start_cause;
+    mow_record_data["finish_cause"]     = mow_record.finish_cause;
+    mow_record_data["mow_mode"]         = mow_record.mow_mode;
+    mow_record_data["sn"]               = mow_record.sn.c_str();
 
     // 为位置数据创建一个子对象
     Json::Value pos;
-    pos["x"] = mow_record.pos.x;
-    pos["y"] = mow_record.pos.y;
-    pos["angle"] = 0;
+    pos["x"]        = mow_record.pos.x;
+    pos["y"]        = mow_record.pos.y;
+    pos["angle"]    = 0;
 
     // 将位置数据添加到mow_record_data中
     mow_record_data["pos"] = pos;
 
     // 为时间数据创建一个子对象
     Json::Value rtc;
-    ShmMod Mods;
-    Mods.GetModByID(MOD_ID_RTC_FB, &mow_record.rtc);
-    rtc["year"] = mow_record.rtc.Year;
-    rtc["month"] = mow_record.rtc.Month;
-    rtc["date"] = mow_record.rtc.Date;
-    rtc["weekday"] = mow_record.rtc.WeekDay;
-    rtc["hour"] = mow_record.rtc.Hours;
-    rtc["min"] = mow_record.rtc.Minutes;
-    rtc["sec"] = mow_record.rtc.Seconds;
-    rtc["rtc"] = mow_record.rtc.power;
+    rtc["year"]     = mow_record.rtc.Year;
+    rtc["month"]    = mow_record.rtc.Month;
+    rtc["date"]     = mow_record.rtc.Date;
+    rtc["weekday"]  = mow_record.rtc.WeekDay;
+    rtc["hour"]     = mow_record.rtc.Hours;
+    rtc["min"]      = mow_record.rtc.Minutes;
+    rtc["sec"]      = mow_record.rtc.Seconds;
+    rtc["rtc"]      = mow_record.rtc.power;
 
     // 将时间数据添加到mow_record_data中
     mow_record_data["tm"] = rtc;
@@ -417,4 +444,8 @@ char *BaseComponent::GetRecordData(void) {
     global_buffer.resize(strlen(json_string.c_str()));
     memcpy(global_buffer.data(),json_string.c_str(),strlen(json_string.c_str()));
     return global_buffer.data();
+}
+
+void BaseComponent::SetStartTime() {
+    shm_mod_.GetModByID(MOD_ID_RTC_FB, &mow_record.rtc);
 }
