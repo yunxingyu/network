@@ -294,6 +294,7 @@ int bt_gatt_server_init() {
 
     bt_gatt_server_register_bt_test_svc();
     set_adv_param();
+    bt_manager_le_set_random_address();
     return 0;
 }
 
