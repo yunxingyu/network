@@ -65,7 +65,7 @@ public:
     char *GetRemoteMapData(int32_t *len);
     int32_t (*new_ctrl_msg_callback_)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
     void *new_ctrl_msg_callback_user_arg_;
-    void SetSn(std::string sn) { sn_ = sn; }
+    void SetSn(const std::string& sn) { sn_ = sn; }
     void SetStartTime();
 public:
     bool is_need_update_record_{false};     // 是否需要更新割草记录
