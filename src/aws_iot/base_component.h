@@ -40,7 +40,7 @@ typedef struct {
     std::string sn;           // 机器的SN
     uint16_t start_cause;     // 此次割草任务开始的原因:按键，app，预约割草
     uint16_t finish_cause;    // 此次割草任务结束原因:割草完成，人为按键关机，被困休眠关机
-    uint16_t mow_mode;        // 割草模式:全局割草，区域割
+    uint16_t mow_mode;        // 割草类型:全局割草，划区割草，预约割草
 } mow_record_data;
 
 #define BASECOMPONENT BaseComponent::GetInstance()

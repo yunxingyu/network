@@ -78,8 +78,11 @@ static void bt_test_gatt_char_read_request_cb(gatts_char_read_req_t *chr_read) {
     static unsigned char count = 0;
     char dev_name[] = "aw_ble_test_1149";
 
-    printf("trans_id:%d,attr_handle:0x%04x,offset:%d\n", chr_read->trans_id, chr_read->attr_handle,
-           chr_read->offset);
+    if(NULL == chr_read) {
+        printf("input null point !!!");
+        return;
+    }
+    printf("trans_id:%d,attr_handle:0x%04x,offset:%d\n", chr_read->trans_id, chr_read->attr_handle, chr_read->offset);
 
     if (chr_read) {
         gatts_send_read_rsp_t data;
@@ -147,8 +150,11 @@ static void bt_test_gatt_desc_read_requset_cb(gatts_desc_read_req_t *desc_read) 
     static unsigned char count = 0;
     printf("enter\n");
 
-    printf("trans_id:%d,attr_handle:0x%04x,offset:%d\n", desc_read->trans_id, desc_read->attr_handle,
-           desc_read->offset);
+    if(NULL == desc_read) {
+        printf("input null point !!!");
+        return;
+    }
+    printf("trans_id:%d,attr_handle:0x%04x,offset:%d\n", desc_read->trans_id, desc_read->attr_handle, desc_read->offset);
 
     if (desc_read) {
         gatts_send_read_rsp_t data;

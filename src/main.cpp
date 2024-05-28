@@ -14,7 +14,6 @@
 #include <stdlib.h>
 #include <thread>
 #include "wifi_config.h"
-// #include "application_frame.h"
 #include "aws_iot.h"
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
@@ -23,10 +22,6 @@
 #include "wifi_client.h"
 #include "jsoncpp/jsonparse.h"
 #include <dirent.h>
-// static bool IsWifiStaConnected = false;
-// static bool IsWifiApConnected = false;
-// static bool BtConnectedFlag = false;
-// static bool HasBtUserId = false;
 
 #define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
 #define MUSIC_PATH  "/userdata/user_cfg/music"
@@ -235,17 +230,18 @@ const EV_ID EventCodeList[] = {
 };
 
 static char IpAddress[16] = "";
-static ValueMonitor<int32_t> UserId = 0, ErrorCode = 0, EventCode = 0, CutterHeight = 0, PinCode = 0, RainSwith = 0, rain_continue_time = 0;
+static ValueMonitor<int32_t> UserId = 0, ErrorCode = 0, EventCode = 0, PinCode = 0, RainSwith = 0, rain_continue_time = 0;
 static ValueMonitor<MowStatus> CurrentMowStatus = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
-static ValueMonitor<bool> BleConnectedFlag = false, BreakPointUpdateFlag = false, Connected4GFlag = false, ConnectedRTKFlag = false, mow_regular_flag = false;
+static ValueMonitor<bool> BleConnectedFlag = false, BreakPointUpdateFlag = false, Connected4GFlag = false, ConnectedRTKFlag = false, mow_regular_flag = false, 
+    param_set_flag = false, custom_area_flag = false;
 static ValueMonitor<uint8_t> volume = 0, music_package = 0;
 
 static int32_t OtaProgress = 0;
 
 static ShmMod Mods;
 static EventBus evb;
-static ShmCfg MpCfg;
+static ShmCfg mp_cfg;
 static std::thread mIotLoopThread;
 static bool mIotLoopThreadRunning = false;
 
@@ -462,72 +458,22 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
     cJSON_Delete(root);
     return 1;
 }
-// int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
-//     // 创建一个根 JSON 对象
-//     Json::Value root;
-
-//     // 创建一个数组，用于存放割草区域
-//     Json::Value mow_active_areas(Json::arrayValue);
-   
-//     // 创建一个对象，用于表示一个割草区域
-//     Json::Value area;
-//     area["id"] = 100;      // 设置区域标识
-//     area["mow_count"] = 2; // 设置割草次数
- 
-//     // 创建一个数组，用于存放区域坐标
-//     Json::Value vertexs(Json::arrayValue);
-//     Json::Value topleft(Json::arrayValue);
-//     Json::Value topright(Json::arrayValue);
-//     Json::Value bottomleft(Json::arrayValue);
-//     Json::Value bottomright(Json::arrayValue);
-  
-//     // 对于每个坐标点，创建一个包含两个元素的数组，并添加到 vertexs 中
-//     topleft.append(0);
-//     topleft.append(0);
-//     topright.append(0);
-//     topright.append(10);
-//     bottomleft.append(-10);
-//     bottomleft.append(10);
-//     bottomright.append(-10);
-//     bottomright.append(0);
-//     vertexs.append(topleft); // [0,0]
-//     vertexs.append(topright); // [0,10]
-//     vertexs.append(bottomleft); // [-10,10]
-//     vertexs.append(bottomright); // [-10,0]
-//     area["vertexs"] = vertexs; // 将坐标数组添加到区域对象中
-//     // 将区域对象添加到割草区域数组中
-//     mow_active_areas.append(area);
-//     // 将割草区域数组添加到根 JSON 对象中
-//     root["mow_active_areas"] = mow_active_areas;
-
-//     // 将 JSON 对象转换为字符串并输出
-//     LOGI("mow_point:%s\n", root.toStyledString().c_str());
-//     ShmArea mow_point_area;
-//     if (mow_point_area.Set(root)) {
-//         evb.SendEvent(EV_POINT_MOW_START);
-//     }
-//     return 1;
-// }
 
 int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
-    // 创建一个根 JSON 对象
-    printf("%s", cmd_data);
-    // 解析 JSON 字符串
+    LOGD("\n%s\n", cmd_data);
     Json::Reader reader;
     Json::Value root;
-    if (!reader.parse(cmd_data, root)) {
-        LOGE("Failed to parse JSON: \n");
+    if (!reader.parse(cmd_data, root)) {    // 解析 JSON 字符串
+        LOGE("Failed to parse JSON:\n%s\n", cmd_data);
         return -1;
     }
-    // 提取 state 字段
     if (root.isMember("x") && root.isMember("y")) {
-        // 创建一个根 JSON 对象
         Json::Value mow_pont;
         mow_pont["x"] = root["x"].asInt(); // 设置区域标识
-        mow_pont["y"] = root["y"].asInt(); // 设置割草次数
+        mow_pont["y"] = root["y"].asInt();
         // 将 JSON 对象转换为字符串并输出
         LOGI("mow_point:%s\n", mow_pont.toStyledString().c_str());
-        // Evb.SendEvent(EV_START_GO_TARGET_POINT_CMD, (const char *)mow_pont.toStyledString().c_str(), mow_pont.toStyledString().size());
+        evb.SendEvent(action->event_id, (const char *)mow_pont.toStyledString().c_str(), mow_pont.toStyledString().size());
     }
 
     return 1;
@@ -735,11 +681,31 @@ int32_t SetVoice(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     return 1;
 }
 
+int32_t CustomAreaMow(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    // TODO:app更新区域信息，下发信息不确定，暂时先保存整体
+    if (FileUtils::FileExist(AREA_SETTING) == true) {
+        if (FileUtils::RemoveFile(AREA_SETTING) == false) {
+            LOGE("remove %s fail", AREA_SETTING);
+            return 0;
+        }
+    }
+    if (FileUtils::CreateEmptyFile(AREA_SETTING) == false) {
+        LOGE("create %s fail", AREA_SETTING);
+        return 0;
+    }
+
+    if (FileUtils::WriteBinaryFile(AREA_SETTING, cmd_data, cmd_len) == cmd_len) {
+        LOGI("save custom_area success");
+        custom_area_flag = true;
+    }
+    return 1;
+}
+
 #define ACT_FUNC [](ControlAction * action, const char *cmd_data, int32_t cmd_len) -> int32_t
 static ControlAction ControlActionLut[] = {
     {"mow_regular", EV_SET_TIMETACTICS, SendEventAndRData},
     {"ctl_remote", -1, ControlChassis},
-    {"mow_point", -1, MowPointCtl}, // 定点到达
+    {"mow_point", EV_START_GO_TARGET_POINT_CMD, MowPointCtl}, // 定点到达
     //{"local_time", EV_APP_SET_SYSTEM_TIME,SendEventAndRData},
     {"req_all_path", -1, ACT_FUNC {
         if (wifi_client != NULL) wifi_client->SetSendAllPathFlag(true);
@@ -779,12 +745,12 @@ static ControlAction ControlActionLut[] = {
             if (data.isMember("switch") && data["switch"].isInt()) {
                 RainSwith = data["switch"].asInt();
             }
-            MpCfg.SetInt("rain_switch", RainSwith);
+            mp_cfg.SetInt("rain_switch", RainSwith);
             if (data.isMember("continue_time") && data["continue_time"].isInt()) {
                 rain_continue_time = data["continue_time"].asInt();
             }
             LOGI("RainSwith:%d, rain_continue_time:%d", RainSwith, rain_continue_time);
-            MpCfg.SetInt("rain_end_continue_mow_time", rain_continue_time);
+            mp_cfg.SetInt("rain_end_continue_mow_time", rain_continue_time);
             return 1;
         }
         return 0;
@@ -793,17 +759,42 @@ static ControlAction ControlActionLut[] = {
         if(cmd_len > 0){
             PinCode = atoi(cmd_data);
             LOGD("pincode reset to : %d\n", PinCode);
-            MpCfg.SetInt("pin_code", PinCode);
+            mp_cfg.SetInt("pin_code", PinCode);
             BASECOMPONENT->Set("/state/reported/pin_code/", cmd_data);
             return 1;
         }
         return 1;
     }},
     {"voice_set", -1, SetVoice},
+    {"custom_area_mow", -1, CustomAreaMow},
+    {"custom_area_mow_start", EV_START_CUSTOM_AREA_MOW_CMD, SendEventOnly},
+    {"param_set", -1,                               ACT_FUNC{
+        if (cmd_len > 0) {
+            Json::Value data;
+            JsoncppParseRead::ReadStringToJson(cmd_data, data);
+            int count = 0, mode = 0, height = 0;
+            if (data.isMember("mow_count") && data["mow_count"].isInt()) {
+                count = data["mow_count"].asInt();
+                mp_cfg.SetInt("mow_count", count);
+            }
+            if (data.isMember("mow_mode") && data["mow_mode"].isInt()) {
+                mode = data["mow_mode"].asInt();
+                mp_cfg.SetInt("mow_mode", mode);
+            }
+            if (data.isMember("cutter_height") && data["cutter_height"].isInt()) {
+                height = data["cutter_height"].asInt();
+                mp_cfg.SetInt("cutter_height", height);
+            }
+            if (count != 0 || mode != 0 || height != 0) param_set_flag = true;
+            LOGI("recv param_set, mow_count:%d, mow_mode:%d, cutter_height:%d", count, mode, height);
+            return 1;
+        }
+        return 0;
+    }},
 };
 
 int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len) {
-    LOGI("iot_control_cmd:%s\n", ctrl_cmd);
+    LOGI("iot_control_cmd:%s\n%s\n", ctrl_cmd, cmd_data);
     if (ctrl_cmd == NULL)
         return -1;
     for (uint32_t i = 0; i < sizeof(ControlActionLut) / sizeof(ControlAction); i++) {
@@ -823,13 +814,13 @@ void UpdateIotData(BaseIot *iot) {
         return;
     }
 
-    if(!connect_flag){
+    if (!connect_flag) {
         connect_flag = 1;
         iot->PostJson();
         LOGI("publish global property ok!!!\n");
         LOGI("this is %d connect_net\n", st_state.connect_count);
         st_state.connect_count++;
-        }
+    }
     ModBatteryFb bat;
     Mods.GetModByID(MOD_ID_BATTERY_FB, &bat);
 
@@ -928,12 +919,31 @@ void UpdateIotData(BaseIot *iot) {
         set_time = nullptr;
     }
 
-    if (CutterHeight.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/cutter_height/", CutterHeight);
-        iot->PostJson("/state/reported/cutter_height");
-        LOGI("current_cutter_height:%ld\n", CutterHeight);
-        CutterHeight.Reset();
+    if (param_set_flag.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/param_set/cutter_height/", mp_cfg.GetInt("cutter_height", 50));
+        BASECOMPONENT->Set("/state/reported/param_set/mow_count/", mp_cfg.GetInt("mow_count", 1));
+        iot->PostJson("/state/reported/param_set");
+        param_set_flag.Reset();
     }
+
+    if (custom_area_flag.HasChanged()) {
+        if (FileUtils::FileExist(AREA_SETTING) == false) {
+            LOGE("%s not exist", AREA_SETTING);
+            return;
+        }
+        int len = FileUtils::GetFileSize(AREA_SETTING);
+        if (len > 0) {
+            char *area = new char[len];
+            if (FileUtils::ReadStrFromFile(AREA_SETTING, area, len) <= 0) {
+                LOGE("read %s fail", AREA_SETTING);
+                return;
+            }
+            BASECOMPONENT->Set("/state/reported/custom_area/", area);
+            iot->PostJson("/state/reported/custom_area");
+            custom_area_flag.Reset();
+        }
+    }
+
     static uint32_t last_mowing_time = 0;
     SHM_PATH->GetMowTime(st_property.mowing_time);
     if (st_property.mowing_time - last_mowing_time > 60) {
@@ -1013,8 +1023,8 @@ void UpdateIotData(BaseIot *iot) {
         BASECOMPONENT->Get("/state/reported/ota_status/ota_progress/", &progress);
         if (progress != last_progress) {
             last_progress = progress;
-            iot->PostJson("/state/reported/ota_status");
         }
+            iot->PostJson("/state/reported/ota_status");
     }
 
     if (st_state.need_send_mowrec) {
@@ -1031,9 +1041,9 @@ void UpdateIotData(BaseIot *iot) {
             st_state.need_send_mowrec = 0;
             BASECOMPONENT->is_need_update_record_ = false;
             evb.SendEvent(EV_SAVE_CLEAN_RECORD_DONE);
-            LOGI("map_send_success");
+            LOGI("mower record send success");
         } else {
-            LOGE("map_send_fail");
+            LOGE("mower record send fail");
         }
     }
 
