@@ -30,17 +30,17 @@ typedef struct {           // 为了兼容一代的app尽量不修改一代的�
 } file_data_head_t;
 typedef struct {
     uint32_t mow_cnt;         // 割草次数，单位次
-    uint32_t mow_time;        // 割草任务执行时长，单位ms
-    float mowing_area;        // 此次割草任务的时长
+    uint32_t mow_time;        // 割草时间，单位ms
+    uint16_t mowing_area;     // 割草面积
     float mowing_progress;    // 割草进度
-    uint32_t charge_cnt;      // 割草任务中的充电次数
-    uint32_t charge_time;     // 割草任务充电时长，单位ms
+    uint16_t charge_cnt;      // 割草任务中的充电次数
+    uint64_t charge_time;     // 割草任务充电时长，单位ms
     Pose2D pos;               // 当前机器位置
     ModRtcFb rtc;             // 割草开始时间，RTC
     std::string sn;           // 机器的SN
-    std::string start_cause;  // 此次割草任务开始的原因:按键，app，预约割草
-    std::string finish_cause; // 此次割草任务结束原因:割草完成，人为按键关机，被困休眠关机
-    std::string mow_mode;     // 割草模式:全局割草，区域割
+    uint16_t start_cause;     // 此次割草任务开始的原因:按键，app，预约割草
+    uint16_t finish_cause;    // 此次割草任务结束原因:割草完成，人为按键关机，被困休眠关机
+    uint16_t mow_mode;        // 割草类型:全局割草，划区割草，预约割草
 } mow_record_data;
 
 #define BASECOMPONENT BaseComponent::GetInstance()
@@ -65,7 +65,12 @@ public:
     char *GetRemoteMapData(int32_t *len);
     int32_t (*new_ctrl_msg_callback_)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
     void *new_ctrl_msg_callback_user_arg_;
+    void SetSn(const std::string& sn) { sn_ = sn; }
+    void SetStartTime();
+public:
+    bool is_need_update_record_{false};     // 是否需要更新割草记录
 private:
+    ShmMod shm_mod_;
     static BaseComponent *instance;
     perception_map::GridMapInfo perception_map_info_;
     std::vector<perception_map::OccupancyGrid> perception_map_;
@@ -76,4 +81,5 @@ private:
     std::vector<char> base64_buffer;
     std::vector<char> global_buffer;
     mow_record_data mow_record = {0};
+    std::string sn_ = "";
 };

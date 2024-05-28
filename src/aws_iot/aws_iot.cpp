@@ -248,7 +248,7 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
  */
 void AwsIot::PublishResponse(void **client_iot, mqtt_response_publish *published) {
     AwsIot *iot = *((AwsIot **)client_iot);
-    LOGD("MQTT Rx: %s\n", published->application_message);
+    // LOGD("MQTT Rx: %s\n", published->application_message);
     if (published->application_message && BASECOMPONENT->new_ctrl_msg_callback_) { // need callback and has message
         int32_t ret = BASECOMPONENT->ParseCmd((const char *)published->application_message);
         if (ret == 0) {

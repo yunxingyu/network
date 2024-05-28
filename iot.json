@@ -37,7 +37,7 @@
                 "ota_data_len": 0
             },
             "err_code": 0,
-            "pin_code": "1234",
+            "pin_code": "0000",
             "rain_switch": 0,
             "rain_continue_time":10800,
             "mowing_progress": 0,
@@ -58,7 +58,13 @@
                 "speed_w": 0,
                 "timestamp":0
             },
-            "regular_set_time":"regular_set_time"
+            "regular_set_time":"regular_set_time",
+            "param_set":{
+                "mow_count":1,
+                "mow_mode":0,
+                "cutter_height":50
+            },
+            "custom_area":"custom_area"
         }
     }
 }
