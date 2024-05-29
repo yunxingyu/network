@@ -12,7 +12,8 @@
 #include <thread>
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
 #define VOICE_PACK_DEST_PATH "/tmp/mowpack_tmp/voice_pack.bin"
-#define PREFIX "http://192.168.160.69:19881"
+// #define PREFIX "http://192.168.160.69:19881"
+#define PREFIX "http://61.144.189.143:21489"    // 后台支持产测的域名
 #define METHOD_POST 1
 #define METHOD_GET 2 
 typedef enum {
