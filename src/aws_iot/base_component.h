@@ -9,6 +9,7 @@
 #include "shm_perception_map.h"
 #include <map>
 #include <vector>
+#include <stdarg.h>
 
 #define JSON_STR_BUF_SIZE (16 * 1024)
 #define CMD_DATA_BUF_SIZE 1024
@@ -50,7 +51,7 @@ public:
     ~BaseComponent();
     static BaseComponent *GetInstance();
     //局部发送
-    char *PropertyToJson(const char *key_path);
+    char *PropertyToJson(const char *key_path, ...);
     //全局发送
     char *PropertyToJson(void);
     void SetNewCtrlMsgCallback(int32_t (*callback)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len), void *user_arg = NULL);

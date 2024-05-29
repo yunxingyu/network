@@ -1,6 +1,7 @@
 {
     "state": {
         "reported": {
+            "generation":2,
             "elec": 0,
             "rssi": 0,
             "bt_state": 0,
