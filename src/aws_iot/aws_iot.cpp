@@ -313,10 +313,9 @@ int32_t AwsIot::PostJson(const char *key_path) {
     if (key_path == NULL) {
         part_json_str = BASECOMPONENT->PropertyToJson();
     } else {
-        part_json_str = BASECOMPONENT->PropertyToJson(key_path);
+        part_json_str = BASECOMPONENT->PropertyToJson(key_path, "/state/reported/generation");
     }
-    if (part_json_str == NULL) 
-    {
+    if (part_json_str == NULL) {
         LOGE("json err\n");
         return -1;
     }

@@ -98,58 +98,59 @@ char *BaseComponent::PropertyToJson(void) {
     cJSON_Delete(head);
     return json_string_buffer_;
 }
-char *BaseComponent::PropertyToJson(const char *key_path) {
-    cJSON *node = NULL;
+
+char *BaseComponent::PropertyToJson(const char *key_path, ...) {
     cJSON *head = cJSON_CreateObject();
     cJSON *state = cJSON_CreateObject();
-    cJSON *property = cJSON_CreateObject();
-    // 将char*转换为std::string
-    std::string str(key_path);
-    std::string node_str;
+    cJSON *reported = cJSON_CreateObject();
 
-    // 去除字符串末尾的斜杠（如果有的话）
-    if (!str.empty() && str.back() == '/') {
-        str.pop_back(); // 移除最后一个字符（斜杠）
+    va_list args;
+    va_start(args, key_path);
+    const char *param_str = key_path;
+    while (param_str != nullptr &&  *param_str != '\0') {
+        LOGI("\n%s\n", param_str);
+        std::string str(param_str);
+        std::string node_str;
+        // 去除字符串末尾的斜杠（如果有的话）
+        if (!str.empty() && str.back() == '/') {
+            str.pop_back();
+        }
+        size_t pos = str.find_last_of('/');
+
+        if (pos != std::string::npos) {
+            // 截取最后一个斜杠之后的部分
+            node_str = str.substr(pos + 1);
+            // LOGI("Node name: %s", node_str.c_str());
+        } else {
+            // 如果没有找到斜杠，说明整个字符串就是我们要找的节点名
+            node_str = str;
+            LOGI("Node name: %s (no slash found, assuming whole string is the node name)", node_str.c_str());
+        }
+        cJSON *node = NULL;
+        if (Get(param_str, &node) == false) {
+            break;
+        }
+
+        cJSON *data = NULL;
+        if (cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()) == NULL) {
+            data = cJSON_Duplicate(node, 1); // 复制整个node对象
+        } else {
+            data = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()), 1); // 复制整个node对象
+        }
+
+        cJSON_AddItemToObject(reported, node_str.c_str(), data);
+        param_str = va_arg(args, const char *);
     }
+    va_end(args);
 
-    // 现在，无论原字符串是否以斜杠结尾，str都不应该以斜杠结尾
-    size_t pos = str.find_last_of('/');
-
-    if (pos != std::string::npos) {
-        // 截取最后一个斜杠之后的部分
-        node_str = str.substr(pos + 1);
-        // LOGI("Node name: %s", node_str.c_str());
-    } else {
-        // 如果没有找到斜杠，说明整个字符串就是我们要找的节点名
-        node_str = str;
-        LOGI("Node name: %s (no slash found, assuming whole string is the node name)", node_str.c_str());
-    }
-
-    if (Get(key_path, &node) == false) return NULL;
-    cJSON *data = NULL;
-    if(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str())==NULL){
-        data = cJSON_Duplicate(node, 1); // 复制整个node对象
-    }else{
-        data = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()), 1); // 复制整个node对象
-    }
-    // char *a_str = NULL;
-    // a_str = cJSON_Print(node);
-    // printf("%s", a_str);
-    // free(a_str);
-    cJSON_AddItemToObject(property, node_str.c_str(),data);
-    cJSON_AddItemToObject(state, "reported", property);
+    cJSON_AddItemToObject(state, "reported", reported);
     cJSON_AddItemToObject(head, "state", state);
-    // cJSON_AddItemReferenceToObject();
-    if (cJSON_PrintPreallocated(head, json_string_buffer_, JSON_STR_BUF_SIZE, 0) == 0) return NULL;
-    int32_t len = strlen(json_string_buffer_);
-    if (len > max_json_string_len_) {
-        max_json_string_len_ = len;
-        LOGD("max_json_string_len_ = %d\n", max_json_string_len_);
-    }
-    // LOGD("key_path:%s\n", key_path);
-    // LOGI("json_str:%s\n", json_string_buffer_);
+
+    char *json_string = cJSON_Print(head);
+
     cJSON_Delete(head);
-    return json_string_buffer_;
+
+    return json_string;
 }
 
 /**
@@ -430,8 +431,8 @@ char *BaseComponent::GetRecordData(void) {
     rtc["hour"]     = mow_record.rtc.Hours;
     rtc["min"]      = mow_record.rtc.Minutes;
     rtc["sec"]      = mow_record.rtc.Seconds;
-    rtc["rtc"]      = mow_record.rtc.power;
 
+    rtc["rtc"]      = mow_record.rtc.power;
     // 将时间数据添加到mow_record_data中
     mow_record_data["tm"] = rtc;
 

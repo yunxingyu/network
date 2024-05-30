@@ -701,6 +701,10 @@ int32_t CustomAreaMow(ControlAction *action, const char *cmd_data, int32_t cmd_l
     return 1;
 }
 
+int32_t FindDeviceAndReport(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    return 1;
+}
+
 #define ACT_FUNC [](ControlAction * action, const char *cmd_data, int32_t cmd_len) -> int32_t
 static ControlAction ControlActionLut[] = {
     {"mow_regular", EV_SET_TIMETACTICS, SendEventAndRData},
@@ -791,6 +795,7 @@ static ControlAction ControlActionLut[] = {
         }
         return 0;
     }},
+    {"find_device", -1, FindDeviceAndReport},
 };
 
 int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len) {
@@ -911,7 +916,14 @@ void UpdateIotData(BaseIot *iot) {
         int len = FileUtils::GetFileSize(TIMING_CONFIG);
         char *set_time = new char[len];
         FileUtils::ReadBinaryFile(TIMING_CONFIG, set_time, len);
-        BASECOMPONENT->Set("/state/reported/regular_set_time/", set_time);
+        cJSON *root = cJSON_Parse(set_time);
+        if (root == nullptr) {
+            LOGE("root is null");
+        }
+        if (cJSON_IsObject(root) == false) {
+            LOGD("root is not cjson");
+        }
+        BASECOMPONENT->Set("/state/reported/", "regular_set_time", root);
         iot->PostJson("/state/reported/regular_set_time");
         LOGI("current_regular_set_time:\n%s\n", set_time);
         mow_regular_flag.Reset();
