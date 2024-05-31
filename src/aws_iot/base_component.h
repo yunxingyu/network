@@ -42,6 +42,8 @@ typedef struct {
     uint16_t start_cause;     // 此次割草任务开始的原因:按键，app，预约割草
     uint16_t finish_cause;    // 此次割草任务结束原因:割草完成，人为按键关机，被困休眠关机
     uint16_t mow_mode;        // 割草类型:全局割草，划区割草，预约割草
+    std::string map_name;     // 地图名字
+    std::string path_name;    // 路径名字
 } mow_record_data;
 
 #define BASECOMPONENT BaseComponent::GetInstance()
@@ -68,6 +70,8 @@ public:
     void *new_ctrl_msg_callback_user_arg_;
     void SetSn(const std::string& sn) { sn_ = sn; }
     void SetStartTime();
+    void SetMapName(const std::string &name) { mow_record.map_name = name; }
+    void SetPathName(const std::string &name) { mow_record.path_name = name; }
 public:
     bool is_need_update_record_{false};     // 是否需要更新割草记录
 private:

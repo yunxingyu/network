@@ -5,7 +5,7 @@
 #include "inttypes.h"
 #include "json_keypath.h"
 #include <base_component.h>
-class BaseIot : public JsonKeyPath {
+class BaseIot {
 public:
     BaseIot();
     virtual ~BaseIot();

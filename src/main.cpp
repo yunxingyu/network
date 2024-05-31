@@ -102,8 +102,8 @@ const EV_ID iot_events_list[] = {
     EV_RECORD_REMOTE_CONTROL_PATH_DONE,
     EV_START_RECORD_REMOTE_CONTROL_PATH,
     EV_BACK_TO_CHARGER_START,
-    EV_SET_TIMETACTICS_DONE,
     EV_REQ_SAVE_CLEAN_RECORD,
+    EV_SET_TIMETACTICS_CHANGE,
 };
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
@@ -234,12 +234,12 @@ static ValueMonitor<int32_t> UserId = 0, ErrorCode = 0, EventCode = 0, PinCode =
 static ValueMonitor<MowStatus> CurrentMowStatus = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
 static ValueMonitor<bool> BleConnectedFlag = false, BreakPointUpdateFlag = false, Connected4GFlag = false, ConnectedRTKFlag = false, mow_regular_flag = false, 
-    param_set_flag = false, custom_area_flag = false;
+    param_set_flag = false, custom_area_flag = false, robot_pose_flag = false;
 static ValueMonitor<uint8_t> volume = 0, music_package = 0;
 
 static int32_t OtaProgress = 0;
 
-static ShmMod Mods;
+static ShmMod shm_mod;
 static EventBus evb;
 static ShmCfg mp_cfg;
 static std::thread mIotLoopThread;
@@ -422,7 +422,7 @@ int32_t ControlChassis(ControlAction *action, const char *cmd_data, int32_t cmd_
     speed_ctrl.angular_velocity = angular_velocity;
     speed_ctrl.Vacc = 0;
     speed_ctrl.Wacc = 0;
-    Mods.SetModByID(MOD_ID_CHASSIS_CTL, &speed_ctrl);
+    shm_mod.SetModByID(MOD_ID_CHASSIS_CTL, &speed_ctrl);
     cJSON_Delete(root);
     return 0;
 }
@@ -517,7 +517,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             root["state"] = state;        // 将state对象添加到root中
             evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
-            if (wifi_client == NULL) {
+            if (wifi_client == NULL) {  // 遥控建图配置成ap模式
                 WIFICONFIG->ResetWifi();
                 wifi_client = new WifiClient();
                 wifi_client->Init();
@@ -702,6 +702,8 @@ int32_t CustomAreaMow(ControlAction *action, const char *cmd_data, int32_t cmd_l
 }
 
 int32_t FindDeviceAndReport(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    // 发送重定位事件 + 等待返回结果，上报两个坐标 本地地图 + 世界地图
+    robot_pose_flag = true;
     return 1;
 }
 
@@ -710,7 +712,7 @@ static ControlAction ControlActionLut[] = {
     {"mow_regular", EV_SET_TIMETACTICS, SendEventAndRData},
     {"ctl_remote", -1, ControlChassis},
     {"mow_point", EV_START_GO_TARGET_POINT_CMD, MowPointCtl}, // 定点到达
-    //{"local_time", EV_APP_SET_SYSTEM_TIME,SendEventAndRData},
+    {"local_time", EV_APP_SET_SYSTEM_TIME,SendEventAndRData}, // app对时，时区+年月日时分秒
     {"req_all_path", -1, ACT_FUNC {
         if (wifi_client != NULL) wifi_client->SetSendAllPathFlag(true);
         st_state.need_send_his_path = true;
@@ -737,7 +739,7 @@ static ControlAction ControlActionLut[] = {
             ModCutterLiftCtl cutter_lift;
             cutter_lift.pwm    = 0;
             cutter_lift.height = *((int32_t *)cmd_data);
-            Mods.SetModByID(MOD_ID_CUTTER_LIFT_CTL, &cutter_lift);
+            shm_mod.SetModByID(MOD_ID_CUTTER_LIFT_CTL, &cutter_lift);
             return 1;
         }
         return 0;
@@ -795,7 +797,7 @@ static ControlAction ControlActionLut[] = {
         }
         return 0;
     }},
-    {"find_device", -1, FindDeviceAndReport},
+    {"find_robot", -1, FindDeviceAndReport},
 };
 
 int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len) {
@@ -827,7 +829,7 @@ void UpdateIotData(BaseIot *iot) {
         st_state.connect_count++;
     }
     ModBatteryFb bat;
-    Mods.GetModByID(MOD_ID_BATTERY_FB, &bat);
+    shm_mod.GetModByID(MOD_ID_BATTERY_FB, &bat);
 
     // check rssi
     int32_t rssi = SystemUtils::GetWifiRssi(WIFI_NETWORK_INTERFACE);
@@ -923,8 +925,8 @@ void UpdateIotData(BaseIot *iot) {
         if (cJSON_IsObject(root) == false) {
             LOGD("root is not cjson");
         }
-        BASECOMPONENT->Set("/state/reported/", "regular_set_time", root);
-        iot->PostJson("/state/reported/regular_set_time");
+        BASECOMPONENT->Set("/state/reported/", "appointment", root);
+        iot->PostJson("/state/reported/appointment");
         LOGI("current_regular_set_time:\n%s\n", set_time);
         mow_regular_flag.Reset();
         delete[] set_time;
@@ -934,6 +936,7 @@ void UpdateIotData(BaseIot *iot) {
     if (param_set_flag.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/param_set/cutter_height/", mp_cfg.GetInt("cutter_height", 50));
         BASECOMPONENT->Set("/state/reported/param_set/mow_count/", mp_cfg.GetInt("mow_count", 1));
+        BASECOMPONENT->Set("/state/reported/param_set/mow_mode/", mp_cfg.GetInt("mow_mode", 0));
         iot->PostJson("/state/reported/param_set");
         param_set_flag.Reset();
     }
@@ -946,14 +949,35 @@ void UpdateIotData(BaseIot *iot) {
         int len = FileUtils::GetFileSize(AREA_SETTING);
         if (len > 0) {
             char *area = new char[len];
-            if (FileUtils::ReadStrFromFile(AREA_SETTING, area, len) <= 0) {
+            if (FileUtils::ReadBinaryFile(AREA_SETTING, area, len) <= 0) {
                 LOGE("read %s fail", AREA_SETTING);
                 return;
             }
-            BASECOMPONENT->Set("/state/reported/custom_area/", area);
-            iot->PostJson("/state/reported/custom_area");
+            cJSON *root = cJSON_Parse(area);
+            BASECOMPONENT->Set("/state/reported/", "area", root);
+            iot->PostJson("/state/reported/area");
             custom_area_flag.Reset();
+            delete[] area;
+            area = nullptr;
         }
+    }
+
+    if (robot_pose_flag.HasChanged()) {
+        ModFusionPoseFb fusion_pose_fb;
+        shm_mod.GetModByID(MOD_ID_FUSION_POSE_FB, &fusion_pose_fb);
+        Pose2D pos = Pose2D(fusion_pose_fb.trans_x / 1000.0f, fusion_pose_fb.trans_y / 1000.0f, fusion_pose_fb.yaw / 1000.0f);
+        BASECOMPONENT->Set("/state/reported/robot_pose/Pose2D/x/", pos.x);
+        BASECOMPONENT->Set("/state/reported/robot_pose/Pose2D/y/", pos.y);
+        BASECOMPONENT->Set("/state/reported/robot_pose/Pose2D/angle/", pos.Phi());
+        ModRTKFB rtk_fb;
+        shm_mod.GetModByID(MOD_ID_RTK_XYZ_FB, &rtk_fb);
+        BASECOMPONENT->Set("/state/reported/robot_pose/PoseRtk/lat/", rtk_fb.lat);
+        BASECOMPONENT->Set("/state/reported/robot_pose/PoseRtk/lat_dir/", rtk_fb.lat_dir);
+        BASECOMPONENT->Set("/state/reported/robot_pose/PoseRtk/lon/", rtk_fb.lon);
+        BASECOMPONENT->Set("/state/reported/robot_pose/PoseRtk/lon_dir/", rtk_fb.lon_dir);
+        iot->PostJson("/state/reported/robot_pose");
+        robot_pose_flag.Reset();
+        LOGI("app->iot repot robot pose");
     }
 
     static uint32_t last_mowing_time = 0;
@@ -984,13 +1008,18 @@ void UpdateIotData(BaseIot *iot) {
             send_fail_flag = 0;
             int32_t data_len = 0;
             char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
-            // iot->PutFile("device/path/qyh.txt", NULL, 0, NULL);
             if (send_str != NULL && data_len > 0) {
+                uint64_t now = GetSystemTick();
+                struct tm *t = GetSystemLocalTime(now);
+                char path_name[128] = {0};
+                snprintf(path_name, sizeof(path_name), "%02d%02d%02d_%02d%02d%02d_path.txt", t->tm_year + 1900, t->tm_mon + 1, 
+                    t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
                 LOGD("his_path_data:%p,data:%d", send_str, data_len);
-                int32_t ret = iot->HandleFile("path.txt", "path", METHOD_POST, (const uint8_t *)send_str, data_len);
+                int32_t ret = iot->HandleFile(path_name, "path", METHOD_POST, (const uint8_t *)send_str, data_len);
                 if (ret == POST_SUCCESS) {
                     st_property.update_his_path = NowMs();
                     st_state.need_send_his_path = false;
+                    BASECOMPONENT->SetPathName(path_name);  // 设置割草记录路径参数 s3路径文件名字
                 } else {
                     send_fail_time = NowMs();
                     send_fail_flag = 1;
@@ -1004,13 +1033,19 @@ void UpdateIotData(BaseIot *iot) {
             char *send_str = BASECOMPONENT->GetRemoteMapData(&data_len);
             LOGD("map_data:%p,data_len:%d", send_str, data_len);
             if (send_str != NULL && data_len > 0) {
-                int32_t ret = iot->HandleFile("remote_map.txt", "map", METHOD_POST, (const uint8_t *)send_str, data_len);   //发到s3服务器
+                uint64_t now = GetSystemTick();
+                struct tm *t = GetSystemLocalTime(now);
+                char map_name[128] = {0};
+                snprintf(map_name, sizeof(map_name), "%02d%02d%02d_%02d%02d%02d_map.txt", t->tm_year + 1900, t->tm_mon + 1, 
+                    t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+                int32_t ret = iot->HandleFile(map_name, "map", METHOD_POST, (const uint8_t *)send_str, data_len);   //发到s3服务器
                 if (ret == POST_SUCCESS) {
                     SHM_PATH->GetMowArea(st_property.mowing_area);
                     LOGI("map send success,mowing_area:%d", st_property.mowing_area);               // 地图面积
                     BASECOMPONENT->Set("/state/reported/mowing_area/", st_property.mowing_area);    // 打包
                     iot->PostJson("/state/reported/mowing_area");                                   // 发送端口
                     st_state.need_send_map = false;
+                    BASECOMPONENT->SetMapName(map_name);    // 设置割草记录地图参数 s3地图文件名字
                 } else {
                     LOGE("map_send_fail\n");
                 }
@@ -1164,7 +1199,7 @@ int main(int argc, char *argv[]) {
                     break;
                 case EV_MS_UPDATA: // 割草机工作状态发生变化
                     ModUIBoardStatusFb mow_status;
-                    Mods.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
+                    shm_mod.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
                     CurrentMowStatus = (MowStatus)mow_status.MowerStatus;
                     BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[CurrentMowStatus]);
                     // iot->PostJson("/state/reported/mode");
@@ -1229,7 +1264,7 @@ int main(int argc, char *argv[]) {
                 case EV_REQ_SAVE_CLEAN_RECORD:
                     st_state.need_send_mowrec = 1;
                     break;
-                case EV_SET_TIMETACTICS_DONE:
+                case EV_SET_TIMETACTICS_CHANGE:
                     mow_regular_flag = true;
                     break;
                 case EV_MOW_START:
@@ -1242,9 +1277,6 @@ int main(int argc, char *argv[]) {
                 LOGE("recv event msg incomplete,recv_len:%d,msg.id:%d,msg.from:%s,msg.data_len:%d", recv_len, msg.id, msg.from, msg.data_len);
             }
         }
-        // for (int i = 0; i < STATE_IOT_MAX;i++){
-        //     LOGI("%p", fsm_table.action[i]);
-        // }
         fsm_table.action[st_state.iot_state](iot);
         
     }
