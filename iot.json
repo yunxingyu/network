@@ -65,7 +65,20 @@
                 "mow_mode":0,
                 "cutter_height":50
             },
-            "custom_area":"custom_area"
+            "area":"custom_or_forbid",
+            "robot_pose":{
+                "Pose2D":{
+                    "x":0,
+                    "y":0,
+                    "angle":0
+                },
+                "PoseRtk":{
+                    "lat":0.00,
+                    "lat_dir":0,
+                    "lon":0.00,
+                    "lon_dir":0
+                }
+            }
         }
     }
 }
