@@ -14,6 +14,8 @@
 #include <fstream>
 #include <sstream>
 #include <unistd.h>
+#include <iomanip>
+
 #define MQTT_BUF_SIZE (40 * 1024)
 
 void InitTls(const char *file_path, const char *key) {
@@ -313,7 +315,7 @@ int32_t AwsIot::PostJson(const char *key_path) {
     if (key_path == NULL) {
         part_json_str = BASECOMPONENT->PropertyToJson();
     } else {
-        part_json_str = BASECOMPONENT->PropertyToJson(key_path, "/state/reported/generation");
+        part_json_str = BASECOMPONENT->PropertyToJson(2, key_path, "/state/reported/generation");
     }
     if (part_json_str == NULL) {
         LOGE("json err\n");
@@ -694,6 +696,24 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
     }
     return 0;
 }
+
+std::string get_md5(std::string input) {
+    MD5 md5_in;
+    char *pp = const_cast<char*>(input.c_str());
+    char *md5out = md5_in.digestString(pp);
+    LOGI("md5out:%s", md5out);
+    return md5out;
+}
+std::string gen_token(std::string &sn) {
+    auto now = std::chrono::system_clock::now();
+    auto now_time_t = std::chrono::system_clock::to_time_t(now);
+    std::string time_stamp = std::to_string(now_time_t);
+    std::string sn_time = sn + time_stamp;
+    std::string token = get_md5(sn_time) + time_stamp;
+    LOGI("time_stamp:%s,sn_time:%s,token:%s",time_stamp.c_str(),sn_time.c_str(),token.c_str());
+    return token;
+}
+
 // 调用后台的接口获取链接预签名
 int32_t AwsIot::PresignStsUrl(void) {
     LOGI("nowms:%ld", NowMs());
@@ -707,7 +727,9 @@ int32_t AwsIot::PresignStsUrl(void) {
     http_request_.AddHeader("Content-Type:application/json"); // 服务器后台要求为这一个格式
     HttpResponse response;
     Json::Value query_param;
+    std::string verification_token = gen_token(sn_);
     query_param["sn"] = sn_;
+    query_param["verification_token"] = verification_token;
     LOGI("query_param:%s\n", query_param.toStyledString().c_str());
     PostFile(presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
     printf("body:%s\n", response.body.c_str());

@@ -53,7 +53,7 @@ public:
     ~BaseComponent();
     static BaseComponent *GetInstance();
     //局部发送
-    char *PropertyToJson(const char *key_path, ...);
+    char *PropertyToJson(int date_num, const char *key_path, ...);
     //全局发送
     char *PropertyToJson(void);
     void SetNewCtrlMsgCallback(int32_t (*callback)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len), void *user_arg = NULL);

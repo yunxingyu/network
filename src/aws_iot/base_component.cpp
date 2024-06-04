@@ -99,7 +99,7 @@ char *BaseComponent::PropertyToJson(void) {
     return json_string_buffer_;
 }
 
-char *BaseComponent::PropertyToJson(const char *key_path, ...) {
+char *BaseComponent::PropertyToJson(int date_num, const char *key_path, ...) {
     cJSON *head = cJSON_CreateObject();
     cJSON *state = cJSON_CreateObject();
     cJSON *reported = cJSON_CreateObject();
@@ -107,7 +107,8 @@ char *BaseComponent::PropertyToJson(const char *key_path, ...) {
     va_list args;
     va_start(args, key_path);
     const char *param_str = key_path;
-    while (param_str != nullptr &&  *param_str != '\0') {
+    int index = 0;
+    while (param_str != nullptr &&  *param_str != '\0' && index < date_num) {
         LOGI("\n%s\n", param_str);
         std::string str(param_str);
         std::string node_str;
@@ -126,24 +127,26 @@ char *BaseComponent::PropertyToJson(const char *key_path, ...) {
             node_str = str;
             LOGI("Node name: %s (no slash found, assuming whole string is the node name)", node_str.c_str());
         }
-        cJSON *node = NULL;
-        if (Get(param_str, &node) == false) {
-            break;
-        }
+        cJSON *node = nullptr;
+        if (Get(param_str, &node) == false) break;
+        if (node == nullptr) break;
 
-        cJSON *data = NULL;
-        if (cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()) == NULL) {
+        cJSON *data = nullptr;
+        if (cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()) == nullptr) {
             data = cJSON_Duplicate(node, 1); // 复制整个node对象
         } else {
             data = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()), 1); // 复制整个node对象
         }
-
+        if (data == nullptr) break;
         cJSON_AddItemToObject(reported, node_str.c_str(), data);
         param_str = va_arg(args, const char *);
+        index++;
     }
     va_end(args);
-
+    
+    if (reported == nullptr) return nullptr;
     cJSON_AddItemToObject(state, "reported", reported);
+    if (state == nullptr) return nullptr;
     cJSON_AddItemToObject(head, "state", state);
 
     char *json_string = cJSON_Print(head);
@@ -412,6 +415,8 @@ char *BaseComponent::GetRecordData(void) {
     mow_record_data["finish_cause"]     = mow_record.finish_cause;
     mow_record_data["mow_mode"]         = mow_record.mow_mode;
     mow_record_data["sn"]               = mow_record.sn.c_str();
+    mow_record_data["map_name"]         = mow_record.map_name.c_str();
+    mow_record_data["path_name"]        = mow_record.path_name.c_str();
 
     // 为位置数据创建一个子对象
     Json::Value pos;
