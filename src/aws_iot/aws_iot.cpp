@@ -697,7 +697,7 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
     return 0;
 }
 
-std::string get_md5(std::string input) {
+std::string get_md5(std::string &input) {
     MD5 md5_in;
     char *pp = const_cast<char*>(input.c_str());
     char *md5out = md5_in.digestString(pp);
