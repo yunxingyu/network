@@ -101,15 +101,19 @@ char *BaseComponent::PropertyToJson(void) {
 
 char *BaseComponent::PropertyToJson(int date_num, const char *key_path, ...) {
     cJSON *head = cJSON_CreateObject();
+    if (head == nullptr) return nullptr;
     cJSON *state = cJSON_CreateObject();
+    if (state == nullptr) return nullptr;
     cJSON *reported = cJSON_CreateObject();
+    if (reported == nullptr) return nullptr;
 
     va_list args;
     va_start(args, key_path);
     const char *param_str = key_path;
     int index = 0;
+    LOGI("date_num:%d", date_num);
     while (param_str != nullptr &&  *param_str != '\0' && index < date_num) {
-        LOGI("\n%s\n", param_str);
+        LOGI("index:%d, date_num:%d\n%s\n", index, date_num, param_str);
         std::string str(param_str);
         std::string node_str;
         // 去除字符串末尾的斜杠（如果有的话）
@@ -148,7 +152,7 @@ char *BaseComponent::PropertyToJson(int date_num, const char *key_path, ...) {
     cJSON_AddItemToObject(state, "reported", reported);
     if (state == nullptr) return nullptr;
     cJSON_AddItemToObject(head, "state", state);
-
+    if (head == nullptr) return nullptr;
     char *json_string = cJSON_Print(head);
 
     cJSON_Delete(head);
@@ -163,7 +167,8 @@ char *BaseComponent::PropertyToJson(int date_num, const char *key_path, ...) {
  * @return char* 
  */
 char *BaseComponent::GetPathData(uint32_t increment, int32_t *len) {
-    static int32_t last_start_pos = 0;
+    static uint32_t last_start_pos = 0;
+    static uint32_t last_send_pos = 0;
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
         return nullptr;
     }
@@ -171,14 +176,17 @@ char *BaseComponent::GetPathData(uint32_t increment, int32_t *len) {
     if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
         return nullptr;
     }
-    int32_t cur_start_pos = increment == 0 ? 0 : ((total_pos <= increment) ? 0 : total_pos - mow_path_.path_len); // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
+    uint32_t all_path_len = mow_path_.path_len;
+    if (last_start_pos + last_send_pos == all_path_len) {
+        return nullptr;
+    }
+    uint32_t cur_start_pos = increment == 0 ? 0 : ((total_pos <= increment) ? 0 : total_pos - mow_path_.path_len); // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
     if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
         return nullptr;
     }
     LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
 
     int32_t head_len = sizeof(file_data_head_t);
-    uint32_t all_path_len = mow_path_.path_len;
     int path_len = all_path_len * sizeof(Point2D);
     s3_file_head.header_len = head_len;
     s3_file_head.mow_task_cnt = 0;
@@ -191,6 +199,7 @@ char *BaseComponent::GetPathData(uint32_t increment, int32_t *len) {
     s3_file_head.angle = 0;
     s3_file_head.start_pos = cur_start_pos; // 起始点位 0[全部]
     last_start_pos = s3_file_head.start_pos;
+    last_send_pos = s3_file_head.pack_max;
     // 使用std::vector来存储合并后的数据
     size_t total_len = head_len + path_len;
 
@@ -454,4 +463,21 @@ char *BaseComponent::GetRecordData(void) {
 
 void BaseComponent::SetStartTime() {
     shm_mod_.GetModByID(MOD_ID_RTC_FB, &mow_record.rtc);
+}
+
+char *BaseComponent::GetTextLogData(const char *filename, int32_t *len) {
+    int data_len = FileUtils::GetFileSize(filename);
+    if (data_len <= 0) {
+        *len = 0;
+        return nullptr;
+    }
+    char *buffer = new char[data_len];
+    lz4_buffer.clear();
+    lz4_buffer.resize(data_len + 1);
+    FileUtils::ReadStrFromFile(filename, buffer, data_len);
+    LZ4_compress_default(buffer, (char *)lz4_buffer.data(), data_len, data_len + 1);
+    *len = data_len;
+    delete[] buffer;
+    buffer = nullptr;
+    return lz4_buffer.data();
 }
