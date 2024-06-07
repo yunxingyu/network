@@ -17,6 +17,7 @@
 #define GLOBAL_POST_BUFF_SIZE (300 * 1024)
 #define LZ4_BUFF_SIZE (300 * 1024)
 #define BASE64_BUFF_SIEZ (300 * 1024)
+#define TEXT_LOG_SIZE (4 * 1024 * 1024)
 typedef struct {           // 为了兼容一代的app尽量不修改一代的结构体，修改变量的含义
     int32_t header_len;    // sizeof(PathHeader);
     uint32_t mow_task_cnt; // 割草任务次数的累计，用于校验实时路径和历史路径是不是同一个包
@@ -66,6 +67,7 @@ public:
     char *GetPerceptionMapData(int32_t *len);
     char *GetRecordData();
     char *GetRemoteMapData(int32_t *len);
+    char *GetTextLogData(const char *filename, int32_t *len);
     int32_t (*new_ctrl_msg_callback_)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
     void *new_ctrl_msg_callback_user_arg_;
     void SetSn(const std::string& sn) { sn_ = sn; }

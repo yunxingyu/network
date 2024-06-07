@@ -92,6 +92,15 @@ int32_t HttpRequest::Post(const char *url, const char *str, HttpResponse *respon
     return res;
 }
 
+/**
+ * @brief 预链接发送端口
+ * 
+ * @param url 
+ * @param data 
+ * @param data_size 
+ * @param response 
+ * @return int32_t 
+ */
 int32_t HttpRequest::Post(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) {
     PrepareRequest(url, response);
     curl_easy_setopt(curl_, CURLOPT_POST, 1);
@@ -223,8 +232,7 @@ int ensure_directory(const char *path) {
     return 0;
 }
 // 阻塞式的下载文件
-int32_t HttpRequest::DownloadFile(const char *url, const char *destFile,
-                                      std::function<void(curl_off_t dl_total, curl_off_t dl_now)> cb) {
+int32_t HttpRequest::DownloadFile(const char *url, const char *destFile, std::function<void(curl_off_t dl_total, curl_off_t dl_now)> cb) {
     std::string url_string = url;
     auto pos = url_string.find(":");
     std::string http_type = url_string.substr(0, pos);
@@ -279,14 +287,26 @@ int32_t HttpRequest::DownloadFile(const char *url, const char *destFile,
     }
 }
 
+/**
+ * @brief sts发送端口
+ * 
+ * @param url 
+ * @param data 
+ * @param data_size 
+ * @param response 
+ * @return int32_t 
+ */
 int32_t HttpRequest::Put(char *url,const uint8_t *data, int data_size, HttpResponse *response) {
+    LOGI("start put");
     PrepareRequest(url, response);
     curl_easy_setopt(curl_, CURLOPT_UPLOAD, 1);
     curl_easy_setopt(curl_, CURLOPT_READFUNCTION, &ReadDataCallBack);
     curl_easy_setopt(curl_, CURLOPT_READDATA, (void *)data);
     curl_easy_setopt(curl_, CURLOPT_INFILESIZE_LARGE, (curl_off_t)data_size); // 上传的字节数
+    LOGI("start curl_easy_perform");
     int32_t response_code = 0;
     CURLcode ret = curl_easy_perform(curl_); // 执行请求
+    LOGI("ret:%d", ret);
     if (ret == 0) {
         curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response_code);
         return 0;

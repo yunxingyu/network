@@ -349,10 +349,27 @@ int32_t AwsIot::GetFile(const char *url, HttpResponse *response) {
     http_request_.Get(url, response);
     return 0;
 }
+
+/**
+ * @brief 预链接方式数据发送端口
+ * @param url 
+ * @param data 
+ * @param data_size 
+ * @param response 
+ * @return int32_t 
+ */
 int32_t AwsIot::PostFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) {
-    http_request_.Post(url, data, data_size, response);
-    return 0;
+    return http_request_.Post(url, data, data_size, response);
 }
+
+/**
+ * @brief sts方式数据发送端口
+ * @param url 
+ * @param data 
+ * @param data_size 
+ * @param response 
+ * @return int32_t 
+ */
 int32_t AwsIot::PutFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) {
     int32_t ret = -1;
     std::string first_part;
@@ -379,11 +396,11 @@ int32_t AwsIot::PutFile(const char *url, const uint8_t *data, int32_t data_size,
     }
 
     // 现在first_part应该包含"device"，second_part应该包含"map/xxx.txt"
-    LOGI("First part:%s\n ", first_part.c_str());
-    LOGI("Second part:%s ", second_part.c_str());
+    LOGI("First part:%s, Second part:%s", first_part.c_str(), second_part.c_str());
     ret = AwsStsPut(first_part.c_str(), second_part.c_str(), (const uint8_t *)data, data_size, response);
     return ret;
 }
+
 int32_t AwsIot::IotLoop() {
     MQTTErrors ret = mqtt_sync(&mqtt_client_);
     return (int32_t)ret;
@@ -519,12 +536,12 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
             BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "md5_error");
             LOGE("md5 verify failed\n");
             if (strcmp(category, "firmware") == 0) {
-            Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
-        }
+                Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+            }
         }
     } else {
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
-            LOGI("Download Fail");
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
+        LOGI("Download Fail");
         if (strcmp(category, "firmware") == 0) {
             Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         }
@@ -532,17 +549,27 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
     }
     return HTTP_ERR;
 }
-// 调用后台的接口获取链接预签名
+
+/**
+ * @brief 预链接获取
+ * @param filename 文件名字
+ * @param category 类别 device/record
+ * @param sub_category 子类别 map/path
+ * @param method 发送/接收
+ * @return int32_t 
+ */
 int32_t AwsIot::PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method) {
     std::string presign_url = url_prefix_ + "/api/dev/device/v2/presigned_url";
     http_request_.AddHeader("Content-Type:application/json"); // 服务器后台要求为这一个格式
     HttpResponse response;
     if (method == 1) {  // POST
         Json::Value query_param;
+        std::string verification_token = gen_token(sn_);
         query_param["filename"] = filename;
         query_param["sn"] = sn_;
         query_param["category"] = category;
         query_param["sub_category"] = sub_category;
+        query_param["verification_token"] = verification_token;
         LOGD("query_param:%s", query_param.toStyledString().c_str());
         PostFile(presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
         LOGD("body:%s\n", response.body.c_str());
@@ -645,11 +672,10 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
     std::string parent_category;
     if (strcmp(category, "map") == 0 || strcmp(category, "path") == 0)
         parent_category = "device";
-    else if (strcmp(category, "picture") == 0 || strcmp(category, "log") == 0)
+    else if (strcmp(category, "picture") == 0 || strcmp(category, "device") == 0)
         parent_category = "log";
     else if (strcmp(category, "record") == 0) {
         parent_category = "record";
-
     } else if (strcmp(category, "firmware") == 0 || strcmp(category, "voice_pack") == 0) {
         strcpy((char *)download_file_category.c_str(), category);
         strcpy((char *)download_file_md5.c_str(), (const char *)data);
@@ -704,17 +730,23 @@ std::string get_md5(std::string &input) {
     LOGI("md5out:%s", md5out);
     return md5out;
 }
-std::string gen_token(std::string &sn) {
+std::string AwsIot::gen_token(std::string &sn) {
     auto now = std::chrono::system_clock::now();
     auto now_time_t = std::chrono::system_clock::to_time_t(now);
     std::string time_stamp = std::to_string(now_time_t);
     std::string sn_time = sn + time_stamp;
-    std::string token = get_md5(sn_time) + time_stamp;
+    MD5 md5_in;
+    char *pp = const_cast<char*>(sn_time.c_str());
+    char *md5out = md5_in.digestString(pp);
+    std::string token = md5out + time_stamp;
     LOGI("time_stamp:%s,sn_time:%s,token:%s",time_stamp.c_str(),sn_time.c_str(),token.c_str());
     return token;
 }
 
-// 调用后台的接口获取链接预签名
+/**
+ * @brief sts发送链接获取
+ * @return int32_t 
+ */
 int32_t AwsIot::PresignStsUrl(void) {
     LOGI("nowms:%ld", NowMs());
     if (s3_sts_total.expiration != 0) {
@@ -760,9 +792,9 @@ int32_t AwsIot::PresignStsUrl(void) {
         s3_sts_total.device_sts_.bucket_name = deviceArn["bucket_name"].asString();
         s3_sts_total.device_sts_.target_path["device"] = deviceArn["dir"]["device"].asString();
         s3_sts_total.device_sts_.target_path["record"] = deviceArn["dir"]["record"].asString();
-        printf("Device ARN Session Token:%s ", s3_sts_total.device_sts_.session_token.c_str());
-        LOGI("Device ARN Access Key:%s ", s3_sts_total.device_sts_.secret_access_key.c_str());
-        LOGI("Device ARN Key Id:%s ", s3_sts_total.device_sts_.access_key_id.c_str());
+        // printf("Device ARN Session Token:%s ", s3_sts_total.device_sts_.session_token.c_str());
+        // LOGI("Device ARN Access Key:%s ", s3_sts_total.device_sts_.secret_access_key.c_str());
+        // LOGI("Device ARN Key Id:%s ", s3_sts_total.device_sts_.access_key_id.c_str());
         // LOGI("Device ARN Record Directory: ", deviceArn["dir"]["record"].asString().c_str());
         //  ... 可以继续访问和输出其他字段
     } else {
@@ -805,57 +837,72 @@ static inline aws_sigv4_str_t construct_str(const char *cstr) {
 }
 
 int32_t AwsIot::AwsStsPut(const char *category, const char *dest_path, const uint8_t *data, uint32_t data_len,HttpResponse* response) {
+    // 重置HTTP请求对象，清除之前配置的头部信息
     http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
-    int32_t ret = PresignStsUrl();
-    if (ret != 0) {
-        return ret;
-    }
-    s3_sts_s *sts = NULL;
-    if (strcmp(category, "device_log") == 0 || strcmp(category, "bury_point") == 0 || strcmp(category, "picture") == 0)
-        sts = &s3_sts_total.log_sts_;
-    else if (strcmp(category, "device") == 0 || strcmp(category, "path") == 0 || strcmp(category, "map") == 0 || strcmp(category, "record") == 0)
-        sts = &s3_sts_total.device_sts_;
-    if (sts == NULL)
+    // 生成预签名的URL
+    if (PresignStsUrl() != 0) {
         return -1;
-    //**************config your environment end**************//
+    }
+    // 根据category选择对应的STS凭证
+    s3_sts_s *sts = NULL;
+    if (strcmp(category, "device_log") == 0 || strcmp(category, "bury_point") == 0) {
+        sts = &s3_sts_total.log_sts_;
+    } else if (strcmp(category, "device") == 0 || strcmp(category, "path") == 0 || strcmp(category, "map") == 0 || strcmp(category, "record") == 0 || strcmp(category, "image") == 0)
+        sts = &s3_sts_total.device_sts_;
+    if (sts == NULL) {
+        LOGE("sts not device_arn or log_arn");
+        return -1;
+    }
+
     char time[20];
     getTime(time);
-    std::string url_host = sts->bucket_name;
+    // 构造请求的URL 三元组
+    // TODO:https://s3.us-east-1.amazonaws.com(url_request)  + / + MGV/device_log/AAAAAAAAAAAAAA301/(target_path) + 20240606_065857_log.txt(dest_path)
+    std::string url_host    = sts->bucket_name;    // TODO 这里有问题，应该是s3 bucket url 
     std::string url_request = s3_sts_total.endpoint;
     std::string target_path = "/" + sts->target_path[category] + std::string(dest_path);
-    std::string url = url_request + target_path;
-    printf("s3 put url   :%s\n", url.c_str());
-    printf("s3_access_key:%s\n", sts->secret_access_key.c_str());
-    printf("s3_session_token:%s\n", sts->session_token.c_str());
-    printf("s3_key_id:%s\n", sts->access_key_id.c_str());
-    printf("request date :%s\n", time);
+    std::string url         = url_request + target_path;
+    LOGI("url_request:%s, target_path:%s", url_request.c_str(), target_path.c_str());
+    LOGI("put url:%s", url.c_str());
+    LOGI("secret_access_key:%s", sts->secret_access_key.c_str());
+    LOGI("session_token:%s", sts->session_token.c_str());
+    LOGI("access_key_id:%s", sts->access_key_id.c_str());
+    LOGI("request date :%s", time);
+
+    // 准备签名参数
     aws_sigv4_params_t sigv4_params = {
-        .secret_access_key = construct_str(sts->secret_access_key.c_str()),
-        .access_key_id = construct_str(sts->access_key_id.c_str()),
-        .security_token = construct_str(sts->session_token.c_str()),
-        .method = construct_str("PUT"),
-        .uri = construct_str(target_path.c_str()),
-        .query_str = construct_str(" "),
-        .host = construct_str(url_host.c_str()),
-        .x_amz_date = construct_str(time),
-        .payload = construct_str(NULL),
-        .service = construct_str("s3"),
-        .region = construct_str(s3_sts_total.region_id.c_str()),
+        .secret_access_key  = construct_str(sts->secret_access_key.c_str()),
+        .access_key_id      = construct_str(sts->access_key_id.c_str()),
+        .security_token     = construct_str(sts->session_token.c_str()),
+        .method             = construct_str("PUT"),
+        .uri                = construct_str(target_path.c_str()),
+        .query_str          = construct_str(" "),
+        .host               = construct_str(url_host.c_str()),
+        .x_amz_date         = construct_str(time),
+        .payload            = construct_str(NULL),
+        .service            = construct_str("s3"),
+        .region             = construct_str(s3_sts_total.region_id.c_str()),
     };
+
+    // 生成签名
     aws_sigv4_header_t auth_header = {.name = construct_str(NULL), .value = construct_str(NULL)};
     int rc = aws_sigv4_sign(&sigv4_params, &auth_header);
     if (rc != 0)
         return -1;
-    printf("sigv4        :%s\n", auth_header.value.data);
-    printf("*************************\n");
+    LOGI("sigv4        :%s\n", auth_header.value.data);
+    LOGI("*************************\n");
     // canonical_headers->len =
     //         aws_sigv4_sprintf(canonical_headers->data, "host:%V\nx-amz-date:%V\nx-amz-security-token:%V\n",
     //                           &sigv4_params->host, &sigv4_params->x_amz_date, &sigv4_params->security_token);
+
+    // 构造HTTP请求头
     std::string request_date = "x-amz-date: " + std::string(time);
     char request_Authorization[500] = "Authorization: ";
     strcat(request_Authorization, (const char *)auth_header.value.data);
     std::string request_host = "host: " + url_host;
     std::string request_token = "x-amz-security-token: " + sts->session_token;
+
+    // 再次重置HTTP请求对象
     http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
     http_request_.AddHeader("x-amz-content-sha256: UNSIGNED-PAYLOAD");
     http_request_.AddHeader(request_host.c_str());
@@ -863,6 +910,7 @@ int32_t AwsIot::AwsStsPut(const char *category, const char *dest_path, const uin
     http_request_.AddHeader(request_Authorization);
     http_request_.AddHeader(request_token.c_str());
 
+    // 发送PUT请求，将数据上传到S3
     int32_t status_code = http_request_.Put((char *)url.c_str(), data, data_len, response); // s3 restful api (PUT)
     LOGI("response code:%d\n", status_code);
     if ((status_code != CURLE_OK) && (status_code != 200)) {

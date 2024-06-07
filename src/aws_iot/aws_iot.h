@@ -50,7 +50,6 @@ public:
     ~AwsIot();
 
     int32_t PostJson(const char *key_path = NULL);
-    // int32_t PostJson(void);
     int32_t UploadFile(const char *file_path, const char *remote_url, const char *remote_file_name);
     int32_t UploadFile(const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name);
     int32_t GetFile(const char *url, HttpResponse *response);
@@ -67,8 +66,20 @@ public:
     void Stop();
 
 private:
-    std::string sn_="";
+    static void PublishResponse(void** client_status, struct mqtt_response_publish *published);
+    static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
+    static void ResponseJson(void *param);
+    static int32_t DownloadFile(const char *remote_url, const char *dest_path, const char *category, const char *md5);
+    int32_t PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method);
+    int32_t PresignStsUrl(void);
+    std::string CombinedData(const uint8_t *data, uint32_t data_len);
+    int32_t AwsStsPut(const char *category, const char *dest_path, const uint8_t *data, uint32_t data_len,HttpResponse *response);
+    void Connect2AP(const char *ssid, const char *psw);
+    void Connect2AP();
+    std::string gen_token(std::string &sn);
 
+private:
+    std::string sn_="";
     struct mqtt_client mqtt_client_;
     void *mqtt_sockfd_ = NULL;
     bool mqtt_connected_ = false;
@@ -86,32 +97,9 @@ private:
     std::string download_file_dest_path = "";
     std::string download_file_category = "";
     std::string download_file_md5 = "";
-    // char *json_string_buffer_, *cmd_data_buffer_;
-    // int32_t max_json_string_len_;
-
-    //cJSON *response_json_;
-    static void PublishResponse(void** client_status, struct mqtt_response_publish *published);
-    static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
-    static void ResponseJson(void *param);
-    static int32_t DownloadFile(const char *remote_url, const char *dest_path, const char *category, const char *md5);
-    int32_t PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method);
-    int32_t PresignStsUrl(void);
-    std::string CombinedData(const uint8_t *data, uint32_t data_len);
-    int32_t AwsStsPut(const char *category, const char *dest_path, const uint8_t *data, uint32_t data_len,HttpResponse *response);
-    void Connect2AP(const char *ssid, const char *psw);
-    void Connect2AP();
     std::thread mAwsIotResponseThread;
     bool mAwsIotResponseThreadRunning{false};
     sem_t sem;
-    /**
-     * @brief 发送文件到S3
-     * @param file_name   文件名，会发送到/map的地址
-     * @param json_to_str
-     * @param g_upload
-     * @param len
-     */
-    
-   // int32_t PostFileToS3(char *file_name, char *json_to_str(void), s_upload_t *g_upload, uint32_t len);
     s3_rest_signature_v4 s3_param;
     struct s3_sts_total_s {
         uint64_t expiration_time;
@@ -123,4 +111,4 @@ private:
     } s3_sts_total={0};
 
     HttpRequest http_request_;
-}; 
+};
