@@ -471,8 +471,7 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
         int progress = (now * 100) / total;
         progress = progress >= 100 ? 99 : progress;
         if (progress % 2 == 0 && progress != download_progress) {
-            ota_complete_time_estimate = (uint32_t)(1.0 * (total - now) /
-                                                    (now / (NowMs() - ota_start_time)));
+            ota_complete_time_estimate = (uint32_t)(1.0 * (total - now) / (now / (NowMs() - ota_start_time)));
             LOGD("download ota firmware progress [%d]/[%d], progress = %d%%, remain = %u", (int)now, (int)total, progress, ota_complete_time_estimate);
             if (strcmp(category, "firmware") == 0) {
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
@@ -521,7 +520,7 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
                 LOGE("tmp delete error\n");
             }
             LOGI("delete success:%s\n", dest_path_tmp);
-                BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success"); // 因为是非阻塞，所以要在这里赋值
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "download_success"); // 因为是非阻塞，所以要在这里赋值
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 100);
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)0);
             if (strcmp(category, "firmware") == 0) {

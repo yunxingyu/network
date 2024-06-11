@@ -21,6 +21,8 @@
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
 #include "shm_area.h"
+#include "mowpack_version.h"
+#include "comm_version.h"
 #include "value_monitor.h"
 #include "wifi_client.h"
 #include "jsoncpp/jsonparse.h"
@@ -41,7 +43,7 @@
 #define CLOSED_LOOP_FILE2 "/userdata/mp_data/closed_loops/closed_loop_data2.drc"
 #endif
 
-static bool OtaRunningFlag = false;
+static bool ota_running = false;
 static bool MapUpdateFlag = false;
 static bool PoseUpdateFlag = false;
 
@@ -49,6 +51,8 @@ static bool CleanMapPathFlag = 0;
 static bool AppointmentChangeFlag = 0;
 static bool EnableUploadPath = false;
 static bool g_runing = true;
+std::thread ota_upgrade_thread;
+bool ota_upgrade_threadstatus = false;
 const EV_ID iot_events_list[] = {
     EV_WIFI_CONFIG_RESET,          // 重置WiFi
     EV_WIFI_STA_CONNECTED_SUCCESS, // WIFI 连接路由器成功
@@ -245,7 +249,7 @@ const EV_ID EventCodeList[] = {
 };
 
 static char IpAddress[16] = "";
-static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_swith = 0, rain_continue_time = 0, anti_loss_switch = 0;
+static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0;
 static ValueMonitor<MowStatus> current_mow_status = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
 static ValueMonitor<bool> ble_connected_flag = false, break_point_update_flag = false, connected_4G_flag = false, connected_rTK_flag = false, mow_regular_flag = false, 
@@ -279,6 +283,40 @@ static bool mIotLoopThreadRunning = false;
 const char *ModeStrings[] = {"idle", "pause", "charge", "sleep", "ota", "position", "globalmowing",
                              "zonemowing", "pointmowing", "mapping", "backtodock", "resume_point",
                              "shutdown", "remotectrl", "factory"};
+
+void IotJsonInit() {
+    // Iot影子属性初始化函数
+    char system_version[64] = {0};
+    // char buildTime[20];
+    // GetBuildTime(buildTime, sizeof(buildTime));
+    // snprintf(system_version, sizeof(system_version), "%s %d %s", MOWER_PACK_VERSION_NUMBER, GetGitCnt(), buildTime);
+    snprintf(system_version, sizeof(system_version), "%s", MOWER_PACK_VERSION_NUMBER);
+    ModInfoFb main_board_info;
+    ModInfoFb exten_board_info;
+    ModRTKbase_heartbeat_data_st rtk_base;
+    shm_mod.GetModByID(MOD_ID_INFO_FB, &main_board_info);
+    shm_mod.GetModByID(MOD_ID_SENSOR_BOARD_INFO_FB, &exten_board_info);
+    shm_mod.GetModByID(MOD_ID_RTK_HEARTBEAT_FB, &rtk_base);
+    BASECOMPONENT->Set("/state/reported/fw_version/system_version/", system_version);
+    BASECOMPONENT->Set("/state/reported/fw_version/main_board/", main_board_info.sw_board_ver);
+    BASECOMPONENT->Set("/state/reported/fw_version/exten_board/", exten_board_info.sw_board_ver);
+    BASECOMPONENT->Set("/state/reported/fw_version/rtk_base/", rtk_base.version);
+    LOGD("system_version:%s, main_board:%d, exten_board:%d, rtk_base:%d", system_version,main_board_info.sw_board_ver,exten_board_info.sw_board_ver,rtk_base.version);
+    ModBatteryFb bat;
+    shm_mod.GetModByID(MOD_ID_BATTERY_FB, &bat);
+    BASECOMPONENT->Set("/state/reported/elec/", bat.real_battery_level);
+    ModUIBoardStatusFb mow_status;
+    shm_mod.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
+    current_mow_status = (MowStatus)mow_status.MowerStatus;
+    BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[current_mow_status]);
+    LOGI("%d %s", mow_status.MowerStatus, ModeStrings[current_mow_status]);
+    BASECOMPONENT->Set("/state/reported/sn/", iot->GetSn().c_str());
+    BASECOMPONENT->Set("/state/reported/param_set/cutter_height/", mp_cfg.GetInt("cutter_height", 50));
+    BASECOMPONENT->Set("/state/reported/param_set/mow_count/", mp_cfg.GetInt("mow_count", 1));
+    BASECOMPONENT->Set("/state/reported/param_set/mow_mode/", mp_cfg.GetInt("mow_mode", 0));
+    BASECOMPONENT->Set("/state/reported/rain_switch/", mp_cfg.GetInt("rain_switch", 0));
+    BASECOMPONENT->Set("/state/reported/rain_continue_time/", mp_cfg.GetInt("rain_continue_time", 10800));
+}
 
 void GetMapData(const uint8_t **map_ptr, int32_t *map_len) {
     *map_ptr = NULL;
@@ -490,6 +528,17 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
     return 1;
 }
 
+void OtaUpgradeThread() {
+    while (ota_upgrade_threadstatus) {
+        ModOtaProgressFb ota_upgrade_progress;
+        shm_mod.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "upgrading");
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", ota_upgrade_progress.total_progress);
+        BASECOMPONENT->Set("/state/reported/mode/", "ota");
+        SleepMs(100);
+    }
+}
+
 int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     LOGD("\n%s\n", cmd_data);
     Json::Reader reader;
@@ -511,6 +560,7 @@ int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len
 }
 
 int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    static int32_t cutter_ctl = 0;
     // 解析 JSON 字符串
     Json::Reader reader;
     Json::Value root;
@@ -567,8 +617,10 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             speed["speed_w"] = root["speed_w"].asInt();
             // printf("send_speed:%s", (const char *)speed.toStyledString().c_str());
             evb.SendEvent(EV_REMOTE_CTRL, (const char *)speed.toStyledString().c_str(), speed.toStyledString().size());
-            // int32_t cutter_switch = root["speed_w"].asInt();
-            // evb.SendEvent(EV_ON_OFF_CUTTER, &cutter_switch, sizeof(int32_t));
+            if (cutter_ctl != root["cutter"].asInt()) {
+                cutter_ctl = root["cutter"].asInt();
+                evb.SendEvent(EV_ON_OFF_CUTTER, &cutter_ctl, sizeof(int32_t));
+            }
             LOGI("process control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_CONTINUE]) {
             remote_build_map_status = REMOTE_BUILD_MAP_CONTINUE;
@@ -786,13 +838,13 @@ static ControlAction ControlActionLut[] = {
             Json::Value data;
             JsoncppParseRead::ReadStringToJson(cmd_data, data);
             if (data.isMember("switch") && data["switch"].isInt()) {
-                rain_swith = data["switch"].asInt();
+                rain_switch = data["switch"].asInt();
             }
-            mp_cfg.SetInt("rain_switch", rain_swith);
+            mp_cfg.SetInt("rain_switch", rain_switch);
             if (data.isMember("continue_time") && data["continue_time"].isInt()) {
                 rain_continue_time = data["continue_time"].asInt();
             }
-            LOGI("rain_swith:%d, rain_continue_time:%d", rain_swith, rain_continue_time);
+            LOGI("rain_switch:%d, rain_continue_time:%d", rain_switch, rain_continue_time);
             mp_cfg.SetInt("rain_end_continue_mow_time", rain_continue_time);
             return 1;
         }
@@ -881,6 +933,7 @@ void UpdateIotData(BaseIot *iot) {
     }
     ModBatteryFb bat;
     shm_mod.GetModByID(MOD_ID_BATTERY_FB, &bat);
+    last_battery_level = bat.real_battery_level;
 
     // check rssi
     int32_t rssi = SystemUtils::GetWifiRssi(WIFI_NETWORK_INTERFACE);
@@ -951,11 +1004,11 @@ void UpdateIotData(BaseIot *iot) {
         pin_code.Reset();
     }
 
-    if (rain_swith.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/rain_switch/", rain_swith);
+    if (rain_switch.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/rain_switch/", rain_switch);
         iot->PostJson("/state/reported/rain_switch");
-        LOGI("current_rain_swith:%d\n", rain_swith);
-        rain_swith.Reset();
+        LOGI("current_rain_swith:%d\n", rain_switch);
+        rain_switch.Reset();
     }
 
     if (rain_continue_time.HasChanged()) {
@@ -1083,7 +1136,7 @@ void UpdateIotData(BaseIot *iot) {
         }
         if (st_state.need_send_his_path) { // 测试时需要去掉st_state.new_mow_task
                                            // TODO:即使一直请求发，如果已经发送成功了且数据没有递增就不发了
-            LOGD("need_upload_his_path");
+            // LOGD("need_upload_his_path");
             send_fail_flag = 0;
             int32_t data_len = 0;
             char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
@@ -1190,14 +1243,13 @@ void UpdateIotData(BaseIot *iot) {
             }
         }
     }
-    if (OtaRunningFlag) {
-        int progress = 0;
-        static int last_progress = 0;
-        BASECOMPONENT->Get("/state/reported/ota_status/ota_progress/", &progress);
-        if (progress != last_progress) {
-            last_progress = progress;
-        }
+    if (ota_running) {
         iot->PostJson("/state/reported/ota_status");
+        char *ota_state = nullptr;
+        BASECOMPONENT->Get("/state/reported/ota_status/ota_state/", ota_state, sizeof("ota_state"));
+        if (ota_state != nullptr && strcmp((const char *)ota_state, "success") == 0) {
+            ota_running = false;
+        }
     }
 
     if (st_state.need_send_mowrec) {
@@ -1254,7 +1306,6 @@ void LogInit() {
     frame_buffer_ = new uint8_t[10240];
     log_frame_.buffer = frame_buffer_;
     log_frame_.buffer_len = 10240;
-    
     if (FileUtils::FileExist(CLOSED_LOOP_FILE_NAME) == false) {
         return ;
     }
@@ -1339,8 +1390,8 @@ int main(int argc, char *argv[]) {
     iot->Init();
     BLE_CLIENT->Open();
     BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
+    IotJsonInit();
     EventBus evb(iot_events_list, sizeof(iot_events_list) / sizeof(EV_ID)); // 监听指定事件
-    // EventBus evb(NULL, -1, NULL, NULL); // 监听所有事件
     uint8_t event_buffer[1024];
     st_state.iot_state = STATE_IOT_BIND;
     WIFICONFIG->CheckNetState();
@@ -1439,7 +1490,7 @@ int main(int argc, char *argv[]) {
                     current_mow_status = (MowStatus)mow_status.MowerStatus;
                     BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[current_mow_status]);
                     // iot->PostJson("/state/reported/mode");
-                    if (current_mow_status == MS_SHUTDOWN && OtaRunningFlag) {
+                    if (current_mow_status == MS_SHUTDOWN && ota_running) {
                         BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                         iot->PostJson("/state/reported/ota_status");
                     }
@@ -1449,30 +1500,37 @@ int main(int argc, char *argv[]) {
                 case EV_FIRMWARE_UPGRADE_START:
                 case EV_OTA_FIRMWARE_START:
                     LOGI("publish ota start\n");
-                    OtaRunningFlag = true;
-                    // BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
-                    // BASECOMPONENT->Set("/state/reported/mode/", "ota");
-                    iot->PostJson("/state/reported/ota_status");
+                    ota_running = true;
                     break;
                 case EV_OTA_FIRMWARE_UPGRADING: {
                     *(msg.data + 4) = 0; // add string end sprintf(showstr, "C-%02d", progress);
                     OtaProgress = atoi((const char *)(msg.data + 2));
                 } break;
-                case EV_FIRMWARE_UPGRADE_DONE:
+                case EV_FIRMWARE_UPGRADE_DONE: {
+                    if (ota_upgrade_threadstatus == true) {
+                        ota_upgrade_threadstatus = false;
+                        if (ota_upgrade_thread.joinable()) {
+                            ota_upgrade_thread.join();
+                        }
+                    }
                     LOGI("publish ota success\n");
-                    //BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
-                    BASECOMPONENT->Set("/state/reported/mode/", "idle");
-                    iot->PostJson("/state/reported/mode");
+                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
                     iot->PostJson("/state/reported/ota_status");
                     break;
+                }
                 case EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL:
-                case EV_FIRMWARE_UPGRADE_FAIL:
+                case EV_FIRMWARE_UPGRADE_FAIL: {
                     LOGI("publish ota failed\n");
-                    //BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
-                    BASECOMPONENT->Set("/state/reported/mode/", "idle");
-                    iot->PostJson("/state/reported/mode");
+                    if (ota_upgrade_threadstatus == true) {
+                        ota_upgrade_threadstatus = false;
+                        if (ota_upgrade_thread.joinable()) {
+                            ota_upgrade_thread.join();
+                        }
+                    }
+                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                     iot->PostJson("/state/reported/ota_status");
                     break;
+                }
                 case EV_SEND_ERRORSTR:
                     err_code = *((int32_t *)msg.data);
                     LOGI("err_code:%d", err_code.GetValue());
@@ -1536,6 +1594,13 @@ int main(int argc, char *argv[]) {
                         BASECOMPONENT->Set("/state/reported/anti_loss_pose/posegps/lat/", loss_pose->pose[1]);
                     }
                     iot->PostJson("/state/reported/anti_loss_pose");
+                    break;
+                }
+                case EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS:{
+                    if (ota_upgrade_threadstatus == false) {
+                        ota_upgrade_threadstatus = true;
+                        ota_upgrade_thread = std::thread(OtaUpgradeThread);
+                    }
                     break;
                 }
                 default:
