@@ -18,12 +18,10 @@
             "rtk_state":0,
             "online":1,
             "fw_version": {
-                "ui_board": "1.0.0",
-                "motor_board": "1.0.0",
-                "pos_board": "1.0.0",
-                "alg_board": "1.0.0",
-                "charger_station": "1.0.0",
-                "rtk_station": "1.0.0"
+                "system_version": "1.0.0",
+                "main_board": "1.0.0",
+                "exten_board": "1.0.0",
+                "rtk_base": "1.0.0"
             },
             "mowing_time": 0,
             "mowing_area": 0,

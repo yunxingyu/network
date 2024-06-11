@@ -9,6 +9,9 @@
 #include "shm_navi_map.h"
 #include <sstream>
 #include <unistd.h>
+#include <stdio.h>
+#include <stdarg.h>
+
 BaseComponent *BaseComponent::instance = nullptr;
 BaseComponent *BaseComponent::GetInstance() {
     if (instance == nullptr)
@@ -111,9 +114,13 @@ char *BaseComponent::PropertyToJson(int date_num, const char *key_path, ...) {
     va_start(args, key_path);
     const char *param_str = key_path;
     int index = 0;
-    LOGI("date_num:%d", date_num);
     while (param_str != nullptr &&  *param_str != '\0' && index < date_num) {
-        LOGI("index:%d, date_num:%d\n%s\n", index, date_num, param_str);
+        LOGI("index:%d, date_num:%d, %s\n", index, date_num, param_str);
+        if (strcmp(param_str, "") == 0) {
+            param_str = va_arg(args, const char *);
+            index++;
+            break;
+        }
         std::string str(param_str);
         std::string node_str;
         // 去除字符串末尾的斜杠（如果有的话）
@@ -125,7 +132,7 @@ char *BaseComponent::PropertyToJson(int date_num, const char *key_path, ...) {
         if (pos != std::string::npos) {
             // 截取最后一个斜杠之后的部分
             node_str = str.substr(pos + 1);
-            // LOGI("Node name: %s", node_str.c_str());
+            LOGI("Node name: %s", node_str.c_str());
         } else {
             // 如果没有找到斜杠，说明整个字符串就是我们要找的节点名
             node_str = str;
@@ -142,20 +149,22 @@ char *BaseComponent::PropertyToJson(int date_num, const char *key_path, ...) {
             data = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(node, node_str.c_str()), 1); // 复制整个node对象
         }
         if (data == nullptr) break;
-        cJSON_AddItemToObject(reported, node_str.c_str(), data);
+        if (cJSON_AddItemToObject(reported, node_str.c_str(), data) == false) break;
         param_str = va_arg(args, const char *);
+        if (param_str == nullptr) break;
         index++;
+        if (index == 2) break;
     }
-    va_end(args);
     
     if (reported == nullptr) return nullptr;
-    cJSON_AddItemToObject(state, "reported", reported);
+    if (cJSON_AddItemToObject(state, "reported", reported) == false) return nullptr;
     if (state == nullptr) return nullptr;
-    cJSON_AddItemToObject(head, "state", state);
+    if (cJSON_AddItemToObject(head, "state", state) == false) return nullptr;
     if (head == nullptr) return nullptr;
     char *json_string = cJSON_Print(head);
 
     cJSON_Delete(head);
+    va_end(args);
 
     return json_string;
 }
