@@ -62,8 +62,8 @@ static void bt_gatt_char_write_request_cb(gatts_char_write_req_t *char_write) {
                   char_write->trans_id, char_write->value_len, read_buf);
     }
 #else
-    BTMG_INFO("write need rsp: %d", char_write->need_rsp);
     if (char_write) {
+        BTMG_INFO("write need rsp: %d", char_write->need_rsp);
         BTMG_INFO("attr_handle: 0x%04x, tran_id: %d, len: %d", char_write->attr_handle, char_write->trans_id, char_write->value_len);
         bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
     }
@@ -382,8 +382,10 @@ void BleClient::SendConnectSrting(uint32_t num, const char *property, const char
 }
 
 int32_t BleClient::SendData(char *p_data, int p_data_len) {
+    ble_mutex_.lock();
     if (p_data == NULL) {
         LOGE("SendData: data point is null!!!");
+        ble_mutex_.unlock();
         return -1;
     }
     LOGD("SendData: %s, len: %d", p_data, p_data_len);
@@ -395,5 +397,6 @@ int32_t BleClient::SendData(char *p_data, int p_data_len) {
     if (ret) {
         LOGE("bt_send_notify send failed ret:%d", ret);
     }
+    ble_mutex_.unlock();
     return ret;
 }

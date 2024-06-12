@@ -84,7 +84,7 @@ void WifiConfig::Init() {
     // system("killall -9 wpa_supplicant");
     // system("killall -9 hostapd");
     // system("killall -9 dnsmasq");
-    // this->Connect2Ap(ssid.c_str(), psk.c_str());
+    // this->Connect2Sta(ssid.c_str(), psk.c_str());
     // if (ssid[0] != 0) {
     //     strncpy(WIFICONFIG->mSsid, ssid.c_str(), sizeof(WIFICONFIG->mSsid));
     // }
@@ -94,7 +94,7 @@ void WifiConfig::Init() {
     // }
 }
 
-void WifiConfig::Connect2Ap() {
+void WifiConfig::Connect2Sta() {
     // char cmd[256] = {0};
     // char ssid_enc[256] = {0};
     // char pwd_enc[256] = {0};
@@ -118,7 +118,7 @@ void WifiConfig::Connect2Ap() {
     mwifi_pwd_check.StartCheck();
     // remove("/tmp/wpa.log");
 }
-void WifiConfig::Connect2Ap(const char *ssid, const char *psw) {
+void WifiConfig::Connect2Sta(const char *ssid, const char *psw) {
     mwifi_pwd_check.StopCheck();
     memcpy(mSsid, ssid, sizeof(mSsid));
     memcpy(mPwd, psw, sizeof(mPwd));
