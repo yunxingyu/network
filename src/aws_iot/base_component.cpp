@@ -155,6 +155,7 @@ char *BaseComponent::PropertyToJson(int date_num, const char *key_path, ...) {
         index++;
         if (index == 2) break;
     }
+    va_end(args);
     
     if (reported == nullptr) return nullptr;
     if (cJSON_AddItemToObject(state, "reported", reported) == false) return nullptr;
@@ -164,7 +165,6 @@ char *BaseComponent::PropertyToJson(int date_num, const char *key_path, ...) {
     char *json_string = cJSON_Print(head);
 
     cJSON_Delete(head);
-    va_end(args);
 
     return json_string;
 }

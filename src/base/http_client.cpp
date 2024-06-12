@@ -177,14 +177,14 @@ void HttpRequest::PrepareRequest(const char *url, HttpResponse *response) {
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, NULL);
 
     if (response) {
-        LOGE("Have response");
+        LOGI("Have response");
         curl_easy_setopt(curl_, CURLOPT_HEADERFUNCTION, ResponseHeaderCallback);
         curl_easy_setopt(curl_, CURLOPT_HEADERDATA, response);
         curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, ResponseWriteCallback);
         curl_easy_setopt(curl_, CURLOPT_WRITEDATA, response);
         response->Reset();
     } else {
-        LOGE("dont Have response");
+        LOGI("dont Have response");
         // curl_easy_setopt(curl_, CURLOPT_HEADERFUNCTION, NULL);
         // curl_easy_setopt(curl_, CURLOPT_HEADERDATA, NULL);
         // curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, NULL);

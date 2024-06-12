@@ -572,9 +572,9 @@ int32_t AwsIot::PresignUrl(const char *filename, const char *category, const cha
         LOGD("query_param:%s", query_param.toStyledString().c_str());
         PostFile(presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
         LOGD("body:%s\n", response.body.c_str());
-        for (const auto &header : response.headers) {
-            LOGD("header:%s", header.c_str());
-        }
+        // for (const auto &header : response.headers) {
+        //     LOGD("header:%s", header.c_str());
+        // }
         cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
         if (rec_json != NULL) {
             if (cJSON_GetObjectItem(rec_json, "code")->valueint != 0) {

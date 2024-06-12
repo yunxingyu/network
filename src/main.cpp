@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <thread>
+#include <mutex>
 #include "wifi_config.h"
 #include "aws_iot.h"
 #include "http_client.h"
@@ -35,9 +36,12 @@
 #define TMP_MUSIC_PATH "/tmp/music"
 #define TMP_MUSIC_DOWNLOAD_PATH "/tmp/mowpack_tmp/voice_pack_tmp"
 #define DEVICE_TEXT_LOG_FILE_PATH   "/mnt/mp_data/logs"
-#define MAX_TXT_LOG_SIZE        (4 * 1024 * 1024)       // 文本日志 4M
+#define MAX_TXT_LOG_SIZE        (100 * 1024)       // 当前大文件发送总是失败
+#define MAX_TXT_LOG_NUM         5                       // 文本日志数量
 #ifndef CLOSED_LOOP_FILE_DIR
-#define CLOSED_LOOP_FILE_DIR    "/userdata/mp_data/closed_loops"
+#define CLOSED_LOOP_FILE_DIR    "/mnt/mp_data/closed_loops"
+#define CLOSED_LOOP_FILE_SIZE   (1 * 1024 * 1024)
+#define CLOSED_LOOP_FILE_NUM    5
 #define CLOSED_LOOP_FILE_NAME   "/userdata/mp_data/closed_loops/file_name"
 #define CLOSED_LOOP_FILE1 "/userdata/mp_data/closed_loops/closed_loop_data1.drc"
 #define CLOSED_LOOP_FILE2 "/userdata/mp_data/closed_loops/closed_loop_data2.drc"
@@ -52,6 +56,7 @@ static bool AppointmentChangeFlag = 0;
 static bool EnableUploadPath = false;
 static bool g_runing = true;
 std::thread ota_upgrade_thread;
+std::mutex log_mutex;
 bool ota_upgrade_threadstatus = false;
 const EV_ID iot_events_list[] = {
     EV_WIFI_CONFIG_RESET,          // 重置WiFi
@@ -249,7 +254,8 @@ const EV_ID EventCodeList[] = {
 };
 
 static char IpAddress[16] = "";
-static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0;
+static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 1, 
+    indoor_switch = 0;
 static ValueMonitor<MowStatus> current_mow_status = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
 static ValueMonitor<bool> ble_connected_flag = false, break_point_update_flag = false, connected_4G_flag = false, connected_rTK_flag = false, mow_regular_flag = false, 
@@ -262,11 +268,11 @@ char record_file_name[128] = {0};
 
 char log_file_path[256] = {0};
 char log_file_name[128] = {0};
-char last_log_file_name[128] = {0};
 uint8_t *frame_buffer_{NULL};
 ShmMpmcFrame::Frame log_frame_;
 ShmMpmcFrame log_consumer_(SHM_SYSTEM_LOG_FILE, SHM_SYSTEM_LOG_SIZE);
 int32_t txt_cur_size_ = 0;
+int txt_log_nums = 0;
 int cl_file_name = 0;
 char cl_cur_file_path[128] = {0};
 int last_file_name = 0;
@@ -320,6 +326,28 @@ void IotJsonInit() {
     BASECOMPONENT->Set("/state/reported/param_set/mow_mode/", mp_cfg.GetInt("mow_mode", 0));
     BASECOMPONENT->Set("/state/reported/rain_switch/", mp_cfg.GetInt("rain_switch", 0));
     BASECOMPONENT->Set("/state/reported/rain_continue_time/", mp_cfg.GetInt("rain_continue_time", 10800));
+    int len = 0;
+    std::vector<char> buffer;
+    if (FileUtils::FileExist(TIMING_CONFIG) == true) {
+        len = FileUtils::GetFileSize(TIMING_CONFIG);
+        buffer.resize(len);
+        FileUtils::ReadBinaryFile(TIMING_CONFIG, (char *)(buffer.data()), len);
+        cJSON *root = cJSON_Parse(buffer.data());
+        if (root != nullptr) {
+            BASECOMPONENT->Set("/state/reported/", "appointment", root);
+            LOGI("current_appointment:\n%s\n", (char *)buffer.data());
+        }
+    }
+    if (FileUtils::FileExist(AREA_SETTING) == true) {
+        len = FileUtils::GetFileSize(AREA_SETTING);
+        buffer.resize(len);
+        FileUtils::ReadBinaryFile(AREA_SETTING, (char *)(buffer.data()), len);
+        cJSON *root = cJSON_Parse(buffer.data());
+        if (root != nullptr) {
+            BASECOMPONENT->Set("/state/reported/", "appointment", root);
+            LOGI("current_area:\n%s\n", (char *)buffer.data());
+        }
+    }
 }
 
 void GetMapData(const uint8_t **map_ptr, int32_t *map_len) {
@@ -896,6 +924,27 @@ static ControlAction ControlActionLut[] = {
         mp_cfg.SetInt("anti_loss_mode", param);
         anti_loss_switch = param;
         return 1;
+    }},
+    {"log_switch", -1,                              ACT_FUNC{
+        int param = atoi(cmd_data);
+        if (param != 0 && param != 1) {
+            LOGE("log_switch set fail %d", param);
+            return 0;
+        }
+        log_switch = param;
+        return 1;
+    }},
+    {"indoor_switch", -1,                           ACT_FUNC{
+        indoor_switch = atoi(cmd_data);
+        LOGD("%s, %d", cmd_data, indoor_switch);
+        if (indoor_switch == 1) {
+            LOGD("recv app enter indoor_switch");
+            evb.SendEvent(EV_INDOOR_MODE_ENTER);
+        } else {
+            LOGD("recv app exit indoor_switch");
+            evb.SendEvent(EV_INDOOR_MODE_EXIT);
+        }
+        return 1;
     }}
 };
 
@@ -1107,7 +1156,18 @@ void UpdateIotData(BaseIot *iot) {
         LOGI("current anti_loss_switch:%d", anti_loss_switch);
         anti_loss_switch.Reset();
     }
-    
+    if (log_switch.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/log_switch/", log_switch);
+        iot->PostJson("/state/reported/log_switch");
+        LOGI("current log_switch:%d", log_switch);
+        log_switch.Reset();
+    }
+    if (indoor_switch.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/indoor_switch/", indoor_switch);
+        iot->PostJson("/state/reported/indoor_switch");
+        LOGI("current indoor_switch:%d", indoor_switch);
+        indoor_switch.Reset();
+    }
     static uint32_t last_mowing_time = 0;
     SHM_PATH->GetMowTime(st_property.mowing_time);
     if (st_property.mowing_time - last_mowing_time > 60) {
@@ -1185,29 +1245,45 @@ void UpdateIotData(BaseIot *iot) {
         }
 
         if (need_send_log.HasChanged()) {
-            int32_t data_len = 0;
-            char last_log_file_path[256] = {0};
-            snprintf(last_log_file_path, sizeof(last_log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, last_log_file_name);
-            const char *send_str = BASECOMPONENT->GetTextLogData(last_log_file_path, &data_len);
-            if (send_str != NULL && data_len > 0) {
-            //     char send_path[256] = {0};
-            //     snprintf(send_path, sizeof(send_path), "device_log/%s", last_log_file_name);
-            //     if (iot->PutFile(send_path, (uint8_t *)send_str, data_len, NULL) != 0) {
-            //         LOGE("%s, log send fail, data_len:%d", last_log_file_path, data_len);
-            //     } else {
-            //         FileUtils::RemoveFile(last_log_file_path);
-            //         need_send_log.Reset();
-            //     }
-                int32_t ret = iot->HandleFile(last_log_file_name, "device", METHOD_POST, (const uint8_t *)send_str, data_len);
-                if (ret == POST_SUCCESS) {
-                    if (FileUtils::RemoveFile(last_log_file_path) == true) {
-                        LOGD("%s send ok remove ok", last_log_file_path);
+            log_mutex.lock();
+            std::vector<std::string> file;
+            FileUtils::GetRegFileListWaitoutDots(DEVICE_TEXT_LOG_FILE_PATH, file);
+            if (file.size() >= 2) {
+                int32_t data_len = 0;
+                char cur_send_file_name[128] = {0};
+                char last_log_file_path[256] = {0};
+                if (strcmp(file[0].c_str(), log_file_name) == 0) {
+                    snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[1].c_str());
+                } else {
+                    snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[0].c_str());
+                }
+                snprintf(last_log_file_path, sizeof(last_log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, cur_send_file_name);
+                const char *send_str = BASECOMPONENT->GetTextLogData(last_log_file_path, &data_len);
+                if (send_str != NULL && data_len > 0) {
+                    int32_t ret = iot->HandleFile(cur_send_file_name, "device", METHOD_POST, (const uint8_t *)send_str, data_len);
+                    LOGD("send log file %s, data_len:%d",last_log_file_path, data_len);
+                    if (ret == POST_SUCCESS) {
+                        if (FileUtils::RemoveFile(last_log_file_path) == true) {
+                            LOGI("%s send ok remove ok", last_log_file_path);
+                        } else {
+                            LOGW("%s send ok remove fail", last_log_file_path);
+                        }
+                        txt_log_nums -= 1;
+                        need_send_log.Reset();
                     } else {
-                        LOGW("%s send ok remove fail", last_log_file_path);
+                        LOGW("%s send fail", last_log_file_path);
                     }
-                    need_send_log.Reset();
+                    //     char send_path[256] = {0};
+                    //     snprintf(send_path, sizeof(send_path), "device_log/%s", cur_send_file_name);
+                    //     if (iot->PutFile(send_path, (uint8_t *)send_str, data_len, NULL) != 0) {
+                    //         LOGE("%s, log send fail, data_len:%d", last_log_file_path, data_len);
+                    //     } else {
+                    //         FileUtils::RemoveFile(last_log_file_path);
+                    //         need_send_log.Reset();
+                    //     }
                 }
             }
+            log_mutex.unlock();
         }
 
         if (need_send_image.HasChanged()) {
@@ -1293,12 +1369,27 @@ void LogInit() {
                 t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
         snprintf(log_file_path, sizeof(log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, log_file_name);
         txt_cur_size_ = MAX_TXT_LOG_SIZE;
+        txt_log_nums = 1;
     } else {
-        snprintf(log_file_name, sizeof(log_file_name), file[0].c_str());
-        snprintf(log_file_path, sizeof(log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, file[0].c_str());
+        txt_log_nums = file.size();
+        int index = 0;
+        while (index < txt_log_nums) {
+            snprintf(log_file_name, sizeof(log_file_name), file[index].c_str());
+            snprintf(log_file_path, sizeof(log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, log_file_name);
+            if (MAX_TXT_LOG_SIZE - FileUtils::GetFileSize(log_file_path) > 1024) {
+                break;
+            }
+            index++;
+        }
+        // if (index == txt_log_nums) {
+        //     snprintf(log_file_name, sizeof(log_file_name), file[index - 1].c_str());
+        // } else {
+        //     snprintf(log_file_name, sizeof(log_file_name), file[index].c_str());
+        // }
+        // snprintf(log_file_path, sizeof(log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, log_file_name);
         txt_cur_size_ = MAX_TXT_LOG_SIZE - FileUtils::GetFileSize(log_file_path);
     }
-    LOGD("log_file_path:%s, log_file_name:%s, txt_cur_size_:%d", log_file_path, log_file_name, txt_cur_size_);
+    LOGD("txt_log_nums:%d, log_file_path:%s, log_file_name:%s, txt_cur_size_:%d", txt_log_nums, log_file_path, log_file_name, txt_cur_size_);
     frame_buffer_ = new uint8_t[10240];
     log_frame_.buffer = frame_buffer_;
     log_frame_.buffer_len = 10240;
@@ -1313,6 +1404,7 @@ void LogInit() {
 
 void WriteTextLog() {
     int32_t pop_len = 0;
+    log_mutex.lock();
     do {
         memset(log_frame_.buffer, 0, log_frame_.buffer_len);
         log_frame_.head.frame_type = (int8_t)LogType::STRING_LOG;
@@ -1332,10 +1424,15 @@ void WriteTextLog() {
         // 判断当前文件可用空间
         int32_t write_len = ((LogHead *)(frame_buffer_))->real_len;
         if (txt_cur_size_ < write_len) {
-            // 写满，发送到
-            need_send_log = true;
+            txt_log_nums += 1;
+            while (txt_log_nums >= MAX_TXT_LOG_NUM) {
+                char oldest_file_name[128] = {0};
+                FileUtils::GetOldestFile(DEVICE_TEXT_LOG_FILE_PATH, oldest_file_name, sizeof(oldest_file_name));
+                FileUtils::RemoveFile(oldest_file_name);
+                txt_log_nums -= 1;
+                LOGD("remove oldest log file %s", oldest_file_name);
+            }
             txt_cur_size_ = MAX_TXT_LOG_SIZE;
-            snprintf(last_log_file_name, sizeof(last_log_file_name), log_file_name);
             uint64_t now = GetSystemTick();
             struct tm *t = GetSystemLocalTime(now);
             snprintf(log_file_name, sizeof(log_file_name), "%02d%02d%02d_%02d%02d%02d_log.txt", t->tm_year + 1900, t->tm_mon + 1, 
@@ -1349,6 +1446,13 @@ void WriteTextLog() {
         }
         txt_cur_size_ -= ret;
     } while (pop_len > 0);
+
+    if (log_switch == 1 && current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && txt_log_nums > 1) {
+        LOGD("need_send_log");
+        need_send_log = true;
+    }
+
+    log_mutex.unlock();
 }
 
 void WriteClosedLoopData() {
@@ -1608,13 +1712,13 @@ int main(int argc, char *argv[]) {
         }
         fsm_table.action[st_state.iot_state](iot);
         
-        if (NowMs() - last_write_log_file_time > 100) {
+        if (NowMs() - last_write_log_file_time > 1000) {
             WriteTextLog();
             last_write_log_file_time = NowMs();
         }
 
         if (NowMs() - last_write_closed_loop_data_time > 1000) {
-            WriteTextLog();
+            WriteClosedLoopData();
             last_write_closed_loop_data_time = NowMs();
         }
     }
