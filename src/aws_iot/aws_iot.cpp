@@ -406,10 +406,10 @@ int32_t AwsIot::IotLoop() {
     return (int32_t)ret;
 }
 // void AwsIot::Connect2AP(){
-//     WIFICONFIG->Connect2Ap();
+//     WIFICONFIG->Connect2Sta();
 // }
 // void AwsIot::Connect2AP(const char* ssid,const char* psw) {
-//     WIFICONFIG->Connect2Ap(ssid, psw);
+//     WIFICONFIG->Connect2Sta(ssid, psw);
 // }
 int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
     int32_t send_ret = -1;

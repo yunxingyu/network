@@ -18,10 +18,10 @@
             "rtk_state":0,
             "online":1,
             "fw_version": {
-                "system_version": "1.0.0",
-                "main_board": "1.0.0",
-                "exten_board": "1.0.0",
-                "rtk_base": "1.0.0"
+                "system_version": "0.0.1",
+                "main_board": 0,
+                "exten_board": 0,
+                "rtk_base": 0
             },
             "mowing_time": 0,
             "mowing_area": 0,
@@ -29,7 +29,7 @@
             "event_code": 0,
             "sn": "sn",
             "ota_status": {
-                "ota_state": "ota_state",
+                "ota_state": "",
                 "ota_progress": 0,
                 "ota_time_estimate": 0,
                 "ota_start_time": 0,
@@ -52,7 +52,6 @@
             },
             "ctl_mapping": {
                 "state": "build_map_null",
-                "cutter": 0,
                 "speed_v": 0,
                 "speed_w": 0,
                 "timestamp":0
@@ -62,7 +61,7 @@
                 "mow_mode":0,
                 "cutter_height":50
             },
-            "area":"custom_or_forbid",
+            "area":"",
             "robot_pose":{
                 "Pose2D":{
                     "x":0,

@@ -382,8 +382,10 @@ void BleClient::SendConnectSrting(uint32_t num, const char *property, const char
 }
 
 int32_t BleClient::SendData(char *p_data, int p_data_len) {
+    ble_mutex_.lock();
     if (p_data == NULL) {
         LOGE("SendData: data point is null!!!");
+        ble_mutex_.unlock();
         return -1;
     }
     LOGD("SendData: %s, len: %d", p_data, p_data_len);
@@ -395,5 +397,6 @@ int32_t BleClient::SendData(char *p_data, int p_data_len) {
     if (ret) {
         LOGE("bt_send_notify send failed ret:%d", ret);
     }
+    ble_mutex_.unlock();
     return ret;
 }

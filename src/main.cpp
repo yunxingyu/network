@@ -42,7 +42,7 @@
 #define CLOSED_LOOP_FILE1 "/userdata/mp_data/closed_loops/closed_loop_data1.drc"
 #define CLOSED_LOOP_FILE2 "/userdata/mp_data/closed_loops/closed_loop_data2.drc"
 #endif
-
+#define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
 static bool ota_running = false;
 static bool MapUpdateFlag = false;
 static bool PoseUpdateFlag = false;
@@ -286,11 +286,15 @@ const char *ModeStrings[] = {"idle", "pause", "charge", "sleep", "ota", "positio
 
 void IotJsonInit() {
     // Iot影子属性初始化函数
-    char system_version[64] = {0};
-    // char buildTime[20];
-    // GetBuildTime(buildTime, sizeof(buildTime));
-    // snprintf(system_version, sizeof(system_version), "%s %d %s", MOWER_PACK_VERSION_NUMBER, GetGitCnt(), buildTime);
-    snprintf(system_version, sizeof(system_version), "%s", MOWER_PACK_VERSION_NUMBER);
+    char system_version[128] = {0};
+    FileUtils::ReadBinaryFile(SYSTEM_VERSION_FILE, system_version, sizeof(system_version));
+    std::string ver(system_version);
+    size_t pos = ver.find('_');
+    if (pos != std::string::npos) {
+        std::string version_number = ver.substr(0, pos);
+        memset(system_version, 0, sizeof(system_version));
+        snprintf(system_version, sizeof(system_version), version_number.c_str());
+    }
     ModInfoFb main_board_info;
     ModInfoFb exten_board_info;
     ModRTKbase_heartbeat_data_st rtk_base;
@@ -301,7 +305,7 @@ void IotJsonInit() {
     BASECOMPONENT->Set("/state/reported/fw_version/main_board/", main_board_info.sw_board_ver);
     BASECOMPONENT->Set("/state/reported/fw_version/exten_board/", exten_board_info.sw_board_ver);
     BASECOMPONENT->Set("/state/reported/fw_version/rtk_base/", rtk_base.version);
-    LOGD("system_version:%s, main_board:%d, exten_board:%d, rtk_base:%d", system_version,main_board_info.sw_board_ver,exten_board_info.sw_board_ver,rtk_base.version);
+    LOGD("system_version:%s, main_board:%x, exten_board:%x, rtk_base:%x", system_version,main_board_info.sw_board_ver,exten_board_info.sw_board_ver,rtk_base.version);
     ModBatteryFb bat;
     shm_mod.GetModByID(MOD_ID_BATTERY_FB, &bat);
     BASECOMPONENT->Set("/state/reported/elec/", bat.real_battery_level);
@@ -461,7 +465,7 @@ int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_
     if (user_id) {
         evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
     }
-    WIFICONFIG->Connect2Ap(ssid, password);
+    WIFICONFIG->Connect2Sta(ssid, password);
     // 构建并执行命令
     char command[256];
     snprintf(command, sizeof(command), "/data/bin/wifi_config -m sta -s %s -p %s", ssid, password);
@@ -560,7 +564,6 @@ int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len
 }
 
 int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
-    static int32_t cutter_ctl = 0;
     // 解析 JSON 字符串
     Json::Reader reader;
     Json::Value root;
@@ -569,16 +572,13 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
         return -1;
     }
     // 提取 state 字段
-    if (root.isMember("state") && root.isMember("cutter") &&
-        root.isMember("speed_v") && root.isMember("speed_w") && root.isMember("timestamp")) {
+    if (root.isMember("state") && root.isMember("speed_v") && root.isMember("speed_w") && root.isMember("timestamp")) {
         // 输出 state 字段的值
         LOGI("State:%s\t", root["state"].asString().c_str());
-        LOGI("Cutter:%d\t ", root["cutter"].asInt());
         LOGI("speed_v:%d\t", root["speed_v"].asInt());
         LOGI("speed_w:%d\t", root["speed_w"].asInt());
         LOGI("timestamp:%d\n", root["timestamp"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", root["state"].asString().c_str());
-        BASECOMPONENT->Set("/state/reported/ctl_mapping/cutter/", root["cutter"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_v/", root["speed_v"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_w/", root["speed_w"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/timestamp/", root["timestamp"].asInt());
@@ -617,10 +617,6 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             speed["speed_w"] = root["speed_w"].asInt();
             // printf("send_speed:%s", (const char *)speed.toStyledString().c_str());
             evb.SendEvent(EV_REMOTE_CTRL, (const char *)speed.toStyledString().c_str(), speed.toStyledString().size());
-            if (cutter_ctl != root["cutter"].asInt()) {
-                cutter_ctl = root["cutter"].asInt();
-                evb.SendEvent(EV_ON_OFF_CUTTER, &cutter_ctl, sizeof(int32_t));
-            }
             LOGI("process control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_CONTINUE]) {
             remote_build_map_status = REMOTE_BUILD_MAP_CONTINUE;
@@ -646,7 +642,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
-            WIFICONFIG->Connect2Ap();
+            WIFICONFIG->Connect2Sta();
             LOGI("finish control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_ACC]) {
             Json::Value root;

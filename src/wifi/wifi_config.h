@@ -12,8 +12,8 @@ public:
     void ResetWifi();
     void Reset();
     bool GetHasConnectedToCloud() { return mHasConnectedToCloud; }
-    void Connect2Ap(const char *ssid, const char *psw);
-    void Connect2Ap();
+    void Connect2Sta(const char *ssid, const char *psw);
+    void Connect2Sta();
     std::string GetApSsid(void);
     std::string GetApPwd(void);
     void CheckNetState(void);
