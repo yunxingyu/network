@@ -62,8 +62,8 @@ static void bt_gatt_char_write_request_cb(gatts_char_write_req_t *char_write) {
                   char_write->trans_id, char_write->value_len, read_buf);
     }
 #else
-    BTMG_INFO("write need rsp: %d", char_write->need_rsp);
     if (char_write) {
+        BTMG_INFO("write need rsp: %d", char_write->need_rsp);
         BTMG_INFO("attr_handle: 0x%04x, tran_id: %d, len: %d", char_write->attr_handle, char_write->trans_id, char_write->value_len);
         bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
     }
