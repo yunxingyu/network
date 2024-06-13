@@ -91,7 +91,8 @@
                 }
             },
             "log_switch":0,
-            "indoor_switch":0
+            "indoor_switch":0,
+            "delete_map":0
         }
     }
 }
