@@ -36,11 +36,11 @@
 #define TMP_MUSIC_PATH "/tmp/music"
 #define TMP_MUSIC_DOWNLOAD_PATH "/tmp/mowpack_tmp/voice_pack_tmp"
 #define DEVICE_TEXT_LOG_FILE_PATH   "/mnt/mp_data/logs"
-#define MAX_TXT_LOG_SIZE        (100 * 1024)       // 当前大文件发送总是失败
+#define MAX_TXT_LOG_SIZE        (2 * 1024 * 1024)       // 当前大文件发送总是失败
 #define MAX_TXT_LOG_NUM         5                       // 文本日志数量
 #ifndef CLOSED_LOOP_FILE_DIR
 #define CLOSED_LOOP_FILE_DIR    "/mnt/mp_data/closed_loops"
-#define CLOSED_LOOP_FILE_SIZE   (1 * 1024 * 1024)
+#define CLOSED_LOOP_FILE_SIZE   (4 * 1024 * 1024)       // 4M文件发送时间在25秒左右
 #define CLOSED_LOOP_FILE_NUM    5
 #define CLOSED_LOOP_FILE_NAME   "/userdata/mp_data/closed_loops/file_name"
 #define CLOSED_LOOP_FILE1 "/userdata/mp_data/closed_loops/closed_loop_data1.drc"
@@ -128,6 +128,7 @@ const EV_ID iot_events_list[] = {
     EV_REQ_SAVE_CLEAN_RECORD,
     EV_SET_TIMETACTICS_CHANGE,
     EV_ANTI_LOSS_POSE_UPDATE,                   // mptask防丢坐标更新
+    EV_CLEAN_NAVIMAP_DONE,                      // 地图删除完成
 };
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
@@ -260,7 +261,7 @@ static ValueMonitor<MowStatus> current_mow_status = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
 static ValueMonitor<bool> ble_connected_flag = false, break_point_update_flag = false, connected_4G_flag = false, connected_rTK_flag = false, mow_regular_flag = false, 
     param_set_flag = false, area_flag = false, robot_pose_flag = false, send_all_props_flag = false, map_name_flag = false, path_name_flag = false, record_name_flag = false,
-    need_send_log = false, need_send_image = false;
+    need_send_log = false, need_send_image = false, delete_map_flag = false;
 static ValueMonitor<uint8_t> volume = 0, music_package = 0;
 char map_file_name[128] = {0};
 char path_file_name[128] = {0};
@@ -277,6 +278,13 @@ int cl_file_name = 0;
 char cl_cur_file_path[128] = {0};
 int last_file_name = 0;
 char image_file_name[128] = {0};
+
+SharedMemory *shm_closed_loop_ptr_; // 数据闭环
+uint8_t *closed_loop_data_;
+char cl_drc_name[128] = {0};
+char cl_drc_path[256] = {0};
+int32_t cl_cur_size = 0;
+int cl_drc_nums = 0;
 
 static int32_t OtaProgress = 0;
 
@@ -916,27 +924,15 @@ static ControlAction ControlActionLut[] = {
         return 1;
     }},
     {"anti_loss_switch", -1,                        ACT_FUNC{
-        int param = atoi(cmd_data);
-        if (param != 0 && param != 1) {
-            LOGE("anti_loss_switch set fail %d", param);
-            return 0;
-        }
-        mp_cfg.SetInt("anti_loss_mode", param);
-        anti_loss_switch = param;
+        anti_loss_switch = *((int32_t *)cmd_data);
         return 1;
     }},
     {"log_switch", -1,                              ACT_FUNC{
-        int param = atoi(cmd_data);
-        if (param != 0 && param != 1) {
-            LOGE("log_switch set fail %d", param);
-            return 0;
-        }
-        log_switch = param;
+        log_switch = *((int32_t *)cmd_data);
         return 1;
     }},
     {"indoor_switch", -1,                           ACT_FUNC{
-        indoor_switch = atoi(cmd_data);
-        LOGD("%s, %d", cmd_data, indoor_switch);
+        indoor_switch = *((int32_t *)cmd_data);
         if (indoor_switch == 1) {
             LOGD("recv app enter indoor_switch");
             evb.SendEvent(EV_INDOOR_MODE_ENTER);
@@ -945,7 +941,8 @@ static ControlAction ControlActionLut[] = {
             evb.SendEvent(EV_INDOOR_MODE_EXIT);
         }
         return 1;
-    }}
+    }},
+    {"delete_map", EV_CLEAN_NAVIMAP, SendEventOnly}
 };
 
 int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len) {
@@ -1149,7 +1146,11 @@ void UpdateIotData(BaseIot *iot) {
         iot->PostJson("/state/reported/record_file_name");
         record_name_flag.Reset();
     }
-    
+    if (delete_map_flag.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/delete_map/", delete_map_flag);
+        iot->PostJson("/state/reported/delete_map");
+        delete_map_flag.Reset();
+    }
     if (anti_loss_switch.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/anti_loss_switch/", anti_loss_switch);
         iot->PostJson("/state/reported/anti_loss_switch");
@@ -1287,32 +1288,43 @@ void UpdateIotData(BaseIot *iot) {
         }
 
         if (need_send_image.HasChanged()) {
-            if (FileUtils::FileExist(image_file_name) == false) {
-                LOGE("%s not exit", image_file_name);
-            }
-            int data_len = FileUtils::GetFileSize(image_file_name);
-            if (data_len > 0) {
-                char *send_str = new char[data_len];
-                FileUtils::ReadStrFromFile(image_file_name, send_str, data_len);
-                uint64_t now = GetSystemTick();
-                struct tm *t = GetSystemLocalTime(now);
-                char send_name[128] = {0};
-                snprintf(send_name, sizeof(send_name), "%02d%02d%02d_%02d%02d%02d_image.drc", t->tm_year + 1900, t->tm_mon + 1,
-                        t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-                // char send_path[256] = {0};
-                // snprintf(send_path, sizeof(send_path), "image/%s", send_name);
-                // if (iot->PutFile(send_path, (uint8_t *)send_str, data_len, nullptr) != 0) {
-                //     LOGE("%s send fail, data_len:%d", send_path, data_len);
-                // } else {
-                //     need_send_image.Reset();
-                // }
-                int32_t ret = iot->HandleFile(send_name, "picture", METHOD_POST, (const uint8_t *)send_str, data_len);
-                if (ret == POST_SUCCESS) {
-                    need_send_image.Reset();
+            log_mutex.lock();
+            std::vector<std::string> cl_file;
+            FileUtils::GetRegFileListWaitoutDots(CLOSED_LOOP_FILE_DIR, cl_file);
+            if (cl_file.size() >= 2) {
+                char cur_send_drc_name[128] = {0};
+                char cur_send_drc_path[256] = {0};
+                if (strcmp(cl_file[0].c_str(), cl_drc_name) == 0) {
+                    snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[1].c_str());
                 } else {
-                    LOGE("%s send fail, data_len:%d", send_name, data_len);
+                    snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[0].c_str());
+                }
+                snprintf(cur_send_drc_path, sizeof(cur_send_drc_path), "%s/%s", CLOSED_LOOP_FILE_DIR, cur_send_drc_name);
+                if (FileUtils::FileExist(cur_send_drc_path) == true) {
+                    int data_len = FileUtils::GetFileSize(cur_send_drc_path);
+                    if (data_len > 0) {
+                        char *send_str = new char[data_len];
+                        FileUtils::ReadBinaryFile(cur_send_drc_path, send_str, data_len);
+                        int32_t ret = iot->HandleFile(cur_send_drc_name, "picture", METHOD_POST, (const uint8_t *)send_str, data_len);
+                        if (ret == POST_SUCCESS) {
+                            LOGI("%s image file send ok", cur_send_drc_path);
+                            FileUtils::RemoveFile(cur_send_drc_path);
+                            cl_drc_nums -= 1;
+                            need_send_image.Reset();
+                        } else {
+                            LOGE("%s send fail, data_len:%d", cur_send_drc_path, data_len);
+                        }
+                        // char send_path[256] = {0};
+                        // snprintf(send_path, sizeof(send_path), "image/%s", send_name);
+                        // if (iot->PutFile(send_path, (uint8_t *)send_str, data_len, nullptr) != 0) {
+                        //     LOGE("%s send fail, data_len:%d", send_path, data_len);
+                        // } else {
+                        //     need_send_image.Reset();
+                        // }
+                    }
                 }
             }
+            log_mutex.unlock();
         }
     }
     if (ota_running) {
@@ -1381,25 +1393,46 @@ void LogInit() {
             }
             index++;
         }
-        // if (index == txt_log_nums) {
-        //     snprintf(log_file_name, sizeof(log_file_name), file[index - 1].c_str());
-        // } else {
-        //     snprintf(log_file_name, sizeof(log_file_name), file[index].c_str());
-        // }
-        // snprintf(log_file_path, sizeof(log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, log_file_name);
         txt_cur_size_ = MAX_TXT_LOG_SIZE - FileUtils::GetFileSize(log_file_path);
     }
     LOGD("txt_log_nums:%d, log_file_path:%s, log_file_name:%s, txt_cur_size_:%d", txt_log_nums, log_file_path, log_file_name, txt_cur_size_);
     frame_buffer_ = new uint8_t[10240];
     log_frame_.buffer = frame_buffer_;
     log_frame_.buffer_len = 10240;
-    if (FileUtils::FileExist(CLOSED_LOOP_FILE_NAME) == false) {
-        return ;
+
+    // init closed lopp data
+    if (FileUtils::FileDirExists(CLOSED_LOOP_FILE_DIR) == false) {
+        if (FileUtils::CreateDir(CLOSED_LOOP_FILE_DIR) == false) {
+            LOGE("%s mkdir fail\n", CLOSED_LOOP_FILE_DIR);
+            return;
+        }
     }
-    std::ifstream infile(CLOSED_LOOP_FILE_NAME);
-    if (!infile) LOGE("open %s fail", CLOSED_LOOP_FILE_NAME);
-    infile >> cl_file_name;
-    infile.close();
+    shm_closed_loop_ptr_ = new SharedMemory(SHM_PERCEPTION_CLOSE_LOOP_FILE, MAX_PERCEPTION_CLOSE_LOOP_SIZE);
+    closed_loop_data_    = new uint8_t[MAX_PERCEPTION_CLOSE_LOOP_SIZE];
+    std::vector<std::string> cl_file;
+    FileUtils::GetRegFileListWaitoutDots(CLOSED_LOOP_FILE_DIR, cl_file);
+    if (cl_file.empty() == true) {
+        uint64_t now = GetSystemTick();
+        struct tm *t = GetSystemLocalTime(now);
+        snprintf(cl_drc_name, sizeof(cl_drc_name), "%02d%02d%02d_%02d%02d%02d_image.drc", t->tm_year + 1900, t->tm_mon + 1,
+                t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+        snprintf(cl_drc_path, sizeof(cl_drc_path), "%s/%s", CLOSED_LOOP_FILE_DIR, cl_drc_name);
+        cl_cur_size = MAX_TXT_LOG_SIZE;
+        cl_drc_nums = 1;
+    } else {
+        cl_drc_nums = cl_file.size();
+        int index = 0;
+        while (index < cl_drc_nums) {
+            snprintf(cl_drc_name, sizeof(cl_drc_name), cl_file[index].c_str());
+            snprintf(cl_drc_path, sizeof(cl_drc_path), "%s/%s", CLOSED_LOOP_FILE_DIR, cl_drc_name);
+            if (CLOSED_LOOP_FILE_SIZE - FileUtils::GetFileSize(cl_drc_path) > (100 * 1024)) {
+                break;
+            }
+            index++;
+        }
+        cl_cur_size = CLOSED_LOOP_FILE_SIZE - FileUtils::GetFileSize(cl_drc_path);
+    }
+    LOGD("cl_drc_nums:%d, cl_drc_path:%s, cl_drc_name:%s, cl_cur_size:%d", cl_drc_nums, cl_drc_path, cl_drc_name, cl_cur_size);
 }
 
 void WriteTextLog() {
@@ -1425,7 +1458,7 @@ void WriteTextLog() {
         int32_t write_len = ((LogHead *)(frame_buffer_))->real_len;
         if (txt_cur_size_ < write_len) {
             txt_log_nums += 1;
-            while (txt_log_nums >= MAX_TXT_LOG_NUM) {
+            while (txt_log_nums > MAX_TXT_LOG_NUM) {
                 char oldest_file_name[128] = {0};
                 FileUtils::GetOldestFile(DEVICE_TEXT_LOG_FILE_PATH, oldest_file_name, sizeof(oldest_file_name));
                 FileUtils::RemoveFile(oldest_file_name);
@@ -1438,6 +1471,7 @@ void WriteTextLog() {
             snprintf(log_file_name, sizeof(log_file_name), "%02d%02d%02d_%02d%02d%02d_log.txt", t->tm_year + 1900, t->tm_mon + 1, 
                     t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
             snprintf(log_file_path, sizeof(log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, log_file_name);
+            LOGD("new txt log file:%s, txt_log_nums:%d", log_file_path, txt_log_nums);
         }
 
         int32_t ret = FileUtils::AppendTextToFile(log_file_path, (char *)(frame_buffer_ + sizeof(LogHead)), write_len);
@@ -1456,29 +1490,54 @@ void WriteTextLog() {
 }
 
 void WriteClosedLoopData() {
-    if (FileUtils::FileExist(CLOSED_LOOP_FILE_NAME) == false) {
+    if (FileUtils::FileDirExists(CLOSED_LOOP_FILE_DIR) == false) {
         return;
     }
-    std::ifstream infile(CLOSED_LOOP_FILE_NAME);
-    if (!infile) {
-        LOGE("open %s fail", CLOSED_LOOP_FILE_NAME);
+    static uint64_t last_time = 0;
+
+    if (shm_closed_loop_ptr_->GetDataWriteTime() == last_time || shm_closed_loop_ptr_->GetDataUseLen() == 0) {
+        // LOGD("last_time:%llu, time:%llu, len:%d",last_time, shm_closed_loop_ptr_->GetDataWriteTime(), shm_closed_loop_ptr_->GetDataUseLen());
+        return;
     }
-    infile >> cl_file_name;
-    infile.close();
-    if (cl_file_name == 1) {
-        // 当前为1，判断2是否存在，存在则写满
-        if (FileUtils::FileExist(CLOSED_LOOP_FILE2) == true && last_file_name != 2) {
-            need_send_image = true;
-            last_file_name = 2;
-            snprintf(image_file_name, sizeof(image_file_name), CLOSED_LOOP_FILE2);
-        }
-    } else if (cl_file_name == 2) {
-        if (FileUtils::FileExist(CLOSED_LOOP_FILE1) == true && last_file_name != 1) {
-            need_send_image = true;
-            last_file_name = 1;
-            snprintf(image_file_name, sizeof(image_file_name), CLOSED_LOOP_FILE1);
-        }
+    int32_t closed_loop_data_len = shm_closed_loop_ptr_->GetDataUseLen();
+    if (shm_closed_loop_ptr_->MemGet(closed_loop_data_, closed_loop_data_len) != closed_loop_data_len) {
+        LOGE("get closed_loop data fail");
+        return;
     }
+    log_mutex.lock();
+    last_time = shm_closed_loop_ptr_->GetDataWriteTime();
+
+    if (cl_cur_size < closed_loop_data_len) {
+        cl_drc_nums += 1;
+        while (cl_drc_nums > CLOSED_LOOP_FILE_NUM) {
+            char oldest_file_name[128] = {0};
+            FileUtils::GetOldestFile(CLOSED_LOOP_FILE_DIR, oldest_file_name, sizeof(oldest_file_name));
+            FileUtils::RemoveFile(oldest_file_name);
+            cl_drc_nums -= 1;
+            LOGD("remove oldest log file %s", oldest_file_name);
+        }
+        cl_cur_size = CLOSED_LOOP_FILE_SIZE;
+        uint64_t now = GetSystemTick();
+        struct tm *t = GetSystemLocalTime(now);
+        snprintf(cl_drc_name, sizeof(cl_drc_name), "%02d%02d%02d_%02d%02d%02d_image.drc", t->tm_year + 1900, t->tm_mon + 1,
+                 t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+        snprintf(cl_drc_path, sizeof(cl_drc_path), "%s/%s", CLOSED_LOOP_FILE_DIR, cl_drc_name);
+        LOGD("new closed loop file:%s, cl_drc_nums:%d", cl_drc_path, cl_drc_nums);
+    }
+
+    int32_t ret = FileUtils::AppendBinaryToFile(cl_drc_path, (const char *)closed_loop_data_, closed_loop_data_len);
+    if (ret != closed_loop_data_len) {
+        LOGE("Error writting to %s file %d\n", cl_drc_path, closed_loop_data_len);
+    }
+    cl_cur_size -= ret;
+    LOGD("time:%llu, len:%d, cl_cur_size:%d", last_time, ret, cl_cur_size);
+
+    if (log_switch == 1 && current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1) {
+        LOGD("need_send_image");
+        need_send_image = true;
+    }
+
+    log_mutex.unlock();
 }
 
 int main(int argc, char *argv[]) {
@@ -1701,6 +1760,10 @@ int main(int argc, char *argv[]) {
                         ota_upgrade_threadstatus = true;
                         ota_upgrade_thread = std::thread(OtaUpgradeThread);
                     }
+                    break;
+                }
+                case EV_CLEAN_NAVIMAP_DONE: {
+                    delete_map_flag = true;
                     break;
                 }
                 default:
