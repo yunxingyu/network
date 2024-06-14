@@ -26,6 +26,7 @@
 #include "comm_version.h"
 #include "value_monitor.h"
 #include "wifi_client.h"
+#include "carrier_io.h"
 #include "jsoncpp/jsonparse.h"
 #include <dirent.h>
 #include <iostream>
@@ -942,7 +943,21 @@ static ControlAction ControlActionLut[] = {
         }
         return 1;
     }},
-    {"delete_map", EV_CLEAN_NAVIMAP, SendEventOnly}
+    {"delete_map", EV_CLEAN_NAVIMAP, SendEventOnly},
+    {"remote_ctl", -1,                              ACT_FUNC{
+        Json::Value data;
+        JsoncppParseRead::ReadStringToJson(cmd_data, data);
+        int set_speed_v_ = 0, set_speed_w_ = 0;
+        if (data.isMember("speed_v") && data["speed_v"].isInt()) {
+            set_speed_v_ = data["speed_v"].asInt();
+        }
+        if (data.isMember("speed_w") && data["speed_w"].isInt()) {
+            set_speed_w_ = data["speed_w"].asInt();
+        }
+        CarrierIo::SetSpeed(set_speed_v_, set_speed_w_);
+        LOGD("app remote ctl set_speed_v_:%d, set_speed_w_:%d", set_speed_v_, set_speed_w_);
+        return 1;
+    }}
 };
 
 int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len) {
@@ -1181,6 +1196,19 @@ void UpdateIotData(BaseIot *iot) {
         AppointmentChangeFlag = false;
         iot->PostJson("/state/reported/appointment");
     }
+
+    if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
+        // LOGD("CleanMapPathFlag:%d, NowMs():%u, last_send_path_time:%u", CleanMapPathFlag, NowMs(), last_send_path_time);
+        last_send_path_time = NowMs();
+        int32_t data_len = 0;
+        char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
+        if (curpath != NULL && data_len > 0) {
+            LOGI("cur_path:%s, \ndata_len:%d", curpath, data_len);
+            BASECOMPONENT->Set("/state/reported/curpath/", curpath);
+            iot->PostJson("/state/reported/curpath");
+        }
+    }
+
     if (iot->IsConnected()) {
         static uint8_t send_fail_flag = 0;
         static uint64_t send_fail_time = 0;
@@ -1191,9 +1219,7 @@ void UpdateIotData(BaseIot *iot) {
                 LOGD("NowMs():%u,send_fail_time:%u, need_send_his_path:%d",NowMs(),send_fail_time, st_state.need_send_his_path);
             }
         }
-        if (st_state.need_send_his_path) { // 测试时需要去掉st_state.new_mow_task
-                                           // TODO:即使一直请求发，如果已经发送成功了且数据没有递增就不发了
-            // LOGD("need_upload_his_path");
+        if (st_state.need_send_his_path) {
             send_fail_flag = 0;
             int32_t data_len = 0;
             char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
@@ -1230,18 +1256,6 @@ void UpdateIotData(BaseIot *iot) {
                 } else {
                     LOGE("map_send_fail\n");
                 }
-            }
-        }
-
-        if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
-            // LOGD("CleanMapPathFlag:%d, NowMs():%u, last_send_path_time:%u", CleanMapPathFlag, NowMs(), last_send_path_time);
-            last_send_path_time = NowMs();
-            int32_t data_len = 0;
-            char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
-            if (curpath != NULL && data_len > 0) {
-                LOGI("cur_path:%s, \ndata_len:%d", curpath, data_len);
-                BASECOMPONENT->Set("/state/reported/curpath/", curpath);
-                iot->PostJson("/state/reported/curpath");
             }
         }
 
@@ -1494,6 +1508,10 @@ void WriteClosedLoopData() {
         return;
     }
     static uint64_t last_time = 0;
+    if (log_switch == 1 && current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1) {
+        LOGD("need_send_image");
+        need_send_image = true;
+    }
 
     if (shm_closed_loop_ptr_->GetDataWriteTime() == last_time || shm_closed_loop_ptr_->GetDataUseLen() == 0) {
         // LOGD("last_time:%llu, time:%llu, len:%d",last_time, shm_closed_loop_ptr_->GetDataWriteTime(), shm_closed_loop_ptr_->GetDataUseLen());
@@ -1504,6 +1522,7 @@ void WriteClosedLoopData() {
         LOGE("get closed_loop data fail");
         return;
     }
+
     log_mutex.lock();
     last_time = shm_closed_loop_ptr_->GetDataWriteTime();
 
@@ -1531,11 +1550,6 @@ void WriteClosedLoopData() {
     }
     cl_cur_size -= ret;
     LOGD("time:%llu, len:%d, cl_cur_size:%d", last_time, ret, cl_cur_size);
-
-    if (log_switch == 1 && current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1) {
-        LOGD("need_send_image");
-        need_send_image = true;
-    }
 
     log_mutex.unlock();
 }
@@ -1752,7 +1766,9 @@ int main(int argc, char *argv[]) {
                         BASECOMPONENT->Set("/state/reported/anti_loss_pose/posegps/lon/", loss_pose->pose[0]);
                         BASECOMPONENT->Set("/state/reported/anti_loss_pose/posegps/lat/", loss_pose->pose[1]);
                     }
-                    iot->PostJson("/state/reported/anti_loss_pose");
+                    if (iot->PostJson("/state/reported/anti_loss_pose") == 0) {
+                        evb.SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE);
+                    }
                     break;
                 }
                 case EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS:{
