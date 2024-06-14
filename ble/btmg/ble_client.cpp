@@ -326,16 +326,18 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
     if (ret == 0) {
         // BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
         /*需要解锁pin码才接收执行其他指令*/
-        if (pin_input_success != 1) {
+        LOGD("pin_input_success:%d", pin_input_success);
+        if (pin_input_success == 1) {   // 解锁pin码，这里为什么要解锁pin码？
+            logic_ret = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
+        } else {
             if (strcmp("pin_input", BASECOMPONENT->cmd_) == 0) {
                 pin_input_success = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
                 logic_ret = pin_input_success;
                 Evb.SendEvent(EV_BT_CONNECTED);
             }
-        } else {
-            logic_ret = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
         }
-        if (logic_ret != 0 && strcmp(BASECOMPONENT->cmd_, "ctl_mapping") != 0) {
+        LOGD("logic_ret:%d, pin_input_success:%d",logic_ret, pin_input_success);
+        if (logic_ret != 0 && strcmp(BASECOMPONENT->cmd_, "ctl_mapping") != 0) {    // response
             cJSON *state = cJSON_GetObjectItem(BASECOMPONENT->response_json_, "state");
             cJSON *reported = cJSON_GetObjectItem(state, "reported");
             cJSON *res_cmd_node = cJSON_GetObjectItem(reported, "cmd");
