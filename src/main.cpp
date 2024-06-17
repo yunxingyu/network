@@ -256,7 +256,7 @@ const EV_ID EventCodeList[] = {
 };
 
 static char IpAddress[16] = "";
-static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 1, 
+static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 0, 
     indoor_switch = 0;
 static ValueMonitor<MowStatus> current_mow_status = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
@@ -1031,7 +1031,7 @@ void UpdateIotData(BaseIot *iot) {
     if (current_mow_status.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[current_mow_status]);
         iot->PostJson("/state/reported/mode");
-        LOGI("current_mow_status:%ld\n", current_mow_status);
+        LOGI("current_mow_status:%ld, %s\n", current_mow_status, ModeStrings[current_mow_status]);
         current_mow_status.Reset();
     }
 
@@ -1242,6 +1242,7 @@ void UpdateIotData(BaseIot *iot) {
         if (st_state.need_send_map) {
             MapUpdateFlag = false;
             int32_t data_len = 0;
+            static uint8_t data_times = 0;
             char *send_str = BASECOMPONENT->GetRemoteMapData(&data_len);
             LOGD("map_data:%p,data_len:%d", send_str, data_len);
             if (send_str != NULL && data_len > 0) {                
@@ -1257,6 +1258,11 @@ void UpdateIotData(BaseIot *iot) {
                     path_name_flag = true;
                 } else {
                     LOGE("map_send_fail\n");
+                }
+            } else {
+                if (++data_times > 4) {
+                    data_times = 0;
+                    st_state.need_send_map = false;
                 }
             }
         }
@@ -1353,7 +1359,7 @@ void UpdateIotData(BaseIot *iot) {
         }
         char *ota_state = nullptr;
         BASECOMPONENT->Get("/state/reported/ota_status/ota_state/", ota_state, sizeof("ota_state"));
-        if (ota_state != nullptr && strcmp((const char *)ota_state, "success") == 0) {
+        if (ota_state != nullptr && (strcmp((const char *)ota_state, "success") == 0 || strcmp((const char *)ota_state, "failed") == 0)) {
             ota_running = false;
         }
     }
@@ -1562,6 +1568,33 @@ void WriteClosedLoopData() {
     log_mutex.unlock();
 }
 
+bool check_hciconfig_output_for_error() {
+    // LOGI("start ble check");
+    FILE* pipe = popen("hciconfig -a", "r");
+    if (!pipe) {
+        LOGE("popen error");
+        return false;
+    }
+    SleepMs(2000);
+
+    const int BUFFER_SIZE = 1024;
+    char buffer[BUFFER_SIZE];
+
+    char* found;
+    while (fgets(buffer, BUFFER_SIZE, pipe) != NULL) {
+        // LOGW("%s", buffer);
+        found = strstr(buffer, "HCI Version");
+        if (found) {
+            pclose(pipe);
+            return false;
+        }
+    }
+
+    pclose(pipe);
+    LOGW("ble restart");
+    return true;
+}
+
 int main(int argc, char *argv[]) {
     
     const static iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
@@ -1578,6 +1611,7 @@ int main(int argc, char *argv[]) {
     WIFICONFIG->CheckNetState();
     int32_t last_write_log_file_time = NowMs();
     int32_t last_write_closed_loop_data_time = NowMs();
+    int32_t last_ble_check_time = NowMs();
     LogInit();
     while (g_runing) {
         int32_t recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 100);
@@ -1670,7 +1704,6 @@ int main(int argc, char *argv[]) {
                     shm_mod.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
                     current_mow_status = (MowStatus)mow_status.MowerStatus;
                     BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[current_mow_status]);
-                    // iot->PostJson("/state/reported/mode");
                     if (current_mow_status == MS_SHUTDOWN && ota_running) {
                         BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                         iot->PostJson("/state/reported/ota_status");
@@ -1807,6 +1840,21 @@ int main(int argc, char *argv[]) {
         if (NowMs() - last_write_closed_loop_data_time > 1000) {
             WriteClosedLoopData();
             last_write_closed_loop_data_time = NowMs();
+        }
+    
+        if (NowMs() - last_ble_check_time > 5000) {
+            if (check_hciconfig_output_for_error() == true) {
+                // 蓝牙断连
+                LOGI("ble error, try restarting Bluetooth");
+                BLE_CLIENT->Close();
+                BLE_CLIENT->Stop();
+                system("hciconfig hci0 down");
+                SleepMs(1000);
+                system("hciconfig hci0 up");
+                SleepMs(2000);
+                BLE_CLIENT->Open();
+            }
+            last_ble_check_time = NowMs();
         }
     }
     if(wifi_client !=NULL)
