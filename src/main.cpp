@@ -130,9 +130,6 @@ const EV_ID iot_events_list[] = {
     EV_SET_TIMETACTICS_CHANGE,
     EV_ANTI_LOSS_POSE_UPDATE,                   // mptask防丢坐标更新
     EV_CLEAN_NAVIMAP_DONE,                      // 地图删除完成
-
-    EV_4G_CONNECTED,                           // 4G已连接
-    EV_4G_DISCONNECTED,                        // 4G已断开
 };
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
@@ -1639,14 +1636,14 @@ int main(int argc, char *argv[]) {
                     ble_connected_flag = false;
                     LOGI("get bt event disconnect\n");
                     break;
-                // case EV_4G_CONNECTED:
-                //     connected_4G_flag = true;
-                //     LOGI("get 4g event connect\n");
-                //     break;
-                // case EV_4G_DISCONNECTED:
-                //     connected_4G_flag = false;
-                //     LOGI("get 4g event disconnect\n");
-                //     break;
+                case EV_4G_CONNECTED:
+                    connected_4G_flag = true;
+                    LOGI("get 4g event connect\n");
+                    break;
+                case EV_4G_DISCONNECTED:
+                    connected_4G_flag = false;
+                    LOGI("get 4g event disconnect\n");
+                    break;
                 case EV_GPS_CONNECTED:
                     connected_rTK_flag = true;
                     LOGI("get rtk event connect\n");
@@ -1791,27 +1788,6 @@ int main(int argc, char *argv[]) {
                 }
                 case EV_CLEAN_NAVIMAP_DONE: {
                     delete_map_flag = true;
-                    break;
-                }
-                case EV_4G_CONNECTED:{
-                    LOGD("close sta start ap");
-                    evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
-                    if (wifi_client == NULL) { // 遥控建图配置成ap模式
-                        WIFICONFIG->ResetWifi();
-                        wifi_client = new WifiClient();
-                        wifi_client->Init();
-                        wifi_client->Start();
-                    }
-                    break;
-                }
-                case EV_4G_DISCONNECTED:{
-                    LOGD("close ap start sta");
-                    if (wifi_client) {
-                        wifi_client->Stop();
-                        delete wifi_client;
-                        wifi_client = NULL;
-                    }
-                    WIFICONFIG->Connect2Sta();
                     break;
                 }
                 default:
