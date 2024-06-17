@@ -633,14 +633,16 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             reported["data"]    = data;         // 将data对象添加到reported中
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
-            evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-            evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
             if (wifi_client == NULL) {  // 遥控建图配置成ap模式
                 WIFICONFIG->ResetWifi();
                 wifi_client = new WifiClient();
                 wifi_client->Init();
                 wifi_client->Start();
             }
+            SleepMs(5000);  // TODO:目前蓝牙断连问题尝试通过延时解决，暂未找到原因
+            evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
+            evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
+            SleepMs(3000);
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             return 1;
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_PROCESS]) {
@@ -1342,7 +1344,13 @@ void UpdateIotData(BaseIot *iot) {
         }
     }
     if (ota_running) {
-        iot->PostJson("/state/reported/ota_status");
+        static int last_progress = 0;
+        int progress = 0;
+        BASECOMPONENT->Get("/state/reported/ota_status/ota_progress/", &progress);
+        if (progress != last_progress) {
+            last_progress = progress;
+            iot->PostJson("/state/reported/ota_status");
+        }
         char *ota_state = nullptr;
         BASECOMPONENT->Get("/state/reported/ota_status/ota_state/", ota_state, sizeof("ota_state"));
         if (ota_state != nullptr && strcmp((const char *)ota_state, "success") == 0) {
