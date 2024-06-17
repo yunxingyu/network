@@ -130,6 +130,9 @@ const EV_ID iot_events_list[] = {
     EV_SET_TIMETACTICS_CHANGE,
     EV_ANTI_LOSS_POSE_UPDATE,                   // mptask防丢坐标更新
     EV_CLEAN_NAVIMAP_DONE,                      // 地图删除完成
+
+    EV_4G_CONNECTED,                           // 4G已连接
+    EV_4G_DISCONNECTED,                        // 4G已断开
 };
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
@@ -633,14 +636,16 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             reported["data"]    = data;         // 将data对象添加到reported中
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
-            evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-            evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
             if (wifi_client == NULL) {  // 遥控建图配置成ap模式
                 WIFICONFIG->ResetWifi();
                 wifi_client = new WifiClient();
                 wifi_client->Init();
                 wifi_client->Start();
             }
+            SleepMs(5000);  // TODO:目前蓝牙断连问题尝试通过延时解决，暂未找到原因
+            evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
+            evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
+            SleepMs(3000);
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             return 1;
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_PROCESS]) {
@@ -1342,7 +1347,13 @@ void UpdateIotData(BaseIot *iot) {
         }
     }
     if (ota_running) {
-        iot->PostJson("/state/reported/ota_status");
+        static int last_progress = 0;
+        int progress = 0;
+        BASECOMPONENT->Get("/state/reported/ota_status/ota_progress/", &progress);
+        if (progress != last_progress) {
+            last_progress = progress;
+            iot->PostJson("/state/reported/ota_status");
+        }
         char *ota_state = nullptr;
         BASECOMPONENT->Get("/state/reported/ota_status/ota_state/", ota_state, sizeof("ota_state"));
         if (ota_state != nullptr && strcmp((const char *)ota_state, "success") == 0) {
@@ -1628,14 +1639,14 @@ int main(int argc, char *argv[]) {
                     ble_connected_flag = false;
                     LOGI("get bt event disconnect\n");
                     break;
-                case EV_4G_CONNECTED:
-                    connected_4G_flag = true;
-                    LOGI("get 4g event connect\n");
-                    break;
-                case EV_4G_DISCONNECTED:
-                    connected_4G_flag = false;
-                    LOGI("get 4g event disconnect\n");
-                    break;
+                // case EV_4G_CONNECTED:
+                //     connected_4G_flag = true;
+                //     LOGI("get 4g event connect\n");
+                //     break;
+                // case EV_4G_DISCONNECTED:
+                //     connected_4G_flag = false;
+                //     LOGI("get 4g event disconnect\n");
+                //     break;
                 case EV_GPS_CONNECTED:
                     connected_rTK_flag = true;
                     LOGI("get rtk event connect\n");
@@ -1780,6 +1791,27 @@ int main(int argc, char *argv[]) {
                 }
                 case EV_CLEAN_NAVIMAP_DONE: {
                     delete_map_flag = true;
+                    break;
+                }
+                case EV_4G_CONNECTED:{
+                    LOGD("close sta start ap");
+                    evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
+                    if (wifi_client == NULL) { // 遥控建图配置成ap模式
+                        WIFICONFIG->ResetWifi();
+                        wifi_client = new WifiClient();
+                        wifi_client->Init();
+                        wifi_client->Start();
+                    }
+                    break;
+                }
+                case EV_4G_DISCONNECTED:{
+                    LOGD("close ap start sta");
+                    if (wifi_client) {
+                        wifi_client->Stop();
+                        delete wifi_client;
+                        wifi_client = NULL;
+                    }
+                    WIFICONFIG->Connect2Sta();
                     break;
                 }
                 default:
