@@ -262,7 +262,7 @@ static ValueMonitor<MowStatus> current_mow_status = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
 static ValueMonitor<bool> ble_connected_flag = false, break_point_update_flag = false, connected_4G_flag = false, connected_rTK_flag = false, mow_regular_flag = false, 
     param_set_flag = false, area_flag = false, robot_pose_flag = false, send_all_props_flag = false, map_name_flag = false, path_name_flag = false, record_name_flag = false,
-    need_send_log = false, need_send_image = false, delete_map_flag = false;
+    need_send_log = false, need_send_image = false, delete_map_flag = false, anti_loss_flag = false;
 static ValueMonitor<uint8_t> volume = 0, music_package = 0;
 char map_file_name[128] = {0};
 char path_file_name[128] = {0};
@@ -536,22 +536,26 @@ int32_t ControlChassis(ControlAction *action, const char *cmd_data, int32_t cmd_
     cJSON_Delete(root);
     return 0;
 }
-int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len){
-    // LOGI("%s,%d,%d",cmd_data,cmd_len,strlen(cmd_data));
+
+int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+    if (ota_running == true) {
+        LOGI("ota is upgrading don`t double ota");
+        return 1;
+    }
     cJSON *root = cJSON_Parse(cmd_data);
     if (root == NULL) return -1;
-    cJSON *url_item = cJSON_GetObjectItemCaseSensitive(root, "url");
-    cJSON *category_item = cJSON_GetObjectItemCaseSensitive(root, "category");
-    cJSON *version_item = cJSON_GetObjectItemCaseSensitive(root, "version");
-    cJSON *md5_item = cJSON_GetObjectItemCaseSensitive(root, "md5");
+    cJSON *url_item         = cJSON_GetObjectItemCaseSensitive(root, "url");
+    cJSON *category_item    = cJSON_GetObjectItemCaseSensitive(root, "category");
+    cJSON *version_item     = cJSON_GetObjectItemCaseSensitive(root, "version");
+    cJSON *md5_item         = cJSON_GetObjectItemCaseSensitive(root, "md5");
     if (!url_item || !version_item || !category_item || !md5_item) {
         LOGE("data error");
         cJSON_Delete(root);
         return -1;
     }
-    char* ota_url = url_item->valuestring;
-    char *md5_str = md5_item->valuestring;
-    char *category_str = category_item->valuestring;
+    char* ota_url       = url_item->valuestring;
+    char *md5_str       = md5_item->valuestring;
+    char *category_str  = category_item->valuestring;
     iot->HandleFile((const char *)ota_url, (const char *)category_str, METHOD_GET, (const uint8_t *)md5_str, strlen(md5_str));
     if (strcmp(category_str, "firmware") == 0) {
         BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "");
@@ -947,6 +951,7 @@ static ControlAction ControlActionLut[] = {
     }},
     {"delete_map", EV_CLEAN_NAVIMAP, SendEventOnly},
     {"remote_ctl", -1,                              ACT_FUNC{
+        // 电机控制时间单次上限为2s
         Json::Value data;
         JsoncppParseRead::ReadStringToJson(cmd_data, data);
         int set_speed_v_ = 0, set_speed_w_ = 0;
@@ -1148,6 +1153,12 @@ void UpdateIotData(BaseIot *iot) {
         send_all_props_flag.Reset();
     }
 
+    if (anti_loss_flag.HasChanged()) {
+        if (iot->PostJson("/state/reported/anti_loss_pose") == 0) {
+            evb.SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE);
+            anti_loss_flag.Reset();
+        }
+    }
     if (map_name_flag.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/map_file_name/", map_file_name);
         iot->PostJson("/state/reported/map_file_name");
@@ -1705,6 +1716,7 @@ int main(int argc, char *argv[]) {
                     current_mow_status = (MowStatus)mow_status.MowerStatus;
                     BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[current_mow_status]);
                     if (current_mow_status == MS_SHUTDOWN && ota_running) {
+                        LOGD("robot shutdown ota fail");
                         BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
                         iot->PostJson("/state/reported/ota_status");
                     }
@@ -1807,9 +1819,7 @@ int main(int argc, char *argv[]) {
                         BASECOMPONENT->Set("/state/reported/anti_loss_pose/posegps/lon/", loss_pose->pose[0]);
                         BASECOMPONENT->Set("/state/reported/anti_loss_pose/posegps/lat/", loss_pose->pose[1]);
                     }
-                    if (iot->PostJson("/state/reported/anti_loss_pose") == 0) {
-                        evb.SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE);
-                    }
+                    anti_loss_flag = true;
                     break;
                 }
                 case EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS:{
