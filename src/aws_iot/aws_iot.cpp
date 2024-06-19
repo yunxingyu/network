@@ -483,7 +483,6 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
             }
         }
         download_progress = progress;
-        // LOGI("publish ota start\n");
     });
     EventBus Evb;
 
@@ -520,28 +519,26 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
                 LOGE("tmp delete error\n");
             }
             LOGI("delete success:%s\n", dest_path_tmp);
+            if (strcmp(category, "firmware") == 0) {
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "download_success"); // 因为是非阻塞，所以要在这里赋值
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 100);
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)0);
-            if (strcmp(category, "firmware") == 0) {
-                // Json::Value update_mode_json;
-                // update_mode_json["update_mode"] = "update_only";
-                // LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
-                // Evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
                 Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
             }
             return DOWNLOAD_SUCCESS;
         } else {
-            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "md5_error");
-            LOGE("md5 verify failed\n");
+            // md5校验失败
+            LOGE("%s md5 verify failed\n", category);
             if (strcmp(category, "firmware") == 0) {
+                BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "md5_error");
                 Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
             }
         }
     } else {
-        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
-        LOGI("Download Fail");
+        // 固件下载失败
+        LOGE("%s download failed", category);
         if (strcmp(category, "firmware") == 0) {
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
             Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         }
         return HTTP_ERR;

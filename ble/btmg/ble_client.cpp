@@ -30,11 +30,11 @@ static EventBus Evb;
 static void bt_gatt_connection_cb(char *addr, gatts_connection_event_t event, int err) {
     if (event == BT_GATT_CONNECTION) {
         BLE_CLIENT->UpdateConnected(true);
-        LOGD("gatt server Connected: %s.", addr);
+        LOGI("gatt server Connected: %s", addr);
     } else if (event == BT_GATT_DISCONNECT) {
         BLE_CLIENT->UpdateConnected(false);
         Evb.SendEvent(EV_BT_DISCONNECTED);
-        LOGD("gatt server Disconnected: %s (reason UNKONW)", addr);
+        LOGI("gatt server Disconnected: %s", addr);
     } else {
         LOGD("gatt server event unkown.");
     }
@@ -196,6 +196,9 @@ bool BleClient::IsConnected(void) const {
 }
 
 bool BleClient::Init() {
+    if (connect_flag_ == true) {
+        connect_flag_ = false;
+    }
     if (FileUtils::CreateEmptyFile(LD_BLE_LOG) == false) {
         LOGE("CreateEmptyFile %s fail", LD_BLE_LOG);
     }
@@ -271,6 +274,7 @@ bool BleClient::Init() {
 
 bool BleClient::Start() {
     if (!thread_flag_) {
+        LOGD("ble start");
         thread_flag_ = true;
         broadcast_thread_ = std::thread(std::bind(&BleClient::BroadcastThread, this));
     }
@@ -279,7 +283,7 @@ bool BleClient::Start() {
 
 void BleClient::BroadcastThread(void) {
     broadcast_flag_ = true;
-    LOGD("start broadcast thread ");
+    LOGD("start broadcast thread thread_flag_:%d, connect_flag_:%d, broadcast_flag_:%d", thread_flag_, connect_flag_, broadcast_flag_);
     while (thread_flag_) {
         if (!connect_flag_ && broadcast_flag_) {
             int ret = bt_manager_le_enable_adv(true);
@@ -311,6 +315,7 @@ void BleClient::BroadcastThread(void) {
 
 bool BleClient::Stop() {
     if (thread_flag_) {
+        LOGD("ble stop");
         thread_flag_ = false;
         if (broadcast_thread_.joinable()) {
             broadcast_thread_.join();
