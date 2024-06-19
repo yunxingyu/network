@@ -1772,15 +1772,15 @@ int main(int argc, char *argv[]) {
                     remote_build_map_status = REMOTE_BUILD_MAP_START;
                     break;
                 case EV_RECORD_REMOTE_CONTROL_PATH_DONE: {
-                    // uint64_t now = GetSystemTick();
-                    // struct tm *t = GetSystemLocalTime(now);
-                    // snprintf(map_file_name, sizeof(map_file_name), "%02d%02d%02d_%02d%02d%02d_map.txt", t->tm_year + 1900, t->tm_mon + 1,
-                    //     t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-                    // snprintf(path_file_name, sizeof(path_file_name), "%02d%02d%02d_%02d%02d%02d_path.txt", t->tm_year + 1900, t->tm_mon + 1,
-                    //     t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-                    // BASECOMPONENT->SetMapName(map_file_name);    // 设置割草记录地图参数 s3地图文件名字
-                    // BASECOMPONENT->SetPathName(path_file_name);  // 设置割草记录路径参数 s3路径文件名字
-                    // st_state.need_send_map = true;
+                    uint64_t now = GetSystemTick();
+                    struct tm *t = GetSystemLocalTime(now);
+                    snprintf(map_file_name, sizeof(map_file_name), "%02d%02d%02d_%02d%02d%02d_map.txt", t->tm_year + 1900, t->tm_mon + 1,
+                        t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+                    snprintf(path_file_name, sizeof(path_file_name), "%02d%02d%02d_%02d%02d%02d_path.txt", t->tm_year + 1900, t->tm_mon + 1,
+                        t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+                    BASECOMPONENT->SetMapName(map_file_name);    // 设置割草记录地图参数 s3地图文件名字
+                    BASECOMPONENT->SetPathName(path_file_name);  // 设置割草记录路径参数 s3路径文件名字
+                    st_state.need_send_map = true;
                     LOGI("sub map has done");
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
