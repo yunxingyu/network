@@ -25,8 +25,8 @@ endforeach()
 
 MAKE_BINARY_OBJECT(iot.json)
 
-message("COMMON_LIB:${COMMON_LIB}")
-message("LIB_SOURCES:${LIB_SOURCES}")
+# message("COMMON_LIB:${COMMON_LIB}")
+# message("LIB_SOURCES:${LIB_SOURCES}")
 
 LIST(APPEND SRC_LIST ${BLE_SRC_LIST})
 ADD_EXECUTABLE(iot ${SRC_LIST} ${CMAKE_BINARY_DIR}/iot.json.o)

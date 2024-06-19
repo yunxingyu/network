@@ -1,22 +1,22 @@
 
 
 SET(BLE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ble/dbus")
-message("BLE_SOURCE_DIR:${BLE_SOURCE_DIR}")
+# message("BLE_SOURCE_DIR:${BLE_SOURCE_DIR}")
 
 file(GLOB_RECURSE BLE_SRC_LIST
     "${BLE_SOURCE_DIR}/*.cpp"
     "${BLE_SOURCE_DIR}/*.c"
 )
 
-message("BLE_SRC_LIST:${BLE_SRC_LIST}")
+# message("BLE_SRC_LIST:${BLE_SRC_LIST}")
 # 使用 file(GLOB ...) 获取路径下的所有文件  
 file(GLOB_RECURSE BLE_INC_LISTS "${BLE_SOURCE_DIR}/*.h")  
-message("BLE_INC_LISTS:${BLE_INC_LISTS}")
+# message("BLE_INC_LISTS:${BLE_INC_LISTS}")
 # 遍历所有文件，并添加它们的路径到编译器的 include 路径中  
 foreach(BLE_INC_LIST ${BLE_INC_LISTS})  
   # 获取文件的相对路径  
   get_filename_component(RELATIVE_PATH "${BLE_INC_LIST}" PATH)  
-  message("RELATIVE_PATH:${RELATIVE_PATH}")
+  # message("RELATIVE_PATH:${RELATIVE_PATH}")
   # 将相对路径添加到 include 路径中  
   include_directories("${RELATIVE_PATH}")  
 endforeach()
