@@ -558,7 +558,7 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
     char *category_str  = category_item->valuestring;
     iot->HandleFile((const char *)ota_url, (const char *)category_str, METHOD_GET, (const uint8_t *)md5_str, strlen(md5_str));
     if (strcmp(category_str, "firmware") == 0) {
-        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "");
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "wait_download");
         BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 0);
         BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", 0);
         BASECOMPONENT->Set("/state/reported/ota_status/ota_start_time/", 0);
@@ -566,6 +566,8 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
         Json::Value update_mode_json;
         update_mode_json["update_mode"] = "wait_download";
         LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+        // mptask将状态置为ota
+        ota_running = true;
         evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
     }
     SleepMs(1000); //参数传入到要下载的url后再删除root
@@ -579,7 +581,6 @@ void OtaUpgradeThread() {
         shm_mod.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
         BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "upgrading");
         BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", ota_upgrade_progress.total_progress);
-        BASECOMPONENT->Set("/state/reported/mode/", "ota");
         SleepMs(100);
     }
 }
@@ -666,13 +667,12 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             LOGI("continue control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_STOP]) {
-            remote_build_map_status = REMOTE_BUILD_MAP_STOP;
-            evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
-            if(wifi_client){
+            if (wifi_client) {
                 wifi_client->Stop();
                 delete wifi_client;
                 wifi_client = NULL;
             }
+            WIFICONFIG->Connect2Sta();
             Json::Value root;
             Json::Value state;
             Json::Value reported;
@@ -685,7 +685,8 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
-            WIFICONFIG->Connect2Sta();
+            remote_build_map_status = REMOTE_BUILD_MAP_STOP;
+            evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
             LOGI("finish control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_ACC]) {
             Json::Value root;
@@ -1580,7 +1581,6 @@ void WriteClosedLoopData() {
 }
 
 bool check_hciconfig_output_for_error() {
-    // LOGI("start ble check");
     FILE* pipe = popen("hciconfig -a", "r");
     if (!pipe) {
         LOGE("popen error");
@@ -1710,7 +1710,7 @@ int main(int argc, char *argv[]) {
                     MapUpdateFlag = true;
                     LOGI("iot_map_update\n");
                     break;
-                case EV_MS_UPDATA: // 割草机工作状态发生变化
+                case EV_MS_UPDATA: {    // 割草机工作状态发生变化
                     ModUIBoardStatusFb mow_status;
                     shm_mod.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
                     current_mow_status = (MowStatus)mow_status.MowerStatus;
@@ -1722,12 +1722,7 @@ int main(int argc, char *argv[]) {
                     }
                     LOGI("get ms_state change, cur_state = %ld\n", current_mow_status.GetValue());
                     break;
-
-                case EV_FIRMWARE_UPGRADE_START:
-                case EV_OTA_FIRMWARE_START:
-                    LOGI("publish ota start\n");
-                    ota_running = true;
-                    break;
+                }
                 case EV_OTA_FIRMWARE_UPGRADING: {
                     *(msg.data + 4) = 0; // add string end sprintf(showstr, "C-%02d", progress);
                     OtaProgress = atoi((const char *)(msg.data + 2));
@@ -1777,15 +1772,15 @@ int main(int argc, char *argv[]) {
                     remote_build_map_status = REMOTE_BUILD_MAP_START;
                     break;
                 case EV_RECORD_REMOTE_CONTROL_PATH_DONE: {
-                    uint64_t now = GetSystemTick();
-                    struct tm *t = GetSystemLocalTime(now);
-                    snprintf(map_file_name, sizeof(map_file_name), "%02d%02d%02d_%02d%02d%02d_map.txt", t->tm_year + 1900, t->tm_mon + 1,
-                        t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-                    snprintf(path_file_name, sizeof(path_file_name), "%02d%02d%02d_%02d%02d%02d_path.txt", t->tm_year + 1900, t->tm_mon + 1,
-                        t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-                    BASECOMPONENT->SetMapName(map_file_name);    // 设置割草记录地图参数 s3地图文件名字
-                    BASECOMPONENT->SetPathName(path_file_name);  // 设置割草记录路径参数 s3路径文件名字
-                    st_state.need_send_map = true;
+                    // uint64_t now = GetSystemTick();
+                    // struct tm *t = GetSystemLocalTime(now);
+                    // snprintf(map_file_name, sizeof(map_file_name), "%02d%02d%02d_%02d%02d%02d_map.txt", t->tm_year + 1900, t->tm_mon + 1,
+                    //     t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+                    // snprintf(path_file_name, sizeof(path_file_name), "%02d%02d%02d_%02d%02d%02d_path.txt", t->tm_year + 1900, t->tm_mon + 1,
+                    //     t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+                    // BASECOMPONENT->SetMapName(map_file_name);    // 设置割草记录地图参数 s3地图文件名字
+                    // BASECOMPONENT->SetPathName(path_file_name);  // 设置割草记录路径参数 s3路径文件名字
+                    // st_state.need_send_map = true;
                     LOGI("sub map has done");
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
@@ -1855,7 +1850,7 @@ int main(int argc, char *argv[]) {
         if (NowMs() - last_ble_check_time > 5000) {
             if (check_hciconfig_output_for_error() == true) {
                 // 蓝牙断连
-                LOGI("ble error, try restarting Bluetooth");
+                LOGW("ble error, try restarting Bluetooth");
                 BLE_CLIENT->Close();
                 BLE_CLIENT->Stop();
                 system("hciconfig hci0 down");

@@ -106,6 +106,7 @@ void WifiConfig::Connect2Sta() {
     //     }
     //     system(cmd);
     // }
+    LOGI("restart sta, ssid:%s, passwd:%s", mSsid, mPwd);
     system("killall -9 hostapd");
     system("killall -9 dnsmasq");
     system("killall -9 wpa_supplicant");
