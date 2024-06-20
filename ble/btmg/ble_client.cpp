@@ -389,17 +389,22 @@ void BleClient::SendConnectSrting(uint32_t num, const char *property, const char
 }
 
 int32_t BleClient::SendData(char *p_data, int p_data_len) {
+    if (p_data_len > 238) {
+        LOGD("p_data_len:%d", p_data_len);
+        return 0;
+    }
     ble_mutex_.lock();
     if (p_data == NULL) {
         LOGE("SendData: data point is null!!!");
         ble_mutex_.unlock();
         return -1;
     }
-    LOGD("SendData: %s, len: %d", p_data, p_data_len);
+    LOGD("len: %d, SendData: %s", p_data_len, p_data);
 
     // 转换为16进制发送
     // bluez_slave_send_data(p_data, p_data_len);
     int ret = bt_send_notify(0x0010, p_data, p_data_len);
+    LOGD("ret:%d", ret);
     // int ret = bt_send_indication(0x0010, p_data, p_data_len);  // 需要应答
     if (ret) {
         LOGE("bt_send_notify send failed ret:%d", ret);

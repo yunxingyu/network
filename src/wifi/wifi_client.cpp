@@ -19,9 +19,13 @@ WifiClient::~WifiClient() {
         instance_ = nullptr;
     }
     Stop();
+    LOGD("zmq_close(log_pub_socket_)");
     zmq_close(log_pub_socket_);
+    LOGD("zmq_close(control_pull_socket_)");
     zmq_close(control_pull_socket_);
+    LOGD("zmq_ctx_destroy(zmq_context_)");
     zmq_ctx_destroy(zmq_context_);
+    LOGD("~WifiClient()");
 }
 //单例模式可能不用
 WifiClient* WifiClient::GetInstance(){
@@ -55,7 +59,11 @@ int WifiClient::Init() {
 }
 
 bool WifiClient::Start(void) {
+    if (isconnected == true) {
+        return false;
+    }
     LOGI("wifi_client start");
+    isconnected = true;
     if (!control_thread_status_) {
         control_thread_status_ = true;
         control_thread_ = std::thread(std::bind(&WifiClient::ControlProcessThread, this));
@@ -68,7 +76,7 @@ bool WifiClient::Start(void) {
 }
 
 void WifiClient::Stop(void) {
-    LOGI("wifi_client stop");
+    LOGI("WifiClient::Stop");
     if (control_thread_status_) {
         control_thread_status_ = false;
         if (control_thread_.joinable()) {
@@ -81,6 +89,7 @@ void WifiClient::Stop(void) {
             push_log_thread_.join();
         }
     }
+    LOGI("wifi_client stop");
     isconnected = false;
 }
 bool WifiClient::Isconnected(void){

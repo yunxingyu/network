@@ -257,7 +257,7 @@ const EV_ID EventCodeList[] = {
 
 static char IpAddress[16] = "";
 static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 0, 
-    indoor_switch = 0;
+    indoor_switch = 0, mowing_time = 0, mowing_area = 0;
 static ValueMonitor<MowStatus> current_mow_status = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
 static ValueMonitor<bool> ble_connected_flag = false, break_point_update_flag = false, connected_4G_flag = false, connected_rTK_flag = false, mow_regular_flag = false, 
@@ -638,11 +638,8 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             reported["data"]    = data;         // 将data对象添加到reported中
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
-            if (wifi_client == NULL) {  // 遥控建图配置成ap模式
+            if (wifi_client->Start() == true) {  // 遥控建图配置成ap模式
                 WIFICONFIG->ResetWifi();
-                wifi_client = new WifiClient();
-                wifi_client->Init();
-                wifi_client->Start();
             }
             SleepMs(5000);  // TODO:目前蓝牙断连问题尝试通过延时解决，暂未找到原因
             evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
@@ -667,11 +664,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             LOGI("continue control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_STOP]) {
-            if (wifi_client) {
-                wifi_client->Stop();
-                delete wifi_client;
-                wifi_client = NULL;
-            }
+            wifi_client->Stop();
             WIFICONFIG->Connect2Sta();
             Json::Value root;
             Json::Value state;
@@ -849,20 +842,21 @@ static ControlAction ControlActionLut[] = {
     }},
     {"req_dev_online", -1, ACT_FUNC{return 1;}},
     {"app_state", -1, ACT_FUNC{return 1;}},
-    {"mow_start", EV_START_MOW_CMD, SendEventOnly},
+    {"mow_start", EV_START_MOW_CMD,                 ACT_FUNC{
+        mowing_time = 0;
+        mowing_area = 0;
+        evb.SendEvent(EV_START_MOW_CMD);
+        return 1;
+    }},
     {"mow_pause", EV_PAUSE_MOW_CMD, SendEventOnly},
     {"mow_continue", EV_START_MOW_CMD, SendEventOnly},
+    {"charge_start", EV_START_FIND_CHARGE_CMD, SendEventOnly},
     {"charge_pause", EV_STOP_FIND_CHARGE_CMD, SendEventOnly},
     {"factory_resume", EV_FACTORY_RESET_CMD, SendEventOnly},
     {"ota_start", EV_FIRMWARE_UPGRADE_START, OTAProgress},
     {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
     {"ctl_mapping", -1, ApControlMapping},
     {"pin_input", -1, CheckPinAndSend},
-    {"charge_start", EV_START_FIND_CHARGE_CMD,    ACT_FUNC{
-        if (action->event_id > 0){evb.SendEvent(action->event_id);
-        evb.SendEvent(EV_HOME_ONOFF_KEY_PRESS);}
-        return 1;
-    }},   
     {"ctl_cutter",     -1,                        ACT_FUNC{
         if(cmd_len > 0){
             ModCutterLiftCtl cutter_lift;
@@ -996,9 +990,6 @@ void UpdateIotData(BaseIot *iot) {
         LOGI("this is %d connect_net\n", st_state.connect_count);
         st_state.connect_count++;
     }
-    ModBatteryFb bat;
-    shm_mod.GetModByID(MOD_ID_BATTERY_FB, &bat);
-    last_battery_level = bat.real_battery_level;
 
     // check rssi
     int32_t rssi = SystemUtils::GetWifiRssi(WIFI_NETWORK_INTERFACE);
@@ -1055,10 +1046,12 @@ void UpdateIotData(BaseIot *iot) {
         event_code.Reset();
     }
 
+    ModBatteryFb bat;
+    shm_mod.GetModByID(MOD_ID_BATTERY_FB, &bat);
     if (last_battery_level != bat.real_battery_level) {
+        LOGD("last_battery_level:%d, current_battery_level:%d", last_battery_level, bat.real_battery_level);
         BASECOMPONENT->Set("/state/reported/elec/", bat.real_battery_level);
         iot->PostJson("/state/reported/elec");
-        LOGI("last_battery_level: %ld, current_battery_level:%ld\n", last_battery_level, bat.real_battery_level);
         last_battery_level = bat.real_battery_level;
     }
 
@@ -1198,13 +1191,6 @@ void UpdateIotData(BaseIot *iot) {
         LOGI("current indoor_switch:%d", indoor_switch);
         indoor_switch.Reset();
     }
-    static uint32_t last_mowing_time = 0;
-    SHM_PATH->GetMowTime(st_property.mowing_time);
-    if (st_property.mowing_time - last_mowing_time > 60) {
-        last_mowing_time = st_property.mowing_time;
-        BASECOMPONENT->Set("/state/reported/mowing_time/", (int32_t)st_property.mowing_time);
-        iot->PostJson("/state/reported/mowing_time");
-    }
 
     if (AppointmentChangeFlag) {
         AppointmentChangeFlag = false;
@@ -1213,13 +1199,13 @@ void UpdateIotData(BaseIot *iot) {
 
     if (CleanMapPathFlag || (NowMs() - last_send_path_time > 2000)) {
         // LOGD("CleanMapPathFlag:%d, NowMs():%u, last_send_path_time:%u", CleanMapPathFlag, NowMs(), last_send_path_time);
-        last_send_path_time = NowMs();
         int32_t data_len = 0;
         char *curpath = BASECOMPONENT->GetPathData(32, &data_len);
         if (curpath != NULL && data_len > 0) {
             LOGI("cur_path:%s, \ndata_len:%d", curpath, data_len);
             BASECOMPONENT->Set("/state/reported/curpath/", curpath);
             iot->PostJson("/state/reported/curpath");
+            last_send_path_time = NowMs();
         }
     }
 
@@ -1400,6 +1386,31 @@ void UpdateIotData(BaseIot *iot) {
         // } else {
         //     st_state.need_send_mowrec = 0;
         // }
+    }
+
+    // 割草时间、割草面积
+    uint32_t cur_mowing_time = 0;
+    SHM_PATH->GetMowTime(cur_mowing_time);
+    if (cur_mowing_time - mowing_time > 60) {
+        LOGD("mow_time change: last_time:%d, cur_time:%d", mowing_time, cur_mowing_time);
+        mowing_time = cur_mowing_time;
+    }
+    if (mowing_time.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/mowing_time/", mowing_time);
+        iot->PostJson("/state/reported/mowing_time");
+        mowing_time.Reset();
+    }
+    ModMowRecordFb mow_record_fb;
+    shm_mod.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
+    int32_t cur_mow_area = static_cast<int>(mow_record_fb.mow_area);
+    if (cur_mow_area != mowing_area) {
+        LOGD("mow_area change: last_area:%f, cur_area:%f", mowing_area, cur_mow_area);
+        mowing_area = cur_mow_area;
+    }
+    if (mowing_area.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/mowing_area/", mowing_area);
+        iot->PostJson("/state/reported/mowing_area");
+        mowing_area.Reset();
     }
 
     CleanMapPathFlag = false;
@@ -1615,6 +1626,8 @@ int main(int argc, char *argv[]) {
     iot->Init();
     BLE_CLIENT->Open();
     BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
+    wifi_client = new WifiClient();
+    wifi_client->Init();
     IotJsonInit();
     EventBus evb(iot_events_list, sizeof(iot_events_list) / sizeof(EV_ID)); // 监听指定事件
     uint8_t event_buffer[1024];
