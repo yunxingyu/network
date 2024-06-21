@@ -634,17 +634,15 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             reported["state"]   = 1;
             data["state"]       = buildmap_srings[REMOTE_BUILD_MAP_INIT];
             data["ssid"]        = WIFICONFIG->GetApSsid();
-            data["password"]     = WIFICONFIG->GetApPwd();
+            data["password"]    = WIFICONFIG->GetApPwd();
             reported["data"]    = data;         // 将data对象添加到reported中
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
             if (wifi_client->Start() == true) {  // 遥控建图配置成ap模式
                 WIFICONFIG->ResetWifi();
             }
-            SleepMs(5000);  // TODO:目前蓝牙断连问题尝试通过延时解决，暂未找到原因
             evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
-            SleepMs(3000);
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             return 1;
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_PROCESS]) {
@@ -838,16 +836,12 @@ static ControlAction ControlActionLut[] = {
     {"req_all_path", -1, ACT_FUNC {
         if (wifi_client != NULL) wifi_client->SetSendAllPathFlag(true);
         st_state.need_send_his_path = true;
+        LOGD("need_send_his_path:%d", st_state.need_send_his_path);
         return 1;
     }},
     {"req_dev_online", -1, ACT_FUNC{return 1;}},
     {"app_state", -1, ACT_FUNC{return 1;}},
-    {"mow_start", EV_START_MOW_CMD,                 ACT_FUNC{
-        mowing_time = 0;
-        mowing_area = 0;
-        evb.SendEvent(EV_START_MOW_CMD);
-        return 1;
-    }},
+    {"mow_start", EV_START_MOW_CMD, SendEventOnly},
     {"mow_pause", EV_PAUSE_MOW_CMD, SendEventOnly},
     {"mow_continue", EV_START_MOW_CMD, SendEventOnly},
     {"charge_start", EV_START_FIND_CHARGE_CMD, SendEventOnly},
@@ -1230,11 +1224,14 @@ void UpdateIotData(BaseIot *iot) {
                 if (ret == POST_SUCCESS) {
                     st_property.update_his_path = NowMs();
                     st_state.need_send_his_path = false;
+                    path_name_flag = true;
                 } else {
                     send_fail_time = NowMs();
                     send_fail_flag = 1;
                     LOGI("path_s3_fail\n");
                 }
+            } else {
+                LOGD("get path data fail");
             }
         }
         if (st_state.need_send_map) {
@@ -1253,7 +1250,6 @@ void UpdateIotData(BaseIot *iot) {
                     iot->PostJson("/state/reported/mowing_area");                                   // 发送端口
                     st_state.need_send_map = false;
                     map_name_flag = true;   // 文件上传成功再更新影子属性
-                    path_name_flag = true;
                 } else {
                     LOGE("map_send_fail\n");
                 }
@@ -1372,6 +1368,7 @@ void UpdateIotData(BaseIot *iot) {
             st_state.need_send_mowrec = 0;
             BASECOMPONENT->is_need_update_record_ = false;
             evb.SendEvent(EV_SAVE_CLEAN_RECORD_DONE);
+            record_name_flag = true;    // 文件上传成功再更新影子属性
             LOGI("mower record send success");
         } else {
             LOGE("mower record send fail");
@@ -1655,8 +1652,7 @@ int main(int argc, char *argv[]) {
                     st_state.is_wifi_sta_success = true;
                     st_state.is_wifi_ap_success = false;
                     st_state.is_mqtt_init = false; // 清除该标志位，避免进不了connect状态机
-                    st_state.iot_state =
-                        STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
+                    st_state.iot_state = STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
                     SystemUtils::GetIp(IpAddress, WIFI_NETWORK_INTERFACE, sizeof(IpAddress));
                     BASECOMPONENT->Set("/state/reported/sta_ip_addr/", IpAddress);
                     LOGI("ip:%s\nget wifi connect event\n", IpAddress);
@@ -1739,7 +1735,8 @@ int main(int argc, char *argv[]) {
                 case EV_OTA_FIRMWARE_UPGRADING: {
                     *(msg.data + 4) = 0; // add string end sprintf(showstr, "C-%02d", progress);
                     OtaProgress = atoi((const char *)(msg.data + 2));
-                } break;
+                    break;
+                }
                 case EV_FIRMWARE_UPGRADE_DONE: {
                     if (ota_upgrade_threadstatus == true) {
                         ota_upgrade_threadstatus = false;
@@ -1793,30 +1790,37 @@ int main(int argc, char *argv[]) {
                         t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
                     BASECOMPONENT->SetMapName(map_file_name);    // 设置割草记录地图参数 s3地图文件名字
                     BASECOMPONENT->SetPathName(path_file_name);  // 设置割草记录路径参数 s3路径文件名字
+                    LOGI("sub map has done, need send map %s and path %s to s3", map_file_name, path_file_name);
                     st_state.need_send_map = true;
-                    LOGI("sub map has done");
+                    st_state.need_send_his_path = true;
+                    LOGD("need_send_his_path:%d", st_state.need_send_his_path);
                     remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     break;
                 }
                 case EV_REQ_SAVE_CLEAN_RECORD: {
                     uint64_t now = GetSystemTick();
                     tm *t = GetSystemLocalTime(now);
-                    snprintf(record_file_name, sizeof(record_file_name), "record_data_%02d%02d%02d_%02d%02d%02d",
+                    snprintf(record_file_name, sizeof(record_file_name), "record_data_%02d%02d%02d_%02d%02d%02d.txt",
                         t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
                     snprintf(path_file_name, sizeof(path_file_name), "%02d%02d%02d_%02d%02d%02d_path.txt", t->tm_year + 1900, t->tm_mon + 1,
                         t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
                     BASECOMPONENT->SetPathName(path_file_name);
-                    path_name_flag = true;
-                    record_name_flag = true;
+                    LOGI("mow has done, need send record %s and path %s to s3", record_file_name, path_file_name);
                     st_state.need_send_mowrec = 1;
+                    st_state.need_send_his_path = true;
+                    LOGD("need_send_his_path:%d", st_state.need_send_his_path);
                     break;
                 }
-                case EV_SET_TIMETACTICS_CHANGE:
+                case EV_SET_TIMETACTICS_CHANGE: {
                     mow_regular_flag = true;
                     break;
-                case EV_MOW_START:
+                }
+                case EV_MOW_START: {
+                    mowing_time = 0;
+                    mowing_area = 0;
                     BASECOMPONENT->SetStartTime();  // 设置割草开始时间
                     break;
+                }
                 case EV_ANTI_LOSS_POSE_UPDATE: {
                     ModAntiLossPose *loss_pose = (ModAntiLossPose *)msg.data;
                     BASECOMPONENT->Set("/state/reported/anti_loss_pose/pose_type/", loss_pose->pose_type);

@@ -420,6 +420,21 @@ char *BaseComponent::GetRecordData(void) {
         mow_record.sn = sn_;
         // TODO:charge_time,start_cause,mow_mode
     }
+    
+    Json::Value pos;
+    pos["x"]        = mow_record.pos.x;
+    pos["y"]        = mow_record.pos.y;
+    pos["angle"]    = 0;
+    Json::Value rtc;
+    rtc["year"]     = mow_record.rtc.Year;
+    rtc["month"]    = mow_record.rtc.Month;
+    rtc["date"]     = mow_record.rtc.Date;
+    rtc["weekday"]  = mow_record.rtc.WeekDay;
+    rtc["hour"]     = mow_record.rtc.Hours;
+    rtc["min"]      = mow_record.rtc.Minutes;
+    rtc["sec"]      = mow_record.rtc.Seconds;
+    rtc["rtc"]      = mow_record.rtc.power;
+    
     // 创建一个Json::Value对象作为根对象
     Json::Value root;
     // 为mow_record_data创建一个子对象
@@ -435,29 +450,8 @@ char *BaseComponent::GetRecordData(void) {
     mow_record_data["sn"]               = mow_record.sn.c_str();
     mow_record_data["map_name"]         = mow_record.map_name.c_str();
     mow_record_data["path_name"]        = mow_record.path_name.c_str();
-
-    // 为位置数据创建一个子对象
-    Json::Value pos;
-    pos["x"]        = mow_record.pos.x;
-    pos["y"]        = mow_record.pos.y;
-    pos["angle"]    = 0;
-
-    // 将位置数据添加到mow_record_data中
-    mow_record_data["pos"] = pos;
-
-    // 为时间数据创建一个子对象
-    Json::Value rtc;
-    rtc["year"]     = mow_record.rtc.Year;
-    rtc["month"]    = mow_record.rtc.Month;
-    rtc["date"]     = mow_record.rtc.Date;
-    rtc["weekday"]  = mow_record.rtc.WeekDay;
-    rtc["hour"]     = mow_record.rtc.Hours;
-    rtc["min"]      = mow_record.rtc.Minutes;
-    rtc["sec"]      = mow_record.rtc.Seconds;
-
-    rtc["rtc"]      = mow_record.rtc.power;
-    // 将时间数据添加到mow_record_data中
-    mow_record_data["tm"] = rtc;
+    mow_record_data["pos"]              = pos;
+    mow_record_data["tm"]               = rtc;
 
     // 将mow_record_data添加到根对象中
     root["mow_record_data"] = mow_record_data;

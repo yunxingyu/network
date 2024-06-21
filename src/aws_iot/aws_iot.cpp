@@ -302,13 +302,6 @@ void AwsIot::SetConnected(bool status){
     mqtt_connected_ = status;
 }
 
-// int32_t AwsIot::PostJson(void) {
-//     char *part_json_str = BASECOMPONENT->PropertyToJson();
-//     if (part_json_str == NULL) return -1;
-//     MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, strlen(part_json_str), 0);
-//     if (ret != MQTT_OK) return -3;
-//     return 0;
-// }
 int32_t AwsIot::PostJson(const char *key_path) {
     char *part_json_str = NULL;
 
@@ -328,11 +321,9 @@ int32_t AwsIot::PostJson(const char *key_path) {
     if (this->IsConnected()) {
         MQTTErrors ret = mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, len, 0);
         if (ret != MQTT_OK) return -3;
-        // LOGD("mqtt_send:len:%d, post_str:%s", len, part_json_str);
     }
     if (BLE_CLIENT->IsConnected()) {
         BLE_CLIENT->SendData((char*)part_json_str, len);
-        // LOGD("ble_send:len:%d, post_str:%s", len, part_json_str);
     }
     return 0;
 }
