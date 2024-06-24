@@ -65,7 +65,7 @@ public:
     int32_t cmd_len_;
     char *GetPathData(uint32_t increment, int32_t *len);
     char *GetPerceptionMapData(int32_t *len);
-    char *GetRecordData();
+    char *GetRecordData(int32_t *len);
     char *GetRemoteMapData(int32_t *len);
     char *GetTextLogData(const char *filename, int32_t *len);
     int32_t (*new_ctrl_msg_callback_)(void *user_arg, const char *ctrl_cmd, const char *cmd_data, int32_t cmd_len);
