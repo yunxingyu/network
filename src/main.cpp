@@ -215,7 +215,6 @@ typedef struct {
     uint32_t last_cut_height; // 上一个刀盘高度
     uint32_t batt_level;      // 电量
     uint32_t mowing_time;     // 割草时间
-    int32_t rssi;             // wifi信号强度
     uint32_t map_update_time; // 地图更新时间戳
     uint32_t app_heart_time;  // App心跳时间戳
     uint32_t app_list_time;   // 当前app在选择机器界面，需要发送电量、mode、wifi信号
@@ -257,12 +256,12 @@ const EV_ID EventCodeList[] = {
 
 static char IpAddress[16] = "";
 static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 0, 
-    indoor_switch = 0, mowing_time = 0, mowing_area = 0;
+    indoor_switch = 0, mowing_time = 0, mowing_area = 0, delete_map_flag = 0;
 static ValueMonitor<MowStatus> current_mow_status = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
-static ValueMonitor<bool> ble_connected_flag = false, break_point_update_flag = false, connected_4G_flag = false, connected_rTK_flag = false, mow_regular_flag = false, 
+static ValueMonitor<bool> ble_connected_flag = false, wifi_connected_flag = false, break_point_update_flag = false, connected_4G_flag = false, connected_rTK_flag = false, mow_regular_flag = false, 
     param_set_flag = false, area_flag = false, robot_pose_flag = false, send_all_props_flag = false, map_name_flag = false, path_name_flag = false, record_name_flag = false,
-    need_send_log = false, need_send_image = false, delete_map_flag = false, anti_loss_flag = false;
+    need_send_log = false, need_send_image = false, anti_loss_flag = false;
 static ValueMonitor<uint8_t> volume = 0, music_package = 0;
 char map_file_name[128] = {0};
 char path_file_name[128] = {0};
@@ -834,9 +833,12 @@ static ControlAction ControlActionLut[] = {
     {"mow_point", EV_START_GO_TARGET_POINT_CMD, MowPointCtl}, // 定点到达
     {"local_time", EV_APP_SET_SYSTEM_TIME,SendEventAndRData}, // app对时，时区+年月日时分秒
     {"req_all_path", -1, ACT_FUNC {
-        if (wifi_client != NULL) wifi_client->SetSendAllPathFlag(true);
+        uint64_t now = GetSystemTick();
+        struct tm *t = GetSystemLocalTime(now);
+        snprintf(path_file_name, sizeof(path_file_name), "%02d%02d%02d_%02d%02d%02d_path.txt", t->tm_year + 1900, t->tm_mon + 1,
+                t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
         st_state.need_send_his_path = true;
-        LOGD("need_send_his_path:%d", st_state.need_send_his_path);
+        LOGD("need_send_his_path:%d, %s", st_state.need_send_his_path, path_file_name);
         return 1;
     }},
     {"req_dev_online", -1, ACT_FUNC{return 1;}},
@@ -969,7 +971,7 @@ int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd
     return 0;
 }
 void UpdateIotData(BaseIot *iot) {
-    static int32_t last_rssi = -1, last_battery_level = 0;
+    static int32_t last_battery_level = 0;
     static uint8_t connect_flag = 0;
     static int32_t last_send_path_time = NowMs();
     if (!iot->IsConnected() && !BLE_CLIENT->IsConnected()) {
@@ -985,14 +987,6 @@ void UpdateIotData(BaseIot *iot) {
         st_state.connect_count++;
     }
 
-    // check rssi
-    int32_t rssi = SystemUtils::GetWifiRssi(WIFI_NETWORK_INTERFACE);
-    if (rssi != last_rssi) {
-        last_rssi = rssi;
-        BASECOMPONENT->Set("/state/reported/rssi/", rssi);
-        iot->PostJson("/state/reported/rssi");
-        LOGI("iot_wifi_rssi:%ld\n", rssi);
-    }
     if (remote_build_map_status.HasChanged()) {
         LOGD("build_map_change");
         BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
@@ -1005,6 +999,12 @@ void UpdateIotData(BaseIot *iot) {
         iot->PostJson("/state/reported/bt_state");
         LOGI("iot_ble_connected:%ld\n", ble_connected_flag.GetValue());
         ble_connected_flag.Reset();
+    }
+    if (wifi_connected_flag.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/wifi_state/", (int32_t)wifi_connected_flag.GetValue());
+        iot->PostJson("/state/reported/wifi_state");
+        LOGI("iot_wifi_connected:%d", wifi_connected_flag.GetValue());
+        wifi_connected_flag.Reset();
     }
     if (connected_4G_flag.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/4g_state/", (int32_t)connected_4G_flag.GetValue());
@@ -1230,8 +1230,6 @@ void UpdateIotData(BaseIot *iot) {
                     send_fail_flag = 1;
                     LOGI("path_s3_fail\n");
                 }
-            } else {
-                LOGD("get path data fail");
             }
         }
         if (st_state.need_send_map) {
@@ -1361,9 +1359,10 @@ void UpdateIotData(BaseIot *iot) {
     if (st_state.need_send_mowrec) {
         LOGD("put mowrec ret = %d\n", st_state.need_send_mowrec);
         BASECOMPONENT->is_need_update_record_ = true;
-        char *send_str = BASECOMPONENT->GetRecordData();
-        LOGI("send_mowrec:\n%s\n",send_str);
-        int32_t ret = iot->HandleFile(record_file_name, "record", METHOD_POST, (const uint8_t *)send_str, strlen(send_str));
+        int32_t data_len = 0;
+        char *send_str = BASECOMPONENT->GetRecordData(&data_len);
+        LOGI("send_mowrec:len:%d, \n%s\n", data_len, send_str);
+        int32_t ret = iot->HandleFile(record_file_name, "record", METHOD_POST, (const uint8_t *)send_str, data_len);
         if (ret == POST_SUCCESS) {
             st_state.need_send_mowrec = 0;
             BASECOMPONENT->is_need_update_record_ = false;
@@ -1400,8 +1399,8 @@ void UpdateIotData(BaseIot *iot) {
     ModMowRecordFb mow_record_fb;
     shm_mod.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
     int32_t cur_mow_area = static_cast<int>(mow_record_fb.mow_area);
-    if (cur_mow_area != mowing_area) {
-        LOGD("mow_area change: last_area:%f, cur_area:%f", mowing_area, cur_mow_area);
+    if (cur_mow_area - mowing_area >= 1) {
+        LOGD("mow_area change: last_area:%d, cur_area:%d, map_area:%d", mowing_area, cur_mow_area, static_cast<int>(mow_record_fb.map_area));
         mowing_area = cur_mow_area;
     }
     if (mowing_area.HasChanged()) {
@@ -1653,6 +1652,7 @@ int main(int argc, char *argv[]) {
                     st_state.is_wifi_ap_success = false;
                     st_state.is_mqtt_init = false; // 清除该标志位，避免进不了connect状态机
                     st_state.iot_state = STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
+                    wifi_connected_flag = true;
                     SystemUtils::GetIp(IpAddress, WIFI_NETWORK_INTERFACE, sizeof(IpAddress));
                     BASECOMPONENT->Set("/state/reported/sta_ip_addr/", IpAddress);
                     LOGI("ip:%s\nget wifi connect event\n", IpAddress);
@@ -1661,6 +1661,7 @@ int main(int argc, char *argv[]) {
                 case EV_WIFI_STA_DISCONNECTED:
                     st_state.is_wifi_sta_success = false;
                     st_state.is_wifi_ap_success = false;
+                    wifi_connected_flag = false;
                     LOGI("get wifi disconnect event\n");
                     iot->SetConnected(false);
                     break;
@@ -1669,22 +1670,21 @@ int main(int argc, char *argv[]) {
                     st_state.is_wifi_sta_success = false;
                     st_state.is_wifi_ap_success = false;
                     LOGI("get blufi distribution network event\n");
-                    st_state.iot_state =
-                        STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
+                    st_state.iot_state = STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
                     WIFICONFIG->Reset();
+                    wifi_connected_flag = false;
                     break;
                 case EV_WIFI_AP_CREATE_SUCCESS:
                     st_state.is_wifi_sta_success = false;
                     st_state.is_wifi_ap_success = true;
+                    wifi_connected_flag = false;
                     LOGI("get wifi ap event\n");
                     break;
                 case EV_BT_CONNECTED:
-                    //st_property.ble_is_connected = 1;
                     ble_connected_flag = true;
                     LOGI("get bt event connect\n");
                     break;
                 case EV_BT_DISCONNECTED:
-                    //st_property.ble_is_connected = 0;
                     st_state.is_ble_direct_connect = 0;
                     st_state.is_bt_connect = false;
                     ble_connected_flag = false;
@@ -1782,6 +1782,7 @@ int main(int argc, char *argv[]) {
                     remote_build_map_status = REMOTE_BUILD_MAP_START;
                     break;
                 case EV_RECORD_REMOTE_CONTROL_PATH_DONE: {
+                    remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
                     uint64_t now = GetSystemTick();
                     struct tm *t = GetSystemLocalTime(now);
                     snprintf(map_file_name, sizeof(map_file_name), "%02d%02d%02d_%02d%02d%02d_map.txt", t->tm_year + 1900, t->tm_mon + 1,
@@ -1793,8 +1794,7 @@ int main(int argc, char *argv[]) {
                     LOGI("sub map has done, need send map %s and path %s to s3", map_file_name, path_file_name);
                     st_state.need_send_map = true;
                     st_state.need_send_his_path = true;
-                    LOGD("need_send_his_path:%d", st_state.need_send_his_path);
-                    remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
+                    LOGD("need_send_his_path:%d, %s", st_state.need_send_his_path, path_file_name);
                     break;
                 }
                 case EV_REQ_SAVE_CLEAN_RECORD: {
@@ -1808,7 +1808,7 @@ int main(int argc, char *argv[]) {
                     LOGI("mow has done, need send record %s and path %s to s3", record_file_name, path_file_name);
                     st_state.need_send_mowrec = 1;
                     st_state.need_send_his_path = true;
-                    LOGD("need_send_his_path:%d", st_state.need_send_his_path);
+                    LOGD("need_send_his_path:%d, %s", st_state.need_send_his_path, path_file_name);
                     break;
                 }
                 case EV_SET_TIMETACTICS_CHANGE: {
@@ -1843,6 +1843,7 @@ int main(int argc, char *argv[]) {
                 }
                 case EV_CLEAN_NAVIMAP_DONE: {
                     delete_map_flag = true;
+                    LOGI("delete map success %d", delete_map_flag);
                     break;
                 }
                 default:

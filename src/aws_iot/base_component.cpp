@@ -3,6 +3,7 @@
 #include "date_time.h"
 #include "file_utils.h"
 #include "jsoncpp/json/json.h"
+#include "jsoncpp/jsonparse.h"
 #include "ld_log.h"
 #include "lz4.h"
 #include "shm_cfg.h"
@@ -390,7 +391,7 @@ char *BaseComponent::GetRemoteMapData(int32_t *len) {
     return NULL;
 }
 
-char *BaseComponent::GetRecordData(void) {
+char *BaseComponent::GetRecordData(int32_t *len) {
     if (is_need_update_record_ == true) {
         // 更新本地割草记录
         if (SHM_PATH->GetMowTime(mow_record.mow_time) == false) {
@@ -456,11 +457,12 @@ char *BaseComponent::GetRecordData(void) {
     // 将mow_record_data添加到根对象中
     root["mow_record_data"] = mow_record_data;
 
-    // 最后，你可以将Json::Value对象转换为字符串以便输出或保存
     Json::StreamWriterBuilder writer;
     std::string json_string = Json::writeString(writer, root);
     global_buffer.resize(strlen(json_string.c_str()));
     memcpy(global_buffer.data(),json_string.c_str(),strlen(json_string.c_str()));
+    *len = json_string.length();
+
     return global_buffer.data();
 }
 
