@@ -22,14 +22,15 @@ enum {
     DT_PRECEPTION_MAP, // data_type:感知地图
 };
 typedef struct {
-    uint32_t header_len;    // sizeof(PathHeader);
-    uint32_t data_len;      // 路径数据pathdata总的大小，当前包大小可以用data_len%pack_max得到
-    uint32_t start_pos;     // 本包路径数据起始计数，
-    uint32_t data_type;    // 数据类型，1:路径;2:遥控地图;3感知地图
-    uint64_t id;           // 数据ID（预留）
-    uint64_t time_stamp;   // 发送时候的时间戳
-
+    uint32_t header_len;    // 头部长度
+    uint32_t data_type;     // 数据类型：1:路径;2:遥控地图;3感知地图
+    uint32_t data_len;      // 有效数据长度
+    uint32_t total_pos;     // 本包数据全部路径点数
+    uint32_t start_pos;     // 本包数据起始路径点位数
+    uint64_t id;            // 数据ID
+    uint64_t time_stamp;    // 发送时候的时间戳
 } s_data_head_t;
+
 #define WIFI_CLIENT WifiClient::GetInstance()
 class WifiClient {
 public:
@@ -54,7 +55,7 @@ private:
     uint64_t path_id_{0};     ///< 路径ID
     MowPath mow_path_;
     MapData map_data_;
-    void PushLocalLogToDebuger(void);
+    void PushLocalDataToApp(void);
     void ControlProcessThread(void);
 private:
     bool isconnected{false};
@@ -81,6 +82,7 @@ private:
     bool send_all_path{false};
     
     s_data_head_t app_data_head{0};
+    std::vector<char> global_buffer;
 };
 
 #endif // _MOWER_DEBUGER_SERVICE_H_

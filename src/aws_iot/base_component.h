@@ -64,6 +64,7 @@ public:
     cJSON *response_json_;
     int32_t cmd_len_;
     char *GetPathData(uint32_t increment, int32_t *len);
+    char *GetHistoryPathData(int32_t *len);
     char *GetPerceptionMapData(int32_t *len);
     char *GetRecordData(int32_t *len);
     char *GetRemoteMapData(int32_t *len);
