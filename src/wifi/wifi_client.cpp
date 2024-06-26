@@ -70,7 +70,7 @@ bool WifiClient::Start(void) {
     }
     if (!push_log_thread_status_) {
         push_log_thread_status_ = true;
-        push_log_thread_ = std::thread(std::bind(&WifiClient::PushLocalLogToDebuger, this));
+        push_log_thread_ = std::thread(std::bind(&WifiClient::PushLocalDataToApp, this));
     }
     return true;
 }
@@ -89,7 +89,6 @@ void WifiClient::Stop(void) {
             push_log_thread_.join();
         }
     }
-    LOGI("wifi_client stop");
     isconnected = false;
 }
 bool WifiClient::Isconnected(void){
@@ -210,70 +209,49 @@ void WifiClient::SetSendAllPathFlag(bool status){
 }
 
 bool WifiClient::PushPath(bool all_path) {
-    static uint32_t all_path_len=-1;
-    int start_offset = 0;
-    if (all_path) {
-        start_offset = 0;
-    } else {
-        if (path_offset_ > SEND_CUR_PATH_POINT_NUM)
-            start_offset = path_offset_ - SEND_CUR_PATH_POINT_NUM;
-        else
-            start_offset = path_offset_;
+    static uint32_t last_start_pos = 0;
+    static uint32_t last_send_pos = 0;
+    if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        return false;
     }
-    start_offset = 0;
-    int ret = SHM_PATH->GetPathPoint(start_offset, mow_path_);
-    //LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, start_offset, mow_path_.path_points.size(), mow_path_.path_len);
-    if (ret) {
-        if (all_path_len == mow_path_.path_len) {
-            return false;
-        }
-        all_path_len = mow_path_.path_len;
-        int path_len = mow_path_.path_len * sizeof(Point2D);
-        // for (size_t i = 0; i < mow_path_.path_points.size(); ++i) {
-        //     const Point2D &point = mow_path_.path_points[i];
-        //     LOGI("index:%d,point_x:%d,point_y:%d,type_id:%hhu\n", i, point.x, point.y, point.type);
-        // }
-        app_data_head.header_len = sizeof(s_data_head_t);
-        app_data_head.data_type = DT_PATH;
-        app_data_head.data_len = path_len;
-        app_data_head.time_stamp = NowMs();
-        app_data_head.start_pos = 0;
-        app_data_head.id = mow_path_.path_id;
-
-        // 使用std::vector来存储合并后的数据
-        std::vector<uint8_t> combined_data(sizeof(s_data_head_t) + path_len);
-
-        // 将app_head的内容复制到vector的开始位置
-        memcpy(combined_data.data(), &app_data_head, sizeof(s_data_head_t));
-
-        // 将map数据的内容复制到vector的剩余位置
-        memcpy(combined_data.data() + sizeof(s_data_head_t), mow_path_.path_points.data(), path_len);
-
-        // 现在combined_data包含合并后的数据，可以直接使用它的data()方法获取指针
-        const uint8_t *data_ptr = combined_data.data();
-        int32_t data_len = combined_data.size();
-        
-        // if (((uint32_t)(ret = SendData((uint8_t *)(&app_data_head), sizeof(s_data_head_t), ZMQ_SNDMORE))) < app_data_head.header_len) {
-        //     LOGE("error path_info send, ret:%d, data_len:%d", ret, sizeof(s_data_head_t));
-        //     return -1;
-        // }
-
-
-        LOGI("head_len:%d\tdata_type:%d\tdata_len:%d\ttimestamp:%d\tstart_pos:%d\tdata_len:%d\n", app_data_head.header_len, app_data_head.data_type, app_data_head.data_len, app_data_head.time_stamp, app_data_head.start_pos, data_len);
-        int32_t send_len = SendData(data_ptr, data_len, 0);
-        if (send_len < path_len) {
-            LOGE("send path faile send_len:%d,path_len:%d", send_len, path_len);
-            return false;
-        } else {
-            if (mow_path_.path_id == path_id_) {
-                path_offset_ += mow_path_.path_len;
-            } else {
-                path_offset_ = mow_path_.path_len;
-                path_id_ = mow_path_.path_id;
-            }
-        }
+    uint32_t cur_total_pos = mow_path_.path_len;
+    if (SHM_PATH->GetPathPoint(SEND_CUR_PATH_POINT_NUM, mow_path_) == false) {
+        return false;
     }
-    return true; // 没有更新数据
+    if (last_start_pos + last_send_pos == cur_total_pos) {
+        return false;   // 数据没有更新
+    }
+    // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数，小于32点位，从0开始发
+    uint32_t cur_start_pos = (cur_total_pos <= SEND_CUR_PATH_POINT_NUM) ? 0 : cur_total_pos - mow_path_.path_len;
+    if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
+        return false; // 数据没更新
+    }
+    LOGI("last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", last_start_pos, last_send_pos, cur_start_pos, mow_path_.path_len);
+
+    last_start_pos              = cur_start_pos;
+    last_send_pos               = mow_path_.path_len;
+    uint32_t headlen            = sizeof(s_data_head_t);
+    uint32_t datalen            = mow_path_.path_len * sizeof(Point2D);
+    app_data_head.header_len    = headlen;
+    app_data_head.data_type     = DT_PATH;
+    app_data_head.data_len      = datalen;
+    app_data_head.total_pos     = mow_path_.path_len;
+    app_data_head.start_pos     = cur_start_pos;
+    app_data_head.id            = mow_path_.path_id;
+    app_data_head.time_stamp    = NowMs();
+    
+    global_buffer.clear();
+    global_buffer.resize(headlen + datalen);
+    memcpy(global_buffer.data(), &app_data_head, headlen);
+    memcpy(global_buffer.data() + headlen, mow_path_.path_points.data(), datalen);
+    LOGI("send path: headlen:%d start_pos:%d, total_pos:%d, datalen:%d, totallen:%d", headlen, app_data_head.start_pos, app_data_head.total_pos, datalen, headlen + datalen);
+
+    uint32_t send_len = SendData((uint8_t *)(global_buffer.data()), headlen + datalen, 0);
+    if (send_len < headlen + datalen) {
+        LOGE("send path failed send_len:%d, total_len:%d", send_len, headlen + datalen);
+        return false;
+    }
+    return true;
 }
 
 int WifiClient::PushMap(void) {
@@ -332,52 +310,45 @@ int WifiClient::PushMap(void) {
     return -1; // 没有更新数据
 }
 
-void WifiClient::PushLocalLogToDebuger(void) {
+void WifiClient::PushLocalDataToApp(void) {
     uint64_t last_send_path_time = 0;
-    uint64_t last_send_perception_map_time = 0;
-    uint64_t last_send_map_time = 0;
+    // uint64_t last_send_perception_map_time = 0;
+    // uint64_t last_send_map_time = 0;
     uint64_t cur_time = NowMs();
-    bool send_map_success = false;
+    // bool send_map_success = false;
     path_offset_ = 0;
 
     path_id_ = 0;
     // bool send_path_success_flag = false;
     while (push_log_thread_status_) {
         cur_time = NowMs();
+
         // send path
         if (cur_time - last_send_path_time >= 2000) {
-            bool ret = false;
-            if (send_all_path) {
-                ret = PushPath(true);
-            } else {
-                ret = PushPath(false);
+            if (PushPath() == true) {
+                last_send_path_time = cur_time;
             }
-            if (ret) {
-                
-                send_all_path = false;
-    
-            }
-            last_send_path_time = cur_time;
         }
 
-        // send perception map
-        if (cur_time - last_send_perception_map_time >= 10000) {
+        // // send perception map
+        // if (cur_time - last_send_perception_map_time >= 10000) {
             
-            // LOGD("PushPerceptionMap");
-            if (PushPerceptionMap() == -1) {
-            }
-            last_send_perception_map_time = cur_time;
-        }
+        //     // LOGD("PushPerceptionMap");
+        //     if (PushPerceptionMap() == -1) {
+        //     }
+        //     last_send_perception_map_time = cur_time;
+        // }
 
-        // send map
-        // 每隔10s检查一次有没有地图
-        if (cur_time - last_send_map_time >= 10000 && !send_map_success) {
-            if (PushMap() == 0) {
-               // send_map_success = true;
-                LOGI("send map success!");
-            }
-            last_send_map_time = cur_time;
-        }
+        // TODO:地图上传逻辑存在问题，待定
+        // // send map
+        // // 每隔10s检查一次有没有地图
+        // if (cur_time - last_send_map_time >= 10000 && !send_map_success) {
+        //     if (PushMap() == 0) {
+        //        // send_map_success = true;
+        //         LOGI("send map success!");
+        //     }
+        //     last_send_map_time = cur_time;
+        // }
 
         // sleepMs = loop_interval - (GetCurrentTickMs() - startTime);
         // if (sleepMs > 0) {

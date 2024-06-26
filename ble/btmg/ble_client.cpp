@@ -30,6 +30,7 @@ static EventBus Evb;
 static void bt_gatt_connection_cb(char *addr, gatts_connection_event_t event, int err) {
     if (event == BT_GATT_CONNECTION) {
         BLE_CLIENT->UpdateConnected(true);
+        Evb.SendEvent(EV_BT_CONNECTED);
         LOGI("gatt server Connected: %s", addr);
     } else if (event == BT_GATT_DISCONNECT) {
         BLE_CLIENT->UpdateConnected(false);

@@ -334,6 +334,10 @@ void IotJsonInit() {
     BASECOMPONENT->Set("/state/reported/param_set/mow_mode/", mp_cfg.GetInt("mow_mode", 0));
     BASECOMPONENT->Set("/state/reported/rain_switch/", mp_cfg.GetInt("rain_switch", 0));
     BASECOMPONENT->Set("/state/reported/rain_continue_time/", mp_cfg.GetInt("rain_continue_time", 10800));
+    mp_cfg.GetString("map_file_name", "");
+    mp_cfg.GetString("path_file_name", "");
+    BASECOMPONENT->Set("/state/reported/map_file_name/", map_file_name);
+    BASECOMPONENT->Set("/state/reported/path_file_name/", path_file_name);
     int len = 0;
     std::vector<char> buffer;
     if (FileUtils::FileExist(TIMING_CONFIG) == true) {
@@ -692,15 +696,12 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             reported["data"]    = data;         // 将data对象添加到reported中
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
-            if (wifi_client == NULL) {
+            if (wifi_client->Start() == true) {
                 WIFICONFIG->ResetWifi();
-                wifi_client = new WifiClient();
-                wifi_client->Init();
-                wifi_client->Start();
             }
-            BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
-            remote_build_map_status = REMOTE_BUILD_MAP_ACC;
             evb.SendEvent(EV_APP_START_ACC_MAP);
+            remote_build_map_status = REMOTE_BUILD_MAP_ACC;
+            BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             LOGI("app start acc mapping\n");
             return 1;
         }
@@ -1150,11 +1151,13 @@ void UpdateIotData(BaseIot *iot) {
     if (map_name_flag.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/map_file_name/", map_file_name);
         iot->PostJson("/state/reported/map_file_name");
+        mp_cfg.SetString("map_file_name", map_file_name);   // 地图名字保存到设备
         map_name_flag.Reset();
     }
     if (path_name_flag.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/path_file_name/", path_file_name);
         iot->PostJson("/state/reported/path_file_name");
+        mp_cfg.SetString("path_file_name", path_file_name);
         path_name_flag.Reset();
     }
     if (record_name_flag.HasChanged()) {
@@ -1216,9 +1219,8 @@ void UpdateIotData(BaseIot *iot) {
         if (st_state.need_send_his_path) {
             send_fail_flag = 0;
             int32_t data_len = 0;
-            char *send_str = BASECOMPONENT->GetPathData(0, &data_len);
+            char *send_str = BASECOMPONENT->GetHistoryPathData(&data_len);
             if (send_str != NULL && data_len > 0) {
-                // snprintf(path_file_name, sizeof(path_file_name), "path.txt");
                 LOGD("his_path_data:%p,data:%d", send_str, data_len);
                 int32_t ret = iot->HandleFile(path_file_name, "path", METHOD_POST, (const uint8_t *)send_str, data_len);
                 if (ret == POST_SUCCESS) {
@@ -1230,6 +1232,10 @@ void UpdateIotData(BaseIot *iot) {
                     send_fail_flag = 1;
                     LOGI("path_s3_fail\n");
                 }
+            } else {
+                LOGE("get path data error, %s", path_file_name);
+                send_fail_flag = 1;
+                st_state.need_send_his_path = false;
             }
         }
         if (st_state.need_send_map) {
