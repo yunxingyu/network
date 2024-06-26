@@ -14,7 +14,7 @@
 #include <inttypes.h>
 #include <map>
 #include <vector>
-
+#pragma pack(push, 1)   // 让编译器对这个结构作1字节对齐
 #define SEND_CUR_PATH_POINT_NUM 32 // 实时路径滑窗发送的点数
 enum {
     DT_PATH=1,           // data_type:路径
@@ -30,6 +30,7 @@ typedef struct {
     uint64_t id;            // 数据ID
     uint64_t time_stamp;    // 发送时候的时间戳
 } s_data_head_t;
+#pragma pack(pop)   // 取消1字节对齐，恢复为默认4字节对齐
 
 #define WIFI_CLIENT WifiClient::GetInstance()
 class WifiClient {
