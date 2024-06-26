@@ -112,6 +112,7 @@ int WifiClient::SendData(const uint8_t *log_buffer, int32_t log_buffer_len, int 
             break;
         }
     }
+    LOGD("send_total:%d", send_total);
     return send_total;
 }
 
@@ -239,6 +240,8 @@ bool WifiClient::PushPath(bool all_path) {
     app_data_head.start_pos     = cur_start_pos;
     app_data_head.id            = mow_path_.path_id;
     app_data_head.time_stamp    = NowMs();
+    LOGI("%d, %d, %d, %d, %d, %ld, %ld", app_data_head.header_len, app_data_head.data_type,app_data_head.data_len, app_data_head.total_pos,
+    app_data_head.start_pos,app_data_head.id,app_data_head.time_stamp);
     
     global_buffer.clear();
     global_buffer.resize(headlen + datalen);

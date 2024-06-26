@@ -334,6 +334,7 @@ void IotJsonInit() {
     BASECOMPONENT->Set("/state/reported/param_set/mow_mode/", mp_cfg.GetInt("mow_mode", 0));
     BASECOMPONENT->Set("/state/reported/rain_switch/", mp_cfg.GetInt("rain_switch", 0));
     BASECOMPONENT->Set("/state/reported/rain_continue_time/", mp_cfg.GetInt("rain_continue_time", 10800));
+    LOGD("rain_switch:%d, rain_continue_time:%d", mp_cfg.GetInt("rain_switch", 0), mp_cfg.GetInt("rain_continue_time", 10800));
     mp_cfg.GetString("map_file_name", "");
     mp_cfg.GetString("path_file_name", "");
     BASECOMPONENT->Set("/state/reported/map_file_name/", map_file_name);
@@ -1169,6 +1170,11 @@ void UpdateIotData(BaseIot *iot) {
         BASECOMPONENT->Set("/state/reported/delete_map/", delete_map_flag);
         iot->PostJson("/state/reported/delete_map");
         delete_map_flag.Reset();
+        // 删除地图成功，需要同时修改地图和路径文件名字属性
+        memset(map_file_name, 0, sizeof(map_file_name));
+        memset(path_file_name, 0, sizeof(path_file_name));
+        map_name_flag = true;
+        path_name_flag = true;
     }
     if (anti_loss_switch.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/anti_loss_switch/", anti_loss_switch);
