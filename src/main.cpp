@@ -154,9 +154,10 @@ typedef enum {
     REMOTE_BUILD_MAP_CONTINUE,          // 遥控建图继续 app->robot
     REMOTE_BUILD_MAP_PAUSE,             // 遥控建图暂停 app->robot/robot->app
     REMOTE_BUILD_MAP_STOP,              // 遥控建图结束 app->robot
+    REMOTE_BUILD_MAP_DONE,              // 遥控建图完成 app->robot
     REMOTE_BUILD_MAP_ACC,               // ACC自动建图
 } ControlMapStatus;
-const char *buildmap_srings[] = {"build_map_init", "build_map_start", "build_map_process", "build_map_sub_complete", "build_map_continue", "build_map_pause", "build_map_stop", "build_map_acc"};
+const char *buildmap_srings[] = {"build_map_init", "build_map_start", "build_map_process", "build_map_sub_complete", "build_map_continue", "build_map_pause", "build_map_stop", "build_map_done", "build_map_acc"};
 typedef struct {
     iotState iot_state;
     uint8_t is_wifi_sta_success;       // wifi_sta状态成功
@@ -682,6 +683,24 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             remote_build_map_status = REMOTE_BUILD_MAP_STOP;
             evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
+            LOGI("stop control mapping\n");
+        } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_DONE]) {
+            wifi_client->Stop();
+            WIFICONFIG->Connect2Sta();
+            Json::Value root;
+            Json::Value state;
+            Json::Value reported;
+            Json::Value data;
+            // 设置字段值
+            reported["cmd"]     = "ctl_mapping";
+            reported["state"]   = 1;
+            data["state"]       = buildmap_srings[REMOTE_BUILD_MAP_DONE];
+            reported["data"]    = data;
+            state["reported"]   = reported;
+            root["state"]       = state;
+            BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
+            remote_build_map_status = REMOTE_BUILD_MAP_DONE;
+            evb.SendEvent(EV_START_FIND_CHARGE_CMD);
             LOGI("finish control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_ACC]) {
             Json::Value root;
