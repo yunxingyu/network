@@ -130,6 +130,7 @@ const EV_ID iot_events_list[] = {
     EV_SET_TIMETACTICS_CHANGE,
     EV_ANTI_LOSS_POSE_UPDATE,                   // mptask防丢坐标更新
     EV_CLEAN_NAVIMAP_DONE,                      // 地图删除完成
+    EV_UI_START,                                // UI启动
 };
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
@@ -1875,6 +1876,15 @@ int main(int argc, char *argv[]) {
                 case EV_CLEAN_NAVIMAP_DONE: {
                     delete_map_flag = true;
                     LOGI("delete map success %d", delete_map_flag);
+                    break;
+                }
+                case EV_UI_START: {
+                    if (st_state.is_wifi_sta_success == true) {
+                        evb.SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+                    }
+                    if (ble_connected_flag == true) {
+                        evb.SendEvent(EV_BT_CONNECTED);
+                    }
                     break;
                 }
                 default:
