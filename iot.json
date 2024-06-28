@@ -71,9 +71,9 @@
                     "lon_dir":0
                 }
             },
-            "map_file_name":"",
-            "path_file_name":"",
             "record_file_name":"",
+            "map_time":0,
+            "path_time":0,
             "anti_loss_switch":0,
             "anti_loss_pose":{
                 "pose_type":1,
@@ -88,7 +88,8 @@
             },
             "log_switch":0,
             "indoor_switch":0,
-            "delete_map":0
+            "volume":100,
+            "music_package":0
         }
     }
 }
