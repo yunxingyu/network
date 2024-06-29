@@ -1,5 +1,8 @@
 project(mower_iot)
 
+set(CMAKE_BUILD_TYPE "Release")
+SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack ")
+
 option (BUILD_DBUS_BLE      "BUILD DBUS BLE"      OFF)
 message("BUILD_DBUS_BLE:${BUILD_DBUS_BLE}")
 
@@ -33,14 +36,14 @@ ADD_EXECUTABLE(iot ${SRC_LIST} ${CMAKE_BINARY_DIR}/iot.json.o)
 TARGET_LINK_LIBRARIES(iot mpc curl mqttc ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES})
 
 set(PROJECTNAME "iot")
-IF (UNIX)
-    if(BUILD_DEBUG)
-      ADD_CUSTOM_COMMAND(TARGET ${PROJECTNAME}
-              POST_BUILD
-              # 原始文件保存为debug后缀文件
-              COMMAND cp ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME} ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME}.debug
-              # 压缩exe文件体积
-              COMMAND ${CMAKE_STRIP} ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME}
-      )
-    endif(BUILD_DEBUG)
-ENDIF (UNIX)
+# IF (UNIX)
+#     if(BUILD_DEBUG)
+#       ADD_CUSTOM_COMMAND(TARGET ${PROJECTNAME}
+#               POST_BUILD
+#               # 原始文件保存为debug后缀文件
+#               COMMAND cp ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME} ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME}.debug
+#               # 压缩exe文件体积
+#               COMMAND ${CMAKE_STRIP} ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME}
+#       )
+#     endif(BUILD_DEBUG)
+# ENDIF (UNIX)
