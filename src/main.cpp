@@ -331,7 +331,7 @@ void IotJsonInit() {
         FileUtils::ReadBinaryFile(AREA_SETTING, (char *)(buffer.data()), len);
         cJSON *root = cJSON_Parse(buffer.data());
         if (root != nullptr) {
-            BASECOMPONENT->Set("/state/reported/", "appointment", root);
+            BASECOMPONENT->Set("/state/reported/", "area", root);
             LOGI("current_area:\n%s\n", (char *)buffer.data());
         }
     }

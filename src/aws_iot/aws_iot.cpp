@@ -155,7 +155,7 @@ zJYLqRzbwsPWUBDYwJcs+BDWkUuLw52LVD2Mb3VmtFgB3VsCDV87WAFCmiM+7zzM\n\
 
     mqtt_servcie_topic_ = "$aws/things/" + sn_ + "/shadow/name/service/update";     // 服务器下发
     mqtt_property_topic_ = "$aws/things/" + sn_ + "/shadow/name/property/update";   // 客户端上报
-    LOGI("sn:%s\n", mqtt_servcie_topic_.c_str());
+    LOGI("aws_iot_service_topic:%s\n", mqtt_servcie_topic_.c_str());
     /* Load OpenSSL */
     SSL_load_error_strings();
     ERR_load_BIO_strings();
@@ -165,9 +165,8 @@ zJYLqRzbwsPWUBDYwJcs+BDWkUuLw52LVD2Mb3VmtFgB3VsCDV87WAFCmiM+7zzM\n\
     mqtt_send_buf_ = new uint8_t[MQTT_BUF_SIZE];
     mqtt_recv_buf_ = new uint8_t[MQTT_BUF_SIZE];
     mqtt_client_.publish_response_callback_state = this;
-    int res = 0;
-    res = sem_init(&sem, 0, 0);
-    if (res) {
+    
+    if (sem_init(&sem, 0, 0) != 0) {
         LOGE("Semaphore initialization failed!!\n");
     }
 }
@@ -180,8 +179,9 @@ AwsIot::~AwsIot() {
     if (mAwsIotResponseThread.joinable())
         mAwsIotResponseThread.join();
 }
-void AwsIot::Init() {
-}
+
+void AwsIot::Init() {}
+
 void AwsIot::Start() {
     mqtt_init_reconnect(&mqtt_client_, MqttReconnect, this, PublishResponse);   // 注册回调函数
 }
@@ -198,9 +198,9 @@ SSL_CTX *ssl_ctx=NULL;
 void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     AwsIot *iot = *((AwsIot **)reconnect_state_vptr);
     iot->mqtt_connected_ = false;
+    LOGW("MqttReconnect: reconnecting to %s:%s", iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str());
+    LOGE("MqttReconnect: called while client was in error state \"%s\"\n", mqtt_error_str(client->error));  // MQTT_ERROR_SOCKET_ERROR,产生原因？
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT) {
-        LOGW("MqttReconnect: reconnecting to %s:%s\n", iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str());
-        LOGE("MqttReconnect: called while client was in error state \"%s\"\n", mqtt_error_str(client->error));
         if (ssl_ctx != NULL){
             LOGD("free ssl ctx\n");
             SSL_CTX_free(ssl_ctx);
