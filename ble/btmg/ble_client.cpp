@@ -339,7 +339,6 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
             if (strcmp("pin_input", BASECOMPONENT->cmd_) == 0) {
                 pin_input_success = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
                 logic_ret = pin_input_success;
-                Evb.SendEvent(EV_BT_CONNECTED);
             }
         }
         LOGD("logic_ret:%d, pin_input_success:%d",logic_ret, pin_input_success);

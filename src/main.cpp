@@ -931,14 +931,14 @@ void UpdateIotData(BaseIot *iot) {
     if (err_code.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/err_code/", err_code);
         iot->PostJson("/state/reported/err_code");
-        LOGI("current_err_code:%ld\n", err_code);
+        LOGI("current_err_code:%d\n", err_code);
         err_code.Reset();
     }
 
     if (event_code.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/event_code/", event_code);
         iot->PostJson("/state/reported/event_code");
-        LOGI("current_event_code:%ld\n", event_code);
+        LOGI("current_event_code:%d\n", event_code);
         event_code.Reset();
     }
 
