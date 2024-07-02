@@ -93,6 +93,7 @@ typedef struct {
     uint8_t is_wifi_sta_success;       // wifi_sta状态成功
     uint8_t is_wifi_ap_success;        // wifi_softap成功
     uint8_t is_bt_connect;             // 蓝牙连接
+    uint8_t is_4g_connect;             // 4G通讯
     uint8_t is_get_user_id;            // 是否获取用户id
     uint8_t is_mqtt_init;              // mqtt初始化
     uint8_t is_connect_mqtt;           // 是否连接mqtt
@@ -220,6 +221,18 @@ void IotJsonInit() {
     music_package = mp_cfg.GetInt("music_package", 0);
     BASECOMPONENT->Set("/state/reported/volume/", volume);
     BASECOMPONENT->Set("/state/reported/music_package/", music_package);
+    char ip_address[16] = "";
+    LOGD("4G pwd check start..");
+    if (SystemUtils::GetIp(ip_address, "usb0", sizeof(ip_address)) == true) {
+        LOGI("ip:%s get 4G connect event\n", ip_address);
+        if (ip_address[0] != 0 && strncmp(ip_address, "192.168", 7) == 0) {
+            LOGD("4G connect success");
+            st_state.is_4g_connect = true;
+            BASECOMPONENT->Set("/state/reported/4g_state/", st_state.is_4g_connect);
+        } else {
+            st_state.is_4g_connect = false;
+        }
+    }
     int len = 0;
     std::vector<char> buffer;
     if (FileUtils::FileExist(TIMING_CONFIG) == true) {
@@ -909,9 +922,9 @@ void UpdateIotData(BaseIot *iot) {
         wifi_connected_flag.Reset();
     }
     if (connected_4G_flag.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/4g_state/", (int32_t)connected_4G_flag.GetValue());
+        BASECOMPONENT->Set("/state/reported/4g_state/", st_state.is_4g_connect);
         iot->PostJson("/state/reported/4g_state");
-        LOGI("iot_4G_connected:%ld\n", connected_4G_flag.GetValue());
+        LOGI("iot_4G_connected:%d\n", st_state.is_4g_connect);
         connected_4G_flag.Reset();
     }
     if (connected_rTK_flag.HasChanged()) {
@@ -1532,6 +1545,7 @@ int main(int argc, char *argv[]) {
     int32_t last_write_log_file_time = NowMs();
     int32_t last_write_closed_loop_data_time = NowMs();
     int32_t last_ble_check_time = NowMs();
+    int32_t start_time = NowMs();
     LogInit();
     while (g_runing) {
         int32_t recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 100);
@@ -1578,6 +1592,18 @@ int main(int argc, char *argv[]) {
                 BLE_CLIENT->Open();
             }
             last_ble_check_time = NowMs();
+        }
+        if (st_state.is_4g_connect == false && NowMs() - start_time <= 10000) {
+            char ip_address[16] = "";
+            if (SystemUtils::GetIp(ip_address, "usb0", sizeof(ip_address)) == true) {
+                LOGI("ip:%s get 4G connect\n", ip_address);
+                if (ip_address[0] != 0 && strncmp(ip_address, "192.168", 7) == 0) {
+                    LOGD("4G connect success");
+                    st_state.is_4g_connect = true;
+                    BASECOMPONENT->Set("/state/reported/4g_state/", st_state.is_4g_connect);
+                    evb.SendEvent(EV_4G_CONNECTED);
+                }
+            }
         }
     }
     if(wifi_client !=NULL)
@@ -1708,10 +1734,6 @@ void OnNewEventProcess(EvMsg &msg) {
         iot->PostJson("/state/reported/ota_status");
         break;
     }
-    // case EV_SEND_ERRORSTR:
-    //     err_code = *((int32_t *)msg.data);
-    //     LOGI("err_code:%d", err_code.GetValue());
-    //     break;
     case EV_CHARGER_LOCATION:
         LOGI("build map and get charger station\n");
         CurrentPose = *((Pose3D *)msg.data);
@@ -1790,6 +1812,9 @@ void OnNewEventProcess(EvMsg &msg) {
         }
         if (ble_connected_flag == true) {
             evb.SendEvent(EV_BT_CONNECTED);
+        }
+        if (st_state.is_4g_connect == true) {
+            evb.SendEvent(EV_4G_CONNECTED);
         }
         break;
     }
