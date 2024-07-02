@@ -31,6 +31,7 @@
 #include <dirent.h>
 #include <iostream>
 #include <fstream>
+#include "code_report.h"
 
 #define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
 #define MUSIC_PATH  "/userdata/user_cfg/music"
@@ -59,79 +60,7 @@ static bool g_runing = true;
 std::thread ota_upgrade_thread;
 std::mutex log_mutex;
 bool ota_upgrade_threadstatus = false;
-const EV_ID iot_events_list[] = {
-    EV_WIFI_CONFIG_RESET,          // 重置WiFi
-    EV_WIFI_STA_CONNECTED_SUCCESS, // WIFI 连接路由器成功
-    EV_WIFI_STA_CONNECTING,        // WIFI 连接路由器中
-    EV_WIFI_STA_CONNECTED_FAIL,    // WIFI 连接路由器失败
-    EV_WIFI_STA_DISCONNECTED,      // WIFI 路由器连接断开
-    EV_WIFI_AP_CREATE_SUCCESS,     // WIFI AP设置成功
-    EV_WIFI_CONFIG_SUCCESS,        // 配网成功
-    EV_WIFI_CONFIG_BEGIN,          // 配网时APP给机器下发参数
-    EV_BT_CONNECTED,               // 蓝牙已连接
-    EV_BT_CONNECTING,              // 蓝牙连接中
-    EV_BT_DISCONNECTED,            // 蓝牙已断开
-    EV_BT_DISTRIBUTION_NETWORK,    // 蓝牙请求配网
-    EV_BT_USER_ID,                 // 蓝牙用户ID
-    EV_BT_USER_DATA,               // 蓝牙配网传递用户数据
-    EV_4G_CONNECTED,               // 4G已连接
-    EV_4G_DISCONNECTED,            // 4G已断开
-    EV_GPS_CONNECTED,              // GPS已连接
-    EV_GPS_DISCONNECTED,           // GPS已断开
-    EV_TIMER_NET_TIME_UPDATE,      // 网络时间更新
 
-    EV_LOCATION_PATH_UPDATA,
-    EV_MAP_IOT_UPLOAD,
-    EV_MS_UPDATA,
-
-    EV_BREAKPOINT_POS_DATA_UPLOAD,
-
-    EV_FIRMWARE_UPGRADE_START,
-    EV_FIRMWARE_UPGRADE_DONE,
-    EV_FIRMWARE_UPGRADE_FAIL,
-    EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL,
-    EV_SEND_ERRORSTR,
-    EV_ERROR_CLEARCODE,
-    EV_CHARGER_LOCATION,
-    EV_CHARGE_OK_RESUME_MOW,
-
-    EV_USER_SHUTDOWN,
-    EV_SYSTEM_SHUTDOWN,
-    EV_FACTORY_RESET_SUCCESS,
-    EV_WIFI_STA_DISCONNECTED,
-    EV_CHARGING,
-    EV_BATTERY_FULL,
-    EV_LOW_BATTERY_FIND_CHARGER,
-    EV_MOW_START,
-    EV_MOW_PAUSED,
-    EV_MOW_RESUME,
-    EV_MOW_END,
-    EV_POINT_MOW_START,
-    EV_AREA_MOW_START,
-    EV_SCHEDULE_MOW_START,
-    EV_SCHEDULE_AREA_MOW_START,
-    EV_FIRMWARE_UPGRADE_DONE,
-    EV_FIRMWARE_UPGRADE_NO_CONDITION,
-    EV_RAIN,
-    EV_OTA_FIRMWARE_START,
-    EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS,
-    EV_LOW_BATTERY_FIND_CHARGER,
-    EV_LOW_BAT_POWEROFF,
-    EV_BATTERY_POWER_CHANGE,
-    EV_RAIN_END,
-    EV_TRY_POWEROFF_ON_CHARGER,
-    EV_TOO_LOW_BATTERY_TO_MOW,
-    EV_FACTORY_RESET_START,
-    EV_ERROR_SAFETY,
-    EV_RECORD_REMOTE_CONTROL_PATH_DONE,
-    EV_START_RECORD_REMOTE_CONTROL_PATH,
-    EV_BACK_TO_CHARGER_START,
-    EV_REQ_SAVE_CLEAN_RECORD,
-    EV_SET_TIMETACTICS_CHANGE,
-    EV_ANTI_LOSS_POSE_UPDATE,                   // mptask防丢坐标更新
-    EV_CLEAN_NAVIMAP_DONE,                      // 地图删除完成
-    EV_UI_START,                                // UI启动
-};
 static Pose3D CurrentPose;
 BaseIot *iot  = NULL;
 WifiClient *wifi_client  = NULL;
@@ -199,29 +128,6 @@ typedef struct {
 } s_state_t;
 s_state_t st_state;
 
-const EV_ID EventCodeList[] = {
-    EV_USER_SHUTDOWN,
-    EV_SYSTEM_SHUTDOWN,
-    EV_FACTORY_RESET_SUCCESS,
-    EV_WIFI_STA_DISCONNECTED,
-    EV_CHARGING,
-    EV_BATTERY_FULL,
-    EV_LOW_BATTERY_FIND_CHARGER,
-    EV_MOW_PAUSED,
-    EV_MOW_RESUME,
-    EV_MOW_END,
-    EV_POINT_MOW_START,
-    EV_AREA_MOW_START,
-    EV_SCHEDULE_MOW_START,
-    EV_SCHEDULE_AREA_MOW_START,
-    EV_BACK_TO_CHARGER_START,
-    EV_BACK_TO_CHARGER_PAUSED,
-    EV_BACK_TO_CHARGER_RESUME,
-    EV_FIRMWARE_UPGRADE_DONE,
-    EV_FIRMWARE_UPGRADE_NO_CONDITION,
-    EV_RAIN,
-};
-
 static char IpAddress[16] = "";
 static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 0, 
     indoor_switch = 0, mowing_time = 0, mowing_area = 0, map_time = 0, path_time = 0;
@@ -266,6 +172,7 @@ const char *ModeStrings[] = {"idle", "pause", "charge", "sleep", "ota", "positio
                              "zonemowing", "pointmowing", "mapping", "backtodock", "resume_point",
                              "shutdown", "remotectrl", "factory"};
 
+void OnNewEventProcess(EvMsg &ev_msg);
 void IotJsonInit() {
     // Iot影子属性初始化函数
     char system_version[128] = {0};
@@ -1617,8 +1524,9 @@ int main(int argc, char *argv[]) {
     wifi_client = new WifiClient();
     wifi_client->Init();
     IotJsonInit();
-    EventBus evb(iot_events_list, sizeof(iot_events_list) / sizeof(EV_ID)); // 监听指定事件
+    EventBus evb(NULL, -1, NULL, NULL);
     uint8_t event_buffer[1024];
+
     st_state.iot_state = STATE_IOT_BIND;
     WIFICONFIG->CheckNetState();
     int32_t last_write_log_file_time = NowMs();
@@ -1630,218 +1538,17 @@ int main(int argc, char *argv[]) {
         if (recv_len > 0) {
             EvMsg msg(event_buffer, recv_len);
             if (msg.valid) {
-                // 判断是否为app关注的事件
-                for (uint32_t i = 0; i < sizeof(EventCodeList) / sizeof(EV_ID); i++) {
-                    if (msg.id == EventCodeList[i]) {
-                        event_code = msg.id;
-                        break;
-                    }
+                auto it = event_list.find(msg.id);
+                if (it != event_list.end()) {
+                    LOGI("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
+                    event_code = it->second;
                 }
-                LOGD("msg.id:%d(%s),msg.from:%s,msg.data_len:%d", msg.id, GetEventStr(msg.id), msg.from, msg.data_len);
-                switch (msg.id) {
-                case EV_WIFI_STA_CONNECTED_SUCCESS:
-                    st_state.is_wifi_sta_success = true;
-                    st_state.is_wifi_ap_success = false;
-                    st_state.is_mqtt_init = false; // 清除该标志位，避免进不了connect状态机
-                    st_state.iot_state = STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
-                    wifi_connected_flag = true;
-                    SystemUtils::GetIp(IpAddress, WIFI_NETWORK_INTERFACE, sizeof(IpAddress));
-                    BASECOMPONENT->Set("/state/reported/sta_ip_addr/", IpAddress);
-                    LOGI("ip:%s\nget wifi connect event\n", IpAddress);
-                    break;
-                case EV_WIFI_STA_CONNECTED_FAIL:
-                case EV_WIFI_STA_DISCONNECTED:
-                    st_state.is_wifi_sta_success = false;
-                    st_state.is_wifi_ap_success = false;
-                    wifi_connected_flag = false;
-                    LOGI("get wifi disconnect event\n");
-                    iot->SetConnected(false);
-                    break;
-                case EV_BT_DISTRIBUTION_NETWORK:
-                    st_state.is_bt_connect = true;
-                    st_state.is_wifi_sta_success = false;
-                    st_state.is_wifi_ap_success = false;
-                    LOGI("get blufi distribution network event\n");
-                    st_state.iot_state = STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
-                    WIFICONFIG->Reset();
-                    wifi_connected_flag = false;
-                    break;
-                case EV_WIFI_AP_CREATE_SUCCESS:
-                    st_state.is_wifi_sta_success = false;
-                    st_state.is_wifi_ap_success = true;
-                    wifi_connected_flag = false;
-                    LOGI("get wifi ap event\n");
-                    break;
-                case EV_BT_CONNECTED:
-                    ble_connected_flag = true;
-                    LOGI("get bt event connect\n");
-                    break;
-                case EV_BT_DISCONNECTED:
-                    st_state.is_ble_direct_connect = 0;
-                    st_state.is_bt_connect = false;
-                    ble_connected_flag = false;
-                    LOGI("get bt event disconnect\n");
-                    break;
-                case EV_4G_CONNECTED:
-                    connected_4G_flag = true;
-                    LOGI("get 4g event connect\n");
-                    break;
-                case EV_4G_DISCONNECTED:
-                    connected_4G_flag = false;
-                    LOGI("get 4g event disconnect\n");
-                    break;
-                case EV_GPS_CONNECTED:
-                    connected_rTK_flag = true;
-                    LOGI("get rtk event connect\n");
-                    break;
-                case EV_GPS_DISCONNECTED:
-                    connected_rTK_flag = false;
-                    LOGI("get rtk event disconnect\n");
-                    break;
-                case EV_BT_USER_ID:
-                    st_state.is_get_user_id = true;
-                    st_state.user_id = *((int32_t *)msg.data);
-                    LOGI("get user id event , id = %ld\n", user_id);
-                    break;
-                case EV_LOCATION_PATH_UPDATA:
-                    CurrentPose = *((Pose3D *)msg.data);
-                    PoseUpdateFlag = true;
-                    break;
-                case EV_MAP_IOT_UPLOAD:
-                    MapUpdateFlag = true;
-                    LOGI("iot_map_update\n");
-                    break;
-                case EV_MS_UPDATA: {    // 割草机工作状态发生变化
-                    ModUIBoardStatusFb mow_status;
-                    shm_mod.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
-                    current_mow_status = (MowStatus)mow_status.MowerStatus;
-                    BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[current_mow_status]);
-                    if (current_mow_status == MS_SHUTDOWN && ota_running) {
-                        LOGD("robot shutdown ota fail");
-                        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
-                        iot->PostJson("/state/reported/ota_status");
-                    }
-                    LOGI("get ms_state change, cur_state = %ld\n", current_mow_status.GetValue());
-                    break;
+                it = error_list.find(msg.id);
+                if (it != error_list.end()) {
+                    LOGI("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
+                    err_code = it->second;
                 }
-                case EV_OTA_FIRMWARE_UPGRADING: {
-                    *(msg.data + 4) = 0; // add string end sprintf(showstr, "C-%02d", progress);
-                    OtaProgress = atoi((const char *)(msg.data + 2));
-                    break;
-                }
-                case EV_FIRMWARE_UPGRADE_DONE: {
-                    if (ota_upgrade_threadstatus == true) {
-                        ota_upgrade_threadstatus = false;
-                        if (ota_upgrade_thread.joinable()) {
-                            ota_upgrade_thread.join();
-                        }
-                    }
-                    LOGI("publish ota success\n");
-                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
-                    iot->PostJson("/state/reported/ota_status");
-                    break;
-                }
-                case EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL:
-                case EV_FIRMWARE_UPGRADE_FAIL: {
-                    LOGI("publish ota failed\n");
-                    if (ota_upgrade_threadstatus == true) {
-                        ota_upgrade_threadstatus = false;
-                        if (ota_upgrade_thread.joinable()) {
-                            ota_upgrade_thread.join();
-                        }
-                    }
-                    BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
-                    iot->PostJson("/state/reported/ota_status");
-                    break;
-                }
-                case EV_SEND_ERRORSTR:
-                    err_code = *((int32_t *)msg.data);
-                    LOGI("err_code:%d", err_code.GetValue());
-                    break;
-                case EV_CHARGER_LOCATION:
-                    LOGI("build map and get charger station\n");
-                    CurrentPose = *((Pose3D *)msg.data);
-                    EnableUploadPath = true;
-                    CleanMapPathFlag = true;
-                    LOGI("clean off and start\n");
-                    break;
-                case EV_ERROR_CLEARCODE:
-                    BASECOMPONENT->Set("/state/reported/err_code/", 0);
-                    LOGI("clear_err_code: 0\n");
-                    break;
-                case EV_START_RECORD_REMOTE_CONTROL_PATH:
-                    LOGI("start remote control\n");
-                    remote_build_map_status = REMOTE_BUILD_MAP_START;
-                    break;
-                case EV_RECORD_REMOTE_CONTROL_PATH_DONE: {
-                    remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
-                    LOGI("sub map has done, need send map %s and path %s to s3", map_file_name, path_file_name);
-                    st_state.need_send_map = true;
-                    st_state.need_send_his_path = true;
-                    break;
-                }
-                case EV_REQ_SAVE_CLEAN_RECORD: {
-                    uint64_t now = GetSystemTick();
-                    tm *t = GetSystemLocalTime(now);
-                    snprintf(record_file_name, sizeof(record_file_name), "record_data_%02d%02d%02d_%02d%02d%02d.txt",
-                        t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-                    snprintf(map_file_name, sizeof(map_file_name), "%02d%02d%02d_%02d%02d%02d_map.txt", t->tm_year + 1900, t->tm_mon + 1,
-                        t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-                    snprintf(path_file_name, sizeof(path_file_name), "%02d%02d%02d_%02d%02d%02d_path.txt", t->tm_year + 1900, t->tm_mon + 1,
-                        t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-                    LOGI("mow has done, need send record:%s,map:%s,path:%s to s3", record_file_name,map_file_name, path_file_name);
-                    BASECOMPONENT->SetMapName(map_file_name);       // 绑定割草记录对应的地图文件
-                    BASECOMPONENT->SetPathName(path_file_name);     // 绑定割草记录对应的路径文件
-                    st_state.need_send_mowrec = 1;
-                    break;
-                }
-                case EV_SET_TIMETACTICS_CHANGE: {
-                    mow_regular_flag = true;
-                    break;
-                }
-                case EV_MOW_START: {
-                    mowing_time = 0;
-                    mowing_area = 0;
-                    BASECOMPONENT->SetStartTime();  // 设置割草开始时间
-                    break;
-                }
-                case EV_ANTI_LOSS_POSE_UPDATE: {
-                    ModAntiLossPose *loss_pose = (ModAntiLossPose *)msg.data;
-                    BASECOMPONENT->Set("/state/reported/anti_loss_pose/pose_type/", loss_pose->pose_type);
-                    if (loss_pose->pose_type == 1) {
-                        BASECOMPONENT->Set("/state/reported/anti_loss_pose/pose2d/x/", loss_pose->pose[0]);
-                        BASECOMPONENT->Set("/state/reported/anti_loss_pose/pose2d/y/", loss_pose->pose[1]);
-                    } else if (loss_pose->pose_type == 2) {
-                        BASECOMPONENT->Set("/state/reported/anti_loss_pose/posegps/lon/", loss_pose->pose[0]);
-                        BASECOMPONENT->Set("/state/reported/anti_loss_pose/posegps/lat/", loss_pose->pose[1]);
-                    }
-                    anti_loss_flag = true;
-                    break;
-                }
-                case EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS:{
-                    if (ota_upgrade_threadstatus == false) {
-                        ota_upgrade_threadstatus = true;
-                        ota_upgrade_thread = std::thread(OtaUpgradeThread);
-                    }
-                    break;
-                }
-                case EV_CLEAN_NAVIMAP_DONE: {
-                    map_time = 0, path_time = 0;
-                    LOGI("delete map success map_time:%d, path_time:%d", map_time, path_time);
-                    break;
-                }
-                case EV_UI_START: {
-                    if (st_state.is_wifi_sta_success == true) {
-                        evb.SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
-                    }
-                    if (ble_connected_flag == true) {
-                        evb.SendEvent(EV_BT_CONNECTED);
-                    }
-                    break;
-                }
-                default:
-                    break;
-                }
+                OnNewEventProcess(msg);
             } else {
                 LOGE("recv event msg incomplete,recv_len:%d,msg.id:%d,msg.from:%s,msg.data_len:%d", recv_len, msg.id, msg.from, msg.data_len);
             }
@@ -1881,4 +1588,212 @@ int main(int argc, char *argv[]) {
     if (mIotLoopThread.joinable())
         mIotLoopThread.join();
     return 0;
+}
+
+void OnNewEventProcess(EvMsg &msg) {
+    // LOGD("msg.id:%d(%s),msg.from:%s,msg.data_len:%d", msg.id, GetEventStr(msg.id), msg.from, msg.data_len);
+    switch (msg.id) {
+    case EV_WIFI_STA_CONNECTED_SUCCESS:
+        st_state.is_wifi_sta_success = true;
+        st_state.is_wifi_ap_success = false;
+        st_state.is_mqtt_init = false;       // 清除该标志位，避免进不了connect状态机
+        st_state.iot_state = STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
+        wifi_connected_flag = true;
+        SystemUtils::GetIp(IpAddress, WIFI_NETWORK_INTERFACE, sizeof(IpAddress));
+        BASECOMPONENT->Set("/state/reported/sta_ip_addr/", IpAddress);
+        LOGI("ip:%s\nget wifi connect event\n", IpAddress);
+        break;
+    case EV_WIFI_STA_CONNECTED_FAIL:
+    case EV_WIFI_STA_DISCONNECTED:
+        st_state.is_wifi_sta_success = false;
+        st_state.is_wifi_ap_success = false;
+        wifi_connected_flag = false;
+        LOGI("get wifi disconnect event\n");
+        iot->SetConnected(false);
+        break;
+    case EV_BT_DISTRIBUTION_NETWORK:
+        st_state.is_bt_connect = true;
+        st_state.is_wifi_sta_success = false;
+        st_state.is_wifi_ap_success = false;
+        LOGI("get blufi distribution network event\n");
+        st_state.iot_state = STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
+        WIFICONFIG->Reset();
+        wifi_connected_flag = false;
+        break;
+    case EV_WIFI_AP_CREATE_SUCCESS:
+        st_state.is_wifi_sta_success = false;
+        st_state.is_wifi_ap_success = true;
+        wifi_connected_flag = false;
+        LOGI("get wifi ap event\n");
+        break;
+    case EV_BT_CONNECTED:
+        ble_connected_flag = true;
+        LOGI("get bt event connect\n");
+        break;
+    case EV_BT_DISCONNECTED:
+        st_state.is_ble_direct_connect = 0;
+        st_state.is_bt_connect = false;
+        ble_connected_flag = false;
+        LOGI("get bt event disconnect\n");
+        break;
+    case EV_4G_CONNECTED:
+        connected_4G_flag = true;
+        LOGI("get 4g event connect\n");
+        break;
+    case EV_4G_DISCONNECTED:
+        connected_4G_flag = false;
+        LOGI("get 4g event disconnect\n");
+        break;
+    case EV_GPS_CONNECTED:
+        connected_rTK_flag = true;
+        LOGI("get rtk event connect\n");
+        break;
+    case EV_GPS_DISCONNECTED:
+        connected_rTK_flag = false;
+        LOGI("get rtk event disconnect\n");
+        break;
+    case EV_BT_USER_ID:
+        st_state.is_get_user_id = true;
+        st_state.user_id = *((int32_t *)msg.data);
+        LOGI("get user id event , id = %ld\n", user_id);
+        break;
+    case EV_LOCATION_PATH_UPDATA:
+        CurrentPose = *((Pose3D *)msg.data);
+        PoseUpdateFlag = true;
+        break;
+    case EV_MAP_IOT_UPLOAD:
+        MapUpdateFlag = true;
+        LOGI("iot_map_update\n");
+        break;
+    case EV_MS_UPDATA: { // 割草机工作状态发生变化
+        ModUIBoardStatusFb mow_status;
+        shm_mod.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
+        current_mow_status = (MowStatus)mow_status.MowerStatus;
+        BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[current_mow_status]);
+        if (current_mow_status == MS_SHUTDOWN && ota_running) {
+            LOGD("robot shutdown ota fail");
+            BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
+            iot->PostJson("/state/reported/ota_status");
+        }
+        LOGI("get ms_state change, cur_state = %ld\n", current_mow_status.GetValue());
+        break;
+    }
+    case EV_OTA_FIRMWARE_UPGRADING: {
+        *(msg.data + 4) = 0; // add string end sprintf(showstr, "C-%02d", progress);
+        OtaProgress = atoi((const char *)(msg.data + 2));
+        break;
+    }
+    case EV_FIRMWARE_UPGRADE_DONE: {
+        if (ota_upgrade_threadstatus == true) {
+            ota_upgrade_threadstatus = false;
+            if (ota_upgrade_thread.joinable()) {
+                ota_upgrade_thread.join();
+            }
+        }
+        LOGI("publish ota success\n");
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "success");
+        iot->PostJson("/state/reported/ota_status");
+        break;
+    }
+    case EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL:
+    case EV_FIRMWARE_UPGRADE_FAIL: {
+        LOGI("publish ota failed\n");
+        if (ota_upgrade_threadstatus == true) {
+            ota_upgrade_threadstatus = false;
+            if (ota_upgrade_thread.joinable()) {
+                ota_upgrade_thread.join();
+            }
+        }
+        BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "failed");
+        iot->PostJson("/state/reported/ota_status");
+        break;
+    }
+    // case EV_SEND_ERRORSTR:
+    //     err_code = *((int32_t *)msg.data);
+    //     LOGI("err_code:%d", err_code.GetValue());
+    //     break;
+    case EV_CHARGER_LOCATION:
+        LOGI("build map and get charger station\n");
+        CurrentPose = *((Pose3D *)msg.data);
+        EnableUploadPath = true;
+        CleanMapPathFlag = true;
+        LOGI("clean off and start\n");
+        break;
+    case EV_ERROR_CLEARCODE:
+        BASECOMPONENT->Set("/state/reported/err_code/", 0);
+        LOGI("clear_err_code: 0\n");
+        break;
+    case EV_START_RECORD_REMOTE_CONTROL_PATH:
+        LOGI("start remote control\n");
+        remote_build_map_status = REMOTE_BUILD_MAP_START;
+        break;
+    case EV_RECORD_REMOTE_CONTROL_PATH_DONE: {
+        remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
+        LOGI("sub map has done, need send map %s and path %s to s3", map_file_name, path_file_name);
+        st_state.need_send_map = true;
+        st_state.need_send_his_path = true;
+        break;
+    }
+    case EV_REQ_SAVE_CLEAN_RECORD: {
+        uint64_t now = GetSystemTick();
+        tm *t = GetSystemLocalTime(now);
+        snprintf(record_file_name, sizeof(record_file_name), "record_data_%02d%02d%02d_%02d%02d%02d.txt",
+                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+        snprintf(map_file_name, sizeof(map_file_name), "%02d%02d%02d_%02d%02d%02d_map.txt", t->tm_year + 1900, t->tm_mon + 1,
+                 t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+        snprintf(path_file_name, sizeof(path_file_name), "%02d%02d%02d_%02d%02d%02d_path.txt", t->tm_year + 1900, t->tm_mon + 1,
+                 t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+        LOGI("mow has done, need send record:%s,map:%s,path:%s to s3", record_file_name, map_file_name, path_file_name);
+        BASECOMPONENT->SetMapName(map_file_name);   // 绑定割草记录对应的地图文件
+        BASECOMPONENT->SetPathName(path_file_name); // 绑定割草记录对应的路径文件
+        st_state.need_send_mowrec = 1;
+        break;
+    }
+    case EV_SET_TIMETACTICS_CHANGE: {
+        mow_regular_flag = true;
+        break;
+    }
+    case EV_MOW_START: {
+        mowing_time = 0;
+        mowing_area = 0;
+        BASECOMPONENT->SetStartTime(); // 设置割草开始时间
+        break;
+    }
+    case EV_ANTI_LOSS_POSE_UPDATE: {
+        ModAntiLossPose *loss_pose = (ModAntiLossPose *)msg.data;
+        BASECOMPONENT->Set("/state/reported/anti_loss_pose/pose_type/", loss_pose->pose_type);
+        if (loss_pose->pose_type == 1) {
+            BASECOMPONENT->Set("/state/reported/anti_loss_pose/pose2d/x/", loss_pose->pose[0]);
+            BASECOMPONENT->Set("/state/reported/anti_loss_pose/pose2d/y/", loss_pose->pose[1]);
+        } else if (loss_pose->pose_type == 2) {
+            BASECOMPONENT->Set("/state/reported/anti_loss_pose/posegps/lon/", loss_pose->pose[0]);
+            BASECOMPONENT->Set("/state/reported/anti_loss_pose/posegps/lat/", loss_pose->pose[1]);
+        }
+        anti_loss_flag = true;
+        break;
+    }
+    case EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS: {
+        if (ota_upgrade_threadstatus == false) {
+            ota_upgrade_threadstatus = true;
+            ota_upgrade_thread = std::thread(OtaUpgradeThread);
+        }
+        break;
+    }
+    case EV_CLEAN_NAVIMAP_DONE: {
+        map_time = 0, path_time = 0;
+        LOGI("delete map success map_time:%d, path_time:%d", map_time, path_time);
+        break;
+    }
+    case EV_UI_START: {
+        if (st_state.is_wifi_sta_success == true) {
+            evb.SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+        }
+        if (ble_connected_flag == true) {
+            evb.SendEvent(EV_BT_CONNECTED);
+        }
+        break;
+    }
+    default:
+        break;
+    }
 }
