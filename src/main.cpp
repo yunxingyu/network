@@ -771,6 +771,7 @@ static ControlAction ControlActionLut[] = {
             if (data.isMember("cutter_height") && data["cutter_height"].isInt()) {
                 height = data["cutter_height"].asInt();
                 mp_cfg.SetInt("cutter_height", height);
+                evb.SendEvent(EV_CUTTER_HIGH_CHANGE, &height, sizeof(height));
             }
             if (count != 0 || mode != 0 || height != 0) param_set_flag = true;
             LOGI("recv param_set, mow_count:%d, mow_mode:%d, cutter_height:%d", count, mode, height);
