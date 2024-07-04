@@ -290,7 +290,7 @@ void AwsIot::ResponseJson(void *param) {
         // LOGI("get sem\n");
         if (cJSON_PrintPreallocated(BASECOMPONENT->response_json_, (char *)BASECOMPONENT->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)) {
             LOGI("response:%s,topic:%s", BASECOMPONENT->cmd_data_buffer_, iot->mqtt_servcie_topic_.c_str());
-            mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), BASECOMPONENT->cmd_data_buffer_, strlen(BASECOMPONENT->cmd_data_buffer_), 0);
+            mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), BASECOMPONENT->cmd_data_buffer_, strlen(BASECOMPONENT->cmd_data_buffer_), MQTT_PUBLISH_QOS_1);
         }
     }
     sem_destroy(&iot->sem);
@@ -319,7 +319,7 @@ int32_t AwsIot::PostJson(const char *key_path) {
     LOGD("post data: len:%d, post_str:\n%s", len, part_json_str);
     // 目前三种方式通讯：亚马逊iot、WiFi、蓝牙，有数据要发送的话，三种方式都判断一次，若连接均发送
     if (this->IsConnected()) {
-        mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, len, 0);
+        mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, len, MQTT_PUBLISH_QOS_1);
     }
     if (BLE_CLIENT->IsConnected()) {
         BLE_CLIENT->SendData((char*)part_json_str, len);
@@ -445,6 +445,10 @@ std::string AwsIot::GetSn(void) {
     return sn_;
 }
 int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, const char *category, const char *md5) {
+    if (remote_url == nullptr || dest_path == nullptr || category == nullptr || md5 == nullptr) {
+        return -1;
+    }
+    LOGD("remote_url:%s, dest_path:%s, category:%s, md5:%s", remote_url,dest_path,category,md5);
     HttpRequest http_request;
     char dest_path_tmp[100];
     strcpy(dest_path_tmp, dest_path);
@@ -463,7 +467,7 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
         progress = progress >= 100 ? 99 : progress;
         if (progress % 2 == 0 && progress != download_progress) {
             ota_complete_time_estimate = (uint32_t)(1.0 * (total - now) / (now / (NowMs() - ota_start_time)));
-            LOGD("download ota firmware progress [%d]/[%d], progress = %d%%, remain = %u", (int)now, (int)total, progress, ota_complete_time_estimate);
+            LOGD("download package progress [%d]/[%d], progress = %d%%, remain = %u", (int)now, (int)total, progress, ota_complete_time_estimate);
             if (strcmp(category, "firmware") == 0) {
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "downloading");
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", progress);
@@ -514,6 +518,8 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_state/", "download_success"); // 因为是非阻塞，所以要在这里赋值
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_progress/", 100);
                 BASECOMPONENT->Set("/state/reported/ota_status/ota_time_estimate/", (int32_t)0);
+                Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
+            } else if (strcmp(category, "voice_pack") == 0) {
                 Evb.SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
             }
             return DOWNLOAD_SUCCESS;
@@ -656,6 +662,9 @@ std::string AwsIot::CombinedData(const uint8_t *data, uint32_t data_len) {
  * @return int32_t 
  */
 int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t method, const uint8_t *data, uint32_t data_len) {
+    if (filename == nullptr || category == nullptr || data == nullptr) {
+        return -1;
+    }
     std::string parent_category;
     if (strcmp(category, "map") == 0 || strcmp(category, "path") == 0)
         parent_category = "device";
@@ -670,13 +679,16 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         if (strcmp(category, "firmware") == 0) {
             download_file_dest_path = OTA_FILE_DEST_PATH;
             parent_category = "firmware";
+            LOGD("start download ota package");
             std::thread download_thread(DownloadFile, filename, download_file_dest_path.c_str(), download_file_category.c_str(), download_file_md5.c_str());
             download_thread.detach();
         }
         if (strcmp(category, "voice_pack") == 0) {
             download_file_dest_path = VOICE_PACK_DEST_PATH;
             parent_category = "voice_pack";
-            return DownloadFile(filename, download_file_dest_path.c_str(), download_file_category.c_str(), download_file_md5.c_str());
+            LOGD("start download music package");
+            std::thread download_thread(DownloadFile, filename, download_file_dest_path.c_str(), download_file_category.c_str(), download_file_md5.c_str());
+            download_thread.detach();
         }
         return 0;
     }

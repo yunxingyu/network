@@ -236,7 +236,7 @@ int32_t HttpRequest::DownloadFile(const char *url, const char *destFile, std::fu
     std::string url_string = url;
     auto pos = url_string.find(":");
     std::string http_type = url_string.substr(0, pos);
-    FLOGI("url:%s,http_type = %s,dest : %s\n",url,http_type.c_str(),destFile);
+    LOGI("url:%s, http_type:%s, dest:%s\n",url,http_type.c_str(),destFile);
     FILE *fp;
     // 确保目录存在
     if (ensure_directory(destFile) == -1) {
@@ -273,7 +273,7 @@ int32_t HttpRequest::DownloadFile(const char *url, const char *destFile, std::fu
         // LOGD(" ================ curl get http request done with success");
         long responseCode = 0;
         curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
-        LOGD("got CURLINFO_RESPONSE_CODE : %d", (int)responseCode);
+        LOGD("got CURLINFO_RESPONSE_CODE: %d", (int)responseCode);
         if (responseCode >= 200 && responseCode < 300) {
             return 0;
         } else {

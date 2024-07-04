@@ -22,6 +22,7 @@
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
 #include "shm_area.h"
+#include "shm_navi_map.h"
 #include "mowpack_version.h"
 #include "comm_version.h"
 #include "value_monitor.h"
@@ -35,8 +36,9 @@
 
 #define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
 #define MUSIC_PATH  "/userdata/user_cfg/music"
+#define MUSIC_DEFAULT_PATH "/userdata/user_cfg/music/default"
 #define TMP_MUSIC_PATH "/tmp/music"
-#define TMP_MUSIC_DOWNLOAD_PATH "/tmp/mowpack_tmp/voice_pack_tmp"
+#define TMP_MUSIC_DOWNLOAD_PATH "/tmp/mowpack_tmp/voice_pack.bin"
 #define DEVICE_TEXT_LOG_FILE_PATH   "/mnt/mp_data/logs"
 #define MAX_TXT_LOG_SIZE        (2 * 1024 * 1024)       // 当前大文件发送总是失败
 #define MAX_TXT_LOG_NUM         5                       // 文本日志数量
@@ -129,6 +131,8 @@ typedef struct {
 } s_state_t;
 s_state_t st_state;
 
+const char *music_name[] = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au"};
+
 static char IpAddress[16] = "";
 static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 0, 
     indoor_switch = 0, mowing_time = 0, mowing_area = 0, map_time = 0, path_time = 0;
@@ -213,7 +217,11 @@ void IotJsonInit() {
     LOGD("rain_switch:%d, rain_continue_time:%d", mp_cfg.GetInt("rain_switch", 0), mp_cfg.GetInt("rain_continue_time", 10800));
     snprintf(map_file_name, sizeof(map_file_name), "map_%s.txt", iot->GetSn().c_str());
     snprintf(path_file_name, sizeof(path_file_name), "path_%s.txt", iot->GetSn().c_str());
-    map_time = NowMs(); path_time = NowMs();
+    uint32_t map_area = 0;
+    if (SHM_NAVIMAP->GetRemoteMapArea(map_area) == true) {
+        map_time = path_time = NowMs();
+        LOGD("remote map mow area: %d [%.2f m^2]", map_area, (float) map_area * 0.05 * 0.05);
+    }
     BASECOMPONENT->Set("/state/reported/map_time/", map_time);
     BASECOMPONENT->Set("/state/reported/path_time/", path_time);
     LOGD("map_file_name:%s, path_file_name:%s, map_time:%u, path_time:%u", map_file_name, path_file_name, map_time, path_time);
@@ -222,12 +230,12 @@ void IotJsonInit() {
     BASECOMPONENT->Set("/state/reported/volume/", volume);
     BASECOMPONENT->Set("/state/reported/music_package/", music_package);
     char ip_address[16] = "";
-    LOGD("4G pwd check start..");
     if (SystemUtils::GetIp(ip_address, "usb0", sizeof(ip_address)) == true) {
         LOGI("ip:%s get 4G connect event\n", ip_address);
         if (ip_address[0] != 0 && strncmp(ip_address, "192.168", 7) == 0) {
             LOGD("4G connect success");
             st_state.is_4g_connect = true;
+            connected_4G_flag = true;
             BASECOMPONENT->Set("/state/reported/4g_state/", st_state.is_4g_connect);
         } else {
             st_state.is_4g_connect = false;
@@ -463,7 +471,7 @@ int32_t OTAProgress(ControlAction *action, const char *cmd_data, int32_t cmd_len
         BASECOMPONENT->Set("/state/reported/ota_status/ota_data_len/", 0);
         Json::Value update_mode_json;
         update_mode_json["update_mode"] = "wait_download";
-        LOGD("ota status:%s", update_mode_json.toStyledString().c_str());
+        LOGD("ota status:\n%s", update_mode_json.toStyledString().c_str());
         // mptask将状态置为ota
         ota_running = true;
         evb.SendEvent(EV_OTA_FIRMWARE_START, (const char *)update_mode_json.toStyledString().c_str(), update_mode_json.toStyledString().size());
@@ -627,83 +635,22 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
 
 int32_t SetVoice(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     // 语音切换
-    Json::Value data;
-    JsoncppParseRead::ReadStringToJson(cmd_data, data);
-    if (data.isMember("music_package") && data["music_package"].isInt()) {
-        music_package = data["music_package"].asInt();
-        mp_cfg.SetInt("music_package", music_package);
-    }
-    // 1.获取预签名URL MD5
-    const char *ota_url = nullptr;
-    if (data.isMember("music_url") && data["music_url"].isString()) {
-        ota_url = data["music_url"].asString().c_str();
-    }
-    const char *md5_str = nullptr;
-    if (data.isMember("music_md5") && data["music_md5"].isString()) {
-        md5_str = data["music_md5"].asString().c_str();
-    }
-    const char *category_str = nullptr;
-    if (data.isMember("category") && data["category"].isString()) {
-        category_str = data["category"].asString().c_str();
-    }
-
-    if (ota_url == nullptr || md5_str == nullptr || category_str == nullptr) {
-        LOGE("data error, set voice fail");
+    cJSON *root = cJSON_Parse(cmd_data);
+    if (root == NULL) return -1;
+    cJSON *url_item         = cJSON_GetObjectItemCaseSensitive(root, "music_url");
+    cJSON *category_item    = cJSON_GetObjectItemCaseSensitive(root, "category");
+    cJSON *version_item     = cJSON_GetObjectItemCaseSensitive(root, "music_package");
+    cJSON *md5_item         = cJSON_GetObjectItemCaseSensitive(root, "music_md5");
+    if (url_item == nullptr || version_item == nullptr || category_item == nullptr || md5_item == nullptr) {
+        LOGE("music data error");
+        cJSON_Delete(root);
         return -1;
     }
-    LOGI("app set music_package:%d, ota_url:%s, md5_str:%s, category_str:%s", music_package, ota_url, md5_str, category_str);
-
-    // 2.使用预签名URL下载语音包
-    if (iot->HandleFile((const char *)ota_url, (const char *)category_str, METHOD_GET, (const uint8_t *)md5_str, strlen(md5_str)) != DOWNLOAD_SUCCESS) {
-        LOGE("down load music package fail");
-        return -1;
-    }
-
-    LOGD("download music succeed");
-
-    // 3. 删除旧缓冲文件
-    DIR *dir = opendir(MUSIC_PATH);
-    if (dir == NULL) {
-        LOGE("%s open fail");
-        return -1;
-    }
-    struct dirent *entry;
-    char file_name[512] = {0};
-    while ((entry = readdir(dir)) != NULL) {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
-        // 检查文件名是否以 "girl" 或 "boy" 开头
-        if (strncmp(entry->d_name, "girl", 4) || strncmp(entry->d_name, "boy", 3)) {
-            snprintf(file_name, sizeof(file_name), "%s/%s", MUSIC_PATH, entry->d_name);
-            LOGD("file_name:%s, file_name:%s", entry->d_name, file_name);
-            FileUtils::RemoveFile(file_name);
-            break;
-        }
-    }
-    closedir(dir);
-    FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
-    
-    // 4.更新语音包
-    char command[512] = {0};
-    snprintf(command, sizeof(command), "mv %s/* %s", TMP_MUSIC_DOWNLOAD_PATH, MUSIC_PATH);
-    system(command);
-    memset(command, 0, sizeof(command));
-    dir = opendir(MUSIC_PATH);
-    if (dir == NULL) {
-        LOGE("%s open fail");
-        return -1;
-    }
-    while ((entry = readdir(dir)) != NULL) {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
-        if (strncmp(entry->d_name, "girl", 4) || strncmp(entry->d_name, "boy", 3)) {
-            snprintf(file_name, sizeof(file_name), entry->d_name);
-            LOGD("file_name:%s", file_name);
-        }
-    }
-    closedir(dir);
-    snprintf(command, sizeof(command), "tar -zxf %s/%s -C %s", MUSIC_PATH, file_name, TMP_MUSIC_PATH);
-    system(command);
-    memset(command, 0, sizeof(command));
-    snprintf(command, sizeof(command), "cp %s/Q001.mp3 -C %s", TMP_MUSIC_PATH, TMP_MUSIC_PATH);
+    music_package       = version_item->valueint;
+    char *music_url     = url_item->valuestring;
+    char *md5_str       = md5_item->valuestring;
+    char *category_str  = category_item->valuestring;
+    iot->HandleFile((const char *)music_url, (const char *)category_str, METHOD_GET, (const uint8_t *)md5_str, strlen(md5_str));
     return 1;
 }
 
@@ -824,6 +771,7 @@ static ControlAction ControlActionLut[] = {
             if (data.isMember("cutter_height") && data["cutter_height"].isInt()) {
                 height = data["cutter_height"].asInt();
                 mp_cfg.SetInt("cutter_height", height);
+                evb.SendEvent(EV_CUTTER_HIGH_CHANGE, &height, sizeof(height));
             }
             if (count != 0 || mode != 0 || height != 0) param_set_flag = true;
             LOGI("recv param_set, mow_count:%d, mow_mode:%d, cutter_height:%d", count, mode, height);
@@ -937,7 +885,7 @@ void UpdateIotData(BaseIot *iot) {
     if (current_mow_status.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/mode/", ModeStrings[current_mow_status]);
         iot->PostJson("/state/reported/mode");
-        LOGI("current_mow_status:%ld, %s\n", current_mow_status, ModeStrings[current_mow_status]);
+        LOGI("current_mow_status:%d, %s\n", current_mow_status.GetValue(), ModeStrings[current_mow_status]);
         current_mow_status.Reset();
     }
 
@@ -1080,16 +1028,16 @@ void UpdateIotData(BaseIot *iot) {
     }
 
     if (volume.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/volume/", volume);
+        BASECOMPONENT->Set("/state/reported/volume/", volume.GetValue());
         iot->PostJson("/state/reported/volume");
-        LOGI("current volume:%d", volume);
+        LOGI("current volume:%d", volume.GetValue());
         volume.Reset();
     }
 
     if (music_package.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/music_package/", music_package);
+        BASECOMPONENT->Set("/state/reported/music_package/", music_package.GetValue());
         iot->PostJson("/state/reported/music_package");
-        LOGI("current music_package:%d", music_package);
+        LOGI("current music_package:%d", music_package.GetValue());
         music_package.Reset();
     }
 
@@ -1600,6 +1548,7 @@ int main(int argc, char *argv[]) {
                 if (ip_address[0] != 0 && strncmp(ip_address, "192.168", 7) == 0) {
                     LOGD("4G connect success");
                     st_state.is_4g_connect = true;
+                    connected_4G_flag = true;
                     BASECOMPONENT->Set("/state/reported/4g_state/", st_state.is_4g_connect);
                     evb.SendEvent(EV_4G_CONNECTED);
                 }
@@ -1654,6 +1603,7 @@ void OnNewEventProcess(EvMsg &msg) {
         break;
     case EV_BT_CONNECTED:
         ble_connected_flag = true;
+        st_state.is_bt_connect = true;
         LOGI("get bt event connect\n");
         break;
     case EV_BT_DISCONNECTED:
@@ -1795,13 +1745,62 @@ void OnNewEventProcess(EvMsg &msg) {
         break;
     }
     case EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS: {
-        if (ota_upgrade_threadstatus == false) {
+        if (current_mow_status == MS_OTA && ota_upgrade_threadstatus == false) {
             ota_upgrade_threadstatus = true;
             ota_upgrade_thread = std::thread(OtaUpgradeThread);
+            break;
         }
+
+        LOGD("download music success");
+
+        // 1. 删除旧缓冲文件
+        DIR *dir = opendir(MUSIC_PATH);
+        if (dir == NULL) {
+            LOGE("%s open fail");
+            break;
+        }
+        struct dirent *entry;
+        char file_name[512] = {0};
+        while ((entry = readdir(dir)) != NULL) {
+            if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
+            // 检查文件名是否以 "girl" 或 "boy" 开头
+            if (strncmp(entry->d_name, "girl", 4) == 0 || strncmp(entry->d_name, "boy", 3) == 0) {
+                snprintf(file_name, sizeof(file_name), "%s/%s", MUSIC_PATH, entry->d_name);
+                LOGD("file_name:%s, file_path:%s", entry->d_name, file_name);
+                FileUtils::RemoveFile(file_name);
+                break;
+            }
+        }
+        closedir(dir);
+        FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
+        FileUtils::RemoveAllFile(MUSIC_DEFAULT_PATH);
+
+        // 2. 更新语音包
+        char command[512] = {0};
+        snprintf(command, sizeof(command), "chmod -R 777 %s", TMP_MUSIC_DOWNLOAD_PATH);
+        LOGD("%s", command);
+        system(command);
+        memset(command, 0, sizeof(command));
+        snprintf(command, sizeof(command), "cp %s %s/%s", TMP_MUSIC_DOWNLOAD_PATH, MUSIC_PATH, music_name[music_package.GetValue()]);
+        LOGD("%s", command);
+        system(command);
+        memset(command, 0, sizeof(command));
+        snprintf(command, sizeof(command), "cp %s %s/%s", TMP_MUSIC_DOWNLOAD_PATH, MUSIC_DEFAULT_PATH, music_name[music_package.GetValue()]);
+        LOGD("%s", command);
+        system(command);
+        memset(command, 0, sizeof(command));
+        snprintf(command, sizeof(command), "tar -zxf %s -C %s", TMP_MUSIC_DOWNLOAD_PATH, TMP_MUSIC_PATH);
+        LOGD("%s", command);
+        system(command);
         break;
     }
     case EV_CLEAN_NAVIMAP_DONE: {
+        if (FileUtils::FileExist(AREA_SETTING) == true) {
+            // 区域信息也要删掉
+            if (FileUtils::RemoveFile(AREA_SETTING) == false) {
+                LOGE("remove area_info %s fail", AREA_SETTING);
+            }
+        }
         map_time = 0, path_time = 0;
         LOGI("delete map success map_time:%d, path_time:%d", map_time, path_time);
         break;
