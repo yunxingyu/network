@@ -218,7 +218,7 @@ void IotJsonInit() {
     snprintf(map_file_name, sizeof(map_file_name), "map_%s.txt", iot->GetSn().c_str());
     snprintf(path_file_name, sizeof(path_file_name), "path_%s.txt", iot->GetSn().c_str());
     uint32_t map_area = 0;
-    if (SHM_NAVIMAP->GetRemoteMapArea(map_area) == true) {
+    if (SHM_NAVIMAP->GetRemoteMapArea(map_area) == true && map_area > 0) {
         map_time = path_time = NowMs();
         LOGD("remote map mow area: %d [%.2f m^2]", map_area, (float) map_area * 0.05 * 0.05);
     }
@@ -675,6 +675,8 @@ int32_t AreaSet(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
 
     if (FileUtils::WriteBinaryFile(AREA_SETTING, cmd_data, cmd_len) == cmd_len) {
         LOGI("save area success");
+        cJSON *root = cJSON_Parse(cmd_data);
+        BASECOMPONENT->Set("/state/reported/", "area", root);
         area_flag = true;
     }
     return 1;
@@ -961,24 +963,9 @@ void UpdateIotData(BaseIot *iot) {
     }
 
     if (area_flag.HasChanged()) {
-        if (FileUtils::FileExist(AREA_SETTING) == false) {
-            LOGE("%s not exist", AREA_SETTING);
-            return;
-        }
-        int len = FileUtils::GetFileSize(AREA_SETTING);
-        if (len > 0) {
-            char *area = new char[len];
-            if (FileUtils::ReadBinaryFile(AREA_SETTING, area, len) <= 0) {
-                LOGE("read %s fail", AREA_SETTING);
-                return;
-            }
-            cJSON *root = cJSON_Parse(area);
-            BASECOMPONENT->Set("/state/reported/", "area", root);
-            iot->PostJson("/state/reported/area");
-            area_flag.Reset();
-            delete[] area;
-            area = nullptr;
-        }
+        LOGD("update area");
+        iot->PostJson("/state/reported/area");
+        area_flag.Reset();
     }
 
     if (send_all_props_flag.HasChanged()) {
@@ -1442,7 +1429,7 @@ void WriteClosedLoopData() {
         LOGE("Error writting to %s file %d\n", cl_drc_path, closed_loop_data_len);
     }
     cl_cur_size -= ret;
-    LOGD("time:%llu, len:%d, cl_cur_size:%d", last_time, ret, cl_cur_size);
+    // LOGD("time:%llu, len:%d, cl_cur_size:%d", last_time, ret, cl_cur_size);
 
     log_mutex.unlock();
 }
@@ -1500,13 +1487,13 @@ int main(int argc, char *argv[]) {
         if (recv_len > 0) {
             EvMsg msg(event_buffer, recv_len);
             if (msg.valid) {
-                auto it = event_list.find(msg.id);
-                if (it != event_list.end()) {
+                auto it = event_map.find(msg.id);
+                if (it != event_map.end()) {
                     LOGI("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                     event_code = it->second;
                 }
-                it = error_list.find(msg.id);
-                if (it != error_list.end()) {
+                it = error_map.find(msg.id);
+                if (it != error_map.end()) {
                     LOGI("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                     err_code = it->second;
                 }
@@ -1801,8 +1788,15 @@ void OnNewEventProcess(EvMsg &msg) {
                 LOGE("remove area_info %s fail", AREA_SETTING);
             }
         }
+        Json::Value area_setting_json;
+        area_setting_json["custom_areas"] = "null";
+        area_setting_json["forbid_areas"] = "null";
+        LOGD("Area set:%s", area_setting_json.toStyledString().c_str());
+        cJSON *root = cJSON_Parse((const char *)area_setting_json.toStyledString().c_str());
+        BASECOMPONENT->Set("/state/reported/", "area", root);
+        area_flag = true;
         map_time = 0, path_time = 0;
-        LOGI("delete map success map_time:%d, path_time:%d", map_time, path_time);
+        LOGI("delete map success map_time:%d, path_time:%d, area_flag:%d", map_time, path_time, area_flag);
         break;
     }
     case EV_UI_START: {

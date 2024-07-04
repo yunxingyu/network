@@ -4,7 +4,7 @@
 #include "event_def.h"
 #include <map>
 
-const std::map<EV_ID, int> event_list {
+const std::map<EV_ID, int> event_map {
     {EV_BT_CONNECTED,                           1000},      // 蓝牙配对成功
     {EV_BT_CONNECTING,                          1001},      // 蓝牙配对中
     {EV_BT_DISCONNECTED,                        1002},      // 蓝牙断开连接
@@ -35,7 +35,7 @@ const std::map<EV_ID, int> event_list {
     {EV_OTA_FIRMWARE_START,                     1026},      // 开始升级
 };
 
-const std::map<EV_ID, int> error_list {
+const std::map<EV_ID, int> error_map {
     {EV_RELOCATION_FAIL,                        2000},      // 定位失败
     {EV_ERROR_NO_MAP_START_GLOBAL_MOW,          2001},      // 地图异常，请在APP中查看解决方案
     {EV_FIRMWARE_UPGRADE_FAIL,                  2002},      // 固件升级失败
@@ -58,43 +58,41 @@ const std::map<EV_ID, int> error_list {
     {EV_ERROR_PHYSICAL_OUT_OF_MAP,              2015},      // 设备越界，机器出工作区域
     {EV_ERROR_PHYSICAL_OUT_OF_SAFETY_FENCE,     2015},      // 设备越界，机器出安全栅栏
     {EV_ERROR_LMOTOR_OVERVOLTAGE,               2016},      // 左轮电机过压
-    {EV_ERROR_LMOTOR_LACKVOLTAGE,               2016},      // 左轮电机欠压
-    {EV_ERROR_LMOTOR_OVERCURRENT,               2016},      // 左轮电机过流
-    {EV_ERROR_LMOTOR_STALL,                     2016},      // 左轮电机堵转
-    {EV_ERROR_LMOTOR_PHASEOUT,                  2016},      // 左轮电机断相
-    {EV_ERROR_LMOTOR_SHORTPHASE,                2016},      // 左轮电机短相
-    {EV_ERROR_LMOTOR_OVERVLOAD,                 2016},      // 左轮电机过载
-    {EV_ERROR_LMOTOR_BASEVOLTAGE,               2016},      // 左轮电机基准电压异常
-    {EV_ERROR_LMOTOR_HALL,                      2016},      // 左轮电机霍尔异常
-    {EV_ERROR_LMOTOR_TEMP,                      2016},      // 左轮电机温度异常
-    {EV_ERROR_RMOTOR_OVERVOLTAGE,               2017},      // 右轮电机过压
-    {EV_ERROR_RMOTOR_LACKVOLTAGE,               2017},      // 右轮电机欠压
-    {EV_ERROR_RMOTOR_OVERCURRENT,               2017},      // 右轮电机过流
-    {EV_ERROR_RMOTOR_STALL,                     2017},      // 右轮电机堵转
-    {EV_ERROR_RMOTOR_PHASEOUT,                  2017},      // 右轮电机断相
-    {EV_ERROR_RMOTOR_SHORTPHASE,                2017},      // 右轮电机短相
-    {EV_ERROR_RMOTOR_OVERVLOAD,                 2017},      // 右轮电机过载
-    {EV_ERROR_RMOTOR_BASEVOLTAGE,               2017},      // 右轮电机基准电压异常
-    {EV_ERROR_RMOTOR_HALL,                      2017},      // 右轮电机霍尔异常
-    {EV_ERROR_RMOTOR_TEMP,                      2017},      // 右轮电机温度异常
-    {EV_ERROR_LIFT_MOTOR_STUCK,                 2018},      // 升降电机卡住
-    {EV_ERROR_LIFT_MOTOR_STALL,                 2018},      // 升降电机电机堵转保护
-    {EV_ERROR_LIFT_MOTOR_OVERCURRENT,           2018},      // 升降电机过流保护
-    {EV_ERROR_KIT_LIFT_MOTOR_ERR,               2018},      // 升降电机开路或短路
-    {EV_ERROR_CUT_MOTOR_STUCK,                  2019},      // 刀盘电机卡住
-    {EV_ERROR_KIT_CUT_MOTOR_ERR,                2019},      // 刀盘电机开路或短路
-    {EV_ERROR_CUT_MOTOR_INITIALIZATION,         2019},      // 刀盘电机初始化失败
-    {EV_ERROR_CUT_MOTOR_OVERVOLTAGE,            2019},      // 刀盘电机过压保护
-    {EV_ERROR_CUT_MOTOR_UNDERVOLTAGE,           2019},      // 刀盘电机欠压保护
-    {EV_ERROR_CUT_MOTOR_OVERCURRENT,            2019},      // 刀盘电机过流保护
-    {EV_ERROR_CUT_MOTOR_STALL,                  2019},      // 刀盘电机堵转保护
-    {EV_ERROR_WIPERMO_OVERCURRENT,              2020},      // 雨刮器电机过流
-    {EV_ERROR_WIPERMO_SHORTPHASE,               2021},      // 雨刮器电机短路
-    {EV_ERROR_BATTERY_DISCONNECT,               2022},      // 充电中电池异常
-    {EV_ERROR_BATTERY_OVERVOLTAGE,              2023},      // 电池过压保护
-    {EV_ERROR_BATTERY_UNDERVOLTAGE,             2024},      // 电池欠压保护
-    {EV_ERROR_BATTERY_OVERCURRENT,              2025},      // 电池过流
-    {EV_ERROR_BATTERY_CHARGING,                 2026},      // 电池充电保护
-    {EV_ERROR_BATTERY_OVERTEMP,                 2027},      // 电池温度过高
-    {EV_ERROR_BATTERY_UNDERTEMP,                2028},      // 电池温度过低
+    {EV_ERROR_LMOTOR_LACKVOLTAGE,               2017},      // 左轮电机欠压
+    {EV_ERROR_LMOTOR_OVERCURRENT,               2018},      // 左轮电机过流
+    {EV_ERROR_LMOTOR_STALL,                     2019},      // 左轮电机堵转
+    {EV_ERROR_LMOTOR_PHASEOUT,                  2020},      // 左轮电机断相
+    {EV_ERROR_LMOTOR_SHORTPHASE,                2021},      // 左轮电机短相
+    {EV_ERROR_LMOTOR_OVERVLOAD,                 2022},      // 左轮电机过载
+    {EV_ERROR_LMOTOR_HALL,                      2023},      // 左轮电机霍尔异常
+    {EV_ERROR_LMOTOR_TEMP,                      2024},      // 左轮电机温度异常
+    {EV_ERROR_RMOTOR_OVERVOLTAGE,               2025},      // 右轮电机过压
+    {EV_ERROR_RMOTOR_LACKVOLTAGE,               2026},      // 右轮电机欠压
+    {EV_ERROR_RMOTOR_OVERCURRENT,               2027},      // 右轮电机过流
+    {EV_ERROR_RMOTOR_STALL,                     2028},      // 右轮电机堵转
+    {EV_ERROR_RMOTOR_PHASEOUT,                  2029},      // 右轮电机断相
+    {EV_ERROR_RMOTOR_SHORTPHASE,                2030},      // 右轮电机短相
+    {EV_ERROR_RMOTOR_OVERVLOAD,                 2031},      // 右轮电机过载
+    {EV_ERROR_RMOTOR_HALL,                      2032},      // 右轮电机霍尔异常
+    {EV_ERROR_RMOTOR_TEMP,                      2033},      // 右轮电机温度异常
+    {EV_ERROR_LIFT_MOTOR_STUCK,                 2034},      // 升降电机卡住
+    {EV_ERROR_LIFT_MOTOR_OVERCURRENT,           2035},      // 升降电机过流保护2035
+    {EV_ERROR_LIFT_MOTOR_STALL,                 2036},      // 升降电机电机堵转保护
+    {EV_ERROR_KIT_LIFT_MOTOR_ERR,               2037},      // 升降电机开路或短路
+    {EV_ERROR_CUT_MOTOR_STUCK,                  2038},      // 刀盘电机卡住
+    {EV_ERROR_CUT_MOTOR_STALL,                  2039},      // 刀盘电机堵转保护
+    {EV_ERROR_KIT_CUT_MOTOR_ERR,                2040},      // 刀盘电机开路或短路
+    {EV_ERROR_CUT_MOTOR_INITIALIZATION,         2041},      // 刀盘电机初始化失败
+    {EV_ERROR_CUT_MOTOR_OVERVOLTAGE,            2042},      // 刀盘电机过压保护
+    {EV_ERROR_CUT_MOTOR_UNDERVOLTAGE,           2043},      // 刀盘电机欠压保护
+    {EV_ERROR_CUT_MOTOR_OVERCURRENT,            2044},      // 刀盘电机过流保护
+    {EV_ERROR_WIPERMO_OVERCURRENT,              2045},      // 雨刮器电机过流
+    {EV_ERROR_WIPERMO_SHORTPHASE,               2046},      // 雨刮器电机短路
+    {EV_ERROR_BATTERY_DISCONNECT,               2047},      // 充电中电池异常
+    {EV_ERROR_BATTERY_OVERVOLTAGE,              2048},      // 电池过压保护
+    {EV_ERROR_BATTERY_UNDERVOLTAGE,             2049},      // 电池欠压保护
+    {EV_ERROR_BATTERY_OVERCURRENT,              2050},      // 电池过流保护
+    {EV_ERROR_BATTERY_CHARGING,                 2051},      // 电池充电保护
+    {EV_ERROR_BATTERY_OVERTEMP,                 2052},      // 电池温度过高
+    {EV_ERROR_BATTERY_UNDERTEMP,                2053},      // 电池温度过低
 };
