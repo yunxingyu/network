@@ -218,7 +218,7 @@ void IotJsonInit() {
     snprintf(map_file_name, sizeof(map_file_name), "map_%s.txt", iot->GetSn().c_str());
     snprintf(path_file_name, sizeof(path_file_name), "path_%s.txt", iot->GetSn().c_str());
     uint32_t map_area = 0;
-    if (SHM_NAVIMAP->GetRemoteMapArea(map_area) == true) {
+    if (SHM_NAVIMAP->GetRemoteMapArea(map_area) == true && map_area > 0) {
         map_time = path_time = NowMs();
         LOGD("remote map mow area: %d [%.2f m^2]", map_area, (float) map_area * 0.05 * 0.05);
     }
