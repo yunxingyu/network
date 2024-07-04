@@ -1487,13 +1487,13 @@ int main(int argc, char *argv[]) {
         if (recv_len > 0) {
             EvMsg msg(event_buffer, recv_len);
             if (msg.valid) {
-                auto it = event_list.find(msg.id);
-                if (it != event_list.end()) {
+                auto it = event_map.find(msg.id);
+                if (it != event_map.end()) {
                     LOGI("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                     event_code = it->second;
                 }
-                it = error_list.find(msg.id);
-                if (it != error_list.end()) {
+                it = error_map.find(msg.id);
+                if (it != error_map.end()) {
                     LOGI("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                     err_code = it->second;
                 }

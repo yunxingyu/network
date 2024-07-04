@@ -4,7 +4,7 @@
 #include "event_def.h"
 #include <map>
 
-const std::map<EV_ID, int> event_list {
+const std::map<EV_ID, int> event_map {
     {EV_BT_CONNECTED,                           1000},      // 蓝牙配对成功
     {EV_BT_CONNECTING,                          1001},      // 蓝牙配对中
     {EV_BT_DISCONNECTED,                        1002},      // 蓝牙断开连接
@@ -35,7 +35,7 @@ const std::map<EV_ID, int> event_list {
     {EV_OTA_FIRMWARE_START,                     1026},      // 开始升级
 };
 
-const std::map<EV_ID, int> error_list {
+const std::map<EV_ID, int> error_map {
     {EV_RELOCATION_FAIL,                        2000},      // 定位失败
     {EV_ERROR_NO_MAP_START_GLOBAL_MOW,          2001},      // 地图异常，请在APP中查看解决方案
     {EV_FIRMWARE_UPGRADE_FAIL,                  2002},      // 固件升级失败
