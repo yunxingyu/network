@@ -7,6 +7,7 @@
 #include "file_utils.h"
 #include "http_client.h"
 #include "jsoncpp/json/json.h"
+#include "jsoncpp/jsonparse.h"
 #include "ld_log.h"
 #include "md5.h"
 #include "openssl_socket.h"
@@ -396,14 +397,14 @@ int32_t AwsIot::IotLoop() {
     MQTTErrors ret = mqtt_sync(&mqtt_client_);
     return (int32_t)ret;
 }
-// void AwsIot::Connect2AP(){
-//     WIFICONFIG->Connect2Sta();
-// }
-// void AwsIot::Connect2AP(const char* ssid,const char* psw) {
-//     WIFICONFIG->Connect2Sta(ssid, psw);
-// }
+
+/**
+ * @brief 后台绑定接口
+ * @param sn 
+ * @param user_id 
+ * @return int32_t 
+ */
 int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
-    int32_t send_ret = -1;
     std::ostringstream oss;
     oss << "{\"sn\":\"" << sn << "\",\"user_id\":" << user_id << "}";
     std::string strJsonData = oss.str();
@@ -413,37 +414,25 @@ int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
     http_request_.AddHeader("Content-Type:application/json");
     std::string bind_url = url_prefix_ + "/api/dev/device/bind";
     this->PostFile(bind_url.c_str(), (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
-    LOGI("body:%s\n", response.body.c_str());
+    LOGI("body:\n%s\n", response.body.c_str());
     for (const auto &header : response.headers) {
         LOGI("header:%s", header.c_str());
     }
-    cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
-    if (rec_json == NULL) {
-        LOGI("recv json data is null\n");
-    } else {
-        cJSON *cjson_state2 = cJSON_GetObjectItem(rec_json, "msg");
-        if (cjson_state2 == NULL) {
-            LOGI("get msg is null\n");
-        } else {
-            if (strcmp(cjson_state2->valuestring, "success") == 0) {
-                send_ret = 1;
-            } else {
-                cJSON *bind_code = cJSON_GetObjectItem(rec_json, "code");
-                if (bind_code == NULL) {
-                    LOGI("get code is null\n");
-                } else {
-                    send_ret = bind_code->valueint;
-                }
-                if (rec_json != NULL)
-                    cJSON_Delete(rec_json);
-            }
-        }
+
+    Json::Value bind_response;
+    JsoncppParseRead::ReadStringToJson(response.body.c_str(), bind_response);
+    if (bind_response.isMember("msg") && strcmp((const char *)bind_response["msg"].asString().c_str(), "success") == 0) {
+        LOGD("bind server success");
+        return 1;
     }
-    return send_ret;
+
+    return bind_response["code"].asInt();
 }
+
 std::string AwsIot::GetSn(void) {
     return sn_;
 }
+
 int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, const char *category, const char *md5) {
     if (remote_url == nullptr || dest_path == nullptr || category == nullptr || md5 == nullptr) {
         return -1;
