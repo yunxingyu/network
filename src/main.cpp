@@ -46,9 +46,6 @@
 #define CLOSED_LOOP_FILE_DIR    "/mnt/mp_data/closed_loops"
 #define CLOSED_LOOP_FILE_SIZE   (4 * 1024 * 1024)       // 4M文件发送时间在25秒左右
 #define CLOSED_LOOP_FILE_NUM    5
-#define CLOSED_LOOP_FILE_NAME   "/userdata/mp_data/closed_loops/file_name"
-#define CLOSED_LOOP_FILE1 "/userdata/mp_data/closed_loops/closed_loop_data1.drc"
-#define CLOSED_LOOP_FILE2 "/userdata/mp_data/closed_loops/closed_loop_data2.drc"
 #endif
 #define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
 static bool ota_running = false;
@@ -217,10 +214,13 @@ void IotJsonInit() {
     LOGD("rain_switch:%d, rain_continue_time:%d", mp_cfg.GetInt("rain_switch", 0), mp_cfg.GetInt("rain_continue_time", 10800));
     snprintf(map_file_name, sizeof(map_file_name), "map_%s.txt", iot->GetSn().c_str());
     snprintf(path_file_name, sizeof(path_file_name), "path_%s.txt", iot->GetSn().c_str());
-    uint32_t map_area = 0;
-    if (SHM_NAVIMAP->GetRemoteMapArea(map_area) == true && map_area > 0) {
+    if (SHM_NAVIMAP->ExistRemoteMap() == true) {
         map_time = path_time = NowMs();
+        uint32_t map_area = 0;
+        SHM_NAVIMAP->GetRemoteMapArea(map_area);
         LOGD("remote map mow area: %d [%.2f m^2]", map_area, (float) map_area * 0.05 * 0.05);
+    } else {
+        LOGD("current device no map");
     }
     BASECOMPONENT->Set("/state/reported/map_time/", map_time);
     BASECOMPONENT->Set("/state/reported/path_time/", path_time);
@@ -237,6 +237,7 @@ void IotJsonInit() {
             st_state.is_4g_connect = true;
             connected_4G_flag = true;
             BASECOMPONENT->Set("/state/reported/4g_state/", st_state.is_4g_connect);
+            evb.SendEvent(EV_4G_CONNECTED);
         } else {
             st_state.is_4g_connect = false;
         }
@@ -410,10 +411,6 @@ int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_
         evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
     }
     WIFICONFIG->Connect2Sta(ssid, password);
-    // 构建并执行命令
-    char command[256];
-    snprintf(command, sizeof(command), "/data/bin/wifi_config -m sta -s %s -p %s", ssid, password);
-    LOGD("Executing command:%s", command);
     cJSON_Delete(root);
     return 0;
 }
@@ -1564,7 +1561,7 @@ void OnNewEventProcess(EvMsg &msg) {
         wifi_connected_flag = true;
         SystemUtils::GetIp(IpAddress, WIFI_NETWORK_INTERFACE, sizeof(IpAddress));
         BASECOMPONENT->Set("/state/reported/sta_ip_addr/", IpAddress);
-        LOGI("ip:%s\nget wifi connect event\n", IpAddress);
+        LOGI("ip:%s get wifi connect event\n", IpAddress);
         break;
     case EV_WIFI_STA_CONNECTED_FAIL:
     case EV_WIFI_STA_DISCONNECTED:
@@ -1790,8 +1787,9 @@ void OnNewEventProcess(EvMsg &msg) {
             }
         }
         Json::Value area_setting_json;
-        area_setting_json["custom_areas"] = "null";
-        area_setting_json["forbid_areas"] = "null";
+        Json::Value emptyArray(Json::arrayValue);
+        area_setting_json["custom_areas"] = emptyArray;
+        area_setting_json["forbid_areas"] = emptyArray;
         LOGD("Area set:%s", area_setting_json.toStyledString().c_str());
         cJSON *root = cJSON_Parse((const char *)area_setting_json.toStyledString().c_str());
         BASECOMPONENT->Set("/state/reported/", "area", root);

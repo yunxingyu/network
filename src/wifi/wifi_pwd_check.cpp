@@ -40,7 +40,7 @@ void WifiPwdCheck::process(void *param) {
     LOGD("wifi pwd check start..");
     while (pThis->mWifiPwdCheckThreadRunning) {
         if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
-            LOGI("ip:%s\nget wifi connect event\n", ip_address);
+            LOGI("ip:%s get wifi connect event\n", ip_address);
             if (ip_address[0] != 0) {
                 if (strcmp(ip_address, "192.168.78.1") == 0) {
                     LOGI("now is ap");

@@ -380,7 +380,7 @@ void BleClient::SendConnectSrting(uint32_t num, const char *property, const char
     cJSON_AddItemToObject(cjson_ack_head, "state", cjson_ack_state);
     str_post = cJSON_Print(cjson_ack_head);
     cJSON_Delete(cjson_ack_head);
-    LOGI("%s", str_post);
+    LOGI("response distribution_net:\n%s", str_post);
     int ret = SendData((char *)str_post, strlen(str_post));
     if (ret) {
         LOGE("SendData send failed ret:%d", ret);
@@ -399,7 +399,7 @@ int32_t BleClient::SendData(char *p_data, int p_data_len) {
         ble_mutex_.unlock();
         return -1;
     }
-    LOGD("len: %d, SendData: %s", p_data_len, p_data);
+    LOGD("len: %d, SendData: \n%s", p_data_len, p_data);
 
     // 转换为16进制发送
     // bluez_slave_send_data(p_data, p_data_len);
