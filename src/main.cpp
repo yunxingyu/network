@@ -391,6 +391,7 @@ int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd
 }
 int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     evb.SendEvent(EV_BT_DISTRIBUTION_NETWORK);
+    evb.SendEvent(EV_BT_CONNECTING);
     cJSON *root = cJSON_Parse(cmd_data);
     if (root == NULL) return -1;
     cJSON *ssid_item = cJSON_GetObjectItemCaseSensitive(root, "ssid");
