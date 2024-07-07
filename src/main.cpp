@@ -128,6 +128,119 @@ typedef struct {
 } s_state_t;
 s_state_t st_state;
 
+const EV_ID iot_events_list[] = {
+    EV_BT_CONNECTED,
+    EV_BT_CONNECTING,
+    EV_BT_DISCONNECTED,
+    EV_WIFI_CONFIG_SUCCESS,
+    EV_WIFI_STA_CONNECTED_SUCCESS,
+    EV_WIFI_STA_DISCONNECTED,
+    EV_LORA_PAIR_SUCCESS,
+    EV_LORA_PAIR_FAIL,
+    EV_BUILD_MAP_DONE,
+    EV_ERROR_MAP_BUILD_FAIL,
+    EV_START_AUTO_BUILD_MAP_WARNNING,
+    EV_START_REMOTE_CTRL_BUILD_MAP,
+    EV_APP_START_ACC_MAP,
+    EV_POINT_MOW_START,
+    EV_MOW_FINISH,
+    EV_MOW_START,
+    EV_MOW_PAUSED,
+    EV_MOW_RESUME,
+    EV_AREA_MOW_START,
+    EV_BACK_TO_CHARGER_START,
+    EV_BACK_TO_CHARGER_PAUSED,
+    EV_SCHEDULE_MOW_START,
+    EV_LOW_BATTERY_FIND_CHARGER,
+    EV_CHARGING,
+    EV_OTA_FIRMWARE_UPGRADING,
+    EV_FACTORY_RESET_START,
+    EV_FIRMWARE_UPGRADE_DONE,
+    EV_OTA_FIRMWARE_START,
+    EV_RELOCATION_FAIL,
+    EV_ERROR_NO_MAP_START_GLOBAL_MOW,
+    EV_FIRMWARE_UPGRADE_FAIL,
+    EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL,
+    EV_START_FORM_FORBID_AREA,
+    EV_ERROR_NAVI_INTO_FORBID_AREA,
+    EV_ERROR_START_TASK_OUT_BOUNDARY_MAP,
+    EV_ERROR_RTK_HARDWARE,
+    EV_ERROR_RTK_COMM,
+    EV_RTK_INIT_FAIL,
+    EV_ERROR_COLLISION_STUCK,
+    EV_ERROR_IMU_DATA,
+    EV_ERROR_SENSOR_LIFT,
+    EV_ERROR_PHYSICAL_TURNOVER,
+    EV_LIFT_UP,
+    EV_BACK_TO_CHARGER_FAIL,
+    EV_ERROR_PHYSICAL_TRAPPED,
+    EV_ERROR_CAN_NOT_DO_TASK_ON_SLOPE,
+    EV_LOCALIZATION_ERROR,
+    EV_ERROR_PHYSICAL_OUT_OF_MAP,
+    EV_ERROR_PHYSICAL_OUT_OF_SAFETY_FENCE,
+    EV_ERROR_LMOTOR_OVERVOLTAGE,
+    EV_ERROR_LMOTOR_LACKVOLTAGE,
+    EV_ERROR_LMOTOR_OVERCURRENT,
+    EV_ERROR_LMOTOR_STALL,
+    EV_ERROR_LMOTOR_PHASEOUT,
+    EV_ERROR_LMOTOR_SHORTPHASE,
+    EV_ERROR_LMOTOR_OVERVLOAD,
+    EV_ERROR_LMOTOR_HALL,
+    EV_ERROR_LMOTOR_TEMP,
+    EV_ERROR_RMOTOR_OVERVOLTAGE,
+    EV_ERROR_RMOTOR_LACKVOLTAGE,
+    EV_ERROR_RMOTOR_OVERCURRENT,
+    EV_ERROR_RMOTOR_STALL,
+    EV_ERROR_RMOTOR_PHASEOUT,
+    EV_ERROR_RMOTOR_SHORTPHASE,
+    EV_ERROR_RMOTOR_OVERVLOAD,
+    EV_ERROR_RMOTOR_HALL,
+    EV_ERROR_RMOTOR_TEMP,
+    EV_ERROR_LIFT_MOTOR_STUCK,
+    EV_ERROR_LIFT_MOTOR_OVERCURRENT,
+    EV_ERROR_LIFT_MOTOR_STALL,
+    EV_ERROR_KIT_LIFT_MOTOR_ERR,
+    EV_ERROR_CUT_MOTOR_STUCK,
+    EV_ERROR_CUT_MOTOR_STALL,
+    EV_ERROR_KIT_CUT_MOTOR_ERR,
+    EV_ERROR_CUT_MOTOR_INITIALIZATION,
+    EV_ERROR_CUT_MOTOR_OVERVOLTAGE,
+    EV_ERROR_CUT_MOTOR_UNDERVOLTAGE,
+    EV_ERROR_CUT_MOTOR_OVERCURRENT,
+    EV_ERROR_WIPERMO_OVERCURRENT,
+    EV_ERROR_WIPERMO_SHORTPHASE,
+    EV_ERROR_BATTERY_DISCONNECT,
+    EV_ERROR_BATTERY_OVERVOLTAGE,
+    EV_ERROR_BATTERY_UNDERVOLTAGE,
+    EV_ERROR_BATTERY_OVERCURRENT,
+    EV_ERROR_BATTERY_CHARGING,
+    EV_ERROR_BATTERY_OVERTEMP,
+    EV_ERROR_BATTERY_UNDERTEMP,
+    EV_WIFI_STA_CONNECTED_FAIL,
+    EV_BT_DISTRIBUTION_NETWORK,
+    EV_WIFI_AP_CREATE_SUCCESS,
+    EV_4G_CONNECTED,
+    EV_4G_DISCONNECTED,
+    EV_GPS_CONNECTED,
+    EV_GPS_DISCONNECTED,
+    EV_BT_USER_ID,
+    EV_LOCATION_PATH_UPDATA,
+    EV_MAP_IOT_UPLOAD,
+    EV_MS_UPDATA,
+    EV_CHARGER_LOCATION,
+    EV_ERROR_CLEARCODE,
+    EV_START_RECORD_REMOTE_CONTROL_PATH,
+    EV_RECORD_REMOTE_CONTROL_PATH_DONE,
+    EV_REQ_SAVE_CLEAN_RECORD,
+    EV_SET_TIMETACTICS_CHANGE,
+    EV_ANTI_LOSS_POSE_UPDATE,
+    EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS,
+    EV_CLEAN_NAVIMAP_DONE,
+    EV_UI_START,
+};
+bool event_thread_status = false;
+std::thread event_thread;
+
 const char *music_name[] = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au"};
 
 static char IpAddress[16] = "";
@@ -1458,30 +1571,12 @@ bool check_hciconfig_output_for_error() {
     return true;
 }
 
-int main(int argc, char *argv[]) {
-    
-    const static iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
-                              .action = {iot_bind, iot_mqtt_connect, iot_run, iot_error}};
-    LOGD("ble_service start...");
-    iot = new IOT_TYPE();
-    iot->Init();
-    BLE_CLIENT->Open();
-    BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
-    wifi_client = new WifiClient();
-    wifi_client->Init();
-    IotJsonInit();
-    EventBus evb(NULL, -1, NULL, NULL);
+void EventProcessThread() {
+    EventBus evb_pro(iot_events_list, sizeof(iot_events_list) / sizeof(EV_ID));
     uint8_t event_buffer[1024];
-
-    st_state.iot_state = STATE_IOT_BIND;
-    WIFICONFIG->CheckNetState();
-    int32_t last_write_log_file_time = NowMs();
-    int32_t last_write_closed_loop_data_time = NowMs();
-    int32_t last_ble_check_time = NowMs();
-    int32_t start_time = NowMs();
-    LogInit();
-    while (g_runing) {
-        int32_t recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 100);
+    LOGD("start EventProcessThread");
+    while (event_thread_status) {
+        int32_t recv_len = evb_pro.WaitEvent(event_buffer, sizeof(event_buffer), 100);
         if (recv_len > 0) {
             EvMsg msg(event_buffer, recv_len);
             if (msg.valid) {
@@ -1500,6 +1595,36 @@ int main(int argc, char *argv[]) {
                 LOGE("recv event msg incomplete,recv_len:%d,msg.id:%d,msg.from:%s,msg.data_len:%d", recv_len, msg.id, msg.from, msg.data_len);
             }
         }
+    }
+}
+
+int main(int argc, char *argv[]) {
+    
+    const static iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
+                              .action = {iot_bind, iot_mqtt_connect, iot_run, iot_error}};
+    LOGD("ble_service start...");
+    if (event_thread_status == false) {
+        event_thread_status = true;
+        event_thread = std::thread(EventProcessThread);
+    }
+    iot = new IOT_TYPE();
+    iot->Init();
+    BLE_CLIENT->Open();
+    BASECOMPONENT->SetNewCtrlMsgCallback(IotControlCallBack, BASECOMPONENT);
+    wifi_client = new WifiClient();
+    wifi_client->Init();
+    IotJsonInit();
+
+    st_state.iot_state = STATE_IOT_BIND;
+    WIFICONFIG->CheckNetState();
+    int32_t last_write_log_file_time = NowMs();
+    int32_t last_write_closed_loop_data_time = NowMs();
+    int32_t last_ble_check_time = NowMs();
+    int32_t start_time = NowMs();
+    LogInit();
+
+    while (g_runing) {
+
         fsm_table.action[st_state.iot_state](iot);
         
         if (NowMs() - last_write_log_file_time > 1000) {
@@ -1547,11 +1672,19 @@ int main(int argc, char *argv[]) {
     mIotLoopThreadRunning = false;
     if (mIotLoopThread.joinable())
         mIotLoopThread.join();
+
+    if (event_thread_status == true) {
+        event_thread_status = false;
+        if (event_thread.joinable()) {
+            event_thread.join();
+        }
+    }
+
     return 0;
 }
 
 void OnNewEventProcess(EvMsg &msg) {
-    // LOGD("msg.id:%d(%s),msg.from:%s,msg.data_len:%d", msg.id, GetEventStr(msg.id), msg.from, msg.data_len);
+    LOGD("msg.id:%d(%s),msg.from:%s,msg.data_len:%d", msg.id, GetEventStr(msg.id), msg.from, msg.data_len);
     switch (msg.id) {
     case EV_WIFI_STA_CONNECTED_SUCCESS:
         st_state.is_wifi_sta_success = true;
@@ -1687,6 +1820,8 @@ void OnNewEventProcess(EvMsg &msg) {
     case EV_RECORD_REMOTE_CONTROL_PATH_DONE: {
         remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
         LOGI("sub map has done, need send map %s and path %s to s3", map_file_name, path_file_name);
+        BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
+        iot->PostJson("/state/reported/ctl_mapping");
         st_state.need_send_map = true;
         st_state.need_send_his_path = true;
         break;
