@@ -319,11 +319,11 @@ int32_t AwsIot::PostJson(const char *key_path) {
     int32_t len = strlen(part_json_str);
     LOGD("post data: len:%d, post_str:\n%s", len, part_json_str);
     // 目前三种方式通讯：亚马逊iot、WiFi、蓝牙，有数据要发送的话，三种方式都判断一次，若连接均发送
-    if (this->IsConnected()) {
-        mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, len, MQTT_PUBLISH_QOS_1);
-    }
     if (BLE_CLIENT->IsConnected()) {
         BLE_CLIENT->SendData((char*)part_json_str, len);
+    }
+    if (this->IsConnected()) {
+        mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, len, MQTT_PUBLISH_QOS_1);
     }
     return 0;
 }
