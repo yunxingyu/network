@@ -8,6 +8,8 @@
 #include "zmq.h"
 #include <functional>
 #include "base_component.h"
+#include "lz4.h"
+
 WifiClient *WifiClient::instance_ = nullptr;
 std::mutex WifiClient::instance_mutex_;
 WifiClient::WifiClient(){
@@ -116,95 +118,6 @@ int WifiClient::SendData(const uint8_t *log_buffer, int32_t log_buffer_len, int 
     return send_total;
 }
 
-int WifiClient::PushPerceptionMap(void) {
-    // static uint64_t lastTimeStamp = 0; // 定义上一帧地图的时间戳
-    // int ret = 0;
-    // // std::vector<perception_map::BlockGrid> map_block;
-    // return -1;
-    // // bool getdataFlag = false;
-    // //  getdataFlag = SHM_PERCEPTIONMAP->getLocalInfoFromShm(&info);//获取局部地图信息
-    // //  getdataFlag = SHM_PERCEPTIONMAP->getGlobalInfoFromShm(&info);//获取全局
-    // //  getdataFlag = SHM_PERCEPTIONMAP->getBlockInfoFromShm(&info);//获取全局
-
-    // if (SHM_PERCEPTIONMAP->getLocalInfoFromShm(perception_map_info_) == false) {
-    //     LOGE("get local info from shm fail !!!");
-    //     return -1;
-    // }
-    // // LOGD("getLocalInfoFromShm");
-    // if (perception_map_info_.frameMsg_.timeStamp_ == lastTimeStamp) {
-    //     LOGE("local map info don`t updata !!!");
-    //     return 0; // 没有更新地图
-    // }
-    // // 更新局部地图
-    // // getdataFlag = SHM_PERCEPTIONMAP->getLocalMapFromShm(info, map); //
-    // // getdataFlag = SHM_PERCEPTIONMAP->getGlobalMapFromShm(&info, map);//全局地图
-    // // getdataFlag = SHM_PERCEPTIONMAP->getBlockMapFromShm(&info, map_block);//分块
-
-    // if (SHM_PERCEPTIONMAP->getLocalMapFromShm(perception_map_info_, perception_map_) == false) {
-    //     LOGE("get local map from shm fail !!!");
-    //     return -1;
-    // }
-    // // LOGD("getLocalMapFromShm");
-    // int32_t info_len = sizeof(perception_map_info_);
-    // int32_t map_data_len = perception_map_.size() * sizeof(perception_map::OccupancyGrid);
-
-    // // to do send map to mower_debuger
-    // // 处理地图map_local（发送或显示）
-    // // 解析数据与画图
-    // // cv::Mat grayImage_obs;
-    // // uchar typeMask = OBSTACLE_MASK;
-    // // getMapImage(grayImage_obs, info.width_, info.height_, map, typeMask); // 调用接口获取点云障碍物地图的画图。
-
-    // // cv::imwrite("grayImage_obs.jpg", grayImage_obs);
-
-    // // TODO:info&map写入文件，测试用后期删
-    // // char map_file_name[128] = {0};
-    // // tm *t = GetSystemLocalTime();
-    // // snprintf(map_file_name, sizeof(map_file_name), "%s/local_%02d%02d%02d_%02d%02d%02d.perception_map_", "/mnt/maps",
-    // //          t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-    // // if (FileUtils::AppendBinaryToFile(map_file_name, (char *)(&perception_map_info_), sizeof(perception_map_info_)) != sizeof(perception_map_info_)) {
-    // //     FLOGE("error write len:%d", sizeof(perception_map_info_));
-    // // }
-    // // LOGD("%s, write info len:%d", map_file_name, sizeof(perception_map_info_));
-    // // int ret_len = FileUtils::AppendBinaryToFile(map_file_name, (char *)perception_map_.data(), map_data_len);
-    // // if (ret_len != map_data_len) {
-    // //     FLOGE("Error writting to %s file map_data_len:%d ret_len:%d\n", map_file_name, map_data_len, ret_len);
-    // // }
-    // // LOGD("perception_map_.size():%d file map_data_len:%d ret_len:%d\n", perception_map_.size(), map_data_len, ret_len);
-
-    // // 发送数据到上位机
-    // int32_t total_len = log_head_len_ + info_len + map_data_len;
-    // send_log_head_.protocol_head.systick_ms = GetCurrentTickMs();
-    // send_log_head_.protocol_head.len = total_len - sizeof(send_log_head_.protocol_head);
-    // send_log_head_.small_head.mod_offset = (total_len - sizeof(send_log_head_.protocol_head) - sizeof(send_log_head_.small_head)) / 256;
-    // send_log_head_.small_head.mod_len = (total_len - sizeof(send_log_head_.protocol_head) - sizeof(send_log_head_.small_head)) % 256;
-    // send_log_head_.data_type = LogType::PERCEP_SUBMAP;
-    // send_log_head_.real_len = info_len + map_data_len;
-
-    // // send data
-    // // LOGD("log_head");
-    // if ((ret = SendData((uint8_t *)(&send_log_head_), log_head_len_, ZMQ_RCVMORE)) < log_head_len_) {
-    //     LOGE("error log_head send, ret:%d, data_len:%d", ret, log_head_len_);
-    //     return -1;
-    // }
-    // // LOGD("map_info");
-    // if ((ret = SendData((uint8_t *)(&perception_map_info_), info_len, ZMQ_RCVMORE)) < info_len) {
-    //     LOGE("error map_info send, ret:%d, data_len:%d", ret, info_len);
-    //     return -1;
-    // }
-    // // LOGD("map");
-    // if ((ret = SendData((uint8_t *)perception_map_.data(), map_data_len, 0)) < map_data_len) {
-    //     LOGE("error map send, ret:%d, data_len:%d", ret, map_data_len);
-    //     return -1;
-    // }
-
-    // lastTimeStamp = perception_map_info_.frameMsg_.timeStamp_;
-
-    // FLOGD("log_head_len_:%d, info_len:%d, map_data_len:%d", log_head_len_, info_len, map_data_len);
-    // return total_len;
-    return -1;
-}
-
 void WifiClient::SetSendAllPathFlag(bool status){
     send_all_path = status;
 }
@@ -229,6 +142,8 @@ bool WifiClient::PushPath(bool all_path) {
     }
     LOGI("last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", last_start_pos, last_send_pos, cur_start_pos, mow_path_.path_len);
 
+    send_mutex_.lock();
+
     last_start_pos              = cur_start_pos;
     last_send_pos               = mow_path_.path_len;
     uint32_t headlen            = sizeof(s_data_head_t);
@@ -252,77 +167,58 @@ bool WifiClient::PushPath(bool all_path) {
     uint32_t send_len = SendData((uint8_t *)(global_buffer.data()), headlen + datalen, 0);
     if (send_len < headlen + datalen) {
         LOGE("send path failed send_len:%d, total_len:%d", send_len, headlen + datalen);
+        send_mutex_.unlock();
         return false;
     }
+
+    send_mutex_.unlock();
     return true;
 }
 
-int WifiClient::PushMap(void) {
-    int32_t ret = SHM_NAVIMAP->getRemoteMapFromShm(map_data_);
-    LOGI("map data get ret = %d", ret);
-    // LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, map_data_.GetId, mow_path_.path_points.size(), mow_path_.path_len);
-    if (ret) {
-        uint32_t map_len = map_data_.MapSize();
-        MapParam map_param = map_data_.GetMapParam();
-        uint32_t has_one = 0;
-        for (uint32_t i = 0; i < map_len; i++) {
-            if (map_data_.GetMapDataPtr()[i] != 0) {
-                has_one++;
-            }
-        }
-        LOGI("one has :%u", has_one);
-        LOGI("map_len:%u,map_id:%lu,width:%u,height:%u,resolution::%f\n", map_len, map_data_.GetId(), map_data_.Width(), map_data_.Height(), map_data_.GetMapParam().resolution_);
-        LOGI("id:%d,x_min:%f,y_min:%f", map_param.GetId(), map_param.x_min_, map_param.y_min_);
-        app_data_head.header_len = sizeof(s_data_head_t);
-        app_data_head.data_type = DT_REMOTE_MAP;
-        app_data_head.data_len = map_data_.DataSize();
-        app_data_head.time_stamp = NowMs();
-        app_data_head.start_pos = 0;
-        
-        LOGI("head_len:%d\tdata_type:%d\tdata_len:%d\ttimestamp:%d\tstart_pos:%d\n", app_data_head.header_len, app_data_head.data_type, app_data_head.data_len, app_data_head.time_stamp, app_data_head.start_pos);
-        // 使用std::vector来存储合并后的数据
-        std::vector<uint8_t> combined_data(sizeof(s_data_head_t) + sizeof(MapParam) + map_len);
-
-        // 将app_head的内容复制到vector的开始位置
-        memcpy(combined_data.data(), &app_data_head, sizeof(s_data_head_t));
-
-        memcpy(combined_data.data() + sizeof(s_data_head_t), &map_param, sizeof(MapParam));
-        // 将map数据的内容复制到vector的剩余位置
-        memcpy(combined_data.data() + sizeof(s_data_head_t) + sizeof(MapParam), map_data_.GetMapDataPtr(), map_len);
-
-        // 现在combined_data包含合并后的数据，可以直接使用它的data()方法获取指针
-        const uint8_t *data_ptr = combined_data.data();
-        int32_t data_len = combined_data.size();
-        
-        // 发送数据...
-        if (SendData(data_ptr, data_len, 0) != data_len) {
-            LOGE("error sending combined data, sent size does not match expected size");
-            return -1;
-        }
-        // if (((uint32_t)(ret = SendData((uint8_t *)(&app_data_head), sizeof(s_data_head_t), ZMQ_SNDMORE))) < app_data_head.header_len) {
-        //     LOGE("error path_info send, ret:%d, data_len:%d", ret, sizeof(s_data_head_t));
-        //     return -1;
-        // }
-
-        // if (((uint32_t)(ret = SendData(map_data_.GetMapDataPtr(), map_len, 0))) < map_len) {
-        //     LOGE("error map send, ret:%d, data_len:%d", ret, map_len);
-        //     return -1;
-        // }
-        return 0;
+bool WifiClient::PushMap(void) {
+    if (SHM_NAVIMAP->getRemoteMapFromShm(map_data_) == false) {
+        return false;
     }
-    return -1; // 没有更新数据
+    send_mutex_.lock();
+
+    uint32_t headlen            = sizeof(s_data_head_t);
+    uint32_t infolen            = sizeof(MapParam);
+    uint32_t map_len            = map_data_.MapSize();
+    MapParam map_param          = map_data_.GetMapParam();
+    std::vector<char> lz4_buffer(map_len);
+    uint32_t lz4_len            = LZ4_compress_default((const char *)map_data_.GetMapDataPtr(), (char *)lz4_buffer.data(), map_len, map_len);
+    uint32_t total_len          = headlen + infolen + lz4_len;
+
+    global_buffer.clear();
+    global_buffer.resize(total_len);
+
+    app_data_head.header_len    = headlen;
+    app_data_head.data_type     = DT_REMOTE_MAP;
+    app_data_head.data_len      = infolen + lz4_len;
+    app_data_head.time_stamp    = NowMs();
+
+    memcpy(global_buffer.data(), &app_data_head, headlen);
+    memcpy(global_buffer.data() + headlen, (char *)lz4_buffer.data(), infolen + lz4_len);
+
+    LOGI("ap send map: head_len:%d,info_len:%d,map_len:%u,lz4_len:%d,send_total_len:%d", headlen, infolen, map_len, lz4_len, total_len);
+
+    uint32_t send_len = SendData((uint8_t *)(global_buffer.data()), total_len, 0);
+    if (send_len < total_len) {
+        LOGE("send path failed send_len:%d, total_len:%d", send_len, total_len);
+        send_mutex_.unlock();
+        return false;
+    }
+
+    send_mutex_.unlock();
+    return true;
 }
 
 void WifiClient::PushLocalDataToApp(void) {
     uint64_t last_send_path_time = 0;
-    // uint64_t last_send_perception_map_time = 0;
-    // uint64_t last_send_map_time = 0;
     uint64_t cur_time = NowMs();
-    // bool send_map_success = false;
     path_offset_ = 0;
-
     path_id_ = 0;
-    // bool send_path_success_flag = false;
+
     while (push_log_thread_status_) {
         cur_time = NowMs();
 
@@ -333,32 +229,6 @@ void WifiClient::PushLocalDataToApp(void) {
             }
         }
 
-        // // send perception map
-        // if (cur_time - last_send_perception_map_time >= 10000) {
-            
-        //     // LOGD("PushPerceptionMap");
-        //     if (PushPerceptionMap() == -1) {
-        //     }
-        //     last_send_perception_map_time = cur_time;
-        // }
-
-        // TODO:地图上传逻辑存在问题，待定
-        // // send map
-        // // 每隔10s检查一次有没有地图
-        // if (cur_time - last_send_map_time >= 10000 && !send_map_success) {
-        //     if (PushMap() == 0) {
-        //        // send_map_success = true;
-        //         LOGI("send map success!");
-        //     }
-        //     last_send_map_time = cur_time;
-        // }
-
-        // sleepMs = loop_interval - (GetCurrentTickMs() - startTime);
-        // if (sleepMs > 0) {
-        //     SleepMs(sleepMs);
-        // } else {
-        //     LOGD("WriteLog loop too long time! , WriteLog:%d ms", (loop_interval - sleepMs));
-        // }
     }
 }
 void WifiClient::ControlProcessThread(void) {
