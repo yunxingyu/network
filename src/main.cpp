@@ -1933,18 +1933,17 @@ void OnNewEventProcess(EvMsg &msg) {
         break;
     }
     case EV_CLEAN_NAVIMAP_DONE: {
-        if (FileUtils::FileExist(AREA_SETTING) == true) {
-            // 区域信息也要删掉
-            if (FileUtils::RemoveFile(AREA_SETTING) == false) {
-                LOGE("remove area_info %s fail", AREA_SETTING);
-            }
-        }
         Json::Value area_setting_json;
         Json::Value emptyArray(Json::arrayValue);
         area_setting_json["custom_areas"] = emptyArray;
         area_setting_json["forbid_areas"] = emptyArray;
         LOGD("Area set:%s", area_setting_json.toStyledString().c_str());
         
+        if (FileUtils::FileExist(AREA_SETTING) == true) {
+            FileUtils::RemoveFile(AREA_SETTING);
+        }
+        FileUtils::CreateEmptyFile(AREA_SETTING);
+        FileUtils::WriteBinaryFile(AREA_SETTING, (const char *)area_setting_json.toStyledString().c_str(), area_setting_json.toStyledString().size());
         cJSON *root = cJSON_Parse((const char *)area_setting_json.toStyledString().c_str());
         BASECOMPONENT->Set("/state/reported/", "area", root);
         area_flag = true;
