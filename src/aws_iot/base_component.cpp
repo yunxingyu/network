@@ -503,13 +503,10 @@ char *BaseComponent::GetTextLogData(const char *filename, int32_t *len) {
         *len = 0;
         return nullptr;
     }
-    char *buffer = new char[data_len];
     lz4_buffer.clear();
-    lz4_buffer.resize(data_len + 1);
-    FileUtils::ReadStrFromFile(filename, buffer, data_len);
-    LZ4_compress_default(buffer, (char *)lz4_buffer.data(), data_len, data_len + 1);
+    lz4_buffer.resize(data_len);
+    FileUtils::ReadBinaryFile(filename, lz4_buffer.data(), data_len);
     *len = data_len;
-    delete[] buffer;
-    buffer = nullptr;
+    LOGD("log:%s, %d, %d", filename, lz4_buffer.size(), data_len);
     return lz4_buffer.data();
 }

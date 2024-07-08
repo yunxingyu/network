@@ -14,6 +14,7 @@
 #include <inttypes.h>
 #include <map>
 #include <vector>
+#include <mutex>
 #pragma pack(push, 1)   // 让编译器对这个结构作1字节对齐
 #define SEND_CUR_PATH_POINT_NUM 32 // 实时路径滑窗发送的点数
 enum {
@@ -45,12 +46,10 @@ public:
     void Stop(void);
     void SetSendAllPathFlag(bool status);
     bool Isconnected(void);
+    bool PushMap(void);
 
 private:
     int SendData(const uint8_t *log_buffer, int32_t log_buffer_len, int flag, int time_out = 15, int32_t count = 3);
-
-    int PushPerceptionMap(void);
-    int PushMap(void);
     bool PushPath(bool all_path = false);
     uint32_t path_offset_{0}; ///< 路径总长度
     uint64_t path_id_{0};     ///< 路径ID
@@ -78,12 +77,12 @@ private:
     const int32_t log_head_len_{sizeof(LogHead)};
     int32_t buffer_size_{0};
     uint8_t *frame_buffer_{NULL};
-    perception_map::GridMapInfo perception_map_info_;
-    std::vector<perception_map::OccupancyGrid> perception_map_;
     bool send_all_path{false};
     
     s_data_head_t app_data_head{0};
     std::vector<char> global_buffer;
+
+    std::mutex send_mutex_;
 };
 
 #endif // _MOWER_DEBUGER_SERVICE_H_

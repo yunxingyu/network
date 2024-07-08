@@ -276,6 +276,7 @@ int32_t cl_cur_size = 0;
 int cl_drc_nums = 0;
 
 static int32_t OtaProgress = 0;
+static uint64_t build_map_done_time_ms = 0;
 
 static ShmMod shm_mod;
 static EventBus evb;
@@ -679,6 +680,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             LOGI("continue control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_STOP]) {
+            build_map_done_time_ms = 0;
             wifi_client->Stop();
             WIFICONFIG->Connect2Sta();
             Json::Value root;
@@ -697,6 +699,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
             LOGI("stop control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_DONE]) {
+            build_map_done_time_ms = 0;
             wifi_client->Stop();
             WIFICONFIG->Connect2Sta();
             Json::Value root;
@@ -1174,9 +1177,10 @@ void UpdateIotData(BaseIot *iot) {
                 LOGD("his_path_data:%p,data:%d", send_str, data_len);
                 int32_t ret = iot->HandleFile(path_file_name, "path", METHOD_POST, (const uint8_t *)send_str, data_len);
                 if (ret == POST_SUCCESS) {
+                    LOGD("%s path send success", path_file_name);
                     st_state.need_send_his_path = false;
-                    path_time = NowMs();
                     snprintf(path_file_name, sizeof(path_file_name), "path_%s.txt", iot->GetSn().c_str());
+                    path_time = NowMs();
                 } else {
                     send_fail_time = NowMs();
                     send_fail_flag = 1;
@@ -1188,6 +1192,7 @@ void UpdateIotData(BaseIot *iot) {
                 st_state.need_send_his_path = false;
             }
         }
+
         if (st_state.need_send_map) {
             MapUpdateFlag = false;
             int32_t data_len = 0;
@@ -1197,11 +1202,10 @@ void UpdateIotData(BaseIot *iot) {
             if (send_str != NULL && data_len > 0) {
                 int32_t ret = iot->HandleFile(map_file_name, "map", METHOD_POST, (const uint8_t *)send_str, data_len);   //发到s3服务器
                 if (ret == POST_SUCCESS) {
-                    // SHM_PATH->GetMowArea(mowing_area);
-                    // LOGI("map send success,mowing_area:%d", mowing_area);   // 地图面积
+                    LOGD("%s map send success", map_file_name);
                     st_state.need_send_map = false;
-                    map_time = NowMs();   // 文件上传成功再更新影子属性
                     snprintf(map_file_name, sizeof(map_file_name), "map_%s.txt", iot->GetSn().c_str());
+                    map_time = NowMs();   // 文件上传成功再更新影子属性
                 } else {
                     LOGE("map_send_fail\n");
                 }
@@ -1664,6 +1668,15 @@ int main(int argc, char *argv[]) {
                 }
             }
         }
+        
+        if (build_map_done_time_ms != 0 && NowMs() - build_map_done_time_ms >= 30000) {
+            // 建图超时
+            LOGW("build map time out, ap to sta, start charging");
+            build_map_done_time_ms = 0;
+            wifi_client->Stop();
+            WIFICONFIG->Connect2Sta();
+            evb.SendEvent(EV_START_FIND_CHARGE_CMD);
+        }
     }
     if(wifi_client !=NULL)
         wifi_client->Stop();
@@ -1818,12 +1831,17 @@ void OnNewEventProcess(EvMsg &msg) {
         remote_build_map_status = REMOTE_BUILD_MAP_START;
         break;
     case EV_RECORD_REMOTE_CONTROL_PATH_DONE: {
+        int send_fail_times = 0;
+        while (wifi_client->PushMap() == false && send_fail_times < 3) {
+            send_fail_times++;
+        }
         remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
         LOGI("sub map has done, need send map %s and path %s to s3", map_file_name, path_file_name);
         BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
         iot->PostJson("/state/reported/ctl_mapping");
         st_state.need_send_map = true;
         st_state.need_send_his_path = true;
+        build_map_done_time_ms = NowMs();
         break;
     }
     case EV_REQ_SAVE_CLEAN_RECORD: {
@@ -1915,17 +1933,17 @@ void OnNewEventProcess(EvMsg &msg) {
         break;
     }
     case EV_CLEAN_NAVIMAP_DONE: {
-        if (FileUtils::FileExist(AREA_SETTING) == true) {
-            // 区域信息也要删掉
-            if (FileUtils::RemoveFile(AREA_SETTING) == false) {
-                LOGE("remove area_info %s fail", AREA_SETTING);
-            }
-        }
         Json::Value area_setting_json;
         Json::Value emptyArray(Json::arrayValue);
         area_setting_json["custom_areas"] = emptyArray;
         area_setting_json["forbid_areas"] = emptyArray;
         LOGD("Area set:%s", area_setting_json.toStyledString().c_str());
+        
+        if (FileUtils::FileExist(AREA_SETTING) == true) {
+            FileUtils::RemoveFile(AREA_SETTING);
+        }
+        FileUtils::CreateEmptyFile(AREA_SETTING);
+        FileUtils::WriteBinaryFile(AREA_SETTING, (const char *)area_setting_json.toStyledString().c_str(), area_setting_json.toStyledString().size());
         cJSON *root = cJSON_Parse((const char *)area_setting_json.toStyledString().c_str());
         BASECOMPONENT->Set("/state/reported/", "area", root);
         area_flag = true;
