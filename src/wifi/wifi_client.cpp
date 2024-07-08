@@ -198,7 +198,8 @@ bool WifiClient::PushMap(void) {
     app_data_head.time_stamp    = NowMs();
 
     memcpy(global_buffer.data(), &app_data_head, headlen);
-    memcpy(global_buffer.data() + headlen, (char *)lz4_buffer.data(), infolen + lz4_len);
+    memcpy(global_buffer.data() + headlen, &map_param, infolen);
+    memcpy(global_buffer.data() + headlen + infolen, (char *)lz4_buffer.data(), lz4_len);
 
     LOGI("ap send map: head_len:%d,info_len:%d,map_len:%u,lz4_len:%d,send_total_len:%d", headlen, infolen, map_len, lz4_len, total_len);
 
