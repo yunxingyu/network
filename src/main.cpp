@@ -41,12 +41,12 @@
 #define TMP_MUSIC_PATH "/tmp/music"
 #define TMP_MUSIC_DOWNLOAD_PATH "/tmp/mowpack_tmp/voice_pack.bin"
 #define DEVICE_TEXT_LOG_FILE_PATH   "/mnt/UDISK/mp_data/logs"
-#define MAX_TXT_LOG_SIZE        (2 * 1024 * 1024)       // 当前大文件发送总是失败
-#define MAX_TXT_LOG_NUM         5                       // 文本日志数量
+#define MAX_TXT_LOG_SIZE        (4 * 1024 * 1024)
+#define MAX_TXT_LOG_NUM         10                       // 文本日志数量
 #ifndef CLOSED_LOOP_FILE_DIR
 #define CLOSED_LOOP_FILE_DIR    "/mnt/UDISK/mp_data/closed_loops"
-#define CLOSED_LOOP_FILE_SIZE   (4 * 1024 * 1024)       // 4M文件发送时间在25秒左右
-#define CLOSED_LOOP_FILE_NUM    5
+#define CLOSED_LOOP_FILE_SIZE   (4 * 1024 * 1024)
+#define CLOSED_LOOP_FILE_NUM    20
 #endif
 #define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
 static bool ota_running = false;
