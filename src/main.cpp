@@ -33,6 +33,7 @@
 #include <iostream>
 #include <fstream>
 #include "code_report.h"
+#include "lz4.h"
 
 #define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
 #define MUSIC_PATH  "/userdata/user_cfg/music"
@@ -252,6 +253,7 @@ static ValueMonitor<bool> ble_connected_flag = false, wifi_connected_flag = fals
     param_set_flag = false, area_flag = false, send_all_props_flag = false, record_name_flag = false,
     need_send_log = false, need_send_image = false, anti_loss_flag = false;
 static ValueMonitor<uint8_t> volume = 0, music_package = 0;
+static bool is_app_build_map = false;
 char map_file_name[128] = {0};
 char path_file_name[128] = {0};
 char record_file_name[128] = {0};
@@ -286,7 +288,7 @@ static bool mIotLoopThreadRunning = false;
 
 const char *ModeStrings[] = {"idle", "pause", "charge", "sleep", "ota", "position", "globalmowing",
                              "zonemowing", "pointmowing", "mapping", "backtodock", "resume_point",
-                             "shutdown", "remotectrl", "factory"};
+                             "shutdown", "remotectrl", "factory", "dormant", "camera_cleaning", "gototarget"};
 
 void OnNewEventProcess(EvMsg &ev_msg);
 void IotJsonInit() {
@@ -604,20 +606,12 @@ void OtaUpgradeThread() {
 }
 
 int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
-    LOGD("\n%s\n", cmd_data);
-    Json::Reader reader;
-    Json::Value root;
-    if (!reader.parse(cmd_data, root)) {    // 解析 JSON 字符串
-        LOGE("Failed to parse JSON:\n%s\n", cmd_data);
-        return -1;
-    }
-    if (root.isMember("x") && root.isMember("y")) {
-        Json::Value mow_pont;
-        mow_pont["x"] = root["x"].asInt(); // 设置区域标识
-        mow_pont["y"] = root["y"].asInt();
-        // 将 JSON 对象转换为字符串并输出
-        LOGI("mow_point:%s\n", mow_pont.toStyledString().c_str());
-        evb.SendEvent(action->event_id, (const char *)mow_pont.toStyledString().c_str(), mow_pont.toStyledString().size());
+    Json::Value data;
+    JsoncppParseRead::ReadStringToJson(cmd_data, data);
+    if (data.isMember("x") && data["x"].isInt() && data.isMember("y") && data["y"].isInt()) {
+        evb.SendEvent(action->event_id, cmd_data, cmd_len);
+    } else {
+        LOGE("wrong format mow point data");
     }
 
     return 1;
@@ -643,6 +637,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
         BASECOMPONENT->Set("/state/reported/ctl_mapping/speed_w/", root["speed_w"].asInt());
         BASECOMPONENT->Set("/state/reported/ctl_mapping/timestamp/", root["timestamp"].asInt());
         if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_INIT]) {
+            is_app_build_map = true;
             Json::Value root;
             Json::Value state;
             Json::Value reported;
@@ -680,6 +675,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
             LOGI("continue control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_STOP]) {
+            is_app_build_map = false;
             build_map_done_time_ms = 0;
             wifi_client->Stop();
             WIFICONFIG->Connect2Sta();
@@ -699,6 +695,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
             LOGI("stop control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_DONE]) {
+            is_app_build_map = false;
             build_map_done_time_ms = 0;
             wifi_client->Stop();
             WIFICONFIG->Connect2Sta();
@@ -718,6 +715,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             evb.SendEvent(EV_START_FIND_CHARGE_CMD);
             LOGI("finish control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_ACC]) {
+            is_app_build_map = true;
             Json::Value root;
             Json::Value state;
             Json::Value reported;
@@ -1349,7 +1347,7 @@ void UpdateIotData(BaseIot *iot) {
     // 割草时间、割草面积
     uint32_t cur_mowing_time = 0;
     SHM_PATH->GetMowTime(cur_mowing_time);
-    if (cur_mowing_time - mowing_time > 60) {
+    if (cur_mowing_time - mowing_time > 60 || (cur_mowing_time == 0 && mowing_time != 0)) {
         LOGD("mow_time change: last_time:%d, cur_time:%d", mowing_time, cur_mowing_time);
         mowing_time = cur_mowing_time;
     }
@@ -1361,7 +1359,7 @@ void UpdateIotData(BaseIot *iot) {
     ModMowRecordFb mow_record_fb;
     shm_mod.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
     int32_t cur_mow_area = static_cast<int>(mow_record_fb.mow_area);
-    if (cur_mow_area - mowing_area >= 1) {
+    if (cur_mow_area - mowing_area >= 1 || (cur_mow_area == 0 && mowing_area != 0)) {
         LOGD("mow_area change: last_area:%d, cur_area:%d, map_area:%d", mowing_area, cur_mow_area, static_cast<int>(mow_record_fb.map_area));
         mowing_area = cur_mow_area;
     }
@@ -1669,10 +1667,11 @@ int main(int argc, char *argv[]) {
             }
         }
         
-        if (build_map_done_time_ms != 0 && NowMs() - build_map_done_time_ms >= 30000) {
+        if (is_app_build_map == true && build_map_done_time_ms != 0 && NowMs() - build_map_done_time_ms >= 30000) {
             // 建图超时
             LOGW("build map time out, ap to sta, start charging");
             build_map_done_time_ms = 0;
+            is_app_build_map = false;
             wifi_client->Stop();
             WIFICONFIG->Connect2Sta();
             evb.SendEvent(EV_START_FIND_CHARGE_CMD);
@@ -1828,20 +1827,24 @@ void OnNewEventProcess(EvMsg &msg) {
         break;
     case EV_START_RECORD_REMOTE_CONTROL_PATH:
         LOGI("start remote control\n");
-        remote_build_map_status = REMOTE_BUILD_MAP_START;
+        if (is_app_build_map == true) {
+            remote_build_map_status = REMOTE_BUILD_MAP_START;
+        }
         break;
     case EV_RECORD_REMOTE_CONTROL_PATH_DONE: {
-        int send_fail_times = 0;
-        while (wifi_client->PushMap() == false && send_fail_times < 3) {
-            send_fail_times++;
+        if (is_app_build_map == true) {
+            int send_fail_times = 0;
+            while (wifi_client->PushMap() == false && send_fail_times < 3) {
+                send_fail_times++;
+            }
+            remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
+            BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
+            iot->PostJson("/state/reported/ctl_mapping");
+            build_map_done_time_ms = NowMs();
         }
-        remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
         LOGI("sub map has done, need send map %s and path %s to s3", map_file_name, path_file_name);
-        BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
-        iot->PostJson("/state/reported/ctl_mapping");
         st_state.need_send_map = true;
         st_state.need_send_his_path = true;
-        build_map_done_time_ms = NowMs();
         break;
     }
     case EV_REQ_SAVE_CLEAN_RECORD: {
