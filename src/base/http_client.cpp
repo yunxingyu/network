@@ -108,7 +108,13 @@ int32_t HttpRequest::Post(const char *url, const uint8_t *data, int32_t data_siz
     curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, data);
 
     CURLcode res = curl_easy_perform(curl_);
-    if (res != CURLE_OK) LOGE("curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
+    if (res != CURLE_OK) {
+        LOGW("curl post failed: %d(%s)\n", res, curl_easy_strerror(res));
+        if (res == CURLE_OPERATION_TIMEDOUT) {
+            LOGW("Connection timed out, timeout_ms_:%d", timeout_ms_);
+            timeout_ms_ += 10000;
+        }
+    }
     if (response) curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response->status_code);
 
     return res;
@@ -185,10 +191,6 @@ void HttpRequest::PrepareRequest(const char *url, HttpResponse *response) {
         response->Reset();
     } else {
         LOGI("dont Have response");
-        // curl_easy_setopt(curl_, CURLOPT_HEADERFUNCTION, NULL);
-        // curl_easy_setopt(curl_, CURLOPT_HEADERDATA, NULL);
-        // curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, NULL);
-        // curl_easy_setopt(curl_, CURLOPT_WRITEDATA, NULL);
     }
 }
 
