@@ -699,7 +699,7 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
             LOGI("send_success\n");
             return POST_SUCCESS;
         } else {
-            LOGI("send_err\n");
+            LOGW("send_err\n");
             return HTTP_ERR;
         }
 
