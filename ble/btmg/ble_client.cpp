@@ -295,21 +295,6 @@ void BleClient::BroadcastThread(void) {
                 LOGD("Broadcast btmg success ret:%d ", ret);
             }
         }
-        // test send data
-        // if (connect_flag_) {
-        //     char *send = (char *)"bt_send_indication";
-        //     // int ret = bt_send_indication(0x0010, send, 18);
-        //     // if (ret) {
-        //     //     LOGE("bt_send_indication send failed ret:%d", ret);
-        //     // }
-
-        //     SleepMs(500);
-        //     send = (char *)"bt_send_notify";
-        //     int ret = bt_send_notify(0x0010, send, 14);
-        //     if (ret) {
-        //         LOGE("bt_send_indication send failed ret:%d", ret);
-        //     }
-        // }
         SleepMs(1000);
     }
 }
@@ -326,14 +311,14 @@ bool BleClient::Stop() {
 }
 
 void BleClient::RecvData(const uint8_t *buf, int len) {
-    LOGD("recv new:%s ",buf);
+    LOGD("buf:%s, len:%d", buf, len);
     int32_t ret = BASECOMPONENT->ParseCmd((const char *)buf);
     int32_t logic_ret = -1;
     if (ret == 0) {
         // BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
         /*需要解锁pin码才接收执行其他指令*/
         LOGD("pin_input_success:%d", pin_input_success);
-        if (pin_input_success == 1) {   // 解锁pin码，这里为什么要解锁pin码？
+        if (pin_input_success == 1) {   // 解锁pin码
             logic_ret = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
         } else {
             if (strcmp("pin_input", BASECOMPONENT->cmd_) == 0) {
@@ -389,26 +374,96 @@ void BleClient::SendConnectSrting(uint32_t num, const char *property, const char
 }
 
 int32_t BleClient::SendData(char *p_data, int p_data_len) {
-    if (p_data_len > 238) {
+    if (p_data == NULL || p_data_len > 238) {
         LOGD("p_data_len:%d", p_data_len);
         return 0;
     }
     ble_mutex_.lock();
-    if (p_data == NULL) {
-        LOGE("SendData: data point is null!!!");
-        ble_mutex_.unlock();
-        return -1;
-    }
     LOGD("len: %d, SendData: \n%s", p_data_len, p_data);
 
     // 转换为16进制发送
     // bluez_slave_send_data(p_data, p_data_len);
     int ret = bt_send_notify(0x0010, p_data, p_data_len);
-    LOGD("ret:%d", ret);
     // int ret = bt_send_indication(0x0010, p_data, p_data_len);  // 需要应答
     if (ret) {
         LOGE("bt_send_notify send failed ret:%d", ret);
     }
     ble_mutex_.unlock();
     return ret;
+}
+
+
+void BleClient::StartBuildMap() {
+    if (build_map_thread_status_ == false) {
+        build_map_thread_status_ = true;
+        build_map_thread_ = std::thread(std::bind(&BleClient::BuildMapThread, this));
+    }
+}
+
+void BleClient::StopBuildMap() {
+    if (build_map_thread_status_) {
+        build_map_thread_status_ = false;
+        if (build_map_thread_.joinable()) {
+            build_map_thread_.join();
+        }
+    }
+}
+
+bool BleClient::PushPath() {
+    static uint32_t last_start_pos = 0;
+    static uint32_t last_send_pos = 0;
+    if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        return false;
+    }
+    uint32_t cur_total_pos = mow_path_.path_len;
+    if (SHM_PATH->GetPathPoint(BLE_SEND_CUR_PATH_POINT_NUM, mow_path_) == false) {
+        return false;
+    }
+    if (last_start_pos + last_send_pos == cur_total_pos) {
+        return false;   // 数据没有更新
+    }
+    // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数，小于12点位，从0开始发
+    uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : cur_total_pos - mow_path_.path_len;
+    if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
+        return false; // 数据没更新
+    }
+    LOGI("last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", last_start_pos, last_send_pos, cur_start_pos, mow_path_.path_len);
+
+    last_start_pos              = cur_start_pos;
+    last_send_pos               = mow_path_.path_len;
+    uint32_t headlen            = sizeof(ble_data_head);
+    uint32_t datalen            = mow_path_.path_len * sizeof(Point2D);
+    app_data_head.header_len    = headlen;
+    app_data_head.data_len      = datalen;
+    app_data_head.total_pos     = mow_path_.path_len;
+    app_data_head.start_pos     = cur_start_pos;
+    LOGI("%d, %d, %d, %d", app_data_head.header_len, app_data_head.data_len, app_data_head.total_pos, app_data_head.start_pos);
+    
+    global_buffer.clear();
+    global_buffer.resize(headlen + datalen);
+    memcpy(global_buffer.data(), &app_data_head, headlen);
+    memcpy(global_buffer.data() + headlen, mow_path_.path_points.data(), datalen);
+    LOGI("send path: headlen:%d start_pos:%d, total_pos:%d, datalen:%d, totallen:%d", headlen, app_data_head.start_pos, app_data_head.total_pos, datalen, headlen + datalen);
+
+    if (SendData((char *)(global_buffer.data()), headlen + datalen) != 0) {
+        LOGE("send path failed");
+        return false;
+    }
+
+    return true;
+}
+
+void BleClient::BuildMapThread() {
+    uint64_t last_send_path_time = 0;
+    uint64_t cur_time = NowMs();
+
+    LOGI("build map start");
+
+    while (build_map_thread_status_) {
+        cur_time = NowMs();
+        if (cur_time - last_send_path_time >= 1000) {
+            PushPath();
+            last_send_path_time = cur_time;
+        }
+    }
 }

@@ -21,7 +21,6 @@
             },
             "mowing_time": 0,
             "mowing_area": 0,
-            "cutter_height": 0,
             "event_code": 0,
             "sn": "sn",
             "ota_status": {
