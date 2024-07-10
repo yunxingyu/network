@@ -201,6 +201,14 @@ void AwsIot::MqttReconnect(mqtt_client *client, void **reconnect_state_vptr) {
     iot->mqtt_connected_ = false;
     LOGW("MqttReconnect: reconnecting to %s:%s", iot->mqtt_host_.c_str(), iot->mqtt_port_.c_str());
     LOGE("MqttReconnect: called while client was in error state \"%s\"\n", mqtt_error_str(client->error));  // MQTT_ERROR_SOCKET_ERROR,产生原因？
+    LOGE("client->response_timeout:%d ",client->response_timeout);
+    LOGE("client->number_of_timeouts:%d ",client->number_of_timeouts);
+    LOGE("client->number_of_keep_alives:%d ",client->number_of_keep_alives);
+    LOGE("client->typical_response_time:%d ",client->typical_response_time);
+    LOGE("client->keep_alive:%d ",client->keep_alive);
+    LOGE("client->number_of_keep_alives:%d ",client->number_of_keep_alives);
+    LOGE("client->time_of_last_send:%d ",client->time_of_last_send);
+    
     if (client->error != MQTT_ERROR_INITIAL_RECONNECT) {
         if (ssl_ctx != NULL){
             LOGD("free ssl ctx\n");
@@ -290,8 +298,10 @@ void AwsIot::ResponseJson(void *param) {
         // printf("wait_sem:%d\n",sval);
         // LOGI("get sem\n");
         if (cJSON_PrintPreallocated(BASECOMPONENT->response_json_, (char *)BASECOMPONENT->cmd_data_buffer_, CMD_DATA_BUF_SIZE, 0)) {
-            LOGI("response:%s,topic:%s", BASECOMPONENT->cmd_data_buffer_, iot->mqtt_servcie_topic_.c_str());
-            mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), BASECOMPONENT->cmd_data_buffer_, strlen(BASECOMPONENT->cmd_data_buffer_), MQTT_PUBLISH_QOS_1);
+            int len = strlen(BASECOMPONENT->cmd_data_buffer_);
+            LOGI("len:%d response:%s,topic:%s ",len, BASECOMPONENT->cmd_data_buffer_, iot->mqtt_servcie_topic_.c_str());
+            mqtt_publish(&iot->mqtt_client_, iot->mqtt_servcie_topic_.c_str(), BASECOMPONENT->cmd_data_buffer_, len, MQTT_PUBLISH_QOS_1);
+            LOGD("mqtt_publish over ");
         }
     }
     sem_destroy(&iot->sem);
@@ -324,6 +334,7 @@ int32_t AwsIot::PostJson(const char *key_path) {
     }
     if (this->IsConnected()) {
         mqtt_publish(&mqtt_client_, mqtt_property_topic_.c_str(), part_json_str, len, MQTT_PUBLISH_QOS_1);
+        LOGD("mqtt_publish over ");
     }
     return 0;
 }
