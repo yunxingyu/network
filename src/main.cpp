@@ -246,7 +246,7 @@ std::thread s3_thread;
 const char *music_name[] = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au"};
 
 static char IpAddress[16] = "";
-static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 0, 
+static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 1, 
     indoor_switch = 0, mowing_time = 0, mowing_area = 0, map_time = 0, path_time = 0;
 static ValueMonitor<MowStatus> current_mow_status = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;

@@ -85,7 +85,7 @@
                     "lat":0.00
                 }
             },
-            "log_switch":0,
+            "log_switch":1,
             "indoor_switch":0,
             "volume":100,
             "music_package":0
