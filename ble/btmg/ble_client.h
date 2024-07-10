@@ -45,6 +45,16 @@ using namespace std;
 //              ble_service_exit,
 // )
 
+#pragma pack(push, 1)
+#define BLE_SEND_CUR_PATH_POINT_NUM 12 // 实时路径滑窗发送的点数
+typedef struct {
+    uint8_t header_len;     // 头部长度
+    uint8_t data_len;       // 有效数据长度
+    uint32_t total_pos;     // 本包数据全部路径点数
+    uint32_t start_pos;     // 本包数据起始路径点位数
+} ble_data_head;
+#pragma pack(pop)
+
 #define BLE_CLIENT BleClient::GetInstance()
 class BleClient{
 public:
@@ -114,10 +124,16 @@ public:
 
     void SlaveDisconnect(void);
 
+    void StartBuildMap();
+    void StopBuildMap();
+    void BuildMapThread();
+
 private:
     BleClient();
     
-    void BroadcastThread(void); 
+    void BroadcastThread(void);
+
+    bool PushPath();
     
 private:
     static BleClient *instance_;
@@ -135,4 +151,10 @@ private:
     // std::string task_manager_run_mode_;
     int32_t pin_input_success = 0;
     // std::unordered_map<std::string, std::function<void(BleClient *, const std::string, const std::string &)>> event_map_;
+
+    bool build_map_thread_status_{false};
+    std::thread build_map_thread_;
+    MowPath mow_path_;
+    ble_data_head app_data_head{0};
+    std::vector<char> global_buffer;
 };
