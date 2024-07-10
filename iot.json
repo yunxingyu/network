@@ -21,7 +21,6 @@
             },
             "mowing_time": 0,
             "mowing_area": 0,
-            "cutter_height": 0,
             "event_code": 0,
             "sn": "sn",
             "ota_status": {
@@ -86,7 +85,7 @@
                     "lat":0.00
                 }
             },
-            "log_switch":0,
+            "log_switch":1,
             "indoor_switch":0,
             "volume":100,
             "music_package":0

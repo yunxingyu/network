@@ -35,7 +35,6 @@
 #include "code_report.h"
 #include "lz4.h"
 
-#define HIS_PATH_SEND_INTERVAL (20 * 60 * 1000) // 历史路径发送间隔(20分钟)
 #define MUSIC_PATH  "/userdata/user_cfg/music"
 #define MUSIC_DEFAULT_PATH "/userdata/user_cfg/music/default"
 #define TMP_MUSIC_PATH "/tmp/music"
@@ -241,11 +240,13 @@ const EV_ID iot_events_list[] = {
 };
 bool event_thread_status = false;
 std::thread event_thread;
+bool s3_thread_status = false;
+std::thread s3_thread;
 
 const char *music_name[] = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au"};
 
 static char IpAddress[16] = "";
-static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 0, 
+static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 1, 
     indoor_switch = 0, mowing_time = 0, mowing_area = 0, map_time = 0, path_time = 0;
 static ValueMonitor<MowStatus> current_mow_status = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
@@ -617,7 +618,7 @@ int32_t MowPointCtl(ControlAction *action, const char *cmd_data, int32_t cmd_len
     return 1;
 }
 
-int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
+int32_t BuildMap(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     // 解析 JSON 字符串
     Json::Reader reader;
     Json::Value root;
@@ -651,11 +652,12 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             reported["data"]    = data;         // 将data对象添加到reported中
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
-            if (wifi_client->Start() == true) {  // 遥控建图配置成ap模式
-                WIFICONFIG->ResetWifi();
-            }
+            // if (wifi_client->Start() == true) {  // 遥控建图配置成ap模式
+            //     WIFICONFIG->ResetWifi();
+            // }
             evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-            evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
+            // evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
+            BLE_CLIENT->StartBuildMap();
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             return 1;
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_PROCESS]) {
@@ -663,22 +665,22 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             if (!send_once) {
                 remote_build_map_status = REMOTE_BUILD_MAP_PROCESS;
                 send_once = true;
+                LOGI("process control mapping\n");
             }
             Json::Value speed;
             speed["speed_v"] = root["speed_v"].asInt();
             speed["speed_w"] = root["speed_w"].asInt();
-            // printf("send_speed:%s", (const char *)speed.toStyledString().c_str());
             evb.SendEvent(EV_REMOTE_CTRL, (const char *)speed.toStyledString().c_str(), speed.toStyledString().size());
-            LOGI("process control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_CONTINUE]) {
             remote_build_map_status = REMOTE_BUILD_MAP_CONTINUE;
             evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
+            BLE_CLIENT->StartBuildMap();
             LOGI("continue control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_STOP]) {
             is_app_build_map = false;
             build_map_done_time_ms = 0;
-            wifi_client->Stop();
-            WIFICONFIG->Connect2Sta();
+            // wifi_client->Stop();
+            // WIFICONFIG->Connect2Sta();
             Json::Value root;
             Json::Value state;
             Json::Value reported;
@@ -693,12 +695,13 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             remote_build_map_status = REMOTE_BUILD_MAP_STOP;
             evb.SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
+            BLE_CLIENT->StopBuildMap();
             LOGI("stop control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_DONE]) {
             is_app_build_map = false;
             build_map_done_time_ms = 0;
-            wifi_client->Stop();
-            WIFICONFIG->Connect2Sta();
+            // wifi_client->Stop();
+            // WIFICONFIG->Connect2Sta();
             Json::Value root;
             Json::Value state;
             Json::Value reported;
@@ -713,6 +716,7 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             remote_build_map_status = REMOTE_BUILD_MAP_DONE;
             evb.SendEvent(EV_START_FIND_CHARGE_CMD);
+            BLE_CLIENT->StopBuildMap();
             LOGI("finish control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_ACC]) {
             is_app_build_map = true;
@@ -729,11 +733,12 @@ int32_t ApControlMapping(ControlAction *action, const char *cmd_data, int32_t cm
             reported["data"]    = data;         // 将data对象添加到reported中
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
-            if (wifi_client->Start() == true) {
-                WIFICONFIG->ResetWifi();
-            }
+            // if (wifi_client->Start() == true) {
+            //     WIFICONFIG->ResetWifi();
+            // }
             evb.SendEvent(EV_APP_START_ACC_MAP);
             remote_build_map_status = REMOTE_BUILD_MAP_ACC;
+            BLE_CLIENT->StartBuildMap();
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             LOGI("app start acc mapping\n");
             return 1;
@@ -812,10 +817,10 @@ static ControlAction ControlActionLut[] = {
     {"charge_start", EV_START_FIND_CHARGE_CMD, SendEventOnly},
     {"charge_pause", EV_STOP_FIND_CHARGE_CMD, SendEventOnly},
     {"factory_resume", EV_FACTORY_RESET_CMD, SendEventOnly},
-    {"find_robot", EV_ANTI_LOSS_POSE_REQUEST, SendEventOnly},
+    {"find_robot", EV_FIND_ROBOT, SendEventOnly},
     {"ota_start", EV_FIRMWARE_UPGRADE_START, OTAProgress},
     {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
-    {"ctl_mapping", -1, ApControlMapping},
+    {"ctl_mapping", -1, BuildMap},
     {"pin_input", -1, CheckPinAndSend},
     {"ctl_cutter",     -1,                        ACT_FUNC{
         if(cmd_len > 0){
@@ -970,6 +975,18 @@ void UpdateIotData(BaseIot *iot) {
         LOGD("ctl_mapping_state:%ld,%s", remote_build_map_status.GetValue(), buildmap_srings[remote_build_map_status]);
         remote_build_map_status.Reset();
     }
+
+    if (map_time.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/map_time/", map_time);
+        iot->PostJson("/state/reported/map_time");
+        map_time.Reset();
+    }
+    if (path_time.HasChanged()) {
+        BASECOMPONENT->Set("/state/reported/path_time/", path_time);
+        iot->PostJson("/state/reported/path_time");
+        path_time.Reset();
+    }
+
     if (ble_connected_flag.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/bt_state/", (int32_t)ble_connected_flag.GetValue());
         iot->PostJson("/state/reported/bt_state");
@@ -1091,16 +1108,7 @@ void UpdateIotData(BaseIot *iot) {
             anti_loss_flag.Reset();
         }
     }
-    if (map_time.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/map_time/", map_time);
-        iot->PostJson("/state/reported/map_time");
-        map_time.Reset();
-    }
-    if (path_time.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/path_time/", path_time);
-        iot->PostJson("/state/reported/path_time");
-        path_time.Reset();
-    }
+    
     if (record_name_flag.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/record_file_name/", record_file_name);
         iot->PostJson("/state/reported/record_file_name");
@@ -1154,178 +1162,6 @@ void UpdateIotData(BaseIot *iot) {
             BASECOMPONENT->Set("/state/reported/curpath/", curpath);
             iot->PostJson("/state/reported/curpath");
             last_send_path_time = NowMs();
-        }
-    }
-
-    if (iot->IsConnected()) {
-        static uint8_t send_fail_flag = 0;
-        static uint64_t send_fail_time = 0;
-        if (send_fail_flag == 1) {
-            if (NowMs() - send_fail_time > 8000) { // 距离上次发送失败大于8s后才发
-                send_fail_time = NowMs();
-                st_state.need_send_his_path = true;
-                LOGD("NowMs():%u,send_fail_time:%u, need_send_his_path:%d",NowMs(),send_fail_time, st_state.need_send_his_path);
-            }
-        }
-        if (st_state.need_send_his_path) {
-            send_fail_flag = 0;
-            int32_t data_len = 0;
-            char *send_str = BASECOMPONENT->GetHistoryPathData(&data_len);
-            if (send_str != NULL && data_len > 0) {
-                LOGD("his_path_data:%p,data:%d", send_str, data_len);
-                int32_t ret = iot->HandleFile(path_file_name, "path", METHOD_POST, (const uint8_t *)send_str, data_len);
-                if (ret == POST_SUCCESS) {
-                    LOGD("%s path send success", path_file_name);
-                    st_state.need_send_his_path = false;
-                    snprintf(path_file_name, sizeof(path_file_name), "path_%s.txt", iot->GetSn().c_str());
-                    path_time = NowMs();
-                } else {
-                    send_fail_time = NowMs();
-                    send_fail_flag = 1;
-                    LOGI("path_s3_fail\n");
-                }
-            } else {
-                LOGE("get path data error, %s", path_file_name);
-                send_fail_flag = 1;
-                st_state.need_send_his_path = false;
-            }
-        }
-
-        if (st_state.need_send_map) {
-            MapUpdateFlag = false;
-            int32_t data_len = 0;
-            static uint8_t data_times = 0;
-            char *send_str = BASECOMPONENT->GetRemoteMapData(&data_len);
-            LOGD("map_data:%p,data_len:%d", send_str, data_len);
-            if (send_str != NULL && data_len > 0) {
-                int32_t ret = iot->HandleFile(map_file_name, "map", METHOD_POST, (const uint8_t *)send_str, data_len);   //发到s3服务器
-                if (ret == POST_SUCCESS) {
-                    LOGD("%s map send success", map_file_name);
-                    st_state.need_send_map = false;
-                    snprintf(map_file_name, sizeof(map_file_name), "map_%s.txt", iot->GetSn().c_str());
-                    map_time = NowMs();   // 文件上传成功再更新影子属性
-                } else {
-                    LOGE("map_send_fail\n");
-                }
-            } else {
-                if (++data_times > 4) {
-                    data_times = 0;
-                    st_state.need_send_map = false;
-                }
-            }
-        }
-
-        if (st_state.need_send_mowrec) {
-            LOGD("put mowrec ret = %d\n", st_state.need_send_mowrec);
-            BASECOMPONENT->is_need_update_record_ = true;
-            int32_t data_len = 0;
-            char *send_str = BASECOMPONENT->GetRecordData(&data_len);
-            LOGI("send_mowrec:len:%d, \n%s\n", data_len, send_str);
-            int32_t ret = iot->HandleFile(record_file_name, "record", METHOD_POST, (const uint8_t *)send_str, data_len);
-            if (ret == POST_SUCCESS) {
-                st_state.need_send_mowrec = 0;
-                BASECOMPONENT->is_need_update_record_ = false;
-                evb.SendEvent(EV_SAVE_CLEAN_RECORD_DONE);
-                // 割草记录上传成功，再更新影子属性 上传对应的地图和路径
-                record_name_flag = true;
-                st_state.need_send_map = true;
-                st_state.need_send_his_path = true;
-                LOGI("mower record %s send success", record_file_name);
-            } else {
-                LOGE("mower record send fail");
-            }
-
-            // // sts发送
-            // char send_path[256] = {0};
-            // snprintf(send_path, sizeof(send_path), "record/%s", record_file_name);
-            // HttpResponse response;
-            // if (iot->PutFile(send_path, (uint8_t *)send_str, strlen(send_str), &response) != 0) {
-            //     LOGE("%s send fail", send_path);
-            // } else {
-            //     st_state.need_send_mowrec = 0;
-            // }
-        }
-
-        if (need_send_log.HasChanged()) {
-            log_mutex.lock();
-            std::vector<std::string> file;
-            FileUtils::GetRegFileListWaitoutDots(DEVICE_TEXT_LOG_FILE_PATH, file);
-            if (file.size() >= 2) {
-                int32_t data_len = 0;
-                char cur_send_file_name[128] = {0};
-                char last_log_file_path[256] = {0};
-                if (strcmp(file[0].c_str(), log_file_name) == 0) {
-                    snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[1].c_str());
-                } else {
-                    snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[0].c_str());
-                }
-                snprintf(last_log_file_path, sizeof(last_log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, cur_send_file_name);
-                const char *send_str = BASECOMPONENT->GetTextLogData(last_log_file_path, &data_len);
-                if (send_str != NULL && data_len > 0) {
-                    int32_t ret = iot->HandleFile(cur_send_file_name, "device", METHOD_POST, (const uint8_t *)send_str, data_len);
-                    LOGD("send log file %s, data_len:%d",last_log_file_path, data_len);
-                    if (ret == POST_SUCCESS) {
-                        if (FileUtils::RemoveFile(last_log_file_path) == true) {
-                            LOGI("%s send ok remove ok", last_log_file_path);
-                        } else {
-                            LOGW("%s send ok remove fail", last_log_file_path);
-                        }
-                        txt_log_nums -= 1;
-                        need_send_log.Reset();
-                    } else {
-                        LOGW("%s send fail", last_log_file_path);
-                    }
-                    //     char send_path[256] = {0};
-                    //     snprintf(send_path, sizeof(send_path), "device_log/%s", cur_send_file_name);
-                    //     if (iot->PutFile(send_path, (uint8_t *)send_str, data_len, NULL) != 0) {
-                    //         LOGE("%s, log send fail, data_len:%d", last_log_file_path, data_len);
-                    //     } else {
-                    //         FileUtils::RemoveFile(last_log_file_path);
-                    //         need_send_log.Reset();
-                    //     }
-                }
-            }
-            log_mutex.unlock();
-        }
-
-        if (need_send_image.HasChanged()) {
-            log_mutex.lock();
-            std::vector<std::string> cl_file;
-            FileUtils::GetRegFileListWaitoutDots(CLOSED_LOOP_FILE_DIR, cl_file);
-            if (cl_file.size() >= 2) {
-                char cur_send_drc_name[128] = {0};
-                char cur_send_drc_path[256] = {0};
-                if (strcmp(cl_file[0].c_str(), cl_drc_name) == 0) {
-                    snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[1].c_str());
-                } else {
-                    snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[0].c_str());
-                }
-                snprintf(cur_send_drc_path, sizeof(cur_send_drc_path), "%s/%s", CLOSED_LOOP_FILE_DIR, cur_send_drc_name);
-                if (FileUtils::FileExist(cur_send_drc_path) == true) {
-                    int data_len = FileUtils::GetFileSize(cur_send_drc_path);
-                    if (data_len > 0) {
-                        char *send_str = new char[data_len];
-                        FileUtils::ReadBinaryFile(cur_send_drc_path, send_str, data_len);
-                        int32_t ret = iot->HandleFile(cur_send_drc_name, "picture", METHOD_POST, (const uint8_t *)send_str, data_len);
-                        if (ret == POST_SUCCESS) {
-                            LOGI("%s image file send ok", cur_send_drc_path);
-                            FileUtils::RemoveFile(cur_send_drc_path);
-                            cl_drc_nums -= 1;
-                            need_send_image.Reset();
-                        } else {
-                            LOGE("%s send fail, data_len:%d", cur_send_drc_path, data_len);
-                        }
-                        // char send_path[256] = {0};
-                        // snprintf(send_path, sizeof(send_path), "image/%s", send_name);
-                        // if (iot->PutFile(send_path, (uint8_t *)send_str, data_len, nullptr) != 0) {
-                        //     LOGE("%s send fail, data_len:%d", send_path, data_len);
-                        // } else {
-                        //     need_send_image.Reset();
-                        // }
-                    }
-                }
-            }
-            log_mutex.unlock();
         }
     }
 
@@ -1600,6 +1436,158 @@ void EventProcessThread() {
     }
 }
 
+void S3ProcessThread() {
+    LOGD("start S3ProcessThread------------------------");
+    while (s3_thread_status) {
+        if (st_state.is_wifi_sta_success == false && st_state.is_4g_connect == false) {
+            SleepMs(500);
+            continue;
+        }
+        // static uint8_t send_fail_flag = 0;
+        // static uint64_t send_fail_time = 0;
+        // if (send_fail_flag == 1) {
+        //     if (NowMs() - send_fail_time > 8000) { // 距离上次发送失败大于8s后才发
+        //         send_fail_time = NowMs();
+        //         st_state.need_send_his_path = true;
+        //         LOGD("NowMs():%u,send_fail_time:%u, need_send_his_path:%d",NowMs(),send_fail_time, st_state.need_send_his_path);
+        //     }
+        // }
+
+        if (st_state.need_send_mowrec) {
+            LOGD("put mowrec ret = %d\n", st_state.need_send_mowrec);
+            BASECOMPONENT->is_need_update_record_ = true;
+            int32_t data_len = 0;
+            char *send_str = BASECOMPONENT->GetRecordData(&data_len);
+            LOGI("send_mowrec:len:%d, \n%s\n", data_len, send_str);
+            int32_t ret = iot->HandleFile(record_file_name, "record", METHOD_POST, (const uint8_t *)send_str, data_len);
+            if (ret == POST_SUCCESS) {
+                st_state.need_send_mowrec = 0;
+                BASECOMPONENT->is_need_update_record_ = false;
+                evb.SendEvent(EV_SAVE_CLEAN_RECORD_DONE);
+                // 割草记录上传成功，再更新影子属性 上传对应的地图和路径
+                record_name_flag = true;
+                st_state.need_send_map = true;
+                st_state.need_send_his_path = true;
+                LOGI("mower record %s send success", record_file_name);
+            } else {
+                LOGE("mower record send fail");
+            }
+        }
+
+        if (st_state.need_send_map) {
+            MapUpdateFlag = false;
+            int32_t data_len = 0;
+            static uint8_t data_times = 0;
+            char *send_str = BASECOMPONENT->GetRemoteMapData(&data_len);
+            LOGD("map_data:%p,data_len:%d", send_str, data_len);
+            if (send_str != NULL && data_len > 0) {
+                int32_t ret = iot->HandleFile(map_file_name, "map", METHOD_POST, (const uint8_t *)send_str, data_len);   //发到s3服务器
+                if (ret == POST_SUCCESS) {
+                    LOGD("%s map send success", map_file_name);
+                    st_state.need_send_map = false;
+                    snprintf(map_file_name, sizeof(map_file_name), "map_%s.txt", iot->GetSn().c_str());
+                    map_time = NowMs();   // 文件上传成功再更新影子属性
+                } else {
+                    LOGE("map_send_fail\n");
+                }
+            } else {
+                if (++data_times > 4) {
+                    data_times = 0;
+                    st_state.need_send_map = false;
+                }
+            }
+        }
+
+        if (st_state.need_send_his_path) {
+            int32_t data_len = 0;
+            char *send_str = BASECOMPONENT->GetHistoryPathData(&data_len);
+            if (send_str != NULL && data_len > 0) {
+                LOGD("his_path_data:%p,data:%d", send_str, data_len);
+                int32_t ret = iot->HandleFile(path_file_name, "path", METHOD_POST, (const uint8_t *)send_str, data_len);
+                if (ret == POST_SUCCESS) {
+                    LOGD("%s path send success", path_file_name);
+                    st_state.need_send_his_path = false;
+                    snprintf(path_file_name, sizeof(path_file_name), "path_%s.txt", iot->GetSn().c_str());
+                    path_time = NowMs();
+                } else {
+                    LOGI("path_s3_fail\n");
+                }
+            } else {
+                LOGE("get path data error, %s", path_file_name);
+                st_state.need_send_his_path = false;
+            }
+        }
+
+        if (need_send_log.HasChanged()) {
+            log_mutex.lock();
+            std::vector<std::string> file;
+            FileUtils::GetRegFileListWaitoutDots(DEVICE_TEXT_LOG_FILE_PATH, file);
+            if (file.size() >= 2) {
+                int32_t data_len = 0;
+                char cur_send_file_name[128] = {0};
+                char last_log_file_path[256] = {0};
+                if (strcmp(file[0].c_str(), log_file_name) == 0) {
+                    snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[1].c_str());
+                } else {
+                    snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[0].c_str());
+                }
+                snprintf(last_log_file_path, sizeof(last_log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, cur_send_file_name);
+                const char *send_str = BASECOMPONENT->GetTextLogData(last_log_file_path, &data_len);
+                if (send_str != NULL && data_len > 0) {
+                    int32_t ret = iot->HandleFile(cur_send_file_name, "device", METHOD_POST, (const uint8_t *)send_str, data_len);
+                    LOGD("send log file %s, data_len:%d",last_log_file_path, data_len);
+                    if (ret == POST_SUCCESS) {
+                        if (FileUtils::RemoveFile(last_log_file_path) == true) {
+                            LOGI("%s send ok remove ok", last_log_file_path);
+                        } else {
+                            LOGW("%s send ok remove fail", last_log_file_path);
+                        }
+                        txt_log_nums -= 1;
+                        need_send_log.Reset();
+                    } else {
+                        LOGW("%s send fail", last_log_file_path);
+                    }
+                }
+            }
+            log_mutex.unlock();
+        }
+
+        if (need_send_image.HasChanged()) {
+            log_mutex.lock();
+            std::vector<std::string> cl_file;
+            FileUtils::GetRegFileListWaitoutDots(CLOSED_LOOP_FILE_DIR, cl_file);
+            if (cl_file.size() >= 2) {
+                char cur_send_drc_name[128] = {0};
+                char cur_send_drc_path[256] = {0};
+                if (strcmp(cl_file[0].c_str(), cl_drc_name) == 0) {
+                    snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[1].c_str());
+                } else {
+                    snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[0].c_str());
+                }
+                snprintf(cur_send_drc_path, sizeof(cur_send_drc_path), "%s/%s", CLOSED_LOOP_FILE_DIR, cur_send_drc_name);
+                if (FileUtils::FileExist(cur_send_drc_path) == true) {
+                    int data_len = FileUtils::GetFileSize(cur_send_drc_path);
+                    if (data_len > 0) {
+                        char *send_str = new char[data_len];
+                        FileUtils::ReadBinaryFile(cur_send_drc_path, send_str, data_len);
+                        int32_t ret = iot->HandleFile(cur_send_drc_name, "picture", METHOD_POST, (const uint8_t *)send_str, data_len);
+                        if (ret == POST_SUCCESS) {
+                            LOGI("%s image file send ok", cur_send_drc_path);
+                            FileUtils::RemoveFile(cur_send_drc_path);
+                            cl_drc_nums -= 1;
+                            need_send_image.Reset();
+                        } else {
+                            LOGE("%s send fail, data_len:%d", cur_send_drc_path, data_len);
+                        }
+                    }
+                }
+            }
+            log_mutex.unlock();
+        }
+    }
+    
+}
+
 int main(int argc, char *argv[]) {
     
     const static iot_FSMTable fsm_table = {.nextState = {STATE_IOT_BIND, STATE_IOT_CONNECT_MQTT, STATE_IOT_RUN, STATE_IOT_ERROR},
@@ -1624,6 +1612,11 @@ int main(int argc, char *argv[]) {
     int32_t last_ble_check_time = NowMs();
     int32_t start_time = NowMs();
     LogInit();
+
+    if (s3_thread_status == false) {
+        s3_thread_status = true;
+        s3_thread = std::thread(S3ProcessThread);
+    }
 
     while (g_runing) {
 
@@ -1672,23 +1665,37 @@ int main(int argc, char *argv[]) {
             LOGW("build map time out, ap to sta, start charging");
             build_map_done_time_ms = 0;
             is_app_build_map = false;
-            wifi_client->Stop();
-            WIFICONFIG->Connect2Sta();
-            evb.SendEvent(EV_START_FIND_CHARGE_CMD);
+            // wifi_client->Stop();
+            // WIFICONFIG->Connect2Sta();
+            // evb.SendEvent(EV_START_FIND_CHARGE_CMD);
         }
     }
-    if(wifi_client !=NULL)
+
+    if(wifi_client !=NULL) {
         wifi_client->Stop();
+    }
+
     BLE_CLIENT->Close();
     BLE_CLIENT->Stop();
-    mIotLoopThreadRunning = false;
-    if (mIotLoopThread.joinable())
-        mIotLoopThread.join();
+
+    if (mIotLoopThreadRunning == true) {
+        mIotLoopThreadRunning = false;
+        if (mIotLoopThread.joinable()) {
+            mIotLoopThread.join();
+        }
+    }
 
     if (event_thread_status == true) {
         event_thread_status = false;
         if (event_thread.joinable()) {
             event_thread.join();
+        }
+    }
+
+    if (s3_thread_status == true) {
+        s3_thread_status = false;
+        if (s3_thread.joinable()) {
+            s3_thread.join();
         }
     }
 
@@ -1833,15 +1840,16 @@ void OnNewEventProcess(EvMsg &msg) {
         break;
     case EV_RECORD_REMOTE_CONTROL_PATH_DONE: {
         if (is_app_build_map == true) {
-            int send_fail_times = 0;
-            while (wifi_client->PushMap() == false && send_fail_times < 3) {
-                send_fail_times++;
-            }
+            // int send_fail_times = 0;
+            // while (wifi_client->PushMap() == false && send_fail_times < 3) {
+            //     send_fail_times++;
+            // }
             remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
             BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
             iot->PostJson("/state/reported/ctl_mapping");
             build_map_done_time_ms = NowMs();
         }
+        BLE_CLIENT->StopBuildMap();
         LOGI("sub map has done, need send map %s and path %s to s3", map_file_name, path_file_name);
         st_state.need_send_map = true;
         st_state.need_send_his_path = true;
