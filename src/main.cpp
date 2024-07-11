@@ -1588,6 +1588,8 @@ void S3ProcessThread() {
             }
             log_mutex.unlock();
         }
+
+        SleepMs(500);
     }
     
 }
