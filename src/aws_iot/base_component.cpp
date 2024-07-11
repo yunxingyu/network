@@ -199,16 +199,14 @@ char *BaseComponent::GetPathData(uint32_t increment, int32_t *len) {
     int32_t head_len = sizeof(file_data_head_t);
     int path_len = all_path_len * sizeof(Point2D);
     file_data_head_t s3_file_head;
-    s3_file_head.header_len = head_len;
-    s3_file_head.mow_task_cnt = 0;
-    s3_file_head.pack_index = 0;
-    s3_file_head.pack_max = all_path_len; // 有效路径点数
-    s3_file_head.data_len = path_len;     // 有效点数所占字节数单位B
-    s3_file_head.time_stamp = NowMs();
-    s3_file_head.init_x = mow_path_.path_points[0].x;
-    s3_file_head.init_y = mow_path_.path_points[0].y;
-    s3_file_head.angle = 0;
-    s3_file_head.start_pos = cur_start_pos; // 起始点位 0[全部]
+    s3_file_head.header_len     = head_len;
+    s3_file_head.pack_index     = 0;
+    s3_file_head.pack_max       = all_path_len; // 有效路径点数
+    s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
+    s3_file_head.time_stamp     = NowMs();
+    s3_file_head.angle          = 0;
+    s3_file_head.start_pos      = cur_start_pos; // 起始点位 0[全部]
+    s3_file_head.path_id        = mow_path_.path_id;
     last_start_pos = s3_file_head.start_pos;
     last_send_pos = s3_file_head.pack_max;
     // 使用std::vector来存储合并后的数据
@@ -223,8 +221,8 @@ char *BaseComponent::GetPathData(uint32_t increment, int32_t *len) {
     memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), path_len);
     // int32_t lz4_out_len = LZ4_compress_default((const char *)mow_path_.path_points.data(), (char *)(lz4_buffer.data() + head_len), path_len, new_size);
     LOGI("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d", head_len, all_path_len, path_len, total_len);
-    LOGD("head_len:%d\nx:%d\ny:%d,\ndata_len:%d\ntimestamp:%d\nstart_pos:%d", s3_file_head.header_len, s3_file_head.init_x, s3_file_head.init_y,
-         s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos);
+    LOGD("head_len:%d\ndata_len:%d\ntimestamp:%d\nstart_pos:%d\npath_id:%d", s3_file_head.header_len,
+         s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos, s3_file_head.path_id);
 
     base64_encode((const uint8_t *)lz4_buffer.data(), total_len, base64_buffer.data());
     *len = strlen(base64_buffer.data());
@@ -241,15 +239,13 @@ char *BaseComponent::GetHistoryPathData(int32_t *len) {
     int path_len                = all_path_len * sizeof(Point2D);
     file_data_head_t s3_file_head;
     s3_file_head.header_len     = head_len;
-    s3_file_head.mow_task_cnt   = 0;
     s3_file_head.pack_index     = 0;
     s3_file_head.pack_max       = all_path_len; // 有效路径点数
     s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
     s3_file_head.start_pos      = 0; // 起始点位 0[全部]
     s3_file_head.time_stamp     = NowMs();
-    s3_file_head.init_x         = mow_path_.path_points[0].x;
-    s3_file_head.init_y         = mow_path_.path_points[0].y;
     s3_file_head.angle          = 0;
+    s3_file_head.path_id        = mow_path_.path_id;
     size_t total_len            = head_len + path_len;
 
     // 路径数据不需要压缩
@@ -258,8 +254,8 @@ char *BaseComponent::GetHistoryPathData(int32_t *len) {
     memcpy(totalpath_buffer.data(), &s3_file_head, head_len);
     memcpy(totalpath_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), path_len);
     LOGI("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d", head_len, all_path_len, path_len, total_len);
-    LOGD("head_len:%d\nx:%d\ny:%d,\ndata_len:%d\ntimestamp:%d\nstart_pos:%d", s3_file_head.header_len, s3_file_head.init_x, s3_file_head.init_y,
-         s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos);
+    LOGD("head_len:%d,\ndata_len:%d\ntimestamp:%d\nstart_pos:%d\npath_id:%d", s3_file_head.header_len,
+         s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos, s3_file_head.path_id);
     *len = total_len;
     return totalpath_buffer.data();
 }
@@ -284,16 +280,14 @@ char *BaseComponent::GetRemoteMapData(int32_t *len) {
         int32_t info_len = sizeof(MapParam);
         size_t new_size = (map_len + info_len + head_len);
         file_data_head_t s3_file_head;
-        s3_file_head.header_len = head_len + info_len;
-        s3_file_head.mow_task_cnt = 0;
-        s3_file_head.pack_index = head_len;
-        s3_file_head.pack_max = info_len;
-        s3_file_head.data_len = map_len;
-        s3_file_head.time_stamp = NowMs();
-        s3_file_head.init_x = 0;
-        s3_file_head.init_y = 0;
-        s3_file_head.angle = 0;
-        s3_file_head.start_pos = 0;
+        s3_file_head.header_len     = head_len + info_len;
+        s3_file_head.pack_index     = head_len;
+        s3_file_head.pack_max       = info_len;
+        s3_file_head.data_len       = map_len;
+        s3_file_head.time_stamp     = NowMs();
+        s3_file_head.angle          = 0;
+        s3_file_head.start_pos      = 0;
+        s3_file_head.path_id        = mow_path_.path_id;
         map_buffer.clear();
 
         LOGI("head_len:%d,info_len:%d,map_len:%u,new_size:%d", head_len, info_len, map_len, new_size);

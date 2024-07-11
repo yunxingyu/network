@@ -18,18 +18,20 @@
 #define LZ4_BUFF_SIZE (300 * 1024)
 #define BASE64_BUFF_SIEZ (300 * 1024)
 #define TEXT_LOG_SIZE (4 * 1024 * 1024)
+
+#pragma pack(push, 1)
 typedef struct {           // 为了兼容一代的app尽量不修改一代的结构体，修改变量的含义
-    int32_t header_len;    // sizeof(PathHeader);
-    uint32_t mow_task_cnt; // 割草任务次数的累计，用于校验实时路径和历史路径是不是同一个包
+    int32_t header_len;    // sizeof(file_data_head_t)
     int32_t pack_index;    // 当前路径包
     int32_t pack_max;      // 单包有效路径点数
     int32_t data_len;      // 路径数据pathdata总的大小，为pack_max*sizeof(pose2D)
     int32_t start_pos;     // 本包路径数据起始计数，//全量为0增量为动态变化的第n个路径点
-    int32_t init_x;        // x坐标点
-    int32_t init_y;        // y坐标点
-    int32_t angle;         // 位姿角度，
+    int32_t angle;         // 位姿角度
     uint32_t time_stamp;   // 发送时候的时间戳
+    uint64_t path_id;      // 与一次清扫id绑定
 } file_data_head_t;
+#pragma pack(pop)
+
 typedef struct {
     uint32_t mow_cnt;         // 割草次数，单位次
     uint32_t mow_time;        // 割草时间，单位ms
