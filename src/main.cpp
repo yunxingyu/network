@@ -968,13 +968,13 @@ void UpdateIotData(BaseIot *iot) {
         st_state.connect_count++;
     }
 
-    if (remote_build_map_status.HasChanged()) {
-        LOGD("build_map_change");
-        BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
-        iot->PostJson("/state/reported/ctl_mapping");
-        LOGD("ctl_mapping_state:%ld,%s", remote_build_map_status.GetValue(), buildmap_srings[remote_build_map_status]);
-        remote_build_map_status.Reset();
-    }
+    // if (remote_build_map_status.HasChanged()) {
+    //     LOGD("build_map_change");
+    //     BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
+    //     iot->PostJson("/state/reported/ctl_mapping");
+    //     LOGD("ctl_mapping_state:%ld,%s", remote_build_map_status.GetValue(), buildmap_srings[remote_build_map_status]);
+    //     remote_build_map_status.Reset();
+    // }
 
     if (map_time.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/map_time/", map_time);
@@ -1325,7 +1325,7 @@ void WriteTextLog() {
     } while (pop_len > 0);
 
     if (log_switch == 1 && current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && txt_log_nums > 1) {
-        LOGD("need_send_log");
+        // LOGD("need_send_log");
         need_send_log = true;
     }
 
@@ -1338,7 +1338,7 @@ void WriteClosedLoopData() {
     }
     static uint64_t last_time = 0;
     if (log_switch == 1 && current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1) {
-        LOGD("need_send_image");
+        // LOGD("need_send_image");
         need_send_image = true;
     }
 
@@ -1487,6 +1487,8 @@ void S3ProcessThread() {
                     st_state.need_send_map = false;
                     snprintf(map_file_name, sizeof(map_file_name), "map_%s.txt", iot->GetSn().c_str());
                     map_time = NowMs();   // 文件上传成功再更新影子属性
+                    BASECOMPONENT->Set("/state/reported/map_time/", map_time);
+                    iot->PostJson("/state/reported/map_time");
                 } else {
                     LOGE("map_send_fail\n");
                 }
@@ -1509,6 +1511,8 @@ void S3ProcessThread() {
                     st_state.need_send_his_path = false;
                     snprintf(path_file_name, sizeof(path_file_name), "path_%s.txt", iot->GetSn().c_str());
                     path_time = NowMs();
+                    BASECOMPONENT->Set("/state/reported/path_time/", path_time);
+                    iot->PostJson("/state/reported/path_time");
                 } else {
                     LOGI("path_s3_fail\n");
                 }
@@ -1584,6 +1588,8 @@ void S3ProcessThread() {
             }
             log_mutex.unlock();
         }
+
+        SleepMs(500);
     }
     
 }
@@ -1669,6 +1675,8 @@ int main(int argc, char *argv[]) {
             // WIFICONFIG->Connect2Sta();
             // evb.SendEvent(EV_START_FIND_CHARGE_CMD);
         }
+
+        SleepMs(200);
     }
 
     if(wifi_client !=NULL) {
@@ -1839,6 +1847,9 @@ void OnNewEventProcess(EvMsg &msg) {
         }
         break;
     case EV_RECORD_REMOTE_CONTROL_PATH_DONE: {
+        LOGI("sub map has done, need send map %s and path %s to s3", map_file_name, path_file_name);
+        st_state.need_send_map = true;
+        st_state.need_send_his_path = true;
         if (is_app_build_map == true) {
             // int send_fail_times = 0;
             // while (wifi_client->PushMap() == false && send_fail_times < 3) {
@@ -1850,9 +1861,6 @@ void OnNewEventProcess(EvMsg &msg) {
             build_map_done_time_ms = NowMs();
         }
         BLE_CLIENT->StopBuildMap();
-        LOGI("sub map has done, need send map %s and path %s to s3", map_file_name, path_file_name);
-        st_state.need_send_map = true;
-        st_state.need_send_his_path = true;
         break;
     }
     case EV_REQ_SAVE_CLEAN_RECORD: {

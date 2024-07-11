@@ -18,18 +18,20 @@
 #define LZ4_BUFF_SIZE (300 * 1024)
 #define BASE64_BUFF_SIEZ (300 * 1024)
 #define TEXT_LOG_SIZE (4 * 1024 * 1024)
+
+#pragma pack(push, 1)
 typedef struct {           // 为了兼容一代的app尽量不修改一代的结构体，修改变量的含义
-    int32_t header_len;    // sizeof(PathHeader);
-    uint32_t mow_task_cnt; // 割草任务次数的累计，用于校验实时路径和历史路径是不是同一个包
+    int32_t header_len;    // sizeof(file_data_head_t)
     int32_t pack_index;    // 当前路径包
     int32_t pack_max;      // 单包有效路径点数
     int32_t data_len;      // 路径数据pathdata总的大小，为pack_max*sizeof(pose2D)
     int32_t start_pos;     // 本包路径数据起始计数，//全量为0增量为动态变化的第n个路径点
-    int32_t init_x;        // x坐标点
-    int32_t init_y;        // y坐标点
-    int32_t angle;         // 位姿角度，
+    int32_t angle;         // 位姿角度
     uint32_t time_stamp;   // 发送时候的时间戳
+    uint64_t path_id;      // 与一次清扫id绑定
 } file_data_head_t;
+#pragma pack(pop)
+
 typedef struct {
     uint32_t mow_cnt;         // 割草次数，单位次
     uint32_t mow_time;        // 割草时间，单位ms
@@ -65,7 +67,6 @@ public:
     int32_t cmd_len_;
     char *GetPathData(uint32_t increment, int32_t *len);
     char *GetHistoryPathData(int32_t *len);
-    char *GetPerceptionMapData(int32_t *len);
     char *GetRecordData(int32_t *len);
     char *GetRemoteMapData(int32_t *len);
     char *GetTextLogData(const char *filename, int32_t *len);
@@ -80,14 +81,14 @@ public:
 private:
     ShmMod shm_mod_;
     static BaseComponent *instance;
-    perception_map::GridMapInfo perception_map_info_;
-    std::vector<perception_map::OccupancyGrid> perception_map_;
     MowPath mow_path_;
     MapData map_data_;
-    file_data_head_t s3_file_head = {0};
     std::vector<char> lz4_buffer;
     std::vector<char> base64_buffer;
     std::vector<char> global_buffer;
+    std::vector<char> map_buffer;
+    std::vector<char> totalpath_buffer;
+    std::vector<char> log_buffer;
     mow_record_data mow_record = {0};
     std::string sn_ = "";
 };
