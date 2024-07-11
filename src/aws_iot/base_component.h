@@ -65,7 +65,6 @@ public:
     int32_t cmd_len_;
     char *GetPathData(uint32_t increment, int32_t *len);
     char *GetHistoryPathData(int32_t *len);
-    char *GetPerceptionMapData(int32_t *len);
     char *GetRecordData(int32_t *len);
     char *GetRemoteMapData(int32_t *len);
     char *GetTextLogData(const char *filename, int32_t *len);
@@ -80,14 +79,14 @@ public:
 private:
     ShmMod shm_mod_;
     static BaseComponent *instance;
-    perception_map::GridMapInfo perception_map_info_;
-    std::vector<perception_map::OccupancyGrid> perception_map_;
     MowPath mow_path_;
     MapData map_data_;
-    file_data_head_t s3_file_head = {0};
     std::vector<char> lz4_buffer;
     std::vector<char> base64_buffer;
     std::vector<char> global_buffer;
+    std::vector<char> map_buffer;
+    std::vector<char> totalpath_buffer;
+    std::vector<char> log_buffer;
     mow_record_data mow_record = {0};
     std::string sn_ = "";
 };
