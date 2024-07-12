@@ -22,7 +22,6 @@ public:
     virtual int32_t BindServer(const char* sn, int32_t user_id) = 0;
     virtual bool IsConnected() = 0;
     virtual void SetConnected(bool status) = 0;
-    virtual int32_t IotLoop() = 0;
     virtual std::string GetSn() = 0;
     virtual void Init() = 0;
     virtual void Start() = 0;

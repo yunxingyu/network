@@ -450,22 +450,11 @@ void iot_bind(BaseIot *iot) {
         st_state.iot_state = STATE_IOT_RUN;
     }
 }
-void iot_loop(BaseIot *iot) {
-    pthread_setname_np(pthread_self(), "iot_loop");
-    while (mIotLoopThreadRunning) {
-        iot->IotLoop();
-        sleep(1);
-    }
-}
+
 void iot_mqtt_connect(BaseIot *iot) {
     iot->Start();
     st_state.is_mqtt_init = true;
     st_state.iot_state = STATE_IOT_RUN;
-    LOGI("run iot mqtt init.\n");
-    if (mIotLoopThreadRunning != true) {
-        mIotLoopThread = std::thread(iot_loop, iot);
-        mIotLoopThreadRunning = true;
-    }
 }
 
 void iot_run(BaseIot *iot){
@@ -1719,6 +1708,7 @@ void OnNewEventProcess(EvMsg &msg) {
         st_state.is_mqtt_init = false;       // 清除该标志位，避免进不了connect状态机
         st_state.iot_state = STATE_IOT_BIND; // 如果路由器连接上，直接重新开始连接mqtt，也应该在这个时刻开始bind
         wifi_connected_flag = true;
+        iot->Start();
         SystemUtils::GetIp(IpAddress, WIFI_NETWORK_INTERFACE, sizeof(IpAddress));
         BASECOMPONENT->Set("/state/reported/sta_ip_addr/", IpAddress);
         LOGI("ip:%s get wifi connect event\n", IpAddress);
@@ -1729,8 +1719,8 @@ void OnNewEventProcess(EvMsg &msg) {
         st_state.is_wifi_ap_success = false;
         wifi_connected_flag = false;
         LOGI("get wifi disconnect event\n");
-        iot->SetConnected(false);
-        break;
+        iot->Stop();
+		break;
     case EV_BT_DISTRIBUTION_NETWORK:
         st_state.is_bt_connect = true;
         st_state.is_wifi_sta_success = false;

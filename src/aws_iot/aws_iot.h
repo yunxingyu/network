@@ -6,10 +6,12 @@
 #include <semaphore.h>
 #include <ble_client.h>
 #include <map>
-#include <mqtt.h>
+// #include <mqtt.h>
 #include <string>
 #include <vector>
 #include <thread>
+#include "aws_iot_sdk.h"
+
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
 #define VOICE_PACK_DEST_PATH "/tmp/mowpack_tmp/voice_pack.bin"
 // #define PREFIX "http://192.168.160.69:19881"
@@ -47,51 +49,40 @@ class AwsIot : public BaseIot
 {
 public:
     AwsIot();
-    ~AwsIot();
+    ~AwsIot(){}
 
-    int32_t PostJson(const char *key_path = NULL);
-    int32_t UploadFile(const char *file_path, const char *remote_url, const char *remote_file_name);
-    int32_t UploadFile(const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name);
-    int32_t GetFile(const char *url, HttpResponse *response);
-    int32_t PostFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response);
-    int32_t PutFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response);
+    virtual void Init() override;
+    virtual void Start() override;
+    virtual void Stop() override;
+
+    int32_t PostJson(const char *key_path = NULL) override;
+    int32_t UploadFile(const char *file_path, const char *remote_url, const char *remote_file_name) override;
+    int32_t UploadFile(const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name) override;
+    int32_t GetFile(const char *url, HttpResponse *response) override;
+    int32_t PostFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) override;
+    int32_t PutFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) override;
     int32_t BindServer(const char *sn,int32_t user_id);
-    bool IsConnected();
-    void SetConnected(bool status);
-    int32_t IotLoop();
-    std::string GetSn();
+    bool IsConnected() override;
+    void SetConnected(bool status) override;
+    std::string GetSn() override;
     int32_t HandleFile(const char *filename, const char *category, int32_t method, const uint8_t *data, uint32_t data_len);
-    void Start();
-    void Init();
-    void Stop();
 
 private:
-    static void PublishResponse(void** client_status, struct mqtt_response_publish *published);
-    static void MqttReconnect(struct mqtt_client* client, void **reconnect_state_vptr);
-    static void ResponseJson(void *param);
     static int32_t DownloadFile(const char *remote_url, const char *dest_path, const char *category, const char *md5);
     int32_t PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method);
     int32_t PresignStsUrl(void);
     std::string CombinedData(const uint8_t *data, uint32_t data_len);
     int32_t AwsStsPut(const char *category, const char *dest_path, const uint8_t *data, uint32_t data_len,HttpResponse *response);
-    void Connect2AP(const char *ssid, const char *psw);
-    void Connect2AP();
     std::string gen_token(std::string &sn);
 
+    inline bool InitPaserConfigParam();
+
+    void AwsSuberMsgCallBack(const std::string& topic, const std::string& msg);
 private:
     std::string sn_="";
-    struct mqtt_client mqtt_client_;
-    void *mqtt_sockfd_ = NULL;
     bool mqtt_connected_ = false;
-    uint8_t * mqtt_send_buf_;
-    uint8_t * mqtt_recv_buf_;
     std::string mqtt_host_;
     std::string mqtt_port_;
-    std::string mqtt_ca_file_;
-    std::string mqtt_cert_file_;
-    std::string mqtt_key_file_;
-    std::string mqtt_servcie_topic_;
-    std::string mqtt_property_topic_;
     std::string url_prefix_ = PREFIX;
     char *global_post_buf = NULL;
     std::string download_file_dest_path = "";
@@ -111,4 +102,6 @@ private:
     } s3_sts_total={0};
 
     HttpRequest http_request_;
+
+    std::shared_ptr<AwsIotSdk> aws_iot_sdk_ {nullptr};
 };
