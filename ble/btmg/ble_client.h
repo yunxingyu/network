@@ -141,6 +141,7 @@ private:
     std::mutex ble_mutex_;
     bool connect_flag_{false};      // 有设备连接蓝牙
     bool broadcast_flag_{true};     // 重新开启蓝牙广播
+    uint64_t last_heart_time_ms = 0;    // 蓝牙心跳包时间
     // // 蓝牙后台驱动使能标记
     // bool daemon_driver_enable_ = false;
     // // 从模式线程启动标记

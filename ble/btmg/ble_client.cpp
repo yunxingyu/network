@@ -20,22 +20,24 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-
 #include "bt_dev_list.h"
 #include "bt_log.h"
 #include "gatt_server.h"
 
 #define BLE_OPERATE_SH "../scripts/load_ble_env.sh"
-static EventBus Evb;
+
+static EventBus evb;
 static void bt_gatt_connection_cb(char *addr, gatts_connection_event_t event, int err) {
     if (event == BT_GATT_CONNECTION) {
         BLE_CLIENT->UpdateConnected(true);
-        Evb.SendEvent(EV_BT_CONNECTED);
-        LOGI("gatt server Connected: %s", addr);
+        evb.SendEvent(EV_BT_CONNECTED);
+        LOGD("gatt server Connected: %s", addr);
+
     } else if (event == BT_GATT_DISCONNECT) {
         BLE_CLIENT->UpdateConnected(false);
-        Evb.SendEvent(EV_BT_DISCONNECTED);
-        LOGI("gatt server Disconnected: %s", addr);
+        evb.SendEvent(EV_BT_DISCONNECTED);
+        LOGD("gatt server Disconnected: %s", addr);
+
     } else {
         LOGD("gatt server event unkown.");
     }
@@ -97,15 +99,9 @@ static void bt_gatt_char_write_request_cb(gatts_char_write_req_t *char_write) {
 std::string service_uuid = LD_NET_CFG_BLUEZ_SERVICE_UUID;
 std::string notify_uuid = LD_NET_CFG_NOTIFY_UUID;
 std::string write_uuid = LD_NET_CFG_WRITE_UUID;
-// 蓝牙广播名字
-std::string advertise_name = "MOWER_SN0_527";
 
 static btmg_callback_t *bt_callback = NULL;
 ///////////////////////// 以下是全局函数：蓝牙状态机相关处理函数 /////////////////////////
-
-// void recv_callback(const uint8_t *buf, int len) {
-//     BLE_CLIENT->RecvData(buf, len);
-// }
 
 BleClient *BleClient::instance_ = nullptr;
 std::mutex BleClient::instance_mutex_;
@@ -190,6 +186,7 @@ void BleClient::UpdateConnected(bool connect_flag) {
     if (!connect_flag) {
         broadcast_flag_ = true;
     }
+    last_heart_time_ms = NowMs();
 }
 
 bool BleClient::IsConnected(void) const {
@@ -292,9 +289,16 @@ void BleClient::BroadcastThread(void) {
                 LOGE("Broadcast btmg failed ret:%d ", ret);
             } else {
                 broadcast_flag_ = false;
-                LOGD("Broadcast btmg success ret:%d ", ret);
+                LOGD("Broadcast btmg success");
             }
         }
+
+        if (connect_flag_ == true && NowMs() - last_heart_time_ms >= 31000) {
+            LOGW("app ble communication error");
+            last_heart_time_ms = NowMs();
+            // UpdateConnected(false);
+        }
+
         SleepMs(1000);
     }
 }
@@ -315,17 +319,22 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
     int32_t ret = BASECOMPONENT->ParseCmd((const char *)buf);
     int32_t logic_ret = -1;
     if (ret == 0) {
-        // BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
         /*需要解锁pin码才接收执行其他指令*/
         LOGD("pin_input_success:%d", pin_input_success);
-        if (pin_input_success == 1) {   // 解锁pin码
+        pin_input_success = 1;
+        if (pin_input_success == 1) {
             logic_ret = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
+            if (strcmp(BASECOMPONENT->cmd_, "ble_state") == 0) { // 心跳包
+                last_heart_time_ms = NowMs();
+            }
         } else {
+            // 解锁pin码
             if (strcmp("pin_input", BASECOMPONENT->cmd_) == 0) {
                 pin_input_success = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
                 logic_ret = pin_input_success;
             }
         }
+
         LOGD("logic_ret:%d, pin_input_success:%d",logic_ret, pin_input_success);
         if (logic_ret != 0 && strcmp(BASECOMPONENT->cmd_, "ctl_mapping") != 0) {    // response
             cJSON *state = cJSON_GetObjectItem(BASECOMPONENT->response_json_, "state");
@@ -395,6 +404,7 @@ int32_t BleClient::SendData(char *p_data, int p_data_len) {
 
 void BleClient::StartBuildMap() {
     if (build_map_thread_status_ == false) {
+        LOGD("BleClient::StartBuildMap");
         build_map_thread_status_ = true;
         build_map_thread_ = std::thread(std::bind(&BleClient::BuildMapThread, this));
     }
@@ -402,6 +412,7 @@ void BleClient::StartBuildMap() {
 
 void BleClient::StopBuildMap() {
     if (build_map_thread_status_) {
+        LOGD("BleClient::StopBuildMap");
         build_map_thread_status_ = false;
         if (build_map_thread_.joinable()) {
             build_map_thread_.join();

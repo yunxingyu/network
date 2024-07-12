@@ -811,6 +811,7 @@ static ControlAction ControlActionLut[] = {
     }},
     {"req_dev_online", -1, ACT_FUNC{return 1;}},
     {"app_state", -1, ACT_FUNC{return 1;}},
+    {"ble_state", -1, ACT_FUNC{return 1;}},
     {"mow_start", EV_START_MOW_CMD, SendEventOnly},
     {"mow_pause", EV_PAUSE_MOW_CMD, SendEventOnly},
     {"mow_continue", EV_START_MOW_CMD, SendEventOnly},
