@@ -28,7 +28,7 @@ endforeach()
 
 
 function(aws_use_package package_name)
-    set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${LIBRARY_OUTPUT_PATH}/lib${package_name}.so PARENT_SCOPE)
+    set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/lib${package_name}.so PARENT_SCOPE)
 endfunction()
 
 MAKE_BINARY_OBJECT(iot.json)
@@ -40,9 +40,7 @@ LIST(APPEND SRC_LIST ${BLE_SRC_LIST})
 
 ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST} ${CMAKE_BINARY_DIR}/iot.json.o)
 
-add_dependencies(${PROJECT_NAME} aws-crt-cpp)
-
-target_include_directories(${PROJECT_NAME} PUBLIC ${TOP_CMAKE_DIR}/libs/aws-crt-cpp/include/)
+target_include_directories(${PROJECT_NAME} PUBLIC ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/)
 
 aws_use_package(s2n)
 aws_use_package(aws-c-http)
