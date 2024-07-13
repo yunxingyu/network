@@ -6,7 +6,6 @@ using namespace Aws::Crt;
 struct AwsMqttClient::Impl
 {
 private:
-
     AwsMqttConfigParm aws_param_;
     std::vector<Aws::Crt::String> suber_topic_ls_;
 
@@ -18,15 +17,11 @@ private:
     std::shared_ptr<Aws::Crt::Mqtt5::Mqtt5Client> client_    {nullptr};
     std::shared_ptr<Mqtt5::SubscribePacket> subPacket_       {nullptr};
 
-    std::promise<bool> connectionPromise;
-    std::promise<void> stoppedPromise;
-    std::promise<void> disconnectPromise;
-    std::shared_future<bool> connection_future;
-    std::shared_future<void> disconnect_future;
-
     bool is_connected_          {false};
+    bool is_suber_finish        {false};
     bool cmd_stop_              {false};
     bool stop_reconnedted       {false};
+
     std::mutex  mqtt_mutex_;
     std::mutex  mqtt_connected_mutex_;
     bool is_init_connected {false};
@@ -132,14 +127,12 @@ private:
         builder->WithPort(static_cast<uint32_t>(aws_param_.host_port));
 
         //回调注册
-        connection_future = connectionPromise.get_future().share();
         builder->WithClientConnectionSuccessCallback( [&](const Mqtt5::OnConnectionSuccessEventData &eventData) {
             LOGI("Mqtt5 Client connection succeed, clientid: %s.\n",eventData.negotiatedSettings->getClientId().c_str());
             if(connect_callback_){
                 connect_callback_(true);
             }
             is_connected_ = true;
-            connectionPromise.set_value(true);
         });
 
         builder->WithClientConnectionFailureCallback([&](const Mqtt5::OnConnectionFailureEventData &eventData) {
@@ -148,27 +141,23 @@ private:
                 connect_callback_(false);
             }
             is_connected_ = false;
-            connectionPromise.set_value(false);
         });
 
         builder->WithClientStoppedCallback([&](const Mqtt5::OnStoppedEventData &) {
             LOGE("Mqtt5 Client stopped.\n");
             is_connected_ = false;
-            stoppedPromise.set_value();
         });
 
         builder->WithClientAttemptingConnectCallback([](const Mqtt5::OnAttemptingConnectEventData &) {
             LOGE("Mqtt5 Client attempting connection...\n");
         });
 
-        disconnect_future = disconnectPromise.get_future().share();
         builder->WithClientDisconnectionCallback([&](const Mqtt5::OnDisconnectionEventData &eventData) {
             LOGE("Mqtt5 Client disconnection with reason: %s.\n", aws_error_debug_str(eventData.errorCode));
              if(connect_callback_){
                 connect_callback_(false);
             }
             is_connected_ = false;
-            disconnectPromise.set_value();
         });
 
         builder->WithPublishReceivedCallback(
@@ -183,7 +172,6 @@ private:
             std::string message = std::string((char*)eventData.publishPacket->getPayload().ptr, eventData.publishPacket->getPayload().len);
             LOGE("reciver messsage %s", message.c_str());
             if(suber_callback_){
-                LOGE("00000000");
                 suber_callback_(str_topic, message);
             }
         });
@@ -216,59 +204,8 @@ private:
         }
         if(client_->Start()){
             LOGI("start reconnetced client... \n");
-            if(!connection_future.valid()){
-                 LOGE("connection_future is  invaild\n");
-                 return false;
-            }
-            try {
-                if (connection_future.get() == false)
-                {
-                    std::promise<bool> p1;
-                    connectionPromise = std::move(p1);
-                    return false;
-                }
-                std::promise<bool> p1;
-                connectionPromise = std::move(p1);
-            } catch (...) {
-                std::promise<bool> p1;
-                connectionPromise = std::move(p1);
-                return false;
-            }
-
-            std::promise<bool> subscribeSuccess;
-            auto onSubAck = [&](int error_code, std::shared_ptr<Mqtt5::SubAckPacket> suback) {
-                if (error_code != 0)
-                {
-                    LOGE("MQTT5 Client Subscription failed with error code: (%d)%s\n", error_code, aws_error_debug_str(error_code));
-                    subscribeSuccess.set_value(false);
-                }
-                if (suback != nullptr)
-                {
-                    for (Mqtt5::SubAckReasonCode reasonCode : suback->getReasonCodes())
-                    {
-                        if (reasonCode > Mqtt5::SubAckReasonCode::AWS_MQTT5_SARC_UNSPECIFIED_ERROR)
-                        {
-                            LOGE("MQTT5 Client Subscription failed with server error code: (%d)%s\n", reasonCode, suback->getReasonString()->c_str());
-                            subscribeSuccess.set_value(false);
-                            return;
-                        }
-                    }
-                }
-                subscribeSuccess.set_value(true);
-            };
-
-            if(client_->Subscribe(subPacket_, onSubAck)) {
-                if (subscribeSuccess.get_future().get() == true) {
-                    LOGI("Subscription Success. \n");
-                }
-                else {
-                    LOGE("Subscription fail. \n");
-                    client_->Stop();
-                    return false;
-                }
-            }
         }else {
-            LOGE("start connetced client fail. \n");
+            LOGE("send start connetced client fail. \n");
             return false;
         }
         return true;
@@ -290,6 +227,14 @@ private:
             else if(!is_connected_ && !cmd_stop_){
                 reconnect();
             }
+            
+            if(!is_connected_){
+                is_suber_finish = false;
+            }
+
+            if(is_connected_ && !is_suber_finish){
+                is_suber_finish = suberTopic();
+            }
 
             std::this_thread::sleep_for(std::chrono::milliseconds(3000));
         }
@@ -303,19 +248,47 @@ private:
         }
         if(client_->Stop()){
             LOGI("start disconnetced client... \n");
-            if(!disconnect_future.valid()){
-                 LOGE("disconnect_future is  invaild\n");
+        }else{
+            LOGE("send Stop fail\n");
+        }
+    }
+
+    bool suberTopic()
+    {
+        LOGD("start suber topic");
+        std::lock_guard<std::mutex> locker(mqtt_mutex_);
+        std::promise<bool> subscribeSuccess;
+        auto onSubAck = [&](int error_code, std::shared_ptr<Mqtt5::SubAckPacket> suback) {
+            if (error_code != 0)
+            {
+                LOGE("MQTT5 Client Subscription failed with error code: (%d)%s\n", error_code, aws_error_debug_str(error_code));
+                subscribeSuccess.set_value(false);
             }
-            try {
-                disconnect_future.get();
-                std::promise<void> p1;
-                disconnectPromise = std::move(p1);
-            } catch (...) {
-                std::promise<void> p1;
-                disconnectPromise = std::move(p1);
-                return;
+            if (suback != nullptr)
+            {
+                for (Mqtt5::SubAckReasonCode reasonCode : suback->getReasonCodes())
+                {
+                    if (reasonCode > Mqtt5::SubAckReasonCode::AWS_MQTT5_SARC_UNSPECIFIED_ERROR)
+                    {
+                        LOGE("MQTT5 Client Subscription failed with server error code: (%d)%s\n", reasonCode, suback->getReasonString()->c_str());
+                        subscribeSuccess.set_value(false);
+                        return;
+                    }
+                }
+            }
+            subscribeSuccess.set_value(true);
+        };
+
+        if(client_->Subscribe(subPacket_, onSubAck)) {
+            if (subscribeSuccess.get_future().get() == true) {
+                LOGI("Subscription Success. \n");
+                return true;
+            }
+            else {
+                LOGE("Subscription fail. \n");
             }
         }
+        return false;
     }
 
 };
