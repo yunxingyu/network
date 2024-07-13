@@ -28,7 +28,7 @@ endforeach()
 
 
 function(aws_use_package package_name)
-    set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/lib${package_name}.so PARENT_SCOPE)
+    set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/mr527/lib${package_name}.so PARENT_SCOPE)
 endfunction()
 
 MAKE_BINARY_OBJECT(iot.json)
