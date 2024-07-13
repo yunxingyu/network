@@ -17,7 +17,102 @@
 #include <unistd.h>
 #include <iomanip>
 
+void InitTls(const char *file_path, const char *key) {
+    FILE *file = fopen(file_path, "r");
+    if (file == nullptr) {
+        // 如果文件不存在，创建文件并写入字符串
+        file = fopen(file_path, "w");
+        if (file != nullptr) {
+            fputs(key, file);
+            fclose(file);
+            LOGI("has writed\n");
+        } else {
+            perror("Error opening file"); // 打印一个描述错误的消息
+            LOGI("error\n");
+        }
+    } else {
+        // 如果文件已打开，则关闭它
+        fclose(file);
+    }
+};
+
 AwsIot::AwsIot() {
+    std::string mqtt_ca_file_ = FileUtils::GetCurAppPath() +"certs/aws_mqtt.ca";
+    std::string mqtt_cert_file_ = FileUtils::GetCurAppPath() + "certs/aws_mqtt.cert";
+    std::string mqtt_key_file_ = FileUtils::GetCurAppPath() + "certs/aws_mqtt.key";
+
+    const char *mqtt_ca = "-----BEGIN CERTIFICATE-----\n\
+    MIIDQTCCAimgAwIBAgITBmyfz5m/jAo54vB4ikPmljZbyjANBgkqhkiG9w0BAQsF\n\
+    ADA5MQswCQYDVQQGEwJVUzEPMA0GA1UEChMGQW1hem9uMRkwFwYDVQQDExBBbWF6\n\
+    b24gUm9vdCBDQSAxMB4XDTE1MDUyNjAwMDAwMFoXDTM4MDExNzAwMDAwMFowOTEL\n\
+    MAkGA1UEBhMCVVMxDzANBgNVBAoTBkFtYXpvbjEZMBcGA1UEAxMQQW1hem9uIFJv\n\
+    b3QgQ0EgMTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALJ4gHHKeNXj\n\
+    ca9HgFB0fW7Y14h29Jlo91ghYPl0hAEvrAIthtOgQ3pOsqTQNroBvo3bSMgHFzZM\n\
+    9O6II8c+6zf1tRn4SWiw3te5djgdYZ6k/oI2peVKVuRF4fn9tBb6dNqcmzU5L/qw\n\
+    IFAGbHrQgLKm+a/sRxmPUDgH3KKHOVj4utWp+UhnMJbulHheb4mjUcAwhmahRWa6\n\
+    VOujw5H5SNz/0egwLX0tdHA114gk957EWW67c4cX8jJGKLhD+rcdqsq08p8kDi1L\n\
+    93FcXmn/6pUCyziKrlA4b9v7LWIbxcceVOF34GfID5yHI9Y/QCB/IIDEgEw+OyQm\n\
+    jgSubJrIqg0CAwEAAaNCMEAwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMC\n\
+    AYYwHQYDVR0OBBYEFIQYzIU07LwMlJQuCFmcx7IQTgoIMA0GCSqGSIb3DQEBCwUA\n\
+    A4IBAQCY8jdaQZChGsV2USggNiMOruYou6r4lK5IpDB/G/wkjUu0yKGX9rbxenDI\n\
+    U5PMCCjjmCXPI6T53iHTfIUJrU6adTrCC2qJeHZERxhlbI1Bjjt/msv0tadQ1wUs\n\
+    N+gDS63pYaACbvXy8MWy7Vu33PqUXHeeE6V/Uq2V8viTO96LXFvKWlJbYK8U90vv\n\
+    o/ufQJVtMVT8QtPHRh8jrdkPSHCa2XV4cdFyQzR1bldZwgJcJmApzyMZFo6IQ6XU\n\
+    5MsI+yMRQ+hDKXJioaldXgjUkK642M4UwtBV8ob2xJNDd2ZhwLnoQdeXeGADbkpy\n\
+    rqXRfboQnoZsG4q5WTP468SQvvG5\n\
+    -----END CERTIFICATE-----\n";
+    const char *mqtt_cert = "-----BEGIN CERTIFICATE-----\n\
+    MIIDWTCCAkGgAwIBAgIUaI8CdIAE5Ky+Iou82d1davjnhZcwDQYJKoZIhvcNAQEL\n\
+    BQAwTTFLMEkGA1UECwxCQW1hem9uIFdlYiBTZXJ2aWNlcyBPPUFtYXpvbi5jb20g\n\
+    SW5jLiBMPVNlYXR0bGUgU1Q9V2FzaGluZ3RvbiBDPVVTMB4XDTIzMDQyNTAzNTIw\n\
+    MFoXDTQ5MTIzMTIzNTk1OVowHjEcMBoGA1UEAwwTQVdTIElvVCBDZXJ0aWZpY2F0\n\
+    ZTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAMKCiOJi6vFHaiagBlIG\n\
+    hb/ljFugJONWld/uRzZS/0p+8RkTZp65pPXzc1dojPszIDa+OAb5wIc6fd+zXUvp\n\
+    PeLB3sauQaP3iUOcrTaD4RV+zyavkuKpQg5f46nig8eG8ePADBfNN0uKAqNxfWV2\n\
+    +iq2xZrm9NpGumRC2+f8sVgQVnjDe8W3UDVULzCIncDeoNfLgKS5Hr2OhuNHjydh\n\
+    KuwB59tRR0xyxIGXwOJSVrCqLKFP2HGI9MXouJ2nVQyB1GhuSA98hI4jgTObf2JG\n\
+    6CL3a2sZsap7fd6Ddb8HQ5kxFXVrlrEwzNr+hxCkxRBg1LiuhT9d7gRspsZ3CdWi\n\
+    E/0CAwEAAaNgMF4wHwYDVR0jBBgwFoAUw4kPi/vbhkMj9tLqe1gsSXHlDsYwHQYD\n\
+    VR0OBBYEFDhzwF9uogDinKhFoQLw4SOQbPhIMAwGA1UdEwEB/wQCMAAwDgYDVR0P\n\
+    AQH/BAQDAgeAMA0GCSqGSIb3DQEBCwUAA4IBAQDMm7hTvs0SmPV+UOKPSxy57Pvi\n\
+    ZQEHjl1wX5ZpzUuhQra08rAH2xhoVnxSHcPOocxtD9Di+EKCKXC0F/UltPm+Ek/N\n\
+    wxc+shfKUPbRJrAl/EVyx9rK/2mlrKYjJ3I1iISg6QLNyhqFti+KSoZbcFO3pbXN\n\
+    nA8AL0EzpJgouQYIvd66ZDUI6hWXZ/LPkt0kZru0YZ37pGKdQjgwqs+U/kGhxaOK\n\
+    jXGoobJ884hfyoQfw3cs5sAQ/aVk9/L9wBq9SR4aWOLl14PGHhy9eU7prJbZcf58\n\
+    UIBTdm6RQ4hQE9fqJJGrzJzVEZ2ag/1J7TDKZh8xuOn6mzuvE/1lNq90T/qi\n\
+    -----END CERTIFICATE-----\n";
+    const char *mqtt_key = "-----BEGIN RSA PRIVATE KEY-----\n\
+    MIIEpgIBAAKCAQEAwoKI4mLq8UdqJqAGUgaFv+WMW6Ak41aV3+5HNlL/Sn7xGRNm\n\
+    nrmk9fNzV2iM+zMgNr44BvnAhzp937NdS+k94sHexq5Bo/eJQ5ytNoPhFX7PJq+S\n\
+    4qlCDl/jqeKDx4bx48AMF803S4oCo3F9ZXb6KrbFmub02ka6ZELb5/yxWBBWeMN7\n\
+    xbdQNVQvMIidwN6g18uApLkevY6G40ePJ2Eq7AHn21FHTHLEgZfA4lJWsKosoU/Y\n\
+    cYj0xei4nadVDIHUaG5ID3yEjiOBM5t/YkboIvdraxmxqnt93oN1vwdDmTEVdWuW\n\
+    sTDM2v6HEKTFEGDUuK6FP13uBGymxncJ1aIT/QIDAQABAoIBAQDAOX6LtFQZNIls\n\
+    OJNmdrmxZmpqln4+CXC+R94qiqVu+rrMHEc7L54dzoU7acCB9Amu8BewlRu2yJBj\n\
+    BgB6p7uYIB5IXSfToisOHYV0rapAsvyHb9YKmFkGma8FUi0Hf44HlOCemRk/Vtm6\n\
+    qsrQ/l7G3a+1oO9z05gaw5RN1IVyz6AZcP5Jgs7fTgYvG8x3MXxqHdg7ZMcwYRxW\n\
+    eZbFZdfbyBe2Dyjh2cXOkQnbZEPSJ/4KiXe1jREvwve3qBgChNfY2gUKNOiXIxDA\n\
+    50D7al/WH0JUFtzWVb1KzC2nZjPtaVVZObIuKi4urfEK0BT+6XF6hid3PBnMZm4W\n\
+    r1IbsAnlAoGBAPHVvTfSNTmALWhoZ0DF7fkXC1S6qDVUQ5Pny8C8o7Jx1x+c4PtP\n\
+    RAbaQOIP5L1ukfZnKSC0hw9NYUlnyju/tYizN3AzPmwnTY6H0vIrjCZThjZwJ7tn\n\
+    ve8triLp57c9PTW69Der9Z2jrktwIje8b9Ebi4bbeSefwHtrvxYtlk8bAoGBAM3n\n\
+    Kt4sRYFWWBZrOElDuVb7hXQu6rkdDaIT3iCEX9wFkJGB3PZ4R9x0hmIfabtuU0Nq\n\
+    PKdi3ln1nwuoMLbOUYKBH3/YoUuXj6ijbXGmQm0YeHtiFJRSV9mLJaWqXkJpNGvc\n\
+    26LM+daTLxRQqpXGUikKmSxmt7DutJQgVCUNayLHAoGBAJI1DO7gsbkP22QSKsqo\n\
+    X5WG7xzMtMF5LloPe8oMwlMyLEM6j3Kgm5og/bUusrYsUSbNe7oAKt9/gt/kVgoF\n\
+    f3UkFNJKyOSOZn9Tcp9i4JqTSMNEz2Cn+dbOoUcObz8DUSxY2SmHVzl1Kf0F0Eou\n\
+    LNQZeSORMRBZrv9vRtnbudIdAoGBALSjBDmrj0KblGX+pH+p+XR07qxx6JyD/4zc\n\
+    bzgJyetFuoHc8xQLi8e9NpPoySKU9FklX5bdpwI2+NQKNsp5kIq0awUG8OJXUcH5\n\
+    ti9JU+dP24srDbDd2JJSf7GqGE2c7E9gkBNwThLQRzJEXpNNTJES6jRI3QhNMoDt\n\
+    J8Tl08LLAoGBAMWSyVZ7nDBtMa7q2F1kSZyi6jSpaPWGyV5Eo1Rp41bEd18o+8cA\n\
+    zJYLqRzbwsPWUBDYwJcs+BDWkUuLw52LVD2Mb3VmtFgB3VsCDV87WAFCmiM+7zzM\n\
+    2iJa0vwVMCo5/2pa+DflukS4V4mEfX4fikvKJuB4c/dKaGa26aV5/P9h\n\
+    -----END RSA PRIVATE KEY-----\n";
+    mkdir("./certs", 0755);
+    InitTls(mqtt_ca_file_.c_str(), mqtt_ca);
+    InitTls(mqtt_cert_file_.c_str(), mqtt_cert);
+    InitTls(mqtt_key_file_.c_str(), mqtt_key);
+
     if(!InitPaserConfigParam())
     {
         LOGE("Failed parse config file, not init aws_iot mqtt client.\n");
@@ -28,6 +123,7 @@ AwsIot::AwsIot() {
         LOGE("mqtt_host or sn ie empty.\n");
         return;
     }
+    
     aws_iot_sdk_ = std::make_shared<AwsIotSdk>(mqtt_host_, sn_);
 
     suberCallbackFun suber_cb = [&](const std::string& topic, const std::string& msg){
