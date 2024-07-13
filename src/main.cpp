@@ -1315,7 +1315,7 @@ void WriteTextLog() {
         txt_cur_size_ -= ret;
     } while (pop_len > 0);
 
-    if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && txt_log_nums > 1) {
+    if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && txt_log_nums > 1 && log_switch.GetValue()) {
         LOGD("need_send_log");
         need_send_log = true;
     } else {
@@ -1330,7 +1330,7 @@ void WriteClosedLoopData() {
         return;
     }
     static uint64_t last_time = 0;
-    if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1) {
+    if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1 && log_switch.GetValue()) {
         LOGD("need_send_image");
         need_send_image = true;
     } else {
