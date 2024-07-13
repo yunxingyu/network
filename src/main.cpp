@@ -45,7 +45,7 @@
 #ifndef CLOSED_LOOP_FILE_DIR
 #define CLOSED_LOOP_FILE_DIR    "/mnt/UDISK/mp_data/closed_loops"
 #define CLOSED_LOOP_FILE_SIZE   (4 * 1024 * 1024)
-#define CLOSED_LOOP_FILE_NUM    20
+#define CLOSED_LOOP_FILE_NUM    50
 #endif
 #define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
 static bool ota_running = false;
@@ -277,6 +277,7 @@ char cl_drc_name[128] = {0};
 char cl_drc_path[256] = {0};
 int32_t cl_cur_size = 0;
 int cl_drc_nums = 0;
+char system_version[128] = {0};
 
 static int32_t OtaProgress = 0;
 static uint64_t build_map_done_time_ms = 0;
@@ -294,7 +295,6 @@ const char *ModeStrings[] = {"idle", "pause", "charge", "sleep", "ota", "positio
 void OnNewEventProcess(EvMsg &ev_msg);
 void IotJsonInit() {
     // Iot影子属性初始化函数
-    char system_version[128] = {0};
     FileUtils::ReadBinaryFile(SYSTEM_VERSION_FILE, system_version, sizeof(system_version));
     std::string ver(system_version);
     size_t pos = ver.find('_');
@@ -800,6 +800,7 @@ static ControlAction ControlActionLut[] = {
     }},
     {"req_dev_online", -1, ACT_FUNC{return 1;}},
     {"app_state", -1, ACT_FUNC{return 1;}},
+    {"ble_state", -1, ACT_FUNC{return 1;}},
     {"mow_start", EV_START_MOW_CMD, SendEventOnly},
     {"mow_pause", EV_PAUSE_MOW_CMD, SendEventOnly},
     {"mow_continue", EV_START_MOW_CMD, SendEventOnly},
@@ -1209,8 +1210,8 @@ void LogInit() {
     if (file.empty() == true) {
         uint64_t now = GetSystemTick();
         struct tm *t = GetSystemLocalTime(now);
-        snprintf(log_file_name, sizeof(log_file_name), "%02d%02d%02d_%02d%02d%02d_log.txt", t->tm_year + 1900, t->tm_mon + 1,
-                t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+        snprintf(log_file_name, sizeof(log_file_name), "%02d%02d%02d_%02d%02d%02d_%s_log.txt", t->tm_year + 1900, t->tm_mon + 1,
+                t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec, ModeStrings[current_mow_status]);
         snprintf(log_file_path, sizeof(log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, log_file_name);
         txt_cur_size_ = MAX_TXT_LOG_SIZE;
         txt_log_nums = 1;
@@ -1300,8 +1301,8 @@ void WriteTextLog() {
             txt_cur_size_ = MAX_TXT_LOG_SIZE;
             uint64_t now = GetSystemTick();
             struct tm *t = GetSystemLocalTime(now);
-            snprintf(log_file_name, sizeof(log_file_name), "%02d%02d%02d_%02d%02d%02d_log.txt", t->tm_year + 1900, t->tm_mon + 1, 
-                    t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+            snprintf(log_file_name, sizeof(log_file_name), "%02d%02d%02d_%02d%02d%02d_%s_log.txt", t->tm_year + 1900, t->tm_mon + 1, 
+                    t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec, ModeStrings[current_mow_status]);
             snprintf(log_file_path, sizeof(log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, log_file_name);
             LOGD("new txt log file:%s, txt_log_nums:%d", log_file_path, txt_log_nums);
         }
@@ -1313,7 +1314,7 @@ void WriteTextLog() {
         txt_cur_size_ -= ret;
     } while (pop_len > 0);
 
-    if (log_switch == 1 && current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && txt_log_nums > 1) {
+    if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && txt_log_nums > 1) {
         // LOGD("need_send_log");
         need_send_log = true;
     }
@@ -1326,7 +1327,7 @@ void WriteClosedLoopData() {
         return;
     }
     static uint64_t last_time = 0;
-    if (log_switch == 1 && current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1) {
+    if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1) {
         // LOGD("need_send_image");
         need_send_image = true;
     }
@@ -1527,7 +1528,11 @@ void S3ProcessThread() {
                 snprintf(last_log_file_path, sizeof(last_log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, cur_send_file_name);
                 const char *send_str = BASECOMPONENT->GetTextLogData(last_log_file_path, &data_len);
                 if (send_str != NULL && data_len > 0) {
-                    int32_t ret = iot->HandleFile(cur_send_file_name, "device", METHOD_POST, (const uint8_t *)send_str, data_len);
+                    char name_[256] = {0};
+                    uint64_t now = GetSystemTick();
+                    struct tm *t = GetSystemLocalTime(now);
+                    snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s", system_version, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, cur_send_file_name);
+                    int32_t ret = iot->HandleFile(name_, "device", METHOD_POST, (const uint8_t *)send_str, data_len);
                     LOGD("send log file %s, data_len:%d",last_log_file_path, data_len);
                     if (ret == POST_SUCCESS) {
                         if (FileUtils::RemoveFile(last_log_file_path) == true) {
@@ -1563,7 +1568,11 @@ void S3ProcessThread() {
                     if (data_len > 0) {
                         char *send_str = new char[data_len];
                         FileUtils::ReadBinaryFile(cur_send_drc_path, send_str, data_len);
-                        int32_t ret = iot->HandleFile(cur_send_drc_name, "picture", METHOD_POST, (const uint8_t *)send_str, data_len);
+                        char name_[256] = {0};
+                        uint64_t now = GetSystemTick();
+                        struct tm *t = GetSystemLocalTime(now);
+                        snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s", system_version, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, cur_send_drc_name);
+                        int32_t ret = iot->HandleFile(name_, "picture", METHOD_POST, (const uint8_t *)send_str, data_len);
                         if (ret == POST_SUCCESS) {
                             LOGI("%s image file send ok", cur_send_drc_path);
                             FileUtils::RemoveFile(cur_send_drc_path);
