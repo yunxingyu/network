@@ -89,7 +89,7 @@ public:
         AwsMqttConfigParm mqtt_config;
         mqtt_config.ca_path     = root_path +"certs/aws_mqtt.ca";
         mqtt_config.cert_path   = root_path +"certs/aws_mqtt.cert";
-        mqtt_config.key_path    = root_path +"aws_iot_key_file";
+        mqtt_config.key_path    = root_path +"certs/aws_mqtt.key";
         mqtt_config.host_curl   = Aws::Crt::String(host_curl);
         mqtt_config.host_port   = 8883;
         mqtt_config.sn          = Aws::Crt::String(sn);
