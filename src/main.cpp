@@ -516,6 +516,7 @@ int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_
     if (user_id) {
         evb.SendEvent(EV_BT_USER_ID, (uint8_t *)&user_id, sizeof(int32_t));
     }
+    iot->Stop();
     WIFICONFIG->Connect2Sta(ssid, password);
     cJSON_Delete(root);
     return 0;
@@ -1315,8 +1316,10 @@ void WriteTextLog() {
     } while (pop_len > 0);
 
     if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && txt_log_nums > 1) {
-        // LOGD("need_send_log");
+        LOGD("need_send_log");
         need_send_log = true;
+    } else {
+        need_send_log = false;
     }
 
     log_mutex.unlock();
@@ -1328,8 +1331,10 @@ void WriteClosedLoopData() {
     }
     static uint64_t last_time = 0;
     if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1) {
-        // LOGD("need_send_image");
+        LOGD("need_send_image");
         need_send_image = true;
+    } else {
+        need_send_image = false;
     }
 
     if (shm_closed_loop_ptr_->GetDataWriteTime() == last_time || shm_closed_loop_ptr_->GetDataUseLen() == 0) {
@@ -1512,7 +1517,7 @@ void S3ProcessThread() {
             }
         }
 
-        if (need_send_log.HasChanged()) {
+        if (need_send_log.GetValue() == true) {
             log_mutex.lock();
             std::vector<std::string> file;
             FileUtils::GetRegFileListWaitoutDots(DEVICE_TEXT_LOG_FILE_PATH, file);
@@ -1541,7 +1546,7 @@ void S3ProcessThread() {
                             LOGW("%s send ok remove fail", last_log_file_path);
                         }
                         txt_log_nums -= 1;
-                        need_send_log.Reset();
+                        need_send_log = false;
                     } else {
                         LOGW("%s send fail", last_log_file_path);
                     }
@@ -1550,7 +1555,7 @@ void S3ProcessThread() {
             log_mutex.unlock();
         }
 
-        if (need_send_image.HasChanged()) {
+        if (need_send_image.GetValue() == true) {
             log_mutex.lock();
             std::vector<std::string> cl_file;
             FileUtils::GetRegFileListWaitoutDots(CLOSED_LOOP_FILE_DIR, cl_file);
@@ -1577,7 +1582,7 @@ void S3ProcessThread() {
                             LOGI("%s image file send ok", cur_send_drc_path);
                             FileUtils::RemoveFile(cur_send_drc_path);
                             cl_drc_nums -= 1;
-                            need_send_image.Reset();
+                            need_send_image = false;
                         } else {
                             LOGE("%s send fail, data_len:%d", cur_send_drc_path, data_len);
                         }
