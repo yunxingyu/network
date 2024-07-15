@@ -18,7 +18,7 @@ HttpRequest::HttpRequest() {
     curl_ = curl_easy_init();
     if (!curl_) LOGE("curl_easy_init() failed\n");
 
-    timeout_ms_ = 50000;
+    timeout_ms_ = 10 * 60 * 1000;
     header_chunk_ = NULL;
     header_count_ = 0;
 }
