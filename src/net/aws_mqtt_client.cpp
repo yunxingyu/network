@@ -111,7 +111,6 @@ private:
     {
         Aws::Iot::Mqtt5ClientBuilder *builder = Aws::Iot::Mqtt5ClientBuilder::NewMqtt5ClientBuilderWithMtlsFromPath(
             aws_param_.host_curl, aws_param_.cert_path.c_str(), aws_param_.key_path.c_str());
-        builder->WithCertificateAuthority(aws_param_.ca_path.c_str());
 
         // Check if the builder setup correctly.
         if (builder == nullptr)
@@ -119,6 +118,8 @@ private:
             LOGE("Failed to setup mqtt5 client builder with error code %d: %s", LastError(), ErrorDebugString(LastError()));
             return;
         }
+        
+        builder->WithCertificateAuthority(aws_param_.ca_path.c_str());
 
         Aws::Crt::String input_clientId = aws_param_.sn;
         connectOptions_ = std::make_shared<Mqtt5::ConnectPacket>();
