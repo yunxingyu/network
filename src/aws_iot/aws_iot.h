@@ -56,10 +56,9 @@ public:
     virtual void Stop() override;
 
     int32_t PostJson(const char *key_path = NULL) override;
-    int32_t UploadFile(const char *file_path, const char *remote_url, const char *remote_file_name) override;
-    int32_t UploadFile(const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name) override;
-    int32_t GetFile(const char *url, HttpResponse *response) override;
-    int32_t PostFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) override;
+    int32_t UploadFile(HttpRequest *http_request, const char *file_path, const char *remote_url, const char *remote_file_name) override;
+    int32_t UploadFile(HttpRequest *http_request, const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name) override;
+    int32_t GetFile(HttpRequest *http_request, const char *url, HttpResponse *response) override;
     int32_t PutFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) override;
     int32_t BindServer(const char *sn,int32_t user_id);
     bool IsConnected() override;
@@ -69,15 +68,16 @@ public:
 
 private:
     static int32_t DownloadFile(const char *remote_url, const char *dest_path, const char *category, const char *md5);
-    int32_t PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method);
-    int32_t PresignStsUrl(void);
-    std::string CombinedData(const uint8_t *data, uint32_t data_len);
+    int32_t PresignUrl(HttpRequest *http_request, s3_rest_signature_v4 *s3_param, const char *filename, const char *category, const char *sub_category, uint32_t method);
+    int32_t PresignStsUrl(HttpRequest *http_request);
+    std::string CombinedData(HttpRequest *http_request, s3_rest_signature_v4 *s3_param, const uint8_t *data, uint32_t data_len);
     int32_t AwsStsPut(const char *category, const char *dest_path, const uint8_t *data, uint32_t data_len,HttpResponse *response);
     std::string gen_token(std::string &sn);
 
     inline bool InitPaserConfigParam();
 
     void AwsSuberMsgCallBack(const std::string& topic, const std::string& msg);
+    int32_t PostFile(HttpRequest *http_request, const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) override;
 private:
     std::string sn_="";
     bool mqtt_connected_ = false;

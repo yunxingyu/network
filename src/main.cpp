@@ -241,7 +241,7 @@ const EV_ID iot_events_list[] = {
 bool event_thread_status = false;
 std::thread event_thread;
 bool s3_thread_status = false;
-std::thread s3_thread;
+std::thread map_thread, log_thread;
 
 const char *music_name[] = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au"};
 
@@ -1315,7 +1315,7 @@ void WriteTextLog() {
         txt_cur_size_ -= ret;
     } while (pop_len > 0);
 
-    if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && txt_log_nums > 1 && log_switch.GetValue()) {
+    if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && txt_log_nums > 1 && log_switch.GetValue() == 1) {
         LOGD("need_send_log");
         need_send_log = true;
     } else {
@@ -1330,7 +1330,7 @@ void WriteClosedLoopData() {
         return;
     }
     static uint64_t last_time = 0;
-    if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1 && log_switch.GetValue()) {
+    if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1 && log_switch.GetValue() == 1) {
         LOGD("need_send_image");
         need_send_image = true;
     } else {
@@ -1431,22 +1431,13 @@ void EventProcessThread() {
     }
 }
 
-void S3ProcessThread() {
-    LOGD("start S3ProcessThread------------------------");
+void MapProcessThread() {
+    LOGD("start MapProcessThread------------------------");
     while (s3_thread_status) {
         if (st_state.is_wifi_sta_success == false && st_state.is_4g_connect == false) {
             SleepMs(500);
             continue;
         }
-        // static uint8_t send_fail_flag = 0;
-        // static uint64_t send_fail_time = 0;
-        // if (send_fail_flag == 1) {
-        //     if (NowMs() - send_fail_time > 8000) { // 距离上次发送失败大于8s后才发
-        //         send_fail_time = NowMs();
-        //         st_state.need_send_his_path = true;
-        //         LOGD("NowMs():%u,send_fail_time:%u, need_send_his_path:%d",NowMs(),send_fail_time, st_state.need_send_his_path);
-        //     }
-        // }
 
         if (st_state.need_send_mowrec) {
             LOGD("put mowrec ret = %d\n", st_state.need_send_mowrec);
@@ -1517,6 +1508,13 @@ void S3ProcessThread() {
             }
         }
 
+        SleepMs(500);
+    }  
+}
+
+void LogProcessThread() {
+    LOGD("start LogProcessThread------------------------");
+    while (s3_thread_status) {
         if (need_send_log.GetValue() == true) {
             log_mutex.lock();
             std::vector<std::string> file;
@@ -1591,10 +1589,9 @@ void S3ProcessThread() {
             }
             log_mutex.unlock();
         }
-
-        SleepMs(500);
+        
+        SleepMs(1000);
     }
-    
 }
 
 int main(int argc, char *argv[]) {
@@ -1624,7 +1621,8 @@ int main(int argc, char *argv[]) {
 
     if (s3_thread_status == false) {
         s3_thread_status = true;
-        s3_thread = std::thread(S3ProcessThread);
+        map_thread = std::thread(MapProcessThread);
+        log_thread = std::thread(LogProcessThread);
     }
 
     while (g_runing) {
@@ -1705,8 +1703,11 @@ int main(int argc, char *argv[]) {
 
     if (s3_thread_status == true) {
         s3_thread_status = false;
-        if (s3_thread.joinable()) {
-            s3_thread.join();
+        if (map_thread.joinable()) {
+            map_thread.join();
+        }
+        if (log_thread.joinable()) {
+            log_thread.join();
         }
     }
 

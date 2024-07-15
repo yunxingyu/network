@@ -256,18 +256,18 @@ int32_t AwsIot::PostJson(const char *key_path) {
     return 0;
 }
 
-int32_t AwsIot::UploadFile(const char *file_path, const char *remote_url, const char *remote_file_name) {
-    http_request_.Upload(remote_url, file_path, NULL, NULL);
+int32_t AwsIot::UploadFile(HttpRequest *http_request, const char *file_path, const char *remote_url, const char *remote_file_name) {
+    http_request->Upload(remote_url, file_path, NULL, NULL);
     return 0;
 }
 
-int32_t AwsIot::UploadFile(const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name) {
-    http_request_.Upload(remote_url, file_data, file_len, remote_file_name, NULL, NULL);
+int32_t AwsIot::UploadFile(HttpRequest *http_request, const uint8_t *file_data, int32_t file_len, const char *remote_url, const char *remote_file_name) {
+    http_request->Upload(remote_url, file_data, file_len, remote_file_name, NULL, NULL);
     return 0;
 }
 
-int32_t AwsIot::GetFile(const char *url, HttpResponse *response) {
-    http_request_.Get(url, response);
+int32_t AwsIot::GetFile(HttpRequest *http_request, const char *url, HttpResponse *response) {
+    http_request->Get(url, response);
     return 0;
 }
 
@@ -279,8 +279,8 @@ int32_t AwsIot::GetFile(const char *url, HttpResponse *response) {
  * @param response 
  * @return int32_t 
  */
-int32_t AwsIot::PostFile(const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) {
-    return http_request_.Post(url, data, data_size, response);
+int32_t AwsIot::PostFile(HttpRequest *http_request, const char *url, const uint8_t *data, int32_t data_size, HttpResponse *response) {
+    return http_request->Post(url, data, data_size, response);
 }
 
 /**
@@ -328,10 +328,12 @@ int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
     std::string strJsonData = oss.str();
     LOGD("%s\n", strJsonData.c_str());
     HttpResponse response;
-    http_request_.ResetHeaders();
-    http_request_.AddHeader("Content-Type:application/json");
+    HttpRequest http_request;
+    // http_request_.ResetHeaders();
+    // http_request_.AddHeader("Content-Type:application/json");
+    http_request.AddHeader("Content-Type:application/json");
     std::string bind_url = url_prefix_ + "/api/dev/device/bind";
-    this->PostFile(bind_url.c_str(), (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
+    this->PostFile(&http_request, bind_url.c_str(), (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
     LOGI("body:\n%s\n", response.body.c_str());
     for (const auto &header : response.headers) {
         LOGI("header:%s", header.c_str());
@@ -457,9 +459,9 @@ int32_t AwsIot::DownloadFile(const char *remote_url, const char *dest_path, cons
  * @param method 发送/接收
  * @return int32_t 
  */
-int32_t AwsIot::PresignUrl(const char *filename, const char *category, const char *sub_category, uint32_t method) {
+int32_t AwsIot::PresignUrl(HttpRequest *http_request, s3_rest_signature_v4 *s3_param, const char *filename, const char *category, const char *sub_category, uint32_t method) {
     std::string presign_url = url_prefix_ + "/api/dev/device/v2/presigned_url";
-    http_request_.AddHeader("Content-Type:application/json"); // 服务器后台要求为这一个格式
+    http_request->AddHeader("Content-Type:application/json"); // 服务器后台要求为这一个格式
     HttpResponse response;
     if (method == 1) {  // POST
         Json::Value query_param;
@@ -470,7 +472,7 @@ int32_t AwsIot::PresignUrl(const char *filename, const char *category, const cha
         query_param["sub_category"] = sub_category;
         query_param["verification_token"] = verification_token;
         LOGD("query_param:%s", query_param.toStyledString().c_str());
-        PostFile(presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
+        PostFile(http_request, presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
         LOGD("body:%s\n", response.body.c_str());
         // for (const auto &header : response.headers) {
         //     LOGD("header:%s", header.c_str());
@@ -482,16 +484,16 @@ int32_t AwsIot::PresignUrl(const char *filename, const char *category, const cha
             }
             cJSON *cjson_data = cJSON_GetObjectItem(rec_json, "data");
             if (cjson_data != NULL) {
-                s3_param.url = cJSON_GetObjectItem(cjson_data, "url")->valuestring;
+                s3_param->url = cJSON_GetObjectItem(cjson_data, "url")->valuestring;
                 cJSON *cjson_fileds = cJSON_GetObjectItem(cjson_data, "fields");
                 if (cjson_fileds != NULL) {
-                    s3_param.key = std::string(cJSON_GetObjectItem(cjson_fileds, "key")->valuestring);
-                    s3_param.policy = std::string(cJSON_GetObjectItem(cjson_fileds, "policy")->valuestring);
-                    s3_param.x_amz_algorithm = std::string(cJSON_GetObjectItem(cjson_fileds, "x-amz-algorithm")->valuestring);
-                    s3_param.x_amz_credential = std::string(cJSON_GetObjectItem(cjson_fileds, "x-amz-credential")->valuestring);
-                    s3_param.x_amz_date = std::string(cJSON_GetObjectItem(cjson_fileds, "x-amz-date")->valuestring);
-                    s3_param.x_amz_signature = std::string(cJSON_GetObjectItem(cjson_fileds, "x-amz-signature")->valuestring);
-                    s3_param.filename = filename;
+                    s3_param->key = std::string(cJSON_GetObjectItem(cjson_fileds, "key")->valuestring);
+                    s3_param->policy = std::string(cJSON_GetObjectItem(cjson_fileds, "policy")->valuestring);
+                    s3_param->x_amz_algorithm = std::string(cJSON_GetObjectItem(cjson_fileds, "x-amz-algorithm")->valuestring);
+                    s3_param->x_amz_credential = std::string(cJSON_GetObjectItem(cjson_fileds, "x-amz-credential")->valuestring);
+                    s3_param->x_amz_date = std::string(cJSON_GetObjectItem(cjson_fileds, "x-amz-date")->valuestring);
+                    s3_param->x_amz_signature = std::string(cJSON_GetObjectItem(cjson_fileds, "x-amz-signature")->valuestring);
+                    s3_param->filename = filename;
                     cJSON_Delete(rec_json);
                     return POST_SUCCESS;
                 }
@@ -501,14 +503,14 @@ int32_t AwsIot::PresignUrl(const char *filename, const char *category, const cha
     } else if (method == 2) { // GET
         presign_url = presign_url + "?filename=" + filename + "&sn=" + sn_ + "&category=" + category + "&sub_category=" + sub_category;
         LOGI("presign_url:%s", presign_url.c_str());
-        GetFile(presign_url.c_str(), &response);
+        GetFile(http_request, presign_url.c_str(), &response);
         printf("%s", response.body.c_str());
         cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
         if (rec_json != NULL) {
             cJSON *cjson_data = cJSON_GetObjectItem(rec_json, "data");
             if (cjson_data != NULL) {
 
-                s3_param.data = (const char *)cjson_data->valuestring;
+                s3_param->data = (const char *)cjson_data->valuestring;
             }
             cJSON_Delete(rec_json);
             return DOWNLOAD_SUCCESS;
@@ -517,37 +519,36 @@ int32_t AwsIot::PresignUrl(const char *filename, const char *category, const cha
     return HTTP_ERR;
 }
 
-std::string AwsIot::CombinedData(const uint8_t *data, uint32_t data_len) {
+std::string AwsIot::CombinedData(HttpRequest *http_request, s3_rest_signature_v4 *s3_param, const uint8_t *data, uint32_t data_len) {
     std::string strJsonData;
-    http_request_.ResetHeaders();
-    http_request_.AddHeader("User-Agent:");
-    http_request_.AddHeader("Accept:*/*");
-    // http_request_.AddHeader("Host:mower-ay.s3.amazonaws.com");
-    http_request_.AddHeader("Accept-Encoding:gzip,deflate,br");
-    http_request_.AddHeader("Connection:keep-alive");
-    http_request_.AddHeader("Content-Type:multipart/form-data; boundary=--------------------------138561244027065208543259");
+    // http_request_.ResetHeaders();
+    http_request->AddHeader("User-Agent:");
+    http_request->AddHeader("Accept:*/*");
+    http_request->AddHeader("Accept-Encoding:gzip,deflate,br");
+    http_request->AddHeader("Connection:keep-alive");
+    http_request->AddHeader("Content-Type:multipart/form-data; boundary=--------------------------138561244027065208543259");
     std::ostringstream oss_t;
     oss_t << "----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
              "name=\"x-amz-signature\"\r\n\r\n"
-          << s3_param.x_amz_signature
+          << s3_param->x_amz_signature
           << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
              "name=\"x-amz-date\"\r\n\r\n"
-          << s3_param.x_amz_date
+          << s3_param->x_amz_date
           << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
              "name=\"x-amz-credential\"\r\n\r\n"
-          << s3_param.x_amz_credential
+          << s3_param->x_amz_credential
           << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
              "name=\"x-amz-algorithm\"\r\n\r\n"
-          << s3_param.x_amz_algorithm
+          << s3_param->x_amz_algorithm
           << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
              "name=\"policy\"\r\n\r\n"
-          << s3_param.policy
+          << s3_param->policy
           << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
              "name=\"key\"\r\n\r\n"
-          << s3_param.key
+          << s3_param->key
           << "\r\n----------------------------138561244027065208543259\r\nContent-Disposition: form-data; "
              "name=\"file\"; filename=\""
-          << s3_param.filename << "\""
+          << s3_param->filename << "\""
           << "\r\nContent-Type: octet-stream\r\n\r\n";
     oss_t.write(reinterpret_cast<char *>((char *)data), data_len);
 
@@ -572,10 +573,12 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         return -1;
     }
     std::string parent_category;
-    if (strcmp(category, "map") == 0 || strcmp(category, "path") == 0)
+    if (strcmp(category, "map") == 0 || strcmp(category, "path") == 0) {
         parent_category = "device";
-    else if (strcmp(category, "picture") == 0 || strcmp(category, "device") == 0)
+    }
+    else if (strcmp(category, "picture") == 0 || strcmp(category, "device") == 0) {
         parent_category = "log";
+    }
     else if (strcmp(category, "record") == 0) {
         parent_category = "record";
     } else if (strcmp(category, "firmware") == 0 || strcmp(category, "voice_pack") == 0) {
@@ -599,19 +602,21 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         return 0;
     }
 
-    http_request_.ResetCurl();                                                     // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
-    int32_t ret = PresignUrl(filename, parent_category.c_str(), category, method); // 请求后台获取预链接（下载或者上传的）
+    // http_request_.ResetCurl();                                                     // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
+    HttpRequest http_request;
+    s3_rest_signature_v4 s3_param;
+    int32_t ret = PresignUrl(&http_request, &s3_param, filename, parent_category.c_str(), category, method); // 请求后台获取预链接（下载或者上传的）
     if (ret == HTTP_ERR) {
         LOGE("data_err!!\n");
         return ret;
     }
 
-    http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
+    // http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
     if (method == METHOD_POST) {
         std::string strJsonData;
-        strJsonData = CombinedData(data, data_len);
+        strJsonData = CombinedData(&http_request, &s3_param, data, data_len);
         HttpResponse response;
-        ret = PostFile(s3_param.url.c_str(), (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
+        ret = PostFile(&http_request, s3_param.url.c_str(), (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
         if (ret == 0) {
             LOGI("send_success\n");
             return POST_SUCCESS;
@@ -652,7 +657,7 @@ std::string AwsIot::gen_token(std::string &sn) {
  * @brief sts发送链接获取
  * @return int32_t 
  */
-int32_t AwsIot::PresignStsUrl(void) {
+int32_t AwsIot::PresignStsUrl(HttpRequest *http_request) {
     LOGI("nowms:%ld", NowMs());
     if (s3_sts_total.expiration != 0) {
         if (NowMs() - s3_sts_total.expiration_time < (s3_sts_total.expiration - (uint64_t)1000) * 1000) {
@@ -661,14 +666,14 @@ int32_t AwsIot::PresignStsUrl(void) {
         }
     }
     std::string presign_url = url_prefix_ + "/api/dev/device/v2/role/arn";
-    http_request_.AddHeader("Content-Type:application/json"); // 服务器后台要求为这一个格式
+    http_request->AddHeader("Content-Type:application/json"); // 服务器后台要求为这一个格式
     HttpResponse response;
     Json::Value query_param;
     std::string verification_token = gen_token(sn_);
     query_param["sn"] = sn_;
     query_param["verification_token"] = verification_token;
     LOGI("query_param:%s\n", query_param.toStyledString().c_str());
-    PostFile(presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
+    PostFile(http_request, presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
     printf("body:%s\n", response.body.c_str());
     for (const auto &header : response.headers) {
         LOGI("header:%s", header.c_str());
@@ -743,9 +748,10 @@ static inline aws_sigv4_str_t construct_str(const char *cstr) {
 
 int32_t AwsIot::AwsStsPut(const char *category, const char *dest_path, const uint8_t *data, uint32_t data_len,HttpResponse* response) {
     // 重置HTTP请求对象，清除之前配置的头部信息
-    http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
+    // http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
+    HttpRequest http_request;
     // 生成预签名的URL
-    if (PresignStsUrl() != 0) {
+    if (PresignStsUrl(&http_request) != 0) {
         return -1;
     }
     // 根据category选择对应的STS凭证
@@ -808,15 +814,15 @@ int32_t AwsIot::AwsStsPut(const char *category, const char *dest_path, const uin
     std::string request_token = "x-amz-security-token: " + sts->session_token;
 
     // 再次重置HTTP请求对象
-    http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
-    http_request_.AddHeader("x-amz-content-sha256: UNSIGNED-PAYLOAD");
-    http_request_.AddHeader(request_host.c_str());
-    http_request_.AddHeader(request_date.c_str());
-    http_request_.AddHeader(request_Authorization);
-    http_request_.AddHeader(request_token.c_str());
+    // http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
+    http_request.AddHeader("x-amz-content-sha256: UNSIGNED-PAYLOAD");
+    http_request.AddHeader(request_host.c_str());
+    http_request.AddHeader(request_date.c_str());
+    http_request.AddHeader(request_Authorization);
+    http_request.AddHeader(request_token.c_str());
 
     // 发送PUT请求，将数据上传到S3
-    int32_t status_code = http_request_.Put((char *)url.c_str(), data, data_len, response); // s3 restful api (PUT)
+    int32_t status_code = http_request.Put((char *)url.c_str(), data, data_len, response); // s3 restful api (PUT)
     LOGI("response code:%d\n", status_code);
     if ((status_code != CURLE_OK) && (status_code != 200)) {
         s3_sts_total.expiration = 0;
