@@ -120,7 +120,7 @@ private:
             return;
         }
 
-        Aws::Crt::String input_clientId = "24217HGE001A002000123";
+        Aws::Crt::String input_clientId = aws_param_.sn;
         connectOptions_ = std::make_shared<Mqtt5::ConnectPacket>();
         connectOptions_->WithClientId(input_clientId);
         builder->WithConnectOptions(connectOptions_);
