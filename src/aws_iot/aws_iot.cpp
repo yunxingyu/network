@@ -329,8 +329,6 @@ int32_t AwsIot::BindServer(const char *sn, int32_t user_id) {
     LOGD("%s\n", strJsonData.c_str());
     HttpResponse response;
     HttpRequest http_request;
-    // http_request_.ResetHeaders();
-    // http_request_.AddHeader("Content-Type:application/json");
     http_request.AddHeader("Content-Type:application/json");
     std::string bind_url = url_prefix_ + "/api/dev/device/bind";
     this->PostFile(&http_request, bind_url.c_str(), (uint8_t *)strJsonData.c_str(), strJsonData.size(), &response);
@@ -465,18 +463,16 @@ int32_t AwsIot::PresignUrl(HttpRequest *http_request, s3_rest_signature_v4 *s3_p
     HttpResponse response;
     if (method == 1) {  // POST
         Json::Value query_param;
-        std::string verification_token = gen_token(sn_);
-        query_param["filename"] = filename;
-        query_param["sn"] = sn_;
-        query_param["category"] = category;
-        query_param["sub_category"] = sub_category;
-        query_param["verification_token"] = verification_token;
+        std::string verification_token      = gen_token(sn_);
+        query_param["filename"]             = filename;
+        query_param["sn"]                   = sn_;
+        query_param["category"]             = category;
+        query_param["sub_category"]         = sub_category;
+        query_param["verification_token"]   = verification_token;
         LOGD("query_param:%s", query_param.toStyledString().c_str());
         PostFile(http_request, presign_url.c_str(), (uint8_t *)query_param.toStyledString().c_str(), query_param.toStyledString().size(), &response);
         LOGD("body:%s\n", response.body.c_str());
-        // for (const auto &header : response.headers) {
-        //     LOGD("header:%s", header.c_str());
-        // }
+
         cJSON *rec_json = cJSON_Parse((const char *)response.body.c_str());
         if (rec_json != NULL) {
             if (cJSON_GetObjectItem(rec_json, "code")->valueint != 0) {
@@ -521,7 +517,7 @@ int32_t AwsIot::PresignUrl(HttpRequest *http_request, s3_rest_signature_v4 *s3_p
 
 std::string AwsIot::CombinedData(HttpRequest *http_request, s3_rest_signature_v4 *s3_param, const uint8_t *data, uint32_t data_len) {
     std::string strJsonData;
-    // http_request_.ResetHeaders();
+    http_request->ResetHeaders();
     http_request->AddHeader("User-Agent:");
     http_request->AddHeader("Accept:*/*");
     http_request->AddHeader("Accept-Encoding:gzip,deflate,br");
@@ -602,8 +598,7 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         return 0;
     }
 
-    // http_request_.ResetCurl();                                                     // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
-    HttpRequest http_request;
+    HttpRequest http_request;                                             // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
     s3_rest_signature_v4 s3_param;
     int32_t ret = PresignUrl(&http_request, &s3_param, filename, parent_category.c_str(), category, method); // 请求后台获取预链接（下载或者上传的）
     if (ret == HTTP_ERR) {
@@ -611,7 +606,7 @@ int32_t AwsIot::HandleFile(const char *filename, const char *category, int32_t m
         return ret;
     }
 
-    // http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
+    http_request.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
     if (method == METHOD_POST) {
         std::string strJsonData;
         strJsonData = CombinedData(&http_request, &s3_param, data, data_len);
@@ -748,7 +743,6 @@ static inline aws_sigv4_str_t construct_str(const char *cstr) {
 
 int32_t AwsIot::AwsStsPut(const char *category, const char *dest_path, const uint8_t *data, uint32_t data_len,HttpResponse* response) {
     // 重置HTTP请求对象，清除之前配置的头部信息
-    // http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
     HttpRequest http_request;
     // 生成预签名的URL
     if (PresignStsUrl(&http_request) != 0) {
@@ -814,7 +808,7 @@ int32_t AwsIot::AwsStsPut(const char *category, const char *dest_path, const uin
     std::string request_token = "x-amz-security-token: " + sts->session_token;
 
     // 再次重置HTTP请求对象
-    // http_request_.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
+    http_request.ResetCurl(); // 频繁调用curl和切换方法，在这之前清除一下之前的配置的头部信息
     http_request.AddHeader("x-amz-content-sha256: UNSIGNED-PAYLOAD");
     http_request.AddHeader(request_host.c_str());
     http_request.AddHeader(request_date.c_str());

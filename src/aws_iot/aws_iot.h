@@ -91,7 +91,6 @@ private:
     std::thread mAwsIotResponseThread;
     bool mAwsIotResponseThreadRunning{false};
     sem_t sem;
-    s3_rest_signature_v4 s3_param;
     struct s3_sts_total_s {
         uint64_t expiration_time;
         int32_t expiration;      // 有效时长单位s
@@ -101,7 +100,6 @@ private:
         s3_sts_s log_sts_;
     } s3_sts_total={0};
 
-    HttpRequest http_request_;
 
     std::shared_ptr<AwsIotSdk> aws_iot_sdk_ {nullptr};
 };
