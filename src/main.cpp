@@ -1321,7 +1321,7 @@ void WriteTextLog() {
     } while (pop_len > 0);
 
     if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && txt_log_nums > 1 && log_switch.GetValue() == 1) {
-        LOGD("need_send_log");
+        // LOGD("need_send_log");
         need_send_log = true;
     } else {
         need_send_log = false;
@@ -1336,7 +1336,7 @@ void WriteClosedLoopData() {
     }
     static uint64_t last_time = 0;
     if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && cl_drc_nums > 1 && log_switch.GetValue() == 1) {
-        LOGD("need_send_image");
+        // LOGD("need_send_image");
         need_send_image = true;
     } else {
         need_send_image = false;
@@ -1520,80 +1520,80 @@ void MapProcessThread() {
 void LogProcessThread() {
     LOGD("start LogProcessThread------------------------");
     while (s3_thread_status) {
-        // if (need_send_log.GetValue() == true) {
-        //     log_mutex.lock();
-        //     std::vector<std::string> file;
-        //     FileUtils::GetRegFileListWaitoutDots(DEVICE_TEXT_LOG_FILE_PATH, file);
-        //     if (file.size() >= 2) {
-        //         int32_t data_len = 0;
-        //         char cur_send_file_name[128] = {0};
-        //         char last_log_file_path[256] = {0};
-        //         if (strcmp(file[0].c_str(), log_file_name) == 0) {
-        //             snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[1].c_str());
-        //         } else {
-        //             snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[0].c_str());
-        //         }
-        //         snprintf(last_log_file_path, sizeof(last_log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, cur_send_file_name);
-        //         const char *send_str = BASECOMPONENT->GetTextLogData(last_log_file_path, &data_len);
-        //         if (send_str != NULL && data_len > 0) {
-        //             char name_[256] = {0};
-        //             uint64_t now = GetSystemTick();
-        //             struct tm *t = GetSystemLocalTime(now);
-        //             snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s", system_version, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, cur_send_file_name);
-        //             int32_t ret = iot->HandleFile(name_, "device", METHOD_POST, (const uint8_t *)send_str, data_len);
-        //             LOGD("send log file %s, data_len:%d",last_log_file_path, data_len);
-        //             if (ret == POST_SUCCESS) {
-        //                 if (FileUtils::RemoveFile(last_log_file_path) == true) {
-        //                     LOGI("%s send ok remove ok", last_log_file_path);
-        //                 } else {
-        //                     LOGW("%s send ok remove fail", last_log_file_path);
-        //                 }
-        //                 txt_log_nums -= 1;
-        //                 need_send_log = false;
-        //             } else {
-        //                 LOGW("%s send fail", last_log_file_path);
-        //             }
-        //         }
-        //     }
-        //     log_mutex.unlock();
-        // }
+        if (need_send_log.GetValue() == true) {
+            log_mutex.lock();
+            std::vector<std::string> file;
+            FileUtils::GetRegFileListWaitoutDots(DEVICE_TEXT_LOG_FILE_PATH, file);
+            if (file.size() >= 2) {
+                int32_t data_len = 0;
+                char cur_send_file_name[128] = {0};
+                char last_log_file_path[256] = {0};
+                if (strcmp(file[0].c_str(), log_file_name) == 0) {
+                    snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[1].c_str());
+                } else {
+                    snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[0].c_str());
+                }
+                snprintf(last_log_file_path, sizeof(last_log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, cur_send_file_name);
+                const char *send_str = BASECOMPONENT->GetTextLogData(last_log_file_path, &data_len);
+                if (send_str != NULL && data_len > 0) {
+                    char name_[256] = {0};
+                    uint64_t now = GetSystemTick();
+                    struct tm *t = GetSystemLocalTime(now);
+                    snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s", system_version, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, cur_send_file_name);
+                    int32_t ret = iot->HandleFile(name_, "device", METHOD_POST, (const uint8_t *)send_str, data_len);
+                    LOGD("send log file %s, data_len:%d",last_log_file_path, data_len);
+                    if (ret == POST_SUCCESS) {
+                        if (FileUtils::RemoveFile(last_log_file_path) == true) {
+                            LOGI("%s send ok remove ok", last_log_file_path);
+                        } else {
+                            LOGW("%s send ok remove fail", last_log_file_path);
+                        }
+                        txt_log_nums -= 1;
+                        need_send_log = false;
+                    } else {
+                        LOGW("%s send fail", last_log_file_path);
+                    }
+                }
+            }
+            log_mutex.unlock();
+        }
 
-        // if (need_send_image.GetValue() == true) {
-        //     log_mutex.lock();
-        //     std::vector<std::string> cl_file;
-        //     FileUtils::GetRegFileListWaitoutDots(CLOSED_LOOP_FILE_DIR, cl_file);
-        //     if (cl_file.size() >= 2) {
-        //         char cur_send_drc_name[128] = {0};
-        //         char cur_send_drc_path[256] = {0};
-        //         if (strcmp(cl_file[0].c_str(), cl_drc_name) == 0) {
-        //             snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[1].c_str());
-        //         } else {
-        //             snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[0].c_str());
-        //         }
-        //         snprintf(cur_send_drc_path, sizeof(cur_send_drc_path), "%s/%s", CLOSED_LOOP_FILE_DIR, cur_send_drc_name);
-        //         if (FileUtils::FileExist(cur_send_drc_path) == true) {
-        //             int data_len = FileUtils::GetFileSize(cur_send_drc_path);
-        //             if (data_len > 0) {
-        //                 char *send_str = new char[data_len];
-        //                 FileUtils::ReadBinaryFile(cur_send_drc_path, send_str, data_len);
-        //                 char name_[256] = {0};
-        //                 uint64_t now = GetSystemTick();
-        //                 struct tm *t = GetSystemLocalTime(now);
-        //                 snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s", system_version, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, cur_send_drc_name);
-        //                 int32_t ret = iot->HandleFile(name_, "picture", METHOD_POST, (const uint8_t *)send_str, data_len);
-        //                 if (ret == POST_SUCCESS) {
-        //                     LOGI("%s image file send ok", cur_send_drc_path);
-        //                     FileUtils::RemoveFile(cur_send_drc_path);
-        //                     cl_drc_nums -= 1;
-        //                     need_send_image = false;
-        //                 } else {
-        //                     LOGE("%s send fail, data_len:%d", cur_send_drc_path, data_len);
-        //                 }
-        //             }
-        //         }
-        //     }
-        //     log_mutex.unlock();
-        // }
+        if (need_send_image.GetValue() == true) {
+            log_mutex.lock();
+            std::vector<std::string> cl_file;
+            FileUtils::GetRegFileListWaitoutDots(CLOSED_LOOP_FILE_DIR, cl_file);
+            if (cl_file.size() >= 2) {
+                char cur_send_drc_name[128] = {0};
+                char cur_send_drc_path[256] = {0};
+                if (strcmp(cl_file[0].c_str(), cl_drc_name) == 0) {
+                    snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[1].c_str());
+                } else {
+                    snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[0].c_str());
+                }
+                snprintf(cur_send_drc_path, sizeof(cur_send_drc_path), "%s/%s", CLOSED_LOOP_FILE_DIR, cur_send_drc_name);
+                if (FileUtils::FileExist(cur_send_drc_path) == true) {
+                    int data_len = FileUtils::GetFileSize(cur_send_drc_path);
+                    if (data_len > 0) {
+                        char *send_str = new char[data_len];
+                        FileUtils::ReadBinaryFile(cur_send_drc_path, send_str, data_len);
+                        char name_[256] = {0};
+                        uint64_t now = GetSystemTick();
+                        struct tm *t = GetSystemLocalTime(now);
+                        snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s", system_version, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, cur_send_drc_name);
+                        int32_t ret = iot->HandleFile(name_, "picture", METHOD_POST, (const uint8_t *)send_str, data_len);
+                        if (ret == POST_SUCCESS) {
+                            LOGI("%s image file send ok", cur_send_drc_path);
+                            FileUtils::RemoveFile(cur_send_drc_path);
+                            cl_drc_nums -= 1;
+                            need_send_image = false;
+                        } else {
+                            LOGE("%s send fail, data_len:%d", cur_send_drc_path, data_len);
+                        }
+                    }
+                }
+            }
+            log_mutex.unlock();
+        }
         
         if (current_mow_status == MowStatus::MS_CHARGING && st_state.is_wifi_sta_success == 1 && log_switch.GetValue() == 1 && FileUtils::FileDirExists(DRC_FILE_DIR) == true) {
             std::vector<std::string> drc_file;
