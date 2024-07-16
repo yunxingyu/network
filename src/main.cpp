@@ -1619,7 +1619,7 @@ void SendDrcLog() {
 void LogProcessThread() {
     LOGD("start LogProcessThread------------------------");
     while (s3_thread_status) {
-        if (current_mow_status != MowStatus::MS_CHARGING && st_state.is_wifi_sta_success != 1 && log_switch.GetValue() != 1) {
+        if (current_mow_status != MowStatus::MS_CHARGING || st_state.is_wifi_sta_success != 1 || log_switch.GetValue() != 1) {
             SleepMs(1000);
             continue;
         }
