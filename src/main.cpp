@@ -1529,7 +1529,7 @@ void SendTxtLog() {
             char name_[256] = {0};
             uint64_t now = GetSystemTick();
             struct tm *t = GetSystemLocalTime(now);
-            snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s", system_version, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, cur_send_file_name);
+            snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/txt_log/%s", system_version, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, cur_send_file_name);
             int32_t ret = iot->HandleFile(name_, "device", METHOD_POST, (const uint8_t *)send_str, data_len);
             LOGD("send log file %s, data_len:%d", last_log_file_path, data_len);
             if (ret == POST_SUCCESS) {
@@ -1603,7 +1603,7 @@ void SendDrcLog() {
                 char name_[256] = {0};
                 uint64_t now = GetSystemTick();
                 struct tm *t = GetSystemLocalTime(now);
-                snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s", system_version, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, drc_file[index].c_str());
+                snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/drc_log/%s", system_version, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, drc_file[index].c_str());
                 int32_t ret = iot->HandleFile(name_, "device", METHOD_POST, (const uint8_t *)send_str, data_len);
                 if (ret == POST_SUCCESS) {
                     LOGI("%s drc file send ok", drc_file_path);
