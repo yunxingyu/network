@@ -321,7 +321,6 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
     if (ret == 0) {
         /*需要解锁pin码才接收执行其他指令*/
         LOGD("pin_input_success:%d", pin_input_success);
-        pin_input_success = 1;
         if (pin_input_success == 1) {
             logic_ret = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
             if (strcmp(BASECOMPONENT->cmd_, "ble_state") == 0) { // 心跳包

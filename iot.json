@@ -22,6 +22,7 @@
             "mowing_time": 0,
             "mowing_area": 0,
             "event_code": 0,
+            "err_code": 0,
             "sn": "sn",
             "ota_status": {
                 "ota_state": "",
@@ -30,7 +31,6 @@
                 "ota_start_time": 0,
                 "ota_data_len": 0
             },
-            "err_code": 0,
             "pin_code": "0000",
             "rain_switch": 0,
             "rain_continue_time":10800,
@@ -39,11 +39,6 @@
                 "timezone": 0,
                 "timezone_sec": 0,
                 "value": []
-            },
-            "machine_pos": {
-                "x": 0,
-                "y": 0,
-                "z": 0
             },
             "ctl_mapping": {
                 "state": "build_map_null",
@@ -57,19 +52,6 @@
                 "cutter_height":50
             },
             "area":"",
-            "robot_pose":{
-                "Pose2D":{
-                    "x":0,
-                    "y":0,
-                    "angle":0
-                },
-                "PoseRtk":{
-                    "lat":0.00,
-                    "lat_dir":0,
-                    "lon":0.00,
-                    "lon_dir":0
-                }
-            },
             "record_file_name":"",
             "map_time":0,
             "path_time":0,
