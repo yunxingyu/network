@@ -805,6 +805,7 @@ static ControlAction ControlActionLut[] = {
     {"req_dev_online", -1, ACT_FUNC{return 1;}},
     {"app_state", -1, ACT_FUNC{return 1;}},
     {"ble_state", -1, ACT_FUNC{return 1;}},
+    {"delete_map", EV_DELETE_MAP, SendEventOnly},
     {"mow_start", EV_START_MOW_CMD, SendEventOnly},
     {"mow_pause", EV_PAUSE_MOW_CMD, SendEventOnly},
     {"mow_continue", EV_START_MOW_CMD, SendEventOnly},
@@ -915,7 +916,6 @@ static ControlAction ControlActionLut[] = {
         }
         return 1;
     }},
-    {"delete_map", EV_CLEAN_NAVIMAP, SendEventOnly},
     {"remote_ctl", -1,                              ACT_FUNC{
         // 电机控制时间单次上限为2s
         Json::Value data;
@@ -961,14 +961,6 @@ void UpdateIotData(BaseIot *iot) {
         LOGI("this is %d connect_net\n", st_state.connect_count);
         st_state.connect_count++;
     }
-
-    // if (remote_build_map_status.HasChanged()) {
-    //     LOGD("build_map_change");
-    //     BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
-    //     iot->PostJson("/state/reported/ctl_mapping");
-    //     LOGD("ctl_mapping_state:%ld,%s", remote_build_map_status.GetValue(), buildmap_srings[remote_build_map_status]);
-    //     remote_build_map_status.Reset();
-    // }
 
     if (map_time.HasChanged()) {
         BASECOMPONENT->Set("/state/reported/map_time/", map_time);
@@ -1226,7 +1218,7 @@ void LogInit() {
         while (index < txt_log_nums) {
             snprintf(log_file_name, sizeof(log_file_name), file[index].c_str());
             snprintf(log_file_path, sizeof(log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, log_file_name);
-            if (MAX_TXT_LOG_SIZE - FileUtils::GetFileSize(log_file_path) > 1024) {
+            if (strcmp(file[index].c_str() + strlen(file[index].c_str()) - 4, ".zip") != 0) {
                 break;
             }
             index++;
@@ -1264,7 +1256,7 @@ void LogInit() {
         while (index < cl_drc_nums) {
             snprintf(cl_drc_name, sizeof(cl_drc_name), cl_file[index].c_str());
             snprintf(cl_drc_path, sizeof(cl_drc_path), "%s/%s", CLOSED_LOOP_FILE_DIR, cl_drc_name);
-            if (CLOSED_LOOP_FILE_SIZE - FileUtils::GetFileSize(cl_drc_path) > (100 * 1024)) {
+            if (strcmp(cl_file[index].c_str() + strlen(cl_file[index].c_str()) - 4, ".zip") != 0) {
                 break;
             }
             index++;
@@ -1296,6 +1288,12 @@ void WriteTextLog() {
         // 判断当前文件可用空间
         int32_t write_len = ((LogHead *)(frame_buffer_))->real_len;
         if (txt_cur_size_ < write_len) {
+            char command[612] = {0};
+            snprintf(command, sizeof(command), "cd %s && tar -zcvf %s.zip %s", DEVICE_TEXT_LOG_FILE_PATH, log_file_name, log_file_name);
+            system(command);
+            memset(command, 0, sizeof(command));
+            snprintf(command, sizeof(command), "cd %s && rm %s", DEVICE_TEXT_LOG_FILE_PATH, log_file_name);
+            system(command);
             std::vector<std::string> file;
             FileUtils::GetRegFileListWaitoutDots(DEVICE_TEXT_LOG_FILE_PATH, file);
             int txt_log_nums = file.size();
@@ -1346,6 +1344,12 @@ void WriteClosedLoopData() {
     last_time = shm_closed_loop_ptr_->GetDataWriteTime();
 
     if (cl_cur_size < closed_loop_data_len) {
+        char command[612] = {0};
+        snprintf(command, sizeof(command), "cd %s && tar -zcvf %s.zip %s", CLOSED_LOOP_FILE_DIR, cl_drc_name, cl_drc_name);
+        system(command);
+        memset(command, 0, sizeof(command));
+        snprintf(command, sizeof(command), "cd %s && rm %s", CLOSED_LOOP_FILE_DIR, cl_drc_name);
+        system(command);
         std::vector<std::string> cl_file;
         FileUtils::GetRegFileListWaitoutDots(CLOSED_LOOP_FILE_DIR, cl_file);
         int cl_drc_nums = cl_file.size();
@@ -1514,14 +1518,20 @@ void SendTxtLog() {
     log_mutex.lock();
     std::vector<std::string> file;
     FileUtils::GetRegFileListWaitoutDots(DEVICE_TEXT_LOG_FILE_PATH, file);
-    if (file.size() >= 2) {
+    int index = 0;
+
+    while (index < static_cast<int>(file.size() - 1)) {
+        if (current_mow_status != MowStatus::MS_CHARGING || st_state.is_wifi_sta_success != 1 || log_switch.GetValue() != 1) {
+            break;
+        }
         int32_t data_len = 0;
         char cur_send_file_name[128] = {0};
         char last_log_file_path[256] = {0};
-        if (strcmp(file[0].c_str(), log_file_name) == 0) {
-            snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[1].c_str());
+        if (strcmp(file[index].c_str() + strlen(file[index].c_str()) - 4, ".zip") == 0) {
+            snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[index].c_str());
         } else {
-            snprintf(cur_send_file_name, sizeof(cur_send_file_name), file[0].c_str());
+            index++;
+            continue;
         }
         snprintf(last_log_file_path, sizeof(last_log_file_path), "%s/%s", DEVICE_TEXT_LOG_FILE_PATH, cur_send_file_name);
         const char *send_str = BASECOMPONENT->GetTextLogData(last_log_file_path, &data_len);
@@ -1542,6 +1552,7 @@ void SendTxtLog() {
                 LOGW("%s send fail", last_log_file_path);
             }
         }
+        index++;
     }
     log_mutex.unlock();
 }
@@ -1550,13 +1561,19 @@ void SendImageLog() {
     log_mutex.lock();
     std::vector<std::string> cl_file;
     FileUtils::GetRegFileListWaitoutDots(CLOSED_LOOP_FILE_DIR, cl_file);
-    if (cl_file.size() >= 2) {
+    int index = 0;
+
+    while (index < static_cast<int>(cl_file.size() - 1)) {
+        if (current_mow_status != MowStatus::MS_CHARGING || st_state.is_wifi_sta_success != 1 || log_switch.GetValue() != 1) {
+            break;
+        }
         char cur_send_drc_name[128] = {0};
         char cur_send_drc_path[256] = {0};
-        if (strcmp(cl_file[0].c_str(), cl_drc_name) == 0) {
-            snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[1].c_str());
+        if (strcmp(cl_file[index].c_str() + strlen(cl_file[index].c_str()) - 4, ".zip") == 0) {
+            snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[index].c_str());
         } else {
-            snprintf(cur_send_drc_name, sizeof(cur_send_drc_name), cl_file[0].c_str());
+            index++;
+            continue;
         }
         snprintf(cur_send_drc_path, sizeof(cur_send_drc_path), "%s/%s", CLOSED_LOOP_FILE_DIR, cur_send_drc_name);
         if (FileUtils::FileExist(cur_send_drc_path) == true) {
@@ -1577,6 +1594,7 @@ void SendImageLog() {
                 }
             }
         }
+        index++;
     }
     log_mutex.unlock();
 }
