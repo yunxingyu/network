@@ -283,7 +283,6 @@ int32_t cl_cur_size = 0;
 char system_version[128] = {0};
 
 static int32_t OtaProgress = 0;
-static uint64_t build_map_done_time_ms = 0;
 
 static ShmMod shm_mod;
 static EventBus evb;
@@ -636,7 +635,6 @@ int32_t BuildMap(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
             Json::Value state;
             Json::Value reported;
             Json::Value data;
-            // 设置字段值
             reported["cmd"]     = "ctl_mapping";
             reported["state"]   = 1;
             data["state"]       = buildmap_srings[REMOTE_BUILD_MAP_INIT];
@@ -645,11 +643,7 @@ int32_t BuildMap(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
             reported["data"]    = data;         // 将data对象添加到reported中
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
-            // if (wifi_client->Start() == true) {  // 遥控建图配置成ap模式
-            //     WIFICONFIG->ResetWifi();
-            // }
             evb.SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-            // evb.SendEvent(EV_WIFI_STA_DISCONNECTED);
             BLE_CLIENT->StartBuildMap();
             BLE_CLIENT->SendData((char*)root.toStyledString().c_str(), root.toStyledString().size());
             return 1;
@@ -671,14 +665,10 @@ int32_t BuildMap(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
             LOGI("continue control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_STOP]) {
             is_app_build_map = false;
-            build_map_done_time_ms = 0;
-            // wifi_client->Stop();
-            // WIFICONFIG->Connect2Sta();
             Json::Value root;
             Json::Value state;
             Json::Value reported;
             Json::Value data;
-            // 设置字段值
             reported["cmd"]     = "ctl_mapping";
             reported["state"]   = 1;
             data["state"]       = buildmap_srings[REMOTE_BUILD_MAP_STOP];
@@ -692,14 +682,10 @@ int32_t BuildMap(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
             LOGI("stop control mapping\n");
         } else if (root["state"].asString() == buildmap_srings[REMOTE_BUILD_MAP_DONE]) {
             is_app_build_map = false;
-            build_map_done_time_ms = 0;
-            // wifi_client->Stop();
-            // WIFICONFIG->Connect2Sta();
             Json::Value root;
             Json::Value state;
             Json::Value reported;
             Json::Value data;
-            // 设置字段值
             reported["cmd"]     = "ctl_mapping";
             reported["state"]   = 1;
             data["state"]       = buildmap_srings[REMOTE_BUILD_MAP_DONE];
@@ -717,7 +703,6 @@ int32_t BuildMap(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
             Json::Value state;
             Json::Value reported;
             Json::Value data;
-            // 设置字段值
             reported["cmd"]     = "ctl_mapping";
             reported["state"]   = 1;
             data["state"]       = buildmap_srings[REMOTE_BUILD_MAP_ACC];
@@ -726,9 +711,6 @@ int32_t BuildMap(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
             reported["data"]    = data;         // 将data对象添加到reported中
             state["reported"]   = reported;     // 将reported对象添加到state中
             root["state"]       = state;        // 将state对象添加到root中
-            // if (wifi_client->Start() == true) {
-            //     WIFICONFIG->ResetWifi();
-            // }
             evb.SendEvent(EV_APP_START_ACC_MAP);
             remote_build_map_status = REMOTE_BUILD_MAP_ACC;
             BLE_CLIENT->StartBuildMap();
@@ -945,6 +927,7 @@ int32_t IotControlCallBack(void *user_arg, const char *ctrl_cmd, const char *cmd
     }
     return 0;
 }
+
 void UpdateIotData(BaseIot *iot) {
     static int32_t last_battery_level = 0;
     static uint8_t connect_flag = 0;
@@ -1166,31 +1149,29 @@ void UpdateIotData(BaseIot *iot) {
         }
     }
 
-    // 割草时间、割草面积
-    uint32_t cur_mowing_time = 0;
-    SHM_PATH->GetMowTime(cur_mowing_time);
-    if (cur_mowing_time - mowing_time > 60 || (cur_mowing_time == 0 && mowing_time != 0)) {
-        LOGD("mow_time change: last_time:%d, cur_time:%d", mowing_time, cur_mowing_time);
-        mowing_time = cur_mowing_time;
+    if (current_mow_status == MS_MOW || current_mow_status == MS_MOW_ZONE) {
+        ModMowRecordFb mow_record_fb;
+        shm_mod.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
+        if (mow_record_fb.mow_time - mowing_time >= 60 || (mow_record_fb.mow_time == 0 && mowing_time != 0)) {
+            LOGD("mow_time change: last_time:%d, cur_time:%d", mowing_time, mow_record_fb.mow_time);
+            mowing_time = mow_record_fb.mow_time;
+        }
+        if (mow_record_fb.mow_area - mowing_area >= 1 || (mow_record_fb.mow_area == 0 && mowing_area != 0)) {
+            LOGD("mow_area change: last_area:%d, cur_area:%d", mowing_time, mow_record_fb.mow_area);
+            mowing_area = mow_record_fb.mow_area;
+        }
+        if (mowing_time.HasChanged()) {
+            BASECOMPONENT->Set("/state/reported/mowing_time/", mowing_time);
+            iot->PostJson("/state/reported/mowing_time");
+            mowing_time.Reset();
+        }
+        if (mowing_area.HasChanged()) {
+            BASECOMPONENT->Set("/state/reported/mowing_area/", mowing_area);
+            iot->PostJson("/state/reported/mowing_area");
+            mowing_area.Reset();
+        }
     }
-    if (mowing_time.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/mowing_time/", mowing_time);
-        iot->PostJson("/state/reported/mowing_time");
-        mowing_time.Reset();
-    }
-    ModMowRecordFb mow_record_fb;
-    shm_mod.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
-    int32_t cur_mow_area = static_cast<int>(mow_record_fb.mow_area);
-    if (cur_mow_area - mowing_area >= 1 || (cur_mow_area == 0 && mowing_area != 0)) {
-        LOGD("mow_area change: last_area:%d, cur_area:%d, map_area:%d", mowing_area, cur_mow_area, static_cast<int>(mow_record_fb.map_area));
-        mowing_area = cur_mow_area;
-    }
-    if (mowing_area.HasChanged()) {
-        BASECOMPONENT->Set("/state/reported/mowing_area/", mowing_area);
-        iot->PostJson("/state/reported/mowing_area");
-        mowing_area.Reset();
-    }
-
+    
     CleanMapPathFlag = false;
 }
 
@@ -1724,16 +1705,6 @@ int main(int argc, char *argv[]) {
                 }
             }
         }
-        
-        if (is_app_build_map == true && build_map_done_time_ms != 0 && NowMs() - build_map_done_time_ms >= 30000) {
-            // 建图超时
-            LOGW("build map time out, ap to sta, start charging");
-            build_map_done_time_ms = 0;
-            is_app_build_map = false;
-            // wifi_client->Stop();
-            // WIFICONFIG->Connect2Sta();
-            // evb.SendEvent(EV_START_FIND_CHARGE_CMD);
-        }
 
         SleepMs(200);
     }
@@ -1914,14 +1885,9 @@ void OnNewEventProcess(EvMsg &msg) {
         st_state.need_send_map = true;
         st_state.need_send_his_path = true;
         if (is_app_build_map == true) {
-            // int send_fail_times = 0;
-            // while (wifi_client->PushMap() == false && send_fail_times < 3) {
-            //     send_fail_times++;
-            // }
             remote_build_map_status = REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE;
             BASECOMPONENT->Set("/state/reported/ctl_mapping/state/", buildmap_srings[remote_build_map_status]);
             iot->PostJson("/state/reported/ctl_mapping");
-            build_map_done_time_ms = NowMs();
         }
         BLE_CLIENT->StopBuildMap();
         break;
