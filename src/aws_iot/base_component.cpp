@@ -8,6 +8,7 @@
 #include "lz4.h"
 #include "shm_cfg.h"
 #include "shm_navi_map.h"
+#include "data_common.h"
 #include <sstream>
 #include <unistd.h>
 #include <stdio.h>
@@ -212,14 +213,13 @@ char *BaseComponent::GetPathData(uint32_t increment, int32_t *len) {
     // 使用std::vector来存储合并后的数据
     size_t total_len = head_len + path_len;
 
-    // 路径数据不需要压缩
     lz4_buffer.clear();
     base64_buffer.clear();
     lz4_buffer.resize(total_len);
     base64_buffer.resize(total_len * 2);
     memcpy(lz4_buffer.data(), &s3_file_head, head_len);
     memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), path_len);
-    // int32_t lz4_out_len = LZ4_compress_default((const char *)mow_path_.path_points.data(), (char *)(lz4_buffer.data() + head_len), path_len, new_size);
+
     LOGI("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d", head_len, all_path_len, path_len, total_len);
     LOGD("head_len:%d\ndata_len:%d\ntimestamp:%d\nstart_pos:%d\npath_id:%d", s3_file_head.header_len,
          s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos, s3_file_head.path_id);
@@ -248,7 +248,6 @@ char *BaseComponent::GetHistoryPathData(int32_t *len) {
     s3_file_head.path_id        = mow_path_.path_id;
     size_t total_len            = head_len + path_len;
 
-    // 路径数据不需要压缩
     totalpath_buffer.clear();
     totalpath_buffer.resize(total_len);
     memcpy(totalpath_buffer.data(), &s3_file_head, head_len);
@@ -306,32 +305,21 @@ char *BaseComponent::GetRemoteMapData(int32_t *len) {
 char *BaseComponent::GetRecordData(int32_t *len) {
     if (is_need_update_record_ == true) {
         // 更新本地割草记录
-        if (SHM_PATH->GetMowTime(mow_record.mow_time) == false) {
-            LOGD("get mow_time fail");
-            return nullptr;
-        }
-        if (SHM_PATH->GetMowArea(mow_record.mowing_area) == false) {
-            LOGD("get mowing_area fail");
-            return nullptr;
-        }
-        if (SHM_PATH->GetRechargeTime(mow_record.charge_cnt) == false) {
-            LOGD("get charge_cnt fail");
-            return nullptr;
-        }
-        if (SHM_PATH->GetEndReason(mow_record.finish_cause) == false) {
-            LOGD("get finish_cause fail");
-            return nullptr;
-        }
-        mow_record.mow_cnt++;
-        mow_record.mowing_progress = 100;
-        mow_record.charge_time = 0;
-        mow_record.pos.x = 0;
-        mow_record.pos.y = 0;
+        ModMowRecordFb mow_record_fb;
+        shm_mod_.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
         ModFusionPoseFb fusion_pose_fb;
         shm_mod_.GetModByID(MOD_ID_FUSION_POSE_FB, &fusion_pose_fb);
-        mow_record.pos = Pose2D(fusion_pose_fb.trans_x / 1000.0f, fusion_pose_fb.trans_y / 1000.0f, fusion_pose_fb.yaw / 1000.0f);
-        mow_record.sn = sn_;
-        // TODO:charge_time,start_cause,mow_mode
+        mow_record.pos              = Pose2D(fusion_pose_fb.trans_x / 1000.0f, fusion_pose_fb.trans_y / 1000.0f, fusion_pose_fb.yaw / 1000.0f);
+        mow_record.sn               = sn_;
+        mow_record.mow_cnt          = mow_record.mow_cnt + 1;
+        mow_record.mowing_progress  = 100;
+        mow_record.charge_time      = 0;
+        mow_record.finish_cause     = 1;
+        mow_record.mow_time         = mow_record_fb.mow_time;
+        mow_record.mowing_area      = mow_record_fb.mow_area;
+        mow_record.charge_cnt       = mow_record_fb.recharge_times;
+        mow_record.start_cause      = mow_record_fb.start_reason;
+        mow_record.mow_mode         = mow_record_fb.mow_type;
     }
     
     Json::Value pos;
@@ -347,7 +335,7 @@ char *BaseComponent::GetRecordData(int32_t *len) {
     rtc["min"]      = mow_record.rtc.Minutes;
     rtc["sec"]      = mow_record.rtc.Seconds;
     rtc["rtc"]      = mow_record.rtc.power;
-    
+
     // 创建一个Json::Value对象作为根对象
     Json::Value root;
     // 为mow_record_data创建一个子对象
@@ -355,7 +343,7 @@ char *BaseComponent::GetRecordData(int32_t *len) {
     mow_record_data["mow_cnt"]          = mow_record.mow_cnt;
     mow_record_data["charge_cnt"]       = mow_record.charge_cnt;
     mow_record_data["mow_time"]         = mow_record.mow_time;
-    mow_record_data["mowing_area"]      = mow_record.mowing_area * 0.05 * 0.05;
+    mow_record_data["mowing_area"]      = mow_record.mowing_area;
     mow_record_data["mowing_progress"]  = mow_record.mowing_progress;
     mow_record_data["start_cause"]      = mow_record.start_cause;
     mow_record_data["finish_cause"]     = mow_record.finish_cause;

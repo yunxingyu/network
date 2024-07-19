@@ -127,36 +127,6 @@ BleClient *BleClient::GetInstance() {
     }
     return instance_;
 }
-static void StrRTrim(char *strIn, char *strOut) {
-    char *charTmp = strIn;
-    // delete all ':' is mac str
-    while (*charTmp != 0) {
-        if (*charTmp != ':')
-            *strOut++ = *charTmp;
-        charTmp++;
-    }
-    // delete all '\ ' & '\n'
-    charTmp = strOut;
-    charTmp = strOut + strlen(strOut) - 1;
-    while (*charTmp == ' ' || *charTmp == '\n') {
-        *charTmp = 0;
-        charTmp--;
-    }
-}
-std::string CreatBleAdName(void) {
-    std::string ap_name;
-    FILE *fp = popen("hciconfig hci0 | grep 'Address' | awk '{print $3}'", "r");
-    if (fp != NULL) {
-        char buf[32];
-        if (fgets(buf, sizeof(buf), fp) != NULL) // not using while,because right responce length is smaller than buf size
-        {
-            StrRTrim(buf, (char *)ap_name.c_str());
-        }
-        pclose(fp);
-        fp = NULL;
-    }
-    return ap_name;
-}
 
 void BleClient::SlaveDisconnect(void) {
 }
@@ -256,13 +226,11 @@ bool BleClient::Init() {
         sn = root["sn"].asString();
         LOGI("Serial Number (SN):%s\n", sn.c_str());
     } else {
-        sn = "c202306080000001";
         LOGE("Failed to find 'sn' field in the JSON or it's not a string.\n");
     }
-   
-    std::string ble_advertise_name = CreatBleAdName();
+
     char ble_name_chr[16] = {0};
-    snprintf(ble_name_chr, 16, "MOWER_%s", ble_advertise_name.c_str() + 8);
+    snprintf(ble_name_chr, 16, "MOWER_%s", sn.c_str() + 12);
     LOGI("ble_ad_name:%s", ble_name_chr);
 
     bt_set_adv_data(ble_name_chr,0xfff1);

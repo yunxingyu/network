@@ -7,8 +7,6 @@
             "bt_state": 0,
             "mode": "idle",
             "curpath": "",
-            "wifi_ssid": "ssid",
-            "wifi_pwd": "pwd",
             "sta_ip_addr": "127.0.0.1",
             "4g_state":0,
             "rtk_state":0,
