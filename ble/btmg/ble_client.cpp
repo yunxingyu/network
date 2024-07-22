@@ -30,7 +30,6 @@ static EventBus evb;
 static void bt_gatt_connection_cb(char *addr, gatts_connection_event_t event, int err) {
     if (event == BT_GATT_CONNECTION) {
         BLE_CLIENT->UpdateConnected(true);
-        evb.SendEvent(EV_BT_CONNECTED);
         LOGD("gatt server Connected: %s", addr);
 
     } else if (event == BT_GATT_DISCONNECT) {
@@ -155,8 +154,12 @@ void BleClient::UpdateConnected(bool connect_flag) {
     connect_flag_ = connect_flag;
     if (!connect_flag) {
         broadcast_flag_ = true;
+        last_heart_time_ms = 0;
     }
-    last_heart_time_ms = NowMs();
+
+    if (connect_flag_ == true) {
+        connected_time_ms = NowMs();
+    }
 }
 
 bool BleClient::IsConnected(void) const {
@@ -248,23 +251,31 @@ bool BleClient::Start() {
 }
 
 void BleClient::BroadcastThread(void) {
-    broadcast_flag_ = true;
     LOGD("start broadcast thread thread_flag_:%d, connect_flag_:%d, broadcast_flag_:%d", thread_flag_, connect_flag_, broadcast_flag_);
+    
     while (thread_flag_) {
         if (!connect_flag_ && broadcast_flag_) {
-            int ret = bt_manager_le_enable_adv(true);
-            if (ret) {
-                LOGE("Broadcast btmg failed ret:%d ", ret);
+            if (bt_manager_le_enable_adv(true) > 0) {
+                LOGE("Broadcast btmg failed");
             } else {
                 broadcast_flag_ = false;
                 LOGD("Broadcast btmg success");
             }
         }
 
-        if (connect_flag_ == true && NowMs() - last_heart_time_ms >= 31000) {
+        if (connect_flag_ == true && (last_heart_time_ms > 0 && NowMs() - last_heart_time_ms >= 31000)) {
             LOGW("app ble communication error");
             last_heart_time_ms = NowMs();
             // UpdateConnected(false);
+        }
+
+        if (connect_flag_ == true && broadcast_flag_ == false && pin_input_success == false && (connected_time_ms > 0 && NowMs() - connected_time_ms >= 30000)) {
+            LOGW("app ble pin timeout");
+            connected_time_ms = 0;
+            int ble_close = bt_manager_le_disconnect();
+            LOGD("ble_close:%d", ble_close);
+            UpdateConnected(false);
+            evb.SendEvent(EV_BT_DISCONNECTED);
         }
 
         SleepMs(1000);
@@ -299,6 +310,9 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
             if (strcmp("pin_input", BASECOMPONENT->cmd_) == 0) {
                 pin_input_success = BASECOMPONENT->new_ctrl_msg_callback_(BASECOMPONENT->new_ctrl_msg_callback_user_arg_, BASECOMPONENT->cmd_, BASECOMPONENT->cmd_data_buffer_, BASECOMPONENT->cmd_len_);
                 logic_ret = pin_input_success;
+                if (pin_input_success == 1) {
+                    connected_time_ms = 0;
+                }
             }
         }
 
@@ -319,6 +333,7 @@ void BleClient::RecvData(const uint8_t *buf, int len) {
         }
     }
 }
+
 /**
  * @brief 配网成功与否的反馈
  * @param num
