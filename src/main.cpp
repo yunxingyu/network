@@ -52,6 +52,8 @@
 #define MAX_DRC_LOG_NUM         5
 #endif
 
+#define MAX_PIN_INPUT_TIMES     3   // 蓝牙配网pin输入错误最大次数
+
 #define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
 static bool ota_running = false;
 static bool MapUpdateFlag = false;
@@ -242,6 +244,7 @@ const EV_ID iot_events_list[] = {
     EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS,
     EV_CLEAN_NAVIMAP_DONE,
     EV_UI_START,
+    EV_FACTORY_RESET_SUCCESS,
 };
 bool event_thread_status = false;
 std::thread event_thread;
@@ -252,7 +255,7 @@ const char *music_name[] = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", 
 
 static char IpAddress[16] = "";
 static ValueMonitor<int32_t> user_id = 0, err_code = 0, event_code = 0, pin_code = 0, rain_switch = 0, rain_continue_time = 0, anti_loss_switch = 0, log_switch = 1, 
-    indoor_switch = 0, mowing_time = 0, mowing_area = 0, map_time = 0, path_time = 0;
+    indoor_switch = 0, mowing_time = 0, mowing_area = 0, map_time = 0, path_time = 0, factory_reset = 0;
 static ValueMonitor<MowStatus> current_mow_status = MS_IDLE;
 static ValueMonitor<ControlMapStatus> remote_build_map_status = REMOTE_BUILD_MAP_INIT;
 static ValueMonitor<bool> ble_connected_flag = false, wifi_connected_flag = false, break_point_update_flag = false, connected_4G_flag = false, connected_rTK_flag = false, mow_regular_flag = false, 
@@ -480,24 +483,30 @@ int32_t SendEventAndRData(ControlAction *action, const char *cmd_data, int32_t c
     if (action->event_id > 0) evb.SendEvent(action->event_id,(const char*)cmd_data,cmd_len);
     return 1;
 }
+
 int32_t CheckPinAndSend(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
-    ShmCfg shm_cfg;
     static uint8_t connect_time = 0;
-    int32_t pin_raw = shm_cfg.GetInt("pin_code",0000);
+    int32_t pin_raw = mp_cfg.GetInt("pin_code",0000);
     int32_t pin_rec = atoi(cmd_data);
+
     LOGI("pin_raw:%ld,pin_rec:%ld,rec:%s,", pin_raw,pin_rec, cmd_data);
 
     if (pin_raw == pin_rec) {
+        ble_connected_flag      = true;
+        st_state.is_bt_connect  = true;
+        connect_time            = 0;
+        LOGI("get bt event connect\n");
+        evb.SendEvent(EV_BT_CONNECTED);
         return 1;
     } else {
-        connect_time++;
-        if(connect_time >=3){ // 连接三次失败直接断开连接，重新广播
-           // BLE_CLIENT->SlaveDisconnect();
+        if (++connect_time >= MAX_PIN_INPUT_TIMES) { // 连接三次失败直接断开连接，重新广播
+            BLE_CLIENT->UpdateConnected(false);
             connect_time = 0;
         }
         return -1;
     }
 }
+
 int32_t Distribution_Network(ControlAction *action, const char *cmd_data, int32_t cmd_len) {
     evb.SendEvent(EV_BT_DISTRIBUTION_NETWORK);
     evb.SendEvent(EV_BT_CONNECTING);
@@ -793,7 +802,7 @@ static ControlAction ControlActionLut[] = {
     {"mow_continue", EV_START_MOW_CMD, SendEventOnly},
     {"charge_start", EV_START_FIND_CHARGE_CMD, SendEventOnly},
     {"charge_pause", EV_STOP_FIND_CHARGE_CMD, SendEventOnly},
-    {"factory_resume", EV_FACTORY_RESET_CMD, SendEventOnly},
+    {"factory_reset", EV_FACTORY_RESET_CMD, SendEventOnly},
     {"find_robot", EV_FIND_ROBOT, SendEventOnly},
     {"ota_start", EV_FIRMWARE_UPGRADE_START, OTAProgress},
     {"distribution_net", EV_BT_DISTRIBUTION_NETWORK, Distribution_Network},
@@ -1780,11 +1789,11 @@ void OnNewEventProcess(EvMsg &msg) {
         wifi_connected_flag = false;
         LOGI("get wifi ap event\n");
         break;
-    case EV_BT_CONNECTED:
-        ble_connected_flag = true;
-        st_state.is_bt_connect = true;
-        LOGI("get bt event connect\n");
-        break;
+    // case EV_BT_CONNECTED:
+    //     ble_connected_flag = true;
+    //     st_state.is_bt_connect = true;
+    //     LOGI("get bt event connect\n");
+    //     break;
     case EV_BT_DISCONNECTED:
         st_state.is_ble_direct_connect = 0;
         st_state.is_bt_connect = false;
@@ -2010,6 +2019,9 @@ void OnNewEventProcess(EvMsg &msg) {
             evb.SendEvent(EV_4G_CONNECTED);
         }
         break;
+    }
+    case EV_FACTORY_RESET_SUCCESS: {
+        factory_reset = 1;
     }
     default:
         break;

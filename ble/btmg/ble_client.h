@@ -142,16 +142,12 @@ private:
     bool connect_flag_{false};      // 有设备连接蓝牙
     bool broadcast_flag_{true};     // 重新开启蓝牙广播
     uint64_t last_heart_time_ms = 0;    // 蓝牙心跳包时间
-    // // 蓝牙后台驱动使能标记
-    // bool daemon_driver_enable_ = false;
-    // // 从模式线程启动标记
+    uint64_t connected_time_ms  = 0;    // 蓝牙连接成功时间（未成功解锁pin码）
+
     bool thread_flag_{false};
     std::thread broadcast_thread_;
-    // //资源锁，用于保护事件处理线程和Loop线程之间会相互使用的某些资源
-    // std::mutex loop_mutex_;    
-    // std::string task_manager_run_mode_;
+    
     int32_t pin_input_success = 0;
-    // std::unordered_map<std::string, std::function<void(BleClient *, const std::string, const std::string &)>> event_map_;
 
     bool build_map_thread_status_{false};
     std::thread build_map_thread_;
