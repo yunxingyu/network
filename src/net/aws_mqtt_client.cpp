@@ -17,14 +17,14 @@ private:
     std::shared_ptr<Aws::Crt::Mqtt5::Mqtt5Client> client_    {nullptr};
     std::shared_ptr<Mqtt5::SubscribePacket> subPacket_       {nullptr};
 
-    bool is_connected_          {false};
-    bool is_suber_finish        {false};
-    bool cmd_stop_              {false};
-    bool stop_reconnedted       {false};
+    std::atomic<bool> is_connected_         {false};
+    bool is_suber_finish                    {false};
+    std::atomic<bool> is_suber_success_     {false};
+    bool cmd_stop_                          {true};
+    bool stop_reconnedted                   {false};
 
     std::mutex  mqtt_mutex_;
     std::mutex  mqtt_connected_mutex_;
-    bool is_init_connected {false};
 
 public:
     explicit Impl(AwsMqttConfigParm& aws_param, std::vector<Aws::Crt::String>& suber_topic_ls) : aws_param_(aws_param), suber_topic_ls_(suber_topic_ls){
@@ -233,7 +233,7 @@ private:
                 is_suber_finish = false;
             }
 
-            if(is_connected_ && !is_suber_finish){
+            if(is_connected_ && !is_suber_finish && !is_suber_success_){
                 is_suber_finish = suberTopic();
             }
 
@@ -258,12 +258,13 @@ private:
     {
         LOGD("start suber topic");
         std::lock_guard<std::mutex> locker(mqtt_mutex_);
-        std::promise<bool> subscribeSuccess;
+        // std::promise<bool> subscribeSuccess;
         auto onSubAck = [&](int error_code, std::shared_ptr<Mqtt5::SubAckPacket> suback) {
             if (error_code != 0)
             {
                 LOGE("MQTT5 Client Subscription failed with error code: (%d)%s\n", error_code, aws_error_debug_str(error_code));
-                subscribeSuccess.set_value(false);
+                // subscribeSuccess.set_value(false);
+                is_suber_success_ = false;
             }
             if (suback != nullptr)
             {
@@ -272,22 +273,18 @@ private:
                     if (reasonCode > Mqtt5::SubAckReasonCode::AWS_MQTT5_SARC_UNSPECIFIED_ERROR)
                     {
                         LOGE("MQTT5 Client Subscription failed with server error code: (%d)%s\n", reasonCode, suback->getReasonString()->c_str());
-                        subscribeSuccess.set_value(false);
+                        // subscribeSuccess.set_value(false);
+                        is_suber_success_ = false;
                         return;
                     }
                 }
             }
-            subscribeSuccess.set_value(true);
+            // subscribeSuccess.set_value(true);
+            is_suber_success_ = true;
         };
 
         if(client_->Subscribe(subPacket_, onSubAck)) {
-            if (subscribeSuccess.get_future().get() == true) {
-                LOGI("Subscription Success. \n");
-                return true;
-            }
-            else {
-                LOGE("Subscription fail. \n");
-            }
+            return true;
         }
         return false;
     }
