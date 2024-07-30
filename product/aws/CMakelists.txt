@@ -1,0 +1,47 @@
+SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -pthread")
+
+SET(CMAKE_BUILD_TYPE "Release")
+SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack ")
+
+
+function(aws_use_package package_name)
+    set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/mr527/lib${package_name}.so PARENT_SCOPE)
+endfunction()
+
+aws_use_package(s2n)
+aws_use_package(aws-c-http)
+aws_use_package(aws-c-mqtt)
+aws_use_package(aws-c-cal)
+aws_use_package(aws-c-auth)
+aws_use_package(aws-c-common)
+aws_use_package(aws-c-compression)
+aws_use_package(aws-c-sdkutils)
+aws_use_package(aws-c-io)
+aws_use_package(aws-crt-cpp)
+
+FILE(GLOB_RECURSE SRC_LIST
+    "*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/aws/aws_iot/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/control/*.cpp"
+)
+
+ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST})
+
+TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC 
+    ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
+    ${TOP_CMAKE_DIR}/network/product/aws/
+    ${TOP_CMAKE_DIR}/network/src/interface/
+    ${TOP_CMAKE_DIR}/network/src/common/
+    ${TOP_CMAKE_DIR}/network/src/common/http/
+    ${TOP_CMAKE_DIR}/network/src/aws/aws_iot/
+    ${TOP_CMAKE_DIR}/network/src/aws/aws_s3/
+    ${TOP_CMAKE_DIR}/network/src/control/
+    ${TOP_CMAKE_DIR}/network/src/control/config/
+    ${TOP_CMAKE_DIR}/network/src/control/zmq/
+    ${TOP_CMAKE_DIR}/network/src/control/filedownload/
+    ${TOP_CMAKE_DIR}/network/src/control/fileupload/
+    ${TOP_CMAKE_DIR}/network/src/control/cmd/
+    ${TOP_CMAKE_DIR}/network/src/control/status/
+)
+
+TARGET_LINK_LIBRARIES(${PROJECT_NAME} curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})

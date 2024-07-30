@@ -1,0 +1,15 @@
+#include "aws_event_manager.h"
+
+#include <type_traits>
+
+template<typename T>
+int AwsEventManager::SendEvent(T&& stru_info)
+{
+    if constexpr(std::is_same_v<std::remove_reference_t<T>, VolumeSetEvent::EventMsg>){
+        VolumeSetEvent::EventObj event_obj(env_ptr_);
+        return event_obj.SendEvent(std::forward<T>(stru_info));
+    }
+    return 0;
+}
+
+template int AwsEventManager::SendEvent<VolumeSetEvent::EventMsg>(VolumeSetEvent::EventMsg&& stru_info);
