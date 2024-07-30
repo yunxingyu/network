@@ -2,8 +2,11 @@ SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -pthread")
 
 SET(CMAKE_BUILD_TYPE "Release")
 SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack ")
+SET(BUILD_TEST ON)
 
-
+###########
+# aws-crt-cpp
+###########
 function(aws_use_package package_name)
     set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/mr527/lib${package_name}.so PARENT_SCOPE)
 endfunction()
@@ -20,21 +23,20 @@ aws_use_package(aws-c-io)
 aws_use_package(aws-crt-cpp)
 
 FILE(GLOB_RECURSE SRC_LIST
-    "*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/aws/aws_iot/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/control/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/main.cpp"
+    "${TOP_CMAKE_DIR}/network/src/component/aws/product.cpp"
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST})
 
 TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC 
     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
-    ${TOP_CMAKE_DIR}/network/product/aws/
+    ${TOP_CMAKE_DIR}/network/src/component/aws/
+    ${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/
+    ${TOP_CMAKE_DIR}/network/src/component/aws/aws_s3/
     ${TOP_CMAKE_DIR}/network/src/interface/
     ${TOP_CMAKE_DIR}/network/src/common/
     ${TOP_CMAKE_DIR}/network/src/common/http/
-    ${TOP_CMAKE_DIR}/network/src/aws/aws_iot/
-    ${TOP_CMAKE_DIR}/network/src/aws/aws_s3/
     ${TOP_CMAKE_DIR}/network/src/control/
     ${TOP_CMAKE_DIR}/network/src/control/config/
     ${TOP_CMAKE_DIR}/network/src/control/zmq/
@@ -45,3 +47,19 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
 )
 
 TARGET_LINK_LIBRARIES(${PROJECT_NAME} curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+
+if(BUILD_TEST)
+    FILE(GLOB_RECURSE TEST_SRC_LIST
+        "${TOP_CMAKE_DIR}/network/src/component/aws/test/*.cpp"
+        "${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/aws_mqtt_client.cpp"
+    )
+
+    ADD_EXECUTABLE(${PROJECT_NAME}_test_aws ${TEST_SRC_LIST})
+
+    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_aws PUBLIC 
+        ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
+        ${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/
+    )
+
+    TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_aws curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+endif()
