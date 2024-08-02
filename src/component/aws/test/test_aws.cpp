@@ -1,6 +1,7 @@
 #include <iostream>
-#include "aws_mqtt_client.h"
+#include "mqtt_client.h"
 
+using namespace Aws::Iot;
 
 void test_aws_client()
 {

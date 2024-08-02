@@ -1,5 +1,5 @@
 #include "product_base.h"
-#include "iot_env.h"
+#include "iot_environment.h"
 
 class AwsProduct : public ProductBase
 {
@@ -12,5 +12,5 @@ public:
     virtual void OnInit() override;
 
 private:
-    std::shared_ptr<IotEnv> iot_env_ptr_    {nullptr};
+    std::shared_ptr<IotEnvironment> iot_env_ptr_    {nullptr};
 };

@@ -9,7 +9,7 @@
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
  */
 #include "http_client.h"
-#include "curl/curl.h"
+#include <curl/curl.h>
 #include <string>
 #include <vector>
 #include <map>
@@ -18,6 +18,11 @@
 
 namespace Net
 {
+
+struct FtpFile {
+    std::string filename;
+    std::ofstream stream;
+};
 
 // libcurl 支持 https，需要验证当前库是否支持SSL
 class HttpClient
@@ -103,22 +108,97 @@ public:
     /**
      * @brief 停止当前操作
      */
-    void StopRequest();
+    void StopRequest(
+        is_stop_ = true;
+    );
 
     /**
      * @brief 注册下载进度回调函数
      * @param callback 
      */
-    void RegisterDownloadProgressCallback(std::function<void(int)>& callback);
+    void RegisterDownloadProgressCallback(std::function<void(int)>& callback)
+    {
+        download_progress_callback_ = std::move(callback);
+    }
 
     /**
      * @brief 注册上传进度回调函数
      * @param callback 
      */
-    void RegisterUploadProgressCallback(std::function<void(int)>& callback);
+    void RegisterUploadProgressCallback(std::function<void(int)>& callback)
+    {
+        upload_progress_callback_ = std::move(callback);
+    }
 
 private:
-    CURL* curl_     {nullptr};
+    static size_t WriteCallback(void* contents, size_t size, size_t nmemb, void* userp) {
+        size_t real_size = size * nmemb;
+        std::string* str = static_cast<std::string*>(userp);
+        str->append(static_cast<char*>(contents), real_size);
+        return real_size;
+    }
+
+    static size_t writeFileData(void* buffer, size_t size, size_t nmemb, void* stream) {
+        struct FtpFile *out = (struct FtpFile *)stream;
+
+        if(out){
+            out->stream.open(out->filename.c_str(), std::ios::out |std::ios::binary | std::ios::app);
+
+            if(out->stream.is_open()){
+                out->stream.write((const char*)buffer,nmemb);
+                out->stream.close();
+            }else{
+                std::cout << "writeFileData fail" << std::endl;
+            }
+        }
+        return nmemb;
+    }
+
+    static int uploadProgressCallbackWrapper(void* client, curl_off_t dl_total, curl_off_t dl_now, curl_off_t ul_total, curl_off_t ul_now)
+    {
+        auto http_client = static_cast<HttpClient*>(client);
+        if (http_client->upload_progress_cb_) {
+            if (ul_total > 0) {
+                uint32_t progress = 1 + ul_now * 100 / ul_total;
+                if (progress >= 100)
+                    progress = 99;
+                http_client->upload_progress_callback_(progress);
+            }
+        }
+        if(http_client->is_stop_){
+            curl_easy_setopt(http_client->curl_, CURLOPT_UPLOAD, 0L);
+            return -1;
+        }
+
+        return 0;
+    }
+
+    static int downloadProgressCallbackWrapper(void* client, curl_off_t dl_total, curl_off_t dl_now, curl_off_t ul_total, curl_off_t ul_now)
+    {
+        auto http_client = static_cast<HttpClient*>(client);
+        if(http_client->download_progress_cb_){
+            if (dl_total > 0) {
+                uint32_t progress = 1 + dl_now * 100 / dl_total;
+                if (progress >= 100)
+                    progress = 99;
+                http_client->download_progress_callback_(progress);
+            }
+        }
+
+        if(http_client->is_stop_){
+            return -1;
+        }
+
+        return 0;
+    }
+private:
+    CURL* curl_                         {nullptr};
+    struct curl_slist* header_list_     {nullptr};
+    struct curl_httppost* post_         {nullptr};
+
+    bool is_stop_       {false};
+    FtpFile ftp_file_stu_;
+
     std::function<void(int)> download_progress_callback_;
     std::function<void(int)> upload_progress_callback_;
 };

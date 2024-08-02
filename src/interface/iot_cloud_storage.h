@@ -1,47 +1,72 @@
+/**
+ * @file iot_cloud_storage.h
+ * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
+ * @brief Iot云存储接口
+ * @version 0.1
+ * @date 2024-08-01
+ * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
+ */
 #pragma once
 
 #include <string>
 #include <memory>
 #include <functional>
 
-class IotEnv;
+class IotEnvironment;
 
-enum FileType
-{
-    LOG_FILE = 0,
-    MAP_FILE,
-    OTA_FILE,
-    VOICE_FILE
-};
+class IotCloudStorageInf;
 
-class IotCloudStorage;
-
+/**
+ * @brief 创建云存储服务接口对象
+ */
 class IotCloudStorageFactory
 {
 public:
-    virtual std::shared_ptr<IotCloudStorage> CreateObj(IotEnv* env) = 0;
+    virtual std::shared_ptr<IotCloudStorageInf> CreateObj(IotEnvironment* iot_env) = 0;
 };
 
-class IotCloudStorage
+/**
+ * @brief 云存储服务接口对象
+ */
+class IotCloudStorageInf
 {
 public:
 
-    IotCloudStorage(IotEnv* env) : env_ptr_(env) {}
+    IotCloudStorageInf(IotEnvironment* iot_env) : iot_env_ptr_(iot_env) {}
 
-    virtual ~IotCloudStorage(){}
+    virtual ~IotCloudStorageInf(){}
 
     virtual int OnInit() = 0;
 
-    virtual int UploadFile(FileType file_type, const std::string& file_path, const std::string& exParam) = 0;
+    /**
+     * @brief 上传文件接口
+     * @param param 
+     * @return int 
+     */
+    virtual int UploadFile(const std::string& param) = 0;
 
-    virtual int DownLoadFile(FileType file_type,const std::string& file_path, const std::string& exParam) = 0;
+    /**
+     * @brief 下载文件接口
+     * @param param 
+     * @return int 
+     */
+    virtual int DownLoadFile(const std::string& param) = 0;
 
+    /**
+     * @brief 注册上传进度回调接口
+     */
     virtual void RegisterUploadProgress(std::function<void(int)>) = 0;
 
+    /**
+     * @brief 注册下载进度回调接口
+     */
     virtual void RegisterDownLoadProgress(std::function<void(int)>) = 0;
 
+    /**
+     * @brief 中断上传接口
+     */
     virtual void Stop() = 0;
 
 protected:
-    IotEnv* env_ptr_    {nullptr};
+    IotEnvironment* iot_env_ptr_    {nullptr};
 };

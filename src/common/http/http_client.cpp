@@ -4,21 +4,28 @@ namespace Net {
 
 HttpClient::HttpClient()
 {
-    
+    curl_ = curl_easy_init();
 }
 
 HttpClient::~HttpClient()
 {
-    if(curl_)
-    {
+    if(curl_ != nullptr){
         curl_easy_cleanup(curl_);
-        curl_ = nullptr;
+    }
+
+    if(header_list != nullptr){
+        curl_slist_free_all(header_list);
+    }
+
+    if(post != nullptr){
+        curl_formfree(post);
     }
 }
 
 int HttpClient::SendGetRequest(const std::string& url, std::vector<std::string> header_lst, std::string& response_str, 
                         const std::string& cert_file)
 { 
+    
     return 0; 
 }
 

@@ -25,25 +25,23 @@ aws_use_package(aws-crt-cpp)
 FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/main.cpp"
     "${TOP_CMAKE_DIR}/network/src/component/aws/product.cpp"
+    "${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/handle/*.cpp"
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST})
 
 TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC 
     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
+    ${TOP_CMAKE_DIR}/network/src/utils/
+    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
     ${TOP_CMAKE_DIR}/network/src/component/aws/
     ${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/
+    ${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/handle/
     ${TOP_CMAKE_DIR}/network/src/component/aws/aws_s3/
     ${TOP_CMAKE_DIR}/network/src/interface/
     ${TOP_CMAKE_DIR}/network/src/common/
     ${TOP_CMAKE_DIR}/network/src/common/http/
-    ${TOP_CMAKE_DIR}/network/src/control/
-    ${TOP_CMAKE_DIR}/network/src/control/config/
-    ${TOP_CMAKE_DIR}/network/src/control/zmq/
-    ${TOP_CMAKE_DIR}/network/src/control/filedownload/
-    ${TOP_CMAKE_DIR}/network/src/control/fileupload/
-    ${TOP_CMAKE_DIR}/network/src/control/cmd/
-    ${TOP_CMAKE_DIR}/network/src/control/status/
 )
 
 TARGET_LINK_LIBRARIES(${PROJECT_NAME} curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
@@ -51,7 +49,7 @@ TARGET_LINK_LIBRARIES(${PROJECT_NAME} curl ssl crypto ${COMMON_LIB} ${LIB_SOURCE
 if(BUILD_TEST)
     FILE(GLOB_RECURSE TEST_SRC_LIST
         "${TOP_CMAKE_DIR}/network/src/component/aws/test/*.cpp"
-        "${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/aws_mqtt_client.cpp"
+        "${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/mqtt_client.cpp"
     )
 
     ADD_EXECUTABLE(${PROJECT_NAME}_test_aws ${TEST_SRC_LIST})

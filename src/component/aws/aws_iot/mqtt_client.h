@@ -13,6 +13,10 @@
 
 using namespace Aws::Crt;
 
+namespace Aws{
+
+namespace Iot{
+
 struct AwsMqttConfigParam{
     std::string ca_file;
     std::string cert_file;
@@ -131,3 +135,6 @@ private:
     std::shared_ptr<Mqtt5::SubscribePacket> mqtt5_suber_topics_ {nullptr};
     std::shared_ptr<Mqtt5::Mqtt5Client> mqtt5_client_ptr_       {nullptr};
 };
+
+}   // namespace Aws
+}   // namespace Iot

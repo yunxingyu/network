@@ -1,4 +1,4 @@
-#include "aws_mqtt_client.h"
+#include "mqtt_client.h"
 extern "C" {
     #include <aws/common/error.h>
     #include <stdio.h>
@@ -8,6 +8,10 @@ extern "C" {
 #include <fstream>
 
 using namespace Aws::Crt;
+
+namespace Aws{
+
+namespace Iot{
 
 AwsMqttClient::AwsMqttClient() 
 {
@@ -363,4 +367,7 @@ inline void AwsMqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& clien
         
     });
 
+}
+
+}
 }
