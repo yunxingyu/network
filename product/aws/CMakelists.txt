@@ -27,6 +27,10 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/component/aws/product.cpp"
     "${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/service/iot_service/*.cpp"
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST})
@@ -38,10 +42,16 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/component/aws/
     ${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/
     ${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/handle/
+    ${TOP_CMAKE_DIR}/network/src/component/aws/aws_iot/protocol/
     ${TOP_CMAKE_DIR}/network/src/component/aws/aws_s3/
     ${TOP_CMAKE_DIR}/network/src/interface/
     ${TOP_CMAKE_DIR}/network/src/common/
+    ${TOP_CMAKE_DIR}/network/src/common/defined/
+    ${TOP_CMAKE_DIR}/network/src/common/protocol/
     ${TOP_CMAKE_DIR}/network/src/common/http/
+    ${TOP_CMAKE_DIR}/network/src/common/service/
+    ${TOP_CMAKE_DIR}/network/src/common/service/iot_service/
+    ${TOP_CMAKE_DIR}/network/src/common/service/distribution_network/
 )
 
 TARGET_LINK_LIBRARIES(${PROJECT_NAME} curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})

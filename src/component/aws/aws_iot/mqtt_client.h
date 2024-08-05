@@ -112,7 +112,6 @@ private:
     {
         is_connected_ = connected;
         is_subscribed_success_ = false;
-        is_subscribed_finish_ = true;
         if(connection_callback_){
             connection_callback_(connected);
         }
@@ -123,7 +122,6 @@ private:
 
     std::atomic<bool> is_connected_                 {false};
     std::atomic<bool> is_subscribed_success_        {false};
-    std::atomic<bool> is_subscribed_finish_         {true};
     std::atomic<bool> cmd_stop_                     {false};
     std::atomic<bool> stop_reconnect_thread_        {false};
 

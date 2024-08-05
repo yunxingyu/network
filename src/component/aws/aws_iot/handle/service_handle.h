@@ -5,13 +5,13 @@ namespace Aws{
 
 namespace Iot{
 
-class ServiceHandle{
+namespace AwsHandle{
 
-public:
+// public:
 
-static int volume_set_handle(void* obj, const std::string& msg);
+int volume_set_handle(void* obj, const std::string& msg);
 
-static int voice_set_handle(void* obj, const std::string& msg);
+int voice_set_handle(void* obj, const std::string& msg);
 
 };
 

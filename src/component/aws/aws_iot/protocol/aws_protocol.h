@@ -15,6 +15,10 @@ namespace Aws
 
 namespace Iot
 {
+
+namespace AwsProtocol
+{
+
 /**
  * cmd == "volume_Set"
  */
@@ -23,5 +27,7 @@ struct VolumeSet{
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(VolumeSet, volume)
 
+
+}
 }
 }

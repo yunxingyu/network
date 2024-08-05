@@ -30,6 +30,11 @@ public:
         service_manager_ptr_ = service_manager_ptr;
     }
 
+    std::shared_ptr<ServiceManager> GetServiceManagerPtr()
+    {
+        return service_manager_ptr_;
+    }
+
     std::shared_ptr<ServiceManager> SetServiceManagerPtr()
     {
         return service_manager_ptr_;

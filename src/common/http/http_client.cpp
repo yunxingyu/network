@@ -13,12 +13,12 @@ HttpClient::~HttpClient()
         curl_easy_cleanup(curl_);
     }
 
-    if(header_list != nullptr){
-        curl_slist_free_all(header_list);
+    if(header_list_ != nullptr){
+        curl_slist_free_all(header_list_);
     }
 
-    if(post != nullptr){
-        curl_formfree(post);
+    if(post_ != nullptr){
+        curl_formfree(post_);
     }
 }
 
@@ -61,22 +61,6 @@ int HttpClient::DownloadFile(const std::string& url, std::vector<std::string> he
                     const std::string& cert_file)
 {
     return 0;
-}
-
-
-void HttpClient::StopRequest()
-{
-
-}
-
-void HttpClient::RegisterDownloadProgressCallback(std::function<void(int)>& callback)
-{
-    download_progress_callback_ = std::move(callback);
-}
-
-void HttpClient::RegisterUploadProgressCallback(std::function<void(int)>& callback)
-{
-    upload_progress_callback_ = std::move(callback);
 }
 
 }

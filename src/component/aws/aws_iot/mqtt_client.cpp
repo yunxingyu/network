@@ -134,7 +134,7 @@ void AwsMqttClient::ReconnectThread()
         
         if(mqtt5_client_ptr_ == nullptr){
             std::cout << "mqtt5_client_ptr_ is null" << std::endl;
-            std::this_thread::sleep_for(std::chrono::seconds(3));
+            std::this_thread::sleep_for(std::chrono::milliseconds(3000));
         }
 
         if(cmd_stop_ && is_connected_){
@@ -144,12 +144,12 @@ void AwsMqttClient::ReconnectThread()
             ConnectClient();
         }
 
-        if(is_connected_ && is_subscribed_finish_ && !is_subscribed_success_){
+        if(is_connected_ && !is_subscribed_success_){
             std::cout << "subscribe topic" << std::endl;
             SubscriberTopic();
         }
 
-        std::this_thread::sleep_for(std::chrono::seconds(3));
+        std::this_thread::sleep_for(std::chrono::milliseconds(3000));
     }
 }
 
@@ -190,7 +190,6 @@ void AwsMqttClient::SubscriberTopic()
         {
             std::cout << "MQTT5 Client Subscription failed with error code:(" << error_code << ")" <<aws_error_str(error_code) << std::endl;
             is_subscribed_success_ = false;
-            is_subscribed_finish_ = true;
         }
         if (subAck != nullptr)
         {
@@ -200,19 +199,16 @@ void AwsMqttClient::SubscriberTopic()
                 {
                     std::cout << "MQTT5 Client Subscription failed with server error code: (" << reasonCode << ")" << subAck->getReasonString()->c_str() << std::endl;
                     is_subscribed_success_ = false;
-                    is_subscribed_finish_ = true;
                     return;
                 }
             }
         }
         std::cout << "MQTT5 Client Subscription success" << std::endl;
         is_subscribed_success_ = true;
-        is_subscribed_finish_ = true;
     };
 
     if(!mqtt5_client_ptr_->Subscribe(mqtt5_suber_topics_, onSubAck)) {
         std::cout << "MQTT5 Client Subscription failed" << std::endl;
-        is_subscribed_finish_ = true;
     }
 }
 

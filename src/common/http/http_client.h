@@ -14,6 +14,8 @@
 #include <vector>
 #include <map>
 #include <functional>
+#include <fstream>
+#include <iostream>
 
 
 namespace Net
@@ -108,9 +110,9 @@ public:
     /**
      * @brief 停止当前操作
      */
-    void StopRequest(
+    void StopRequest(){
         is_stop_ = true;
-    );
+    }
 
     /**
      * @brief 注册下载进度回调函数
@@ -157,7 +159,7 @@ private:
     static int uploadProgressCallbackWrapper(void* client, curl_off_t dl_total, curl_off_t dl_now, curl_off_t ul_total, curl_off_t ul_now)
     {
         auto http_client = static_cast<HttpClient*>(client);
-        if (http_client->upload_progress_cb_) {
+        if (http_client->upload_progress_callback_) {
             if (ul_total > 0) {
                 uint32_t progress = 1 + ul_now * 100 / ul_total;
                 if (progress >= 100)
@@ -176,7 +178,7 @@ private:
     static int downloadProgressCallbackWrapper(void* client, curl_off_t dl_total, curl_off_t dl_now, curl_off_t ul_total, curl_off_t ul_now)
     {
         auto http_client = static_cast<HttpClient*>(client);
-        if(http_client->download_progress_cb_){
+        if(http_client->download_progress_callback_){
             if (dl_total > 0) {
                 uint32_t progress = 1 + dl_now * 100 / dl_total;
                 if (progress >= 100)

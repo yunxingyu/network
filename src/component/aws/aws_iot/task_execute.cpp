@@ -9,8 +9,8 @@ namespace Iot{
 TaskExecute::TaskExecute(std::shared_ptr<AwsMqttClient> mqtt_client_ptr) : mqtt_client_ptr_(mqtt_client_ptr)
 {
     hand_map_ = {
-        {"volume_ctl", std::bind(&ServiceHandle::volume_set_handle, this, std::placeholders::_1)},
-        {"voice_set", std::bind(&ServiceHandle::volume_set_handle, this, std::placeholders::_1)}
+        {"volume_ctl", std::bind(AwsHandle::volume_set_handle, this, std::placeholders::_1)},
+        {"voice_set", std::bind(AwsHandle::volume_set_handle, this, std::placeholders::_1)}
     };
 }
 

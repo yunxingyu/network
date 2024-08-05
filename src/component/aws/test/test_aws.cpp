@@ -1,4 +1,5 @@
 #include <iostream>
+#include <memory>
 #include "mqtt_client.h"
 
 using namespace Aws::Iot;
@@ -59,7 +60,36 @@ void test_aws_client()
     }
 };
 
+class A
+{
+public:
+    virtual void OnInit() = 0;
+
+    virtual void exec_cmd(){
+        std::cout << "A exec_cmd" << std::endl;
+    }
+};
+
+class B : public A
+{
+public:
+    void OnInit() override
+    {
+        std::cout << "OnInit" << std::endl;
+    }
+
+    template<typename T>
+    void exec_cmd(T data){
+        std::cout << "B exec_cmd" << std::endl;
+    }
+};
+
 int main() {
-    test_aws_client();
+    // test_aws_client();
+    std::shared_ptr<A> a_ptr = std::make_shared<B>();
+
+    // int dd = 91;
+    // static_cast<B*>(a_ptr.get())->exec_cmd(dd);
+    
     return 0;
 }
