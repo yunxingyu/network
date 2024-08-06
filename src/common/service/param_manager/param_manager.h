@@ -51,10 +51,17 @@ public:
         }
     }
 
+    void RegisterParamChangedCallback(std::function<void(std::list<ParamProtocol::ParamAnyType>&)>& callback)
+    {
+        param_changed_callback_lst_.push_back(std::move(callback));
+    }
+
 private:
     void ParamMonitorThread();
 
 private:
     bool is_monitor_thread_running_ {true};
+
+    std::vector<std::function<void(std::list<ParamProtocol::ParamAnyType>&)>> param_changed_callback_lst_;
     std::shared_ptr<ParamHandle> param_handle_ptr_  {nullptr};
 };

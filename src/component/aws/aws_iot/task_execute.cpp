@@ -2,7 +2,8 @@
 #include "parse_message.h"
 #include "platform_param.h"
 #include "service_manager.h"
-
+#include "aws_param_covert.h"
+#include <ctime>
 namespace Aws{
 
 namespace Iot{
@@ -13,6 +14,11 @@ TaskExecute::TaskExecute(std::shared_ptr<AwsMqttClient> mqtt_client_ptr) : mqtt_
         {"volume_ctl", std::bind(AwsHandle::volume_set_handle, this, std::placeholders::_1)},
         {"voice_set", std::bind(AwsHandle::volume_set_handle, this, std::placeholders::_1)}
     };
+
+    common_timer_ptr_ = std::make_shared<CommonTimer>([&](){
+        is_app_online_ = false;
+        std::cout << "app offline" << std::endl;
+    },30);
 }
 
 TaskExecute::~TaskExecute() 
@@ -36,6 +42,11 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
     mqtt_client_ptr_->Publish(PlatFormParam::GetInstance()->ReplyTopic(), str_state);
 
     if(str_cmd == "app_state"){
+        if(!is_app_online_){
+            PubAllParamater();
+        }
+        is_app_online_ = true;
+        common_timer_ptr_->Start(30);
         return;
     }
 
@@ -61,7 +72,9 @@ void TaskExecute::ConnectedCallBack(bool connected)
         executing_task_set_.clear();
         message_queue_.clean();
     }else {
-        PubAllParamater();
+        if(is_app_online_){
+            PubAllParamater();
+        }
     }
 }
 
@@ -111,22 +124,20 @@ void TaskExecute::PubAllParamater()
 
 void TaskExecute::PubChangedParamater(std::list<ParamProtocol::ParamAnyType>& param_lst)
 {
-    //解析
-    PubParamater(param_lst);
+    if(mqtt_client_ptr_->IsConnected() && is_app_online_){
+        PubParamater(param_lst);
+    }
 }
 
 void TaskExecute::PubParamater(std::list<ParamProtocol::ParamAnyType>& param_lst)
 {
-    nlohmann::json root_json;
+    nlohmann::json root_json = {{"generation",2}};
+    std::time_t result = std::time(nullptr);
+    root_json["timestamp"] = result;
 
     auto func = [&](auto&& arg) {
-        using T = std::decay_t<decltype(arg)>;
-        if constexpr (std::is_same_v<T, ParamProtocol::ParamVolume>) {
-            nlohmann::json node_json;
-            node_json["volume"] = arg.data;
-        } else {
-            std::cout << "" << std::endl;
-        }
+        nlohmann::json node_json = ParamCovert::to_json(arg);
+        root_json.merge_patch(node_json);
     };
 
     for(auto& param : param_lst){
@@ -135,5 +146,4 @@ void TaskExecute::PubParamater(std::list<ParamProtocol::ParamAnyType>& param_lst
 }
 
 } // namespace Iot
-
 } // namespace Aws

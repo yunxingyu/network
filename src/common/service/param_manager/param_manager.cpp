@@ -13,8 +13,13 @@ void ParamManager::ParamMonitorThread()
 {
     while (is_monitor_thread_running_)
     {
-        if(service_manager_ptr_->getIotEnv()->GetIotPlatformInfPtr()->IsConnected()){
-            
+        for(auto &call_back : param_changed_callback_lst_)
+        {
+            std::list<ParamProtocol::ParamAnyType> param_lst;
+            param_handle_ptr_->GetChangedParam(param_lst);
+            if(!param_lst.empty()){
+                call_back(param_lst);
+            }
         }
         std::this_thread::sleep_for(std::chrono::seconds(500));
     }

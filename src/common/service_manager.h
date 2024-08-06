@@ -61,12 +61,12 @@ public:
      */
     void RegisterParamChangedCallback(std::function<void(std::list<ParamProtocol::ParamAnyType>&)> callback)
     {
-        param_changed_callback_ = callback;
+        auto param_obj = GetService(PARAM_MANAGER_OBJ);
+        if(param_obj)
+            static_cast<ParamManager*>(param_obj.get())->RegisterParamChangedCallback(callback);
     }
 
 private:
-    std::function<void(std::list<ParamProtocol::ParamAnyType>&)> param_changed_callback_;
-
     std::map<std::string, std::shared_ptr<ServiceBase>> service_map_;
     IotEnvironment* iot_env_ptr_;
 };

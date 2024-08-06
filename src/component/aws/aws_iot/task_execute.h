@@ -18,6 +18,7 @@
 #include "block_queue.h"
 #include "mqtt_client.h"
 #include "service_handle.h"
+#include "common_timer.h"
 
 namespace Aws{
 
@@ -90,12 +91,14 @@ private:
 
 private:
     bool is_stop_thread_    {false};
+    bool is_app_online_     {false};
     BlockQueue<ServiceData,100> message_queue_;     //消息队列
     std::set<std::string> executing_task_set_;      //正在执行的任务
     std::map<const::std::string, std::function<int(const std::string& msg)>> hand_map_;  //消息处理函数
 
     std::shared_ptr<ServiceManager> service_manager_ptr_         {nullptr};
     std::shared_ptr<AwsMqttClient> mqtt_client_ptr_              {nullptr};
+    std::shared_ptr<CommonTimer> common_timer_ptr_               {nullptr};
 };
 
 } // namespace Iot
