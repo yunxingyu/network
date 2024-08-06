@@ -1,5 +1,13 @@
 #pragma once
 
+/**
+ * @file parse_message.h
+ * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
+ * @brief 协议解析
+ * @version 0.1
+ * @date 2024-08-06
+ * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
+ */
 #include <nlohmann/json.hpp>
 #include <string>
 #include <tuple>
@@ -13,6 +21,14 @@ namespace Iot
 namespace JsonParse
 {
 
+/**
+ * @brief 原始AWS协议提取有效数据
+ * @param message 
+ * @param userId 
+ * @param cmd 
+ * @param data_json 
+ * @return std::tuple<bool, std::string> 
+ */
 std::tuple<bool, std::string> ParseServiceMessageToJson(const std::string& message, const std::string& userId, std::string& cmd, std::string& data_json)
 {
     try
@@ -39,7 +55,12 @@ std::tuple<bool, std::string> ParseServiceMessageToJson(const std::string& messa
     }
 }
 
-
+/**
+ * @brief 响应内容封装
+ * @param cmd 
+ * @param code 
+ * @return std::string 
+ */
 std::string ParseReplyCodeMessage(const std::string& cmd, int code)
 {
     nlohmann::json root_json;
@@ -47,6 +68,11 @@ std::string ParseReplyCodeMessage(const std::string& cmd, int code)
     return root_json.dump();
 }
 
+/**
+ * @brief 回复内容封装
+ * @param cmd 
+ * @return std::string 
+ */
 std::string ParseReplyStateMessage(const std::string& cmd)
 {
     nlohmann::json root_json;

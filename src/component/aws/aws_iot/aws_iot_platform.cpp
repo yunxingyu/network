@@ -89,10 +89,5 @@ void AwsIotPlatFrom::Reset()
     }
 }
 
-void AwsIotPlatFrom::PubDevData(const std::string& data)
-{
-
-}
-
 }
 }

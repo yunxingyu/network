@@ -33,12 +33,6 @@ public:
      */
     virtual void Stop() = 0;
 
-    /**
-     * @brief 发布数据
-     * @param data 
-     */
-    virtual void PubDevData(const std::string& data) = 0;
-
 protected:
     IotEnvironment* iot_env_ptr_    {nullptr};
 };

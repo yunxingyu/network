@@ -52,6 +52,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/common/service/
     ${TOP_CMAKE_DIR}/network/src/common/service/iot_service/
     ${TOP_CMAKE_DIR}/network/src/common/service/distribution_network/
+    ${TOP_CMAKE_DIR}/network/src/common/service/param_manager/
 )
 
 TARGET_LINK_LIBRARIES(${PROJECT_NAME} curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})

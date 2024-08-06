@@ -33,7 +33,13 @@ public:
 
     virtual void Reset() override;
 
-    virtual void PubDevData(const std::string& data) override;
+    virtual bool IsConnected() override
+    {
+        if (aws_mqtt_client_ptr_ != nullptr) {
+            return aws_mqtt_client_ptr_->IsConnected();
+        }
+        return false;
+    }
 
 private:
     std::shared_ptr<TaskExecute> task_execute_ptr_              {nullptr};

@@ -1,6 +1,7 @@
 #include "task_execute.h"
 #include "parse_message.h"
 #include "platform_param.h"
+#include "service_manager.h"
 
 namespace Aws{
 
@@ -59,6 +60,8 @@ void TaskExecute::ConnectedCallBack(bool connected)
     if(!connected){
         executing_task_set_.clear();
         message_queue_.clean();
+    }else {
+        PubAllParamater();
     }
 }
 
@@ -84,6 +87,50 @@ void TaskExecute::HandleThread()
         }
 
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+}
+
+void TaskExecute::PubAllParamater()
+{
+    if(!service_manager_ptr_){
+        std::cout << "service_manager_ptr_ is null" << std::endl;
+        return;
+    }
+    auto param_service = service_manager_ptr_->GetService(PARAM_MANAGER_OBJ);
+    if(!param_service){
+        std::cout << "param_service is null" << std::endl;
+        return;
+    }
+
+    std::list<ParamProtocol::ParamAnyType> param_lst;
+    static_cast<ParamManager*>(param_service.get())->GetAllParam(param_lst);
+
+    //解析
+    PubParamater(param_lst);
+}
+
+void TaskExecute::PubChangedParamater(std::list<ParamProtocol::ParamAnyType>& param_lst)
+{
+    //解析
+    PubParamater(param_lst);
+}
+
+void TaskExecute::PubParamater(std::list<ParamProtocol::ParamAnyType>& param_lst)
+{
+    nlohmann::json root_json;
+
+    auto func = [&](auto&& arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, ParamProtocol::ParamVolume>) {
+            nlohmann::json node_json;
+            node_json["volume"] = arg.data;
+        } else {
+            std::cout << "" << std::endl;
+        }
+    };
+
+    for(auto& param : param_lst){
+        std::visit(func, param);
     }
 }
 

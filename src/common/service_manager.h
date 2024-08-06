@@ -9,6 +9,7 @@
 #include "service_base.h"
 #include "service_global_defined.h"
 #include "iot_service.h"
+#include "param_manager.h"
 
 #if IOT_PLATFORM == AWS_IOT
 #include "distribution_network.h"
@@ -53,7 +54,19 @@ public:
             ret = static_cast<IotService*>(iot_obj.get())->exec_handle(data);
         return ret;
     }
+
+    /**
+     * @brief 注册参数更改回调（IOT）
+     * @param callback 
+     */
+    void RegisterParamChangedCallback(std::function<void(std::list<ParamProtocol::ParamAnyType>&)> callback)
+    {
+        param_changed_callback_ = callback;
+    }
+
 private:
+    std::function<void(std::list<ParamProtocol::ParamAnyType>&)> param_changed_callback_;
+
     std::map<std::string, std::shared_ptr<ServiceBase>> service_map_;
     IotEnvironment* iot_env_ptr_;
 };

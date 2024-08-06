@@ -1,5 +1,13 @@
 #pragma once
 
+/**
+ * @file platform_param.h
+ * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
+ * @brief平台相关参数
+ * @version 0.1
+ * @date 2024-08-06
+ * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
+ */
 #include <stdint.h>
 #include <string>
 

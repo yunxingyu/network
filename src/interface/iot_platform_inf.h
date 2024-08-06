@@ -39,10 +39,11 @@ public:
     virtual void Reset() = 0;
 
     /**
-     * @brief 发送数据
-     * @param data 
+     * @brief 是否连接
+     * @return true 
+     * @return false 
      */
-    virtual void PubDevData(const std::string& data) = 0;
+    virtual bool IsConnected() = 0;
 
 protected:
     IotEnvironment* iot_env_ptr_    {nullptr};

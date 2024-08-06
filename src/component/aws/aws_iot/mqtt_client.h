@@ -1,5 +1,13 @@
 #pragma once
 
+/**
+ * @file mqtt_client.h
+ * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
+ * @brief MQTT客户端
+ * @version 0.1
+ * @date 2024-08-06
+ * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
+ */
 #include <aws/crt/UUID.h>
 #include <aws/crt/mqtt/Mqtt5Client.h>
 #include <aws/crt/mqtt/Mqtt5Packets.h>
@@ -91,6 +99,10 @@ public:
      */
     bool Reset(const std::string& host);
 
+    bool IsConnected()
+    {
+        return is_connected_;
+    }
 private:
     void ReconnectThread();
 
