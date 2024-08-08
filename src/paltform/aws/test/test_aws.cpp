@@ -2,12 +2,10 @@
 #include <memory>
 #include "mqtt_client.h"
 
-using namespace Aws::Iot;
-
 void test_aws_client()
 {
-    AwsMqttClient aws_client;
-    AwsMqttConfigParam config_param;
+    Net::MqttClient aws_client;
+    Net::MqttConfigParam config_param;
     config_param.ca_file = "/oem/mowpack/bin/certs/aws_mqtt.ca";
     config_param.cert_file = "/oem/mowpack/bin/certs/aws_mqtt.cert";
     config_param.key_file = "/oem/mowpack/bin/certs/aws_mqtt.key";
@@ -23,12 +21,12 @@ void test_aws_client()
     
     aws_client.OnInit(config_param);
 
-    AwsMqttConnectCallBack con_fun = [](bool bConnected){
+    Net::MqttConnectCallBack con_fun = [](bool bConnected){
         std::string str_con = bConnected ? "connected" : "disconnected";
         std::cout << "mqtt client is " << str_con << std::endl;
     };
 
-    AwsMqttMessageCallBack suber_fun = [](const std::string &topic, const std::string &payload){
+    Net::MqttMessageCallBack suber_fun = [](const std::string &topic, const std::string &payload){
         std::cout << "topic: " << topic << " payload: " << payload << std::endl;
     };
 

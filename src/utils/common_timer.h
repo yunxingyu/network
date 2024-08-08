@@ -42,7 +42,10 @@ private:
     void Run(){
         std::chrono::steady_clock::time_point end_time = std::chrono::steady_clock::now() + std::chrono::seconds(interval_);
 
-        while (std::chrono::steady_clock::now() < end_time && running_) {
+        while (std::chrono::steady_clock::now() < end_time) {
+            if(!running_){
+                break;
+            }
             if(is_reset_){
                 end_time = std::chrono::steady_clock::now() + std::chrono::seconds(interval_);
                 is_reset_ = false;
@@ -53,6 +56,8 @@ private:
         if(std::chrono::steady_clock::now() >= end_time && m_func){
             m_func();
         }
+
+        running_ = false;
     }
 
 private:

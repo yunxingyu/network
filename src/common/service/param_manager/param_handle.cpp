@@ -11,6 +11,7 @@ void ParamHandle::OnInit()
     });
 
     param_anti_loss_switch_.RegisterChangeCallback([&](ParamProtocol::ParamAntiLossSwitch data){
+        
         WriteParamToFile();
     });
 

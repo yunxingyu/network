@@ -11,10 +11,6 @@
 #include "iot_service.h"
 #include "param_manager.h"
 
-#if IOT_PLATFORM == AWS_IOT
-#include "distribution_network.h"
-#endif
-
 class IotEnvironment;
 
 class ServiceManager
@@ -39,15 +35,6 @@ public:
     int exec_service(T data)
     {
         int ret = 0;
-    #if IOT_PLATFORM == AWS_IOT
-        // 配网
-        if constexpr(std::is_same_v<T, ServiceProtocol::DistributionNet>){
-            auto dist_obj = GetService(DISTRIBUTION_NETWORK_OBJ);
-            if(dist_obj)
-                ret = static_cast<DistributionNetwork*>(dist_obj.get())->exec_handle(data);
-            return ret;
-        }
-    #endif
 
         auto iot_obj = GetService(IOT_SERVICE_OBJ);
         if(iot_obj)

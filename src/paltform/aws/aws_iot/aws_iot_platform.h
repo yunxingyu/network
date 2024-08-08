@@ -40,10 +40,12 @@ public:
         }
         return false;
     }
+private:
+    void InitMqttClient();
 
 private:
     std::shared_ptr<TaskExecute> task_execute_ptr_              {nullptr};
-    std::shared_ptr<AwsMqttClient> aws_mqtt_client_ptr_         {nullptr};
+    std::shared_ptr<Net::MqttClient> aws_mqtt_client_ptr_         {nullptr};
 };
 
 } // namespace Iot

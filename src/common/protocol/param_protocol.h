@@ -17,20 +17,11 @@
 namespace ParamProtocol
 {
 
-// 音量
-PARAM_REGISTER(ParamVolume, int)
-
-// 语言
-PARAM_REGISTER(ParamMusicPackage, int)
-
-// 日志开启
-PARAM_REGISTER(ParamLogSwitch, int)
-
-// 室内模式
-PARAM_REGISTER(ParamInDoorSwitch, int)
-
-// 防丢模式
-PARAM_REGISTER(ParamAntiLossSwitch, int)
+PARAM_REGISTER(ParamVolume, int) // 音量
+PARAM_REGISTER(ParamMusicPackage, int) // 语言
+PARAM_REGISTER(ParamLogSwitch, int) // 日志开启
+PARAM_REGISTER(ParamInDoorSwitch, int) // 室内模式
+PARAM_REGISTER(ParamAntiLossSwitch, int) // 防丢模式
 
 // 割草参数配置
 PARAM_REGISTER(ParamMowConfig, MowConfig)

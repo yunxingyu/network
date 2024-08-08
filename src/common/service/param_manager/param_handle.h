@@ -73,22 +73,22 @@ public:
      * @tparam T 
      * @param param 
      */
-    template <typename T>
-    void SetParam(T param)
-    {
-        set_param(param);
-    }
+    // template <typename T>
+    // void SetParam(T param)
+    // {
+    //     set_param(param);
+    // }
 
     /**
      * @brief 获取参数
      * @tparam T 
      * @param param 
-     */
-    template <typename T>
-    void GetParam(T& param)
-    {
-        get_param(param);
-    }
+    //  */
+    // template <typename T>
+    // void GetParam(T& param)
+    // {
+    //     get_param(param);
+    // }
 
     /**
      * @brief 获取所有参数列表
@@ -113,7 +113,7 @@ private:
      */
     void ReadParamFromFile();
 
-private:
+public:
     /**
      * @brief 监控参数变量
      */

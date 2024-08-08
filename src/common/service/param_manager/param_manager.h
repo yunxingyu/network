@@ -28,21 +28,21 @@ public:
 
     virtual void OnInit() override;
 
-    template <typename T>
-    void SetParam(T value)
-    {
-        if(param_handle_ptr_){
-            param_handle_ptr_->SetParam(value);
-        }
-    }
+    // template <typename T>
+    // void SetParam(T value)
+    // {
+    //     if(param_handle_ptr_){
+    //         param_handle_ptr_->SetParam(value);
+    //     }
+    // }
 
-    template <typename T>
-    void GetParam(T& param)
-    {
-        if(param_handle_ptr_){
-            param_handle_ptr_->GetParam(param);
-        }
-    }
+    // template <typename T>
+    // void GetParam(T& param)
+    // {
+    //     if(param_handle_ptr_){
+    //         param_handle_ptr_->GetParam(param);
+    //     }
+    // }
 
     void GetAllParam(std::list<ParamProtocol::ParamAnyType>& param_lst)
     {

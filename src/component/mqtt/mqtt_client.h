@@ -21,11 +21,9 @@
 
 using namespace Aws::Crt;
 
-namespace Aws{
+namespace Net{
 
-namespace Iot{
-
-struct AwsMqttConfigParam{
+struct MqttConfigParam{
     std::string ca_file;
     std::string cert_file;
     std::string key_file;
@@ -39,14 +37,14 @@ struct AwsMqttConfigParam{
     std::vector<std::string> suber_topics;
 };
 
-using AwsMqttConnectCallBack = std::function<void(bool)>;
-using AwsMqttMessageCallBack = std::function<void(const std::string&, const std::string&)>;
+using MqttConnectCallBack = std::function<void(bool)>;
+using MqttMessageCallBack = std::function<void(const std::string&, const std::string&)>;
 
-class AwsMqttClient
+class MqttClient
 {
 public:
-    AwsMqttClient();
-    ~AwsMqttClient();
+    MqttClient();
+    ~MqttClient();
 
     /**
      * @brief 初始化参数
@@ -54,13 +52,13 @@ public:
      * @return true 
      * @return false 
      */
-    bool OnInit(AwsMqttConfigParam aws_param);
+    bool OnInit(MqttConfigParam aws_param);
 
     /**
      * @brief 注册连接回调
      * @param callback 
      */
-    void RegisterConnectionCallback(AwsMqttConnectCallBack& callback)
+    void RegisterConnectionCallback(MqttConnectCallBack callback)
     {
         connection_callback_ = std::move(callback);
     }
@@ -69,7 +67,7 @@ public:
      * @brief 注册消息回调
      * @param callback 
      */
-    void RegisterMessageCallback(AwsMqttMessageCallBack& callback)
+    void RegisterMessageCallback(MqttMessageCallBack callback)
     {
         message_callback_ = std::move(callback);
     }
@@ -130,15 +128,15 @@ private:
     }
 
 private:
-    AwsMqttConfigParam aws_mqtt_config_param_;
+    MqttConfigParam aws_mqtt_config_param_;
 
     std::atomic<bool> is_connected_                 {false};
     std::atomic<bool> is_subscribed_success_        {false};
     std::atomic<bool> cmd_stop_                     {false};
     std::atomic<bool> stop_reconnect_thread_        {false};
 
-    AwsMqttConnectCallBack           connection_callback_;
-    AwsMqttMessageCallBack           message_callback_;
+    MqttConnectCallBack           connection_callback_;
+    MqttMessageCallBack           message_callback_;
 
     std::mutex client_mutex_;
     Aws::Crt::Allocator* g_allocator_ {nullptr};
@@ -146,5 +144,4 @@ private:
     std::shared_ptr<Mqtt5::Mqtt5Client> mqtt5_client_ptr_       {nullptr};
 };
 
-}   // namespace Aws
-}   // namespace Iot
+}

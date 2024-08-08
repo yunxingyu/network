@@ -11,6 +11,12 @@
 #include <stdint.h>
 #include <string>
 
+#define IOT_PROPERTY(Type, FunName, variable) \
+    Type FunName() \
+    { \
+        return variable; \
+    } \
+
 namespace Aws
 {
 namespace Iot
@@ -29,45 +35,21 @@ public:
 
     ~PlatFormParam(){}
 
+    IOT_PROPERTY(std::string, Sn, sn_)
+    IOT_PROPERTY(std::string, CertPath, cert_path_)
+    IOT_PROPERTY(std::string, KeyPath, key_path_)
+    IOT_PROPERTY(std::string, CaPath, ca_path_)
+    IOT_PROPERTY(std::string, Host, host_url_)
+    IOT_PROPERTY(std::string, UserId, user_id_)
+
+    IOT_PROPERTY(std::string, WillTopic, will_topic_)
+    IOT_PROPERTY(std::string, ServiceTopic, service_topic_)
+    IOT_PROPERTY(std::string, ReplyTopic, reply_topic_)
+    IOT_PROPERTY(std::string, PropertyTopic, property_topic_)
+
     void OnInit(); // 初始化参数
 
     void RequestAwsHost(std::string& user_id);
-
-    std::string Sn(){
-        return sn_;
-    }
-
-    std::string Host(){
-        return host_url_;
-    }
-
-    std::string CertPath(){
-        return cert_path_;
-    }
-
-    std::string KeyPath(){
-        return key_path_;
-    }
-
-    std::string CaPath(){
-        return ca_path_;
-    }
-
-    std::string UserId(){
-        return user_id_;
-    }
-
-    std::string ReplyTopic(){
-        return reply_topic_;
-    }
-
-    std::string PropertyTopic(){
-        return property_topic_;
-    }
-
-    std::string ConfigTopic(){
-        return config_topic_;
-    }
 
 private:
     std::string sn_; // 设备序列号
@@ -75,11 +57,12 @@ private:
     std::string cert_path_; // 证书路径
     std::string key_path_; // 密钥路径
     std::string ca_path_; // 根证书路径
-
     std::string user_id_; // 用户id
-    std::string reply_topic_; // 服务主题
-    std::string property_topic_; // 服务主题
-    std::string config_topic_; // 服务主题
+
+    std::string will_topic_;
+    std::string service_topic_;
+    std::string reply_topic_;
+    std::string property_topic_;
 };
 
 

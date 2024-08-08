@@ -9,8 +9,9 @@
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
  */
 #include <string>
+#include <nlohmann/json.hpp>
 
-namespace ServiceProtocol
+namespace Protocol
 {
 
 /**
@@ -22,6 +23,7 @@ struct DistributionNet
     std::string ssid; // 网络名称
     std::string password; // 网络密码
 };
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DistributionNet, uuid, ssid, password)
 
 /**
  * @brief 语音设置
@@ -30,6 +32,7 @@ struct VolumeConfig
 {
     int volume;
 };
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(VolumeConfig, volume)
 
 } // namespace name
 

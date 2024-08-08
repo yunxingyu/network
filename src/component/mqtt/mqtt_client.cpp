@@ -9,17 +9,15 @@ extern "C" {
 
 using namespace Aws::Crt;
 
-namespace Aws{
+namespace Net{
 
-namespace Iot{
-
-AwsMqttClient::AwsMqttClient() 
+MqttClient::MqttClient() 
 {
     g_allocator_ = Aws::Crt::DefaultAllocator();
     aws_mqtt_library_init(g_allocator_);
 }
 
-AwsMqttClient::~AwsMqttClient() 
+MqttClient::~MqttClient() 
 {
     stop_reconnect_thread_ = true;
     DisconnectClient();
@@ -28,7 +26,7 @@ AwsMqttClient::~AwsMqttClient()
     aws_mqtt_library_clean_up();
 }
 
-bool AwsMqttClient::OnInit(AwsMqttConfigParam aws_param) 
+bool MqttClient::OnInit(MqttConfigParam aws_param) 
 { 
     aws_mqtt_config_param_ = aws_param;
 
@@ -43,7 +41,7 @@ bool AwsMqttClient::OnInit(AwsMqttConfigParam aws_param)
         }
     }
 
-    std::thread(&AwsMqttClient::ReconnectThread, this).detach();
+    std::thread(&MqttClient::ReconnectThread, this).detach();
 
     if(!BuildMqtt()){
         std::cout << "BuildMqtt failed" << std::endl;
@@ -53,7 +51,7 @@ bool AwsMqttClient::OnInit(AwsMqttConfigParam aws_param)
     return true; 
 }
 
-bool AwsMqttClient::Publish(const std::string& topic, const std::string& payload)
+bool MqttClient::Publish(const std::string& topic, const std::string& payload)
 {
     Aws::Crt::String topic_msg = Aws::Crt::String(payload);
     Aws::Crt::String topic_crt = Aws::Crt::String(topic);
@@ -89,19 +87,19 @@ bool AwsMqttClient::Publish(const std::string& topic, const std::string& payload
     return true;
 }
 
-void AwsMqttClient::Start()
+void MqttClient::Start()
 {
     std::cout << "Start ..." << std::endl;
     cmd_stop_ = false;
 }
 
-void AwsMqttClient::Stop()
+void MqttClient::Stop()
 {
     std::cout << "Stop ..." << std::endl;
     cmd_stop_ = true;
 }
 
-bool AwsMqttClient::Reset(const std::string& host)
+bool MqttClient::Reset(const std::string& host)
 {
     std::cout << "Reset mqtt client" << std::endl;
     if(aws_mqtt_config_param_.host == host){
@@ -128,7 +126,7 @@ bool AwsMqttClient::Reset(const std::string& host)
     return true;
 }
 
-void AwsMqttClient::ReconnectThread()
+void MqttClient::ReconnectThread()
 {
     while (!stop_reconnect_thread_) {
         
@@ -153,7 +151,7 @@ void AwsMqttClient::ReconnectThread()
     }
 }
 
-void AwsMqttClient::ConnectClient()
+void MqttClient::ConnectClient()
 {
     std::cout << "connect client" << std::endl;
     std::lock_guard<std::mutex> lock(client_mutex_);
@@ -168,7 +166,7 @@ void AwsMqttClient::ConnectClient()
     }
 }
 
-void AwsMqttClient::DisconnectClient()
+void MqttClient::DisconnectClient()
 {
     std::lock_guard<std::mutex> lock(client_mutex_);
     if(!is_connected_){
@@ -181,7 +179,7 @@ void AwsMqttClient::DisconnectClient()
     }
 }
 
-void AwsMqttClient::SubscriberTopic()
+void MqttClient::SubscriberTopic()
 {
     std::cout << "start suberTopic" << std::endl;
     std::lock_guard<std::mutex> locker(client_mutex_);
@@ -212,7 +210,7 @@ void AwsMqttClient::SubscriberTopic()
     }
 }
 
-bool AwsMqttClient::BuildMqtt()
+bool MqttClient::BuildMqtt()
 {
     // 验证参数是否有效
     if(!CheckParamValid()){
@@ -256,7 +254,7 @@ bool AwsMqttClient::BuildMqtt()
     return true;
 }
 
-bool AwsMqttClient::CheckParamValid()
+bool MqttClient::CheckParamValid()
 {
     // 验证
     if(aws_mqtt_config_param_.host.empty()){
@@ -282,7 +280,7 @@ bool AwsMqttClient::CheckParamValid()
     return true;
 }
 
-bool AwsMqttClient::TlsInit(Io::TlsContextOptions& tlsConnectionOptions, Aws::Crt::Allocator* allocator)
+bool MqttClient::TlsInit(Io::TlsContextOptions& tlsConnectionOptions, Aws::Crt::Allocator* allocator)
 {
     // 初始化tls
     tlsConnectionOptions = Io::TlsContextOptions::InitClientWithMtls(aws_mqtt_config_param_.cert_file.c_str(), aws_mqtt_config_param_.key_file.c_str(),allocator);
@@ -303,7 +301,7 @@ bool AwsMqttClient::TlsInit(Io::TlsContextOptions& tlsConnectionOptions, Aws::Cr
     return true;
 }
 
-inline void AwsMqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_options)
+inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_options)
 {
     client_options.WithHostName(Aws::Crt::String(aws_mqtt_config_param_.host));
     client_options.WithPort(aws_mqtt_config_param_.host_port);
@@ -365,5 +363,4 @@ inline void AwsMqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& clien
 
 }
 
-}
 }
