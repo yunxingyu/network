@@ -2,12 +2,20 @@
 #pragma once
 
 #include "platform_param.h"
-#include "service_protocol.h"
+#include "protocol_covert.h"
 #include <map> 
 
 #define PLATFORM_PARAM PlatFormParam::GetInstance()
 
+namespace Aws{
+namespace Iot{
 
+const std::map<std::string, Protocol::IotCmd> protocol_map = {
+    {"volume_ctl", Protocol::IotCmd::IOT_CMD_VOLUME_SET}
+};
+
+}
+}
 /**
 {
     "generation": 2,

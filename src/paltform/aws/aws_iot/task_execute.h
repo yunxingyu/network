@@ -17,16 +17,10 @@
 #include "service_manager.h"
 #include "mqtt_client.h"
 #include "common_timer.h"
-#include "service_protocol_handle.h"
+#include "protocol_covert.h"
 
 namespace Aws{
-
 namespace Iot{
-
-struct ServiceData {
-    std::string cmd;
-    std::string msg;
-};
 
 class TaskExecute {
 
@@ -67,11 +61,10 @@ private:
     bool is_app_online_     {false};
     std::map<const::std::string, std::function<int(const std::string& msg)>> hand_map_;  //消息处理函数
 
-    std::shared_ptr<ServiceProtocol::ParseHandle> parse_handle_ptr_     {nullptr};
-
-    std::shared_ptr<ServiceManager> service_manager_ptr_         {nullptr};
-    std::shared_ptr<Net::MqttClient> mqtt_client_ptr_            {nullptr};
-    std::shared_ptr<CommonTimer> common_timer_ptr_               {nullptr};
+    std::shared_ptr<Protocol::ProtocolCovert> protocol_covert_ptr_  {nullptr};  //协议转换
+    std::shared_ptr<ServiceManager> service_manager_ptr_            {nullptr};  //服务管理
+    std::shared_ptr<Net::MqttClient> mqtt_client_ptr_               {nullptr};  // MQTT客户端
+    std::shared_ptr<CommonTimer> common_timer_ptr_                  {nullptr};  // 定时器
 };
 
 } // namespace Iot

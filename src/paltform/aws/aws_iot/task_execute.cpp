@@ -12,16 +12,15 @@ TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr, std::
 {
     mqtt_client_ptr_ = mqtt_client_ptr;
     service_manager_ptr_ = service_manager_ptr;
-    
-    parse_handle_ptr_ = std::make_shared<ServiceProtocol::ParseHandle>(service_manager_ptr);
+    protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
 
+    // 注册MQTT回调
     mqtt_client_ptr_->RegisterConnectionCallback([this](bool isConnected){
         ConnectedCallBack(isConnected);
     });
     mqtt_client_ptr_->RegisterMessageCallback([this](const std::string& topic, const std::string& message){
         ReceiveAwsMessage(topic, message);
     });
-    // 参数变动回调
 
     // 定时器 判断APP是否在线
     common_timer_ptr_ = std::make_shared<CommonTimer>([&](){
@@ -57,6 +56,28 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
         is_app_online_ = true;
         common_timer_ptr_->Start(30);
         return;
+    }
+
+    auto itor = protocol_map.find(str_cmd);
+    if(itor != protocol_map.end()){
+        auto iot_cmd = itor->second;
+        Protocol::ProtocolAnyType protocol_data;
+        bool bRet = protocol_covert_ptr_->CovertToProtocolData(iot_cmd, Protocol::ProtocolCovertType::COVERT_TYPE_JSON,
+            json_data.c_str(), std::strlen(json_data.c_str()), protocol_data);
+
+        if(bRet){
+            // 协议转换失败
+            std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, 100);
+            mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
+            return;
+        }
+
+        // 执行
+        auto exec_func = [&](auto&& arg) {
+            service_manager_ptr_->exec_service(arg);
+        };
+        std::visit(exec_func, protocol_data);
+
     }
     
     return;

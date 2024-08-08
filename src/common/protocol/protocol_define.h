@@ -10,9 +10,13 @@
  */
 #include <string>
 #include <nlohmann/json.hpp>
+#include <variant>
 
 namespace Protocol
 {
+
+#define REGISTER_PROTOCOL(...) \
+    using ProtocolAnyType = std::variant<__VA_ARGS__>; \
 
 /**
  * @brief 配网
@@ -33,6 +37,10 @@ struct VolumeConfig
     int volume;
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(VolumeConfig, volume)
+
+
+//注册
+REGISTER_PROTOCOL(DistributionNet, VolumeConfig)
 
 } // namespace name
 
