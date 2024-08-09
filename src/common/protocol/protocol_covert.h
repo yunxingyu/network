@@ -7,13 +7,13 @@
 namespace Protocol
 {
 
-enum class ProtocolCovertType: std::uint8_t
+enum class EU_ProtocolCovertType: std::uint8_t
 {
     COVERT_TYPE_NONE = 0,  // 无效协议
     COVERT_TYPE_JSON       // JSON协议
 };
 
-enum class IotCmd: std::uint8_t
+enum class EU_IotCmd: std::uint8_t
 {
     IOT_CMD_NONE = 0,       // 无效命令
     IOT_CMD_VOLUME_SET,     // 音量设置
@@ -35,12 +35,12 @@ class ProtocolCovert
 public:
     ProtocolCovert() {
         covert_map_ = {
-            {IotCmd::IOT_CMD_VOLUME_SET, COVERT_FUN(VolumeConfig)},
-            {IotCmd::IOT_CMD_DISTRIBUTE_NET, COVERT_FUN(DistributionNet)}
+            {EU_IotCmd::IOT_CMD_VOLUME_SET, COVERT_FUN(VolumeConfig)},
+            {EU_IotCmd::IOT_CMD_DISTRIBUTE_NET, COVERT_FUN(DistributionNet)}
         };
     }
 
-    bool CovertToProtocolData(const IotCmd& iot_cmd, const ProtocolCovertType& covert_type, const char* data, std::uint32_t len, ProtocolAnyType& protocol_data)
+    bool CovertToProtocolData(const EU_IotCmd& iot_cmd, const EU_ProtocolCovertType& covert_type, const char* data, std::uint32_t len, ProtocolAnyType& protocol_data)
     {
         std::shared_ptr<ProtocolCovertBase> covert_base_ptr = CreateCovertObj(covert_type);
         if(covert_base_ptr == nullptr){
@@ -56,9 +56,9 @@ public:
         return false;
     }
 
-    std::shared_ptr<ProtocolCovertBase> CreateCovertObj(const ProtocolCovertType& covert_type)
+    std::shared_ptr<ProtocolCovertBase> CreateCovertObj(const EU_ProtocolCovertType& covert_type)
     {
-        if(covert_type == ProtocolCovertType::COVERT_TYPE_JSON) {
+        if(covert_type == EU_ProtocolCovertType::COVERT_TYPE_JSON) {
             return std::make_shared<ProtocolCovertJson>();
         }
 
@@ -66,7 +66,7 @@ public:
     }
 
 private:
-    std::map<IotCmd, std::function<bool(std::shared_ptr<ProtocolCovertBase>, ProtocolAnyType&, const char*, int)> > covert_map_;
+    std::map<EU_IotCmd, std::function<bool(std::shared_ptr<ProtocolCovertBase>, ProtocolAnyType&, const char*, int)> > covert_map_;
 };
 
 }

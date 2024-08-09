@@ -46,12 +46,12 @@ public:
      * @brief 注册参数更改回调（IOT）
      * @param callback 
      */
-    void RegisterParamChangedCallback(std::function<void(std::list<ParamProtocol::ParamAnyType>&)> callback)
-    {
-        auto param_obj = GetService(PARAM_MANAGER_OBJ);
-        if(param_obj)
-            static_cast<ParamManager*>(param_obj.get())->RegisterParamChangedCallback(callback);
-    }
+    // void RegisterParamChangedCallback(std::function<void(std::list<ParamProtocol::ParamAnyType>&)> callback)
+    // {
+    //     auto param_obj = GetService(PARAM_MANAGER_OBJ);
+    //     if(param_obj)
+    //         static_cast<ParamManager*>(param_obj.get())->RegisterParamChangedCallback(callback);
+    // }
 
 private:
     std::map<std::string, std::shared_ptr<ServiceBase>> service_map_;

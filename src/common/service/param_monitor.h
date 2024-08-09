@@ -20,7 +20,9 @@ class ParamMonitor
 public:
     ParamMonitor() {}
 
-    ParamMonitor(T val) : value(val) {}
+    ParamMonitor(T val) {
+        value = val;
+    }
 
     /**
      * @brief 赋值操作，如果值发生变化，则调用回调函数，并设置is_changed为true
@@ -28,13 +30,13 @@ public:
      * @return ParamMonitor& 
      */
     ParamMonitor& operator=(const ParamMonitor& new_val) {
-        if(value != new_val.value){
+        if(value != (new_val.value)){
             is_changed = true;
             if(change_callback_){
                 change_callback_(value);
             }
         }
-        value = new_val.value;
+        value = (new_val.value);
         return *this;
     }
     
@@ -93,6 +95,7 @@ public:
     void RegisterChangeCallback(std::function<void(T value)> callback) {
         change_callback_ = std::move(callback);
     }
+
 private:
     T value;
     std::atomic<bool> is_changed {false};

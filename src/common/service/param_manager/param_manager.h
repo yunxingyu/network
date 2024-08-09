@@ -10,7 +10,6 @@
  */
 #include "service_base.h"
 #include "param_protocol.h"
-#include "param_handle.h"
 #include <memory>
 #include <thread>
 
@@ -20,7 +19,6 @@ private:
     /* data */
 public:
     ParamManager(std::string name, ServiceManager *service_manager_ptr) : ServiceBase(name, service_manager_ptr) {
-        param_handle_ptr_ = std::make_shared<ParamHandle>(service_manager_ptr);
     }
     ~ParamManager() {
         is_monitor_thread_running_ = false;
@@ -44,17 +42,17 @@ public:
     //     }
     // }
 
-    void GetAllParam(std::list<ParamProtocol::ParamAnyType>& param_lst)
-    {
-        if(param_handle_ptr_){
-            param_handle_ptr_->GetAllParam(param_lst);
-        }
-    }
+    // void GetAllParam(std::list<ParamProtocol::ParamAnyType>& param_lst)
+    // {
+    //     if(param_handle_ptr_){
+    //         param_handle_ptr_->GetAllParam(param_lst);
+    //     }
+    // }
 
-    void RegisterParamChangedCallback(std::function<void(std::list<ParamProtocol::ParamAnyType>&)>& callback)
-    {
-        param_changed_callback_lst_.push_back(std::move(callback));
-    }
+    // void RegisterParamChangedCallback(std::function<void(std::list<ParamProtocol::ParamAnyType>&)>& callback)
+    // {
+    //     param_changed_callback_lst_.push_back(std::move(callback));
+    // }
 
 private:
     void ParamMonitorThread();
@@ -62,6 +60,6 @@ private:
 private:
     bool is_monitor_thread_running_ {true};
 
-    std::vector<std::function<void(std::list<ParamProtocol::ParamAnyType>&)>> param_changed_callback_lst_;
-    std::shared_ptr<ParamHandle> param_handle_ptr_  {nullptr};
+    // std::vector<std::function<void(std::list<ParamProtocol::ParamAnyType>&)>> param_changed_callback_lst_;
+    // std::shared_ptr<ParamHandle> param_handle_ptr_  {nullptr};
 };

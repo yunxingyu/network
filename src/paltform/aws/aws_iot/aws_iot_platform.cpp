@@ -17,10 +17,10 @@ AwsIotPlatFrom::~AwsIotPlatFrom()
 
 }
 
-void AwsIotPlatFrom::OnInit()
+void AwsIotPlatFrom::OnInit() 
 {
     auto service_mng = iot_env_ptr_->GetServiceManagerPtr();
-    // task_execute_ptr_ = std::make_shared<TaskExecute>(aws_mqtt_client_ptr_, service_mng);
+    task_execute_ptr_ = std::make_shared<TaskExecute>(aws_mqtt_client_ptr_, service_mng);
     
     // 获取参数
     PlatFormParam::GetInstance()->OnInit();
