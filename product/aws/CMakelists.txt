@@ -24,16 +24,15 @@ aws_use_package(aws-crt-cpp)
 
 FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/main.cpp"
-    "${TOP_CMAKE_DIR}/network/src/paltform/aws/product.cpp"
-    "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/component/http/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/component/mqtt/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/protocol/service_protocol/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/service/iot_service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/service/iot_service/distribution_network/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/service/status_manager/*.cpp"
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST})
@@ -44,23 +43,15 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
     ${TOP_CMAKE_DIR}/network/src/component/http/
     ${TOP_CMAKE_DIR}/network/src/component/mqtt/
-    ${TOP_CMAKE_DIR}/network/src/paltform/aws/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/
-    ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/define/
-    ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/handle/
-    ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/protocol/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/
     ${TOP_CMAKE_DIR}/network/src/interface/
     ${TOP_CMAKE_DIR}/network/src/common/
     ${TOP_CMAKE_DIR}/network/src/common/defined/
     ${TOP_CMAKE_DIR}/network/src/common/protocol/
-    ${TOP_CMAKE_DIR}/network/src/common/protocol/service_protocol/
-    ${TOP_CMAKE_DIR}/network/src/common/http/
     ${TOP_CMAKE_DIR}/network/src/common/service/
     ${TOP_CMAKE_DIR}/network/src/common/service/iot_service/
     ${TOP_CMAKE_DIR}/network/src/common/service/iot_service/distribution_network
-    ${TOP_CMAKE_DIR}/network/src/common/service/distribution_network/
-    ${TOP_CMAKE_DIR}/network/src/common/service/param_manager/
     ${TOP_CMAKE_DIR}/network/src/common/service/status_manager/
 )
 

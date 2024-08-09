@@ -42,24 +42,11 @@ public:
     void ConnectedCallBack(bool connected);
 
 private:
-
-    // /**
-    //  * @brief 发布设备参数到IOT服务
-    //  */
-    // void PubAllParamater();
-
-    // /**
-    //  * @brief 发布更改参数到IOT服务
-    //  * @param param_lst 
-    //  */
-    // void PubChangedParamater(std::list<ParamProtocol::ParamAnyType>& param_lst);
-
-    // inline void PubParamater(std::list<ParamProtocol::ParamAnyType>& param_lst);
+    void PubStatus(nlohmann::json &root_json);  //发布状态
 
 private:
     bool is_stop_thread_    {false};
     bool is_app_online_     {false};
-    std::map<const::std::string, std::function<int(const std::string& msg)>> hand_map_;  //消息处理函数
 
     std::shared_ptr<Protocol::ProtocolCovert> protocol_covert_ptr_  {nullptr};  //协议转换
     std::shared_ptr<ServiceManager> service_manager_ptr_            {nullptr};  //服务管理

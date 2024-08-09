@@ -5,16 +5,22 @@
 
 class ServiceManager;
 
+enum class EU_ServiceType : std::uint8_t{
+    IOT_SERVICE,
+    STATUS_MANAGER,
+    UNKNOWN
+};
+
 class ServiceBase {
 
 public:
-    ServiceBase(std::string name, ServiceManager *service_manager_ptr) : service_name_(name), service_manager_ptr_(service_manager_ptr) {}
+    ServiceBase(EU_ServiceType service_type, ServiceManager *service_manager_ptr) : service_type_(service_type), service_manager_ptr_(service_manager_ptr) {}
 
     virtual ~ServiceBase() {}
 
     virtual void OnInit() = 0;
 
 protected:
-    std::string service_name_;
+    EU_ServiceType service_type_;
     ServiceManager *service_manager_ptr_    {nullptr};
 };

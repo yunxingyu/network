@@ -1,8 +1,8 @@
 #include "task_execute.h"
 #include "parse_message.h"
-#include "platform_param.h"
 #include "service_manager.h"
 #include "aws_iot_define.h"
+#include "connect_status.h"
 #include <ctime>
 namespace Aws{
 
@@ -14,7 +14,7 @@ TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr, std::
     service_manager_ptr_ = service_manager_ptr;
     protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
 
-    // 注册MQTT回调
+    // TODO: 注册MQTT回调
     mqtt_client_ptr_->RegisterConnectionCallback([this](bool isConnected){
         ConnectedCallBack(isConnected);
     });
@@ -22,10 +22,16 @@ TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr, std::
         ReceiveAwsMessage(topic, message);
     });
 
-    // 定时器 判断APP是否在线
+    // TODO: 注册回调
+    service_manager_ptr_->RegisterStatusReportCallback(EU_PlatformType::IOT_PLATFORM, [this](nlohmann::json& root_json){
+        PubStatus(root_json);
+    });
+
+    // TODO: 初始化定时器，判断APP是否在线
     common_timer_ptr_ = std::make_shared<CommonTimer>([&](){
         is_app_online_ = false;
         std::cout << "app offline" << std::endl;
+        ConnectedStatus::app_active = 0;
     },30);
 }
 
@@ -50,10 +56,8 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
     mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
 
     if(str_cmd == "app_state"){
-        if(!is_app_online_){
-            /*获取所有参数、状态*/
-        }
         is_app_online_ = true;
+        ConnectedStatus::app_active = 1;
         common_timer_ptr_->Start(30);
         return;
     }
@@ -74,7 +78,9 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
 
         // 执行
         auto exec_func = [&](auto&& arg) {
-            service_manager_ptr_->exec_service(arg);
+            int ret = service_manager_ptr_->exec_service(arg);
+            std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
+            mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
         };
         std::visit(exec_func, protocol_data);
 
@@ -85,53 +91,17 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
 
 void TaskExecute::ConnectedCallBack(bool connected)
 {
-    if(connected && is_app_online_) {
-       /*获取所有参数、状态*/
-   }
+    ConnectedStatus::iot_state = connected ? 1 : 0;
 }
 
 
-// void TaskExecute::PubAllParamater()
-// {
-    // if(!service_manager_ptr_){
-    //     std::cout << "service_manager_ptr_ is null" << std::endl;
-    //     return;
-    // }
-    // auto param_service = service_manager_ptr_->GetService(PARAM_MANAGER_OBJ);
-    // if(!param_service){
-    //     std::cout << "param_service is null" << std::endl;
-    //     return;
-    // }
-
-    // std::list<ParamProtocol::ParamAnyType> param_lst;
-    // static_cast<ParamManager*>(param_service.get())->GetAllParam(param_lst);
-
-    // //解析
-    // PubParamater(param_lst);
-// }
-
-// void TaskExecute::PubChangedParamater(std::list<ParamProtocol::ParamAnyType>& param_lst)
-// {
-//     if(mqtt_client_ptr_->IsConnected() && is_app_online_){
-//         PubParamater(param_lst);
-//     }
-// }
-
-// void TaskExecute::PubParamater(std::list<ParamProtocol::ParamAnyType>& param_lst)
-// {
-//     // nlohmann::json root_json = {{"generation",2}};
-//     // std::time_t result = std::time(nullptr);
-//     // root_json["timestamp"] = result;
-
-//     // auto func = [&](auto&& arg) {
-//     //     nlohmann::json node_json = ParamCovert::to_json(arg);
-//     //     root_json.merge_patch(node_json);
-//     // };
-
-//     // for(auto& param : param_lst){
-//     //     std::visit(func, param);
-//     // }
-// }
+void TaskExecute::PubStatus(nlohmann::json &root_json)
+{
+    if(mqtt_client_ptr_){
+        std::string str_state = root_json.dump();
+        mqtt_client_ptr_->Publish(PLATFORM_PARAM->PropertyTopic(), str_state);
+    }
+}
 
 } // namespace Iot
 } // namespace Aws

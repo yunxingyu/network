@@ -5,11 +5,11 @@
 #include <map>
 #include <string>
 #include <type_traits>
+#include <nlohmann/json.hpp>
 
 #include "service_base.h"
-#include "service_global_defined.h"
 #include "iot_service.h"
-#include "param_manager.h"
+#include "status_manager.h"
 
 class IotEnvironment;
 
@@ -22,7 +22,7 @@ public:
 
     void OnInit();
     
-    std::shared_ptr<ServiceBase> GetService(const std::string& name);
+    std::shared_ptr<ServiceBase> GetService(EU_ServiceType service_type);
 
     IotEnvironment* getIotEnv() { return iot_env_ptr_; }
 
@@ -36,7 +36,7 @@ public:
     {
         int ret = 0;
 
-        auto iot_obj = GetService(IOT_SERVICE_OBJ);
+        auto iot_obj = GetService(EU_ServiceType::IOT_SERVICE);
         if(iot_obj)
             ret = static_cast<IotService*>(iot_obj.get())->exec_handle(data);
         return ret;
@@ -46,14 +46,9 @@ public:
      * @brief 注册参数更改回调（IOT）
      * @param callback 
      */
-    // void RegisterParamChangedCallback(std::function<void(std::list<ParamProtocol::ParamAnyType>&)> callback)
-    // {
-    //     auto param_obj = GetService(PARAM_MANAGER_OBJ);
-    //     if(param_obj)
-    //         static_cast<ParamManager*>(param_obj.get())->RegisterParamChangedCallback(callback);
-    // }
+    void RegisterStatusReportCallback(EU_PlatformType platform_type, std::function<void(nlohmann::json&)> callback);
 
 private:
-    std::map<std::string, std::shared_ptr<ServiceBase>> service_map_;
+    std::map<EU_ServiceType, std::shared_ptr<ServiceBase>> service_map_;
     IotEnvironment* iot_env_ptr_;
 };

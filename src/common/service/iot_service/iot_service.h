@@ -7,7 +7,7 @@
 class IotService : public ServiceBase
 {
 public:
-    IotService(std::string name, ServiceManager *service_manager_ptr) : ServiceBase(name, service_manager_ptr) {}
+    IotService(EU_ServiceType service_type, ServiceManager *service_manager_ptr) : ServiceBase(service_type, service_manager_ptr) {}
     ~IotService(){}
 
     virtual void OnInit() override;
