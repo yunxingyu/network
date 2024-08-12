@@ -8,6 +8,7 @@ class ServiceManager;
 enum class EU_ServiceType : std::uint8_t{
     IOT_SERVICE,
     STATUS_MANAGER,
+    FILE_MANAGER,
     UNKNOWN
 };
 

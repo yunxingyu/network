@@ -6,6 +6,9 @@
 #include "dev_model_status.h"
 #include "dev_param_info.h"
 
+#include "file_manager.h"
+#include "service_manager.h"
+
 void StatusManager::OnInit() 
 {
     // TODO: Initialize the service manager
@@ -23,8 +26,10 @@ void StatusManager::ParamMonitorThread()
     {
         if(DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::BACK_TO_DOCK){
             // TODO: 开启日志上传
+            StartUploadLog(true);
         }else{
             // TODO: 关闭日志上传
+            StartUploadLog(false);
         }
 
         if( (ConnectedStatus::iot_state() == 1) && (ConnectedStatus::app_active() == 1)){
@@ -86,4 +91,22 @@ void StatusManager::ReportStatus(bool is_report_all, std::function<void(nlohmann
     }
 
     callback(root_json);
+}
+
+void StatusManager::StartUploadLog(bool is_upload)
+{   
+    auto iot_obj =  service_manager_ptr_->GetService(EU_ServiceType::FILE_MANAGER);
+    if(iot_obj == nullptr)
+        return;
+    auto upload_log_obj = static_cast<FileManager*>(iot_obj.get())->GetLogUpload();
+    if(is_upload){
+        if(upload_log_obj->IsThreadFinish()){
+            upload_log_obj->StartUploadThread();
+        }
+    }
+    else{
+        if(!upload_log_obj->IsThreadFinish()){
+            upload_log_obj->StopUploadThread();
+        }
+    }
 }

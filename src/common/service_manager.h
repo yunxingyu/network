@@ -10,6 +10,7 @@
 #include "service_base.h"
 #include "iot_service.h"
 #include "status_manager.h"
+#include "file_manager.h"
 
 class IotEnvironment;
 

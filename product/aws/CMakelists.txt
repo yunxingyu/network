@@ -40,6 +40,9 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/common/service/iot_service/distribution_network/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/service/status_manager/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/service/status_manager/data/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/service/file_manager/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/service/file_manager/upload/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/service/file_manager/download/*.cpp"
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST})
@@ -63,6 +66,9 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/common/service/iot_service/distribution_network
     ${TOP_CMAKE_DIR}/network/src/common/service/status_manager/
     ${TOP_CMAKE_DIR}/network/src/common/service/status_manager/data/
+    ${TOP_CMAKE_DIR}/network/src/common/service/file_manager/
+    ${TOP_CMAKE_DIR}/network/src/common/service/file_manager/upload/
+    ${TOP_CMAKE_DIR}/network/src/common/service/file_manager/download/
 )
 
 SET(BTMG_LIB z m gcc_s  c asound gio-2.0 glib-2.0.so.0 gobject-2.0.so.0 gmodule-2.0.so.0 ffi.so.7 json-c bluetooth dbus-1 wirelesscom resolv btmg)
