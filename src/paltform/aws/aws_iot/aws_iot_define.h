@@ -11,7 +11,7 @@ namespace Aws{
 namespace Iot{
 
 const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
-    {"volume_ctl", Protocol::EU_IotCmd::IOT_CMD_VOLUME_SET}
+    {"volume_ctl", Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET}
 };
 
 }

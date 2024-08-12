@@ -13,16 +13,9 @@ enum class EU_ProtocolCovertType: std::uint8_t
     COVERT_TYPE_JSON       // JSON协议
 };
 
-enum class EU_IotCmd: std::uint8_t
-{
-    IOT_CMD_NONE = 0,       // 无效命令
-    IOT_CMD_VOLUME_SET,     // 音量设置
-    IOT_CMD_DISTRIBUTE_NET, // 网络配置
-};
-
-#define COVERT_FUN(T) [](std::shared_ptr<ProtocolCovertBase> covert_base, ProtocolAnyType& protocol_data, const char* data, int len) { \
+#define COVERT_FUN(T) [](std::shared_ptr<ProtocolCovertBase> covert_base, EU_IotCmd cmd, ProtocolAnyType& protocol_data, const char* data, int len) { \
     T stru_data; \
-    if(!covert_base->covert_to_protocol(data, len, stru_data)) { \
+    if(!covert_base->covert_to_protocol(cmd, data, len, stru_data)) { \
         return false; \
     } \
     \
@@ -35,8 +28,40 @@ class ProtocolCovert
 public:
     ProtocolCovert() {
         covert_map_ = {
-            {EU_IotCmd::IOT_CMD_VOLUME_SET, COVERT_FUN(VolumeConfig)},
-            {EU_IotCmd::IOT_CMD_DISTRIBUTE_NET, COVERT_FUN(DistributionNet)}
+            {EU_IotCmd::IOT_CMD_CONFIG_DISTRIBUTE_NET, COVERT_FUN(DistributionNet)},
+            {EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET, COVERT_FUN(VolumeConfig)},
+            {EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG, COVERT_FUN(MowConfig)},
+            {EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG, COVERT_FUN(RainConfig)},
+            {EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS, COVERT_FUN(AntiLossSwitch)},
+            {EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH, COVERT_FUN(LogSwitch)},
+            {EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH, COVERT_FUN(IndoorSwitch)},
+            {EU_IotCmd::IOT_CMD_CONFIG_VOICE_SET, COVERT_FUN(VoiceSet)},
+
+            {EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START, COVERT_FUN(MowTaskGlobalStart)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START, COVERT_FUN(MowTaskAreaStart)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE, COVERT_FUN(MowTaskPause)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE, COVERT_FUN(MowTaskContinue)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR, COVERT_FUN(MowRegular)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_POINT, COVERT_FUN(MowPoint)},
+            {EU_IotCmd::IOT_CMD_TASK_REQ_ALL_PATH, COVERT_FUN(ReqAllPath)},
+            {EU_IotCmd::IOT_CMD_TASK_CHARGE_START, COVERT_FUN(ChargeStart)},
+            {EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE, COVERT_FUN(ChargePause)},
+            {EU_IotCmd::IOT_CMD_TASK_CHARGE_CONTINUE, COVERT_FUN(ChargeContinue)},
+
+            {EU_IotCmd::IOT_CMD_MAPPING_START, COVERT_FUN(MappingStart)},
+            {EU_IotCmd::IOT_CMD_MAPPING_STOP, COVERT_FUN(MappingStop)},
+            {EU_IotCmd::IOT_CMD_MAPPING_SWITCH, COVERT_FUN(MappingSwitchModel)},
+            {EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH, COVERT_FUN(GetAllMappingPath)},
+            {EU_IotCmd::IOT_CMD_MAP_AREA_SET, COVERT_FUN(AreaSet)},
+            {EU_IotCmd::IOT_CMD_MAP_DELETE_MAP, COVERT_FUN(DeleteMap)},
+
+            {EU_IotCmd::IOT_CMD_CTRL_OTA_START, COVERT_FUN(OtaStart)},
+            {EU_IotCmd::IOT_CMD_CTRL_PIN_INPUT, COVERT_FUN(PinInput)},
+            {EU_IotCmd::IOT_CMD_CTRL_PIN_RESET, COVERT_FUN(PinCodeReset)},
+            {EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME, COVERT_FUN(LocalTime)},
+            {EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET, COVERT_FUN(FactoryReset)},
+            {EU_IotCmd::IOT_CMD_CTRL_FIND_DEV, COVERT_FUN(FindDev)},
+            {EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL, COVERT_FUN(RemoteControl)}
         };
     }
 
@@ -50,7 +75,7 @@ public:
         auto itor = covert_map_.find(iot_cmd);
         if (itor != covert_map_.end())
         {
-            return itor->second(covert_base_ptr, protocol_data, data, len);
+            return itor->second(covert_base_ptr, iot_cmd, protocol_data, data, len);
         }
         
         return false;
@@ -66,7 +91,7 @@ public:
     }
 
 private:
-    std::map<EU_IotCmd, std::function<bool(std::shared_ptr<ProtocolCovertBase>, ProtocolAnyType&, const char*, int)> > covert_map_;
+    std::map<EU_IotCmd, std::function<bool(std::shared_ptr<ProtocolCovertBase>, EU_IotCmd, ProtocolAnyType&, const char*, int)> > covert_map_;
 };
 
 }

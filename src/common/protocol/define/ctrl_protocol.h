@@ -1,0 +1,82 @@
+#pragma once
+
+/**
+ * @file service_protocol.h
+ * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
+ * @brief 设备服务协议
+ * @version 0.1
+ * @date 2024-08-06
+ * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
+ */
+#include <string>
+#include <nlohmann/json.hpp>
+#include <variant>
+
+namespace Protocol
+{
+
+/**
+ * @brief OTA升级
+ */
+struct OtaStart
+{
+    std::string url; // 升级包地址
+    std::string category; // S3桶名称
+    std::string version; // 版本号
+    std::string md5; // MD5
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(OtaStart, url, category, version, md5)
+
+/**
+ * @brief 验证PIN码
+ */
+struct PinInput{
+    int pin_code; // PIN码
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(PinInput, pin_code)
+
+/**
+ * @brief 重置PIN码
+ */
+struct PinCodeReset
+{};
+
+struct LocalTime
+{
+    int time_zone;  // 时区
+    int year;       // 年
+    int month;      // 月   
+    int day;        // 日
+    int hour;       // 时
+    int minute;     // 分
+    int second;     // 秒
+    int week;       // 周几
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LocalTime, time_zone, year, month, day, hour, minute, second, week)
+
+/**
+ * @brief 出厂重置
+ */
+struct FactoryReset
+{
+};
+
+
+/**
+ * @brief 查找设备
+ */
+struct FindDev
+{};
+
+/**
+ * @brief 远程控制
+ */
+struct RemoteControl
+{
+    int speed_v; // 线速度
+    int speed_w; // 角速度
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RemoteControl, speed_v, speed_w)
+
+}
+

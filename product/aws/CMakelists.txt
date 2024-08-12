@@ -54,7 +54,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/
     ${TOP_CMAKE_DIR}/network/src/interface/
     ${TOP_CMAKE_DIR}/network/src/common/
-    ${TOP_CMAKE_DIR}/network/src/common/defined/
+    ${TOP_CMAKE_DIR}/network/src/common/protocol/define/
     ${TOP_CMAKE_DIR}/network/src/common/protocol/
     ${TOP_CMAKE_DIR}/network/src/common/service/
     ${TOP_CMAKE_DIR}/network/src/common/service/iot_service/

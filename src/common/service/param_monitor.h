@@ -31,6 +31,12 @@ public:
      */
     ParamMonitor& operator=(const ParamMonitor& new_val) {
         if(value != (new_val.value)){
+            if(check_callback_){
+                if(!check_callback_(new_val.value)){
+                    std::cout << "check failed" << std::endl;
+                    return *this;
+                }
+            }
             is_changed = true;
             if(change_callback_){
                 change_callback_(value);
@@ -47,6 +53,12 @@ public:
      */
     ParamMonitor& operator=(T new_val) {
         if(value != new_val){
+            if(check_callback_){
+                if(!check_callback_(new_val)){
+                    std::cout << "check failed" << std::endl;
+                    return *this;
+                }
+            }
             is_changed = true;
             if(change_callback_){
                 change_callback_(value);
@@ -96,8 +108,13 @@ public:
         change_callback_ = std::move(callback);
     }
 
+    void RegisterCheckCallback(std::function<bool(T value)> call_back) {
+        check_callback_ = std::move(call_back);
+    }
+
 private:
     T value;
     std::atomic<bool> is_changed {false};
     std::function<void(T value)> change_callback_;
+    std::function<bool(T value)> check_callback_;
 };

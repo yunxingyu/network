@@ -1,5 +1,4 @@
 #include "service_manager.h"
-#include "service_global_defined.h"
 
 void ServiceManager::OnInit()
 {

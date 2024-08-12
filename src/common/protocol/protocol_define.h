@@ -12,35 +12,22 @@
 #include <nlohmann/json.hpp>
 #include <variant>
 
+#include "task_protocol.h"
+#include "map_protocol.h"
+#include "config_protocol.h"
+#include "ctrl_protocol.h"
+
 namespace Protocol
 {
 
 #define REGISTER_PROTOCOL(...) \
     using ProtocolAnyType = std::variant<__VA_ARGS__>; \
 
-/**
- * @brief 配网
- */
-struct DistributionNet
-{
-    std::string uuid; // 用户唯一标识
-    std::string ssid; // 网络名称
-    std::string password; // 网络密码
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DistributionNet, uuid, ssid, password)
-
-/**
- * @brief 语音设置
- */
-struct VolumeConfig
-{
-    int volume;
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(VolumeConfig, volume)
-
-
 //注册
-REGISTER_PROTOCOL(DistributionNet, VolumeConfig)
+REGISTER_PROTOCOL(DistributionNet, VolumeConfig, MowConfig, RainConfig, AntiLossSwitch, LogSwitch, IndoorSwitch, VoiceSet, 
+    MowTaskGlobalStart, MowTaskAreaStart, MowTaskPause, MowTaskContinue, MowRegular, MowPoint, ReqAllPath, ChargeStart, ChargePause, ChargeContinue,
+    MappingStart, MappingSwitchModel, MappingStop, GetAllMappingPath, AreaSet, DeleteMap, 
+    OtaStart, PinInput, PinCodeReset, LocalTime, FactoryReset, FindDev, RemoteControl)
 
 } // namespace name
 
