@@ -11,7 +11,32 @@ namespace Aws{
 namespace Iot{
 
 const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
-    {"volume_ctl", Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET}
+    {"volume_ctl", Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET},
+    {"param_Set", Protocol::EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG},
+    {"ctl_rain", Protocol::EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG},
+    {"anti_loss_switch", Protocol::EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS},
+    {"log_switch", Protocol::EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH},
+    {"indoor_switch", Protocol::EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH},
+    {"voice_set", Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOICE_SET},
+
+    {"mow_start", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START},
+    {"custom_area_mow_start", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START},
+    {"mow_pause", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE},
+    {"mow_continue", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE},
+    {"mow_regular", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR},
+    {"mow_point", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_POINT},
+    {"req_all_path", Protocol::EU_IotCmd::IOT_CMD_TASK_REQ_ALL_PATH},
+    {"charge_start", Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_START},
+    {"charge_pause", Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE},
+    {"charge_continue", Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_CONTINUE},
+
+    {"area_set", Protocol::EU_IotCmd::IOT_CMD_MAP_AREA_SET},
+    {"delete_map", Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_MAP},
+
+    {"ota_start", Protocol::EU_IotCmd::IOT_CMD_CTRL_OTA_START},
+    {"factory_reset", Protocol::EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET},
+    {"find_dev", Protocol::EU_IotCmd::IOT_CMD_CTRL_FIND_DEV},
+    {"remote_ctl", Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},
 };
 
 }

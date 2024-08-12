@@ -22,7 +22,14 @@ class IotCloudStorageInf;
 class IotCloudStorageFactory
 {
 public:
-    virtual std::shared_ptr<IotCloudStorageInf> CreateObj(IotEnvironment* iot_env) = 0;
+    IotCloudStorageFactory(IotEnvironment* iot_env) : iot_env_ptr_(iot_env) {}
+
+    virtual ~IotCloudStorageFactory() {}
+
+    virtual std::shared_ptr<IotCloudStorageInf> CreateObj() = 0;
+
+protected:
+    IotEnvironment* iot_env_ptr_    {nullptr};
 };
 
 /**

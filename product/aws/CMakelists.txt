@@ -32,6 +32,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/component/mqtt/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/component/ble/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/service/*.cpp"
