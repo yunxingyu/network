@@ -18,6 +18,7 @@ class IotBleInf
 public:
 
     IotBleInf(IotEnvironment* iot_env) : iot_env_ptr_(iot_env) {}
+    IotBleInf() {}
 
     virtual ~IotBleInf(){}
 

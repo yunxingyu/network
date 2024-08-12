@@ -69,6 +69,10 @@ public:
         }
     }
 
+    void Start() {
+        
+    }
+
     std::shared_ptr<IotPlatformInf> GetIotPlatformInfPtr()
     {
         return iot_platform_inf_ptr_;

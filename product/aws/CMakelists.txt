@@ -4,6 +4,10 @@ SET(CMAKE_BUILD_TYPE "Release")
 SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack ")
 SET(BUILD_TEST ON)
 
+# INCLUDE_DIRECTORIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/include/)
+LINK_LIBRARIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/lib/aarch64/glibc)
+LINK_LIBRARIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/lib/aarch64/glibc-gcc12_3_0)
+
 ###########
 # aws-crt-cpp
 ###########
@@ -26,6 +30,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/main.cpp"
     "${TOP_CMAKE_DIR}/network/src/component/http/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/component/mqtt/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/component/ble/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
@@ -43,6 +48,8 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
     ${TOP_CMAKE_DIR}/network/src/component/http/
     ${TOP_CMAKE_DIR}/network/src/component/mqtt/
+    ${TOP_CMAKE_DIR}/network/src/component/ble/
+    # ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/include/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/
     ${TOP_CMAKE_DIR}/network/src/interface/
@@ -55,7 +62,12 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/common/service/status_manager/
 )
 
-TARGET_LINK_LIBRARIES(${PROJECT_NAME} curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+SET(BTMG_LIB z m gcc_s  c asound gio-2.0 glib-2.0.so.0 gobject-2.0.so.0 gmodule-2.0.so.0 ffi.so.7 json-c bluetooth dbus-1 wirelesscom resolv btmg)
+SET(BTMG_LIB_A libshared-mainloop.a bluetooth-internal.a)
+
+set(LIB_SOURCES ${BTMG_LIB} ${BTMG_LIB_A})
+
+TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS} )
 
 if(BUILD_TEST)
     FILE(GLOB_RECURSE TEST_SRC_LIST
