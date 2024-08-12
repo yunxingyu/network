@@ -31,15 +31,15 @@ public:
      */
     ParamMonitor& operator=(const ParamMonitor& new_val) {
         if(value != (new_val.value)){
-            if(check_callback_){
-                if(!check_callback_(new_val.value)){
+            if(check_fun_){
+                if(!check_fun_(new_val.value)){
                     std::cout << "check failed" << std::endl;
                     return *this;
                 }
             }
             is_changed = true;
-            if(change_callback_){
-                change_callback_(value);
+            if(changed_callback_){
+                changed_callback_(value);
             }
         }
         value = (new_val.value);
@@ -53,15 +53,15 @@ public:
      */
     ParamMonitor& operator=(T new_val) {
         if(value != new_val){
-            if(check_callback_){
-                if(!check_callback_(new_val)){
+            if(check_fun_){
+                if(!check_fun_(new_val)){
                     std::cout << "check failed" << std::endl;
                     return *this;
                 }
             }
             is_changed = true;
-            if(change_callback_){
-                change_callback_(value);
+            if(changed_callback_){
+                changed_callback_(value);
             }
         }
         value = new_val;
@@ -104,17 +104,17 @@ public:
      * @brief 注册回调函数，当值发生变化时调用
      * @param callback 
      */
-    void RegisterChangeCallback(std::function<void(T value)> callback) {
-        change_callback_ = std::move(callback);
+    void RegisterChangedCallback(std::function<void(T value)> callback) {
+        changed_callback_ = std::move(callback);
     }
 
-    void RegisterCheckCallback(std::function<bool(T value)> call_back) {
-        check_callback_ = std::move(call_back);
+    void RegisterCheckFun(std::function<bool(T value)> fun) {
+        check_fun_ = std::move(fun);
     }
 
 private:
     T value;
     std::atomic<bool> is_changed {false};
-    std::function<void(T value)> change_callback_;
-    std::function<bool(T value)> check_callback_;
+    std::function<void(T value)> changed_callback_;
+    std::function<bool(T value)> check_fun_;
 };

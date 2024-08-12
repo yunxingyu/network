@@ -20,6 +20,7 @@ extern ParamMonitor<std::string> curpath;   //当前路径
 extern ParamMonitor<int> err_code;      //错误码
 extern ParamMonitor<int> event_code;    //事件码
 
+void on_init();
 
 void get_all_status(nlohmann::json& root_json);
 

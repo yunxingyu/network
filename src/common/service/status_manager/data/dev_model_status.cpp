@@ -6,6 +6,11 @@ ParamMonitor<EU_DevModel> dev_model     {EU_DevModel::IDLE};
 OtaStatus ota_status                    {EU_OtaState::WAIT_DOWNLOAD, 0};
 MowingStatus mowing_status              {0, 0};  
 
+void on_init()
+{
+    
+}
+
 void get_all_status(nlohmann::json& root_json) 
 {
     dev_model.reset();

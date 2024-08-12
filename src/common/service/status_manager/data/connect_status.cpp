@@ -12,6 +12,11 @@ ParamMonitor<int> rtk_state = 0;
 
 void get_ipaddr(nlohmann::json& root_json); //获取ip地址
 
+void on_init()
+{
+    
+}
+
 void get_all_status(nlohmann::json& root_json)
 {
     iot_state.reset();

@@ -9,6 +9,11 @@
 void StatusManager::OnInit() 
 {
     // TODO: Initialize the service manager
+    AppointmentInfo::on_init();
+    ConnectedStatus::on_init();
+    DevDataStatus::on_init();
+    DevModelStatus::on_init();
+    DevParamInfo::on_init();
     std::thread monitor_thread(&StatusManager::ParamMonitorThread, this);
 }
 

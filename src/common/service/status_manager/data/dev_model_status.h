@@ -113,6 +113,7 @@ extern ParamMonitor<EU_DevModel> dev_model; // 设备模式
 extern OtaStatus ota_status;                // ota状态
 extern MowingStatus mowing_status;          // 割草数据
 
+void on_init();
 
 /**
  * @brief 获取所有状态

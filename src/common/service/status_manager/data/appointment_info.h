@@ -16,6 +16,8 @@ namespace AppointmentInfo {
 
 extern ParamMonitor<bool> appointment_changed;   //时间戳：app根据时间戳从S3拉取地图
 
+void on_init();
+
 /**
  * 预约任务状态更改调用
  */

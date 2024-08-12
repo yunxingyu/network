@@ -2,7 +2,8 @@
 
 namespace DevParamInfo
 {
-
+ParamMonitor<int> dev_pin {0};
+ParamMonitor<int> user_id {0};
 ParamMonitor<int> mow_count     {0};
 ParamMonitor<int> mow_mode      {0};
 ParamMonitor<int> cutter_height {0};
@@ -16,6 +17,16 @@ ParamMonitor<int> rain_switch       {0};
 PoseInfo anti_loss_pose {0, 0, 0, 0, 0};
 
 void get_fw_version(nlohmann::json& root_json); //获取设备版本信息
+
+void changed_user_id(int user_id);
+
+void changed_pin(int pin);
+
+void on_init()
+{
+    dev_pin.RegisterChangedCallback([](int pin) { changed_pin(pin); });
+    user_id.RegisterChangedCallback([](int user_id) { changed_user_id(user_id); });
+}
 
 void get_all_status(nlohmann::json& root_json) 
 {
@@ -115,6 +126,16 @@ void get_fw_version(nlohmann::json& root_json)
     }
 
     root_json.merge_patch({{"fw_version", file_json}});
+}
+
+void changed_user_id(int user_id)
+{
+    // 写入配置文件
+}
+
+void changed_pin(int pin)
+{
+    // 写入配置文件
 }
 
 }

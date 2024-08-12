@@ -7,6 +7,11 @@ ParamMonitor<bool> appointment_changed  {true};
 
 void get_appointment_info(nlohmann::json& root_json);
 
+void on_init()
+{
+    
+}
+
 void change_status()
 {
     if(appointment_changed){

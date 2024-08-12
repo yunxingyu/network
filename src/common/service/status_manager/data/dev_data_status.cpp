@@ -10,6 +10,11 @@ ParamMonitor<std::string> curpath {""};
 ParamMonitor<int> err_code  {0};
 ParamMonitor<int> event_code {0};
 
+void on_init()
+{
+    
+}
+
 void get_all_status(nlohmann::json& root_json) 
 {
     map_time.reset();
