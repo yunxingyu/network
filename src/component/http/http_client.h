@@ -43,7 +43,7 @@ public:
      * @param cert_file     证书文件(针对https请求有效)
      * @return int          code 0-成功， 其他-失败
      */
-    int SendGetRequest(const std::string& url, std::vector<std::string> header_lst, std::string& response_str, 
+    int SendGetRequest(const std::string& url, std::vector<std::string> header_lst, std::string& response_str, int timeout,
                         const std::string& cert_file = "");
 
     /**
@@ -55,8 +55,8 @@ public:
      * @param cert_file     证书文件(针对https请求有效)
      * @return int          code 0-成功， 其他-失败    
      */
-    int SendPostRequest(const std::string& url, std::vector<std::string> header_lst, const std::string& request_str, 
-                        std::string& response_str, const std::string& cert_file = "");
+    int SendPostRequest(const std::string& url, std::vector<std::string> header_lst, const std::string& request_str,
+                        std::string& response_str, int timeout, const std::string& cert_file = "");
 
     /**
      * @brief    Post from 请求           
@@ -68,19 +68,7 @@ public:
      * @return int          code 0-成功， 其他-失败
      */
     int SendPostFromRequest(const std::string& url, std::vector<std::string> header_lst, std::map<std::string, std::string> request_form, 
-                        std::string& response_str, const std::string& cert_file = "");
-
-    /**
-     * @brief 上传文件（文件流）
-     * @param url           请求URL
-     * @param header_lst    请求头
-     * @param file_path     文件路径
-     * @param response_str  返回结果
-     * @param cert_file     证书文件(针对https请求有效)
-     * @return int          code 0-成功， 其他-失败
-     */
-    int UploadStreamFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, 
-                        std::string& response_str, const std::string& cert_file = "");
+                        std::string& response_str, int timeout, const std::string& cert_file = "");
 
     /**
      * @brief 上传文件(表单格式)
@@ -168,7 +156,6 @@ private:
             }
         }
         if(http_client->is_stop_){
-            curl_easy_setopt(http_client->curl_, CURLOPT_UPLOAD, 0L);
             return -1;
         }
 

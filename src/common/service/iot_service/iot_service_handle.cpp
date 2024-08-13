@@ -185,7 +185,7 @@ int exec_handle(void *obj, Protocol::OtaStart data)
 int exec_handle(void *obj, Protocol::PinInput data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
+    
     return 0;
 }
 

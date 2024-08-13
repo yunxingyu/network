@@ -79,17 +79,38 @@ set(LIB_SOURCES ${BTMG_LIB} ${BTMG_LIB_A})
 TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS} )
 
 if(BUILD_TEST)
-    FILE(GLOB_RECURSE TEST_SRC_LIST
-        "${TOP_CMAKE_DIR}/network/src/paltform/aws/test/test_aws.cpp"
-        "${TOP_CMAKE_DIR}/network/src/component/mqtt/*.cpp"
-    )
+##################################################
+###     TEST_MQTT
+##################################################
+FILE(GLOB_RECURSE TEST_SRC_LIST
+    "${TOP_CMAKE_DIR}/network/src/component/test/test_mqtt.cpp"
+    "${TOP_CMAKE_DIR}/network/src/component/mqtt/*.cpp"
+)
 
-    ADD_EXECUTABLE(${PROJECT_NAME}_test_aws ${TEST_SRC_LIST})
+ADD_EXECUTABLE(${PROJECT_NAME}_test_mqtt ${TEST_SRC_LIST})
 
-    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_aws PUBLIC 
-        ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
-        ${TOP_CMAKE_DIR}/network/src/component/mqtt/
-    )
+TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PUBLIC 
+    ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
+    ${TOP_CMAKE_DIR}/network/src/component/mqtt/
+)
 
-    TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_aws curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+
+##################################################
+### TEST_HTTP
+##################################################
+FILE(GLOB_RECURSE TEST_HTTP_SRC_LIST
+    "${TOP_CMAKE_DIR}/network/src/component/test/test_http.cpp"
+    "${TOP_CMAKE_DIR}/network/src/component/http/*.cpp"
+)
+
+ADD_EXECUTABLE(${PROJECT_NAME}_test_http ${TEST_HTTP_SRC_LIST})
+
+TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC 
+    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+    ${TOP_CMAKE_DIR}/network/src/component/http/
+)
+
+TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_http mpc curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+
 endif()
