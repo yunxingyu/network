@@ -285,8 +285,7 @@ int GattServer::BtSendNotify(int attr_handle, char *data, int len) {
     notify_data.attr_handle = attr_handle;
     notify_data.value       = data;
     notify_data.value_len   = len;
-    int ret = bt_manager_gatt_server_send_notify(&notify_data);
-    return ret;
+    return bt_manager_gatt_server_send_notify(&notify_data);
 }
 
 void GattServer::SendWriteResponse(gatts_char_write_req_t *char_write) {

@@ -52,14 +52,14 @@ public:
      * @param p_data_len 
      * @return int32_t 
      */
-    int32_t SendData(char *p_data, int p_data_len);
+    int32_t SendData(uint8_t package_type, uint8_t package_cmd, char *p_data, int p_data_len);
 
     /**
      * @brief 接收数据 蓝牙协议解析 数据解密
      * @param buf 
      * @param len 
      */
-    void RecvData(const uint8_t* buf, int len);
+    void RecvData(char* p_data, int p_data_len);
 
     bool IsConnected();
 
@@ -89,4 +89,8 @@ private:
 
     bool thread_flag_           = false;
     std::thread ble_thread_;
+
+    char *send_buf_             = nullptr;      // 发送缓冲区指针
+    char *recv_buf_             = nullptr;      // 接收缓冲区指针
+    int cur_recv_index_         = 0;      // 接收缓冲区当前位置指针
 };
