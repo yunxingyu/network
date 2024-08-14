@@ -62,8 +62,8 @@ BleClient::BleClient(IotEnvironment* iot_env_ptr) : IotBleInf(iot_env_ptr) {
     ble_process_map_.insert(std::make_pair(BleStatus::BS_CONNECTED,     std::bind(&BleClient::BsConnected, this)));
     send_buf_ = new char[SEND_BUF_LEN];
     recv_buf_ = new char[RECV_BUF_LEN];
-    send_buf_[0] = 0x55;
-    send_buf_[1] = 0xAA;
+    send_buf_[0] = BLE_PACKAGE_PROTOCOL_HEAD1;
+    send_buf_[1] = BLE_PACKAGE_PROTOCOL_HEAD2;
 }
 
 BleClient::~BleClient() {
@@ -153,10 +153,15 @@ BleStatus BleClient::BsUnconnect() {
 
     if (broadcast_success == false) {
         LOGD("need broadcast");
-        broadcast_success = BLE_SERVICE->BroadCast();
+        if ((broadcast_success = BLE_SERVICE->BroadCast()) == true) {
+            LOGD("Broadcast btmg success");
+        }
     }
 
     if (connect_flag_ == true) {
+        // // TODO：测试代码后续删
+        // std::string send_str = "Hello world";
+        // SendData(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_PIN_VERIFICATION, (char *)send_str.c_str(), send_str.size());
         return BleStatus::BS_PIN_CHECKING;
     }
 
@@ -221,25 +226,28 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, char *p_d
     if (p_data == nullptr || p_data_len <= 0) {
         return -1;
     }
+
+    LOGD("package_type:%d,package_cmd:%d,p_data_len:%d", package_type, package_cmd, p_data_len);
+    HEXDUMP(p_data, p_data_len);
     
-    uint16_t need_send_lan = p_data_len;
-    uint8_t total_packages = (need_send_lan <= MAX_PACKAGE_DATA_LEN) ? 1 : 
-                             ((need_send_lan % MAX_PACKAGE_DATA_LEN == 0) ? (need_send_lan / MAX_PACKAGE_DATA_LEN) : 
-                             ((int)(need_send_lan / MAX_PACKAGE_DATA_LEN) + 1));
+    uint16_t need_send_len = p_data_len;
+    uint8_t total_packages = (need_send_len <= MAX_PACKAGE_DATA_LEN) ? 1 : 
+                             ((need_send_len % MAX_PACKAGE_DATA_LEN == 0) ? (need_send_len / MAX_PACKAGE_DATA_LEN) : 
+                             ((int)(need_send_len / MAX_PACKAGE_DATA_LEN) + 1));
     uint8_t cur_package_num = 0;
     uint16_t total_send_len = 0;
     uint32_t aes_key[AES_KEY_SIZE] = {AES_KEY};
     uint32_t exp_Key[AES_EXPKEY_SIZE] = {0};
     AES_keyschedule_enc(aes_key, exp_Key);
 
-    while(need_send_lan > 0) {
+    while(need_send_len > 0) {
         send_buf_[2] = package_type;
         send_buf_[3] = package_cmd;
         send_buf_[4] = total_packages;
         send_buf_[5] = ++cur_package_num;
-        uint16_t cur_data_len = (need_send_lan >= MAX_PACKAGE_DATA_LEN) ? MAX_PACKAGE_DATA_LEN : need_send_lan;
-        uint16_t cur_package_len = 0;
-        memcpy((void *)(send_buf_+ HEAD_DATA_LEN), (void *)(p_data + p_data_len - need_send_lan), cur_data_len);
+        uint8_t cur_data_len = (need_send_len >= MAX_PACKAGE_DATA_LEN) ? MAX_PACKAGE_DATA_LEN : need_send_len;
+        uint8_t cur_package_len = 0;
+        memcpy((void *)(send_buf_+ HEAD_DATA_LEN), (void *)(p_data + p_data_len - need_send_len), cur_data_len);
         cur_package_len += cur_data_len;
 
         if (cur_data_len % AES_MIN_DATA_LEN != 0) {
@@ -248,9 +256,12 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, char *p_d
             cur_package_len += zero_len;
         }
         send_buf_[6] = cur_package_len;
+        send_buf_[7] = cur_data_len;
 
+        HEXDUMP(send_buf_ + 2, HEAD_DATA_LEN + cur_package_len - 2);
         uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)send_buf_, 2, HEAD_DATA_LEN + cur_package_len - 2);
         memcpy((void *)(send_buf_ + HEAD_DATA_LEN + cur_package_len), &crc, CRC_DATA_LEN);
+        LOGD("cur_package_len:%d, cur_data_len:%d, crc:%d", cur_package_len, cur_data_len, crc);
 
         char aes_out_data[SEND_BUF_LEN] = {0};
         char *aes_in  = send_buf_ + HEAD_DATA_LEN;
@@ -266,14 +277,16 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, char *p_d
         cur_package_len += CRC_DATA_LEN;
 
         int ret = BLE_SERVICE->BtSendNotify(0x0010, send_buf_, cur_package_len);
-        if (ret != cur_package_len) {
-            LOGE("ERROR! cur_package_len:%d, send_ret:%d", need_send_lan, ret);
-            need_send_lan = 0;
+        if (ret != 0) {
+            LOGE("ERROR! cur_package_len:%d, error_ret:%d", cur_package_len, ret);
+            need_send_len = 0;
+            return -1;
         }
 
+        HEXDUMP(send_buf_, cur_package_len);
         LOGI("send_btdata:package_type:%d,package_cmd:%d,total_packages:%d,cur_package_num:%d,data_len:%d", package_type,package_cmd,total_packages,cur_package_num,send_buf_[6]);
-        LOGI("p_data_len:%d,total_packages:%d,cur_package_num:%d,cur_package_len", p_data_len, total_packages,cur_package_num,cur_package_len);
-        need_send_lan -= cur_data_len;
+        LOGI("p_data_len:%d,total_packages:%d,cur_package_num:%d,cur_package_len:%d", p_data_len, total_packages,cur_package_num,cur_package_len);
+        need_send_len -= cur_data_len;
         total_send_len += cur_package_len;
     }
 
@@ -287,13 +300,19 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
         return; // 不满足最小包长
     }
 
-    if (p_data[0] != 0x55 || p_data[1] != 0xaa) {
-        LOGE("Invalid data %d %d", p_data[0], p_data[1]);
+    if (p_data[0] != BLE_PACKAGE_PROTOCOL_HEAD1 || p_data[1] != BLE_PACKAGE_PROTOCOL_HEAD2) {
+        LOGE("Invalid protocol head %d %d", p_data[0], p_data[1]);
         return;
     }
-    LOGD("recv data p_data_len:%d", p_data_len);
 
-    uint16_t data_len = p_data[6];
+    uint8_t package_type    = p_data[2];
+    uint8_t byte_cmd        = p_data[3];
+    uint8_t total_packages  = p_data[4];
+    uint8_t cur_package     = p_data[5];
+    uint8_t data_len        = p_data[6];
+    uint8_t valid_data_len  = p_data[7];
+
+    LOGD("recv data p_data_len:%d,data_len:%d,valid_data_len:%d", p_data_len, data_len, valid_data_len);
     if (cur_recv_index_ + data_len > RECV_BUF_LEN) {
         LOGE("Data len longer than recv buf len, total_len:%d, recv_buf_len", cur_recv_index_ + data_len, RECV_BUF_LEN);
         return;
@@ -314,8 +333,10 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
         aes_out += AES_MIN_DATA_LEN;
     }
 
+    HEXDUMP(aes_out_data, HEAD_DATA_LEN + data_len - 2);
+
     // CRC校验
-    uint16_t crc         = CRC16_Cal(0xFFFF, (uint8_t *)aes_out_data, 2, data_len);
+    uint16_t crc         = CRC16_Cal(0xFFFF, (uint8_t *)aes_out_data, 0, HEAD_DATA_LEN - 2 + data_len);
     uint16_t package_crc = *(uint16_t *)(p_data + HEAD_DATA_LEN + data_len);
     LOGD("crc:%d, package_crc:%d", crc, package_crc);
 
@@ -326,11 +347,11 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
 
     LOGI("recv_btdata:package_type:%d,package_cmd:%d,total_packages:%d,cur_package_num:%d,data_len:%d", p_data[2],p_data[3],p_data[4],p_data[5],send_buf_[6]);
 
-    memcpy((void *)(recv_buf_ + cur_recv_index_), aes_out_data, data_len);
-    cur_recv_index_ += data_len;
+    memcpy((void *)(recv_buf_ + cur_recv_index_), aes_out_data + HEAD_DATA_LEN - 2, valid_data_len);
+    cur_recv_index_ += valid_data_len;
 
-    if (p_data[4] == p_data[5]) {
-        ble_task_ptr_->RecvMessageProcessor(p_data[2],p_data[3],(uint8_t *)p_data, p_data_len);
+    if (total_packages == cur_package) {
+        ble_task_ptr_->RecvMessageProcessor(package_type, byte_cmd, (uint8_t *)recv_buf_, cur_recv_index_);
         cur_recv_index_ = 0;
         return;
     }

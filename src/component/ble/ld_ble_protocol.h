@@ -27,6 +27,8 @@
 
 typedef enum {
 // enum class LdBleByteCmd : uint8_t {
+    LD_BLE_CMD_NONE                         = 0,        // 无效命令
+    
     LD_BLE_CMD_PIN_VERIFICATION             = 0x01,     // 蓝牙PIN码校验指令
     LD_BLE_CMD_DISTRIBUTION_NETWORK         = 0x02,     // 蓝牙配网指令
     LD_BLE_CMD_RESET_PIN                    = 0x03,     // 修改PIN码
@@ -40,6 +42,9 @@ typedef enum {
     LD_BLE_CMD_MAPPING_ALL_PATH             = 0x13,     // 建图历史路径数据
     LD_BLE_CMD_MAPPING_CUR_PATH             = 0x14,     // 建图实时路径数据
 } LdBleByteCmd;
+
+#define BLE_PACKAGE_PROTOCOL_HEAD1   0x55
+#define BLE_PACKAGE_PROTOCOL_HEAD2   0xaa
 
 #define PACKAGE_TYPE_CMD_CTL        0x01    // 指令控制包
 #define PACKAGE_TYPE_ACK_CTL        0x02    // ACK应答包

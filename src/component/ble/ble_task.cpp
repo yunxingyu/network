@@ -44,6 +44,7 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
         Protocol::ProtocolAnyType protocol_data;
         if (protocol_covert_ptr_->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON, (char *)recv_buf, buf_len, protocol_data) == false) {
             LOGE("ble data covert json failed");
+            return;
         }
 
         // 执行
