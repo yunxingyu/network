@@ -50,10 +50,11 @@ struct PoseInfo
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(PoseInfo, pose_type, pose2d, posegps)
 
-extern ParamMonitor<int> dev_pin; // 设备pin码
-extern ParamMonitor<int> user_id; // 用户id
-extern ParamMonitor<int> mow_count;        //割草次数
-extern ParamMonitor<int> mow_mode;        //割草模式
+extern std::string dev_sn;                  // 设备序列号
+extern ParamMonitor<int> dev_pin;           // 设备pin码
+extern ParamMonitor<int> user_id;           // 用户id
+extern ParamMonitor<int> mow_count;         //割草次数
+extern ParamMonitor<int> mow_mode;          //割草模式
 extern ParamMonitor<int> cutter_height;     //割草高度
 extern ParamMonitor<int> volume;            //语音音量
 extern ParamMonitor<int> music_package;     //语音包语言
@@ -62,7 +63,7 @@ extern ParamMonitor<int> log_switch;        //日志上传
 extern ParamMonitor<int> indoor_switch;     //室内模式
 extern ParamMonitor<int> anti_loss_switch;  //防丢模式
 extern ParamMonitor<int> rain_switch;       //雨水检测
-extern PoseInfo anti_loss_pose;      //防丢位置信息
+extern PoseInfo anti_loss_pose;             //防丢位置信息
 
 
 void on_init();

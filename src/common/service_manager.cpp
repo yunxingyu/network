@@ -6,7 +6,7 @@ void ServiceManager::OnInit()
     std::shared_ptr<ServiceBase> iot_service = std::make_shared<IotService>(EU_ServiceType::IOT_SERVICE, this);
     service_map_[EU_ServiceType::IOT_SERVICE] = iot_service;
 
-    //注册参数管理服务
+    // //注册参数管理服务
     std::shared_ptr<ServiceBase> status_service = std::make_shared<StatusManager>(EU_ServiceType::STATUS_MANAGER, this);
     service_map_[EU_ServiceType::STATUS_MANAGER] = status_service;
 
@@ -19,19 +19,9 @@ void ServiceManager::OnInit()
     file_service->OnInit();
 }
 
-std::shared_ptr<ServiceBase> ServiceManager::GetService(EU_ServiceType service_type)
-{
-    auto itor = service_map_.find(service_type);
-    if(itor != service_map_.end()){
-        return itor->second;
-    }
-
-    return nullptr;
-}
-
 void ServiceManager::RegisterStatusReportCallback(EU_PlatformType platform_type, std::function<void(nlohmann::json&)> callback)
 {
-    auto iot_obj = GetService(EU_ServiceType::STATUS_MANAGER);
-    if(iot_obj)
-        static_cast<StatusManager*>(iot_obj.get())->RegisterStatusReportCallback(platform_type, callback);
+    auto status_mgr_obj = GetService<StatusManager>();
+    if(status_mgr_obj)
+        status_mgr_obj->RegisterStatusReportCallback(platform_type, callback);
 }

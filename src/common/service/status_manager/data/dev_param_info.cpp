@@ -2,6 +2,7 @@
 
 namespace DevParamInfo
 {
+std::string dev_sn  {""};
 ParamMonitor<int> dev_pin {0};
 ParamMonitor<int> user_id {0};
 ParamMonitor<int> mow_count     {0};

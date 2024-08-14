@@ -16,7 +16,7 @@ namespace Protocol
 {
 
 /**
- * @brief OTA升级
+ * @brief OTA升级：S3服务有效
  */
 struct OtaStart
 {
