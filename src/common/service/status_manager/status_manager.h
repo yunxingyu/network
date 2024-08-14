@@ -27,6 +27,8 @@ public:
 
     virtual void OnInit() override;
 
+    void StartMonitor();
+    
     /**
      * @brief 注册参数更改回调（IOT）
      * @param callback 

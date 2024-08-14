@@ -98,6 +98,8 @@ enum class Language
     AUSTRALIAN = 6, // 澳大利亚语
 };
 
+#if IOT_PLATFORM == AWS_IOT
+/*******S3服务有效 ******/
 struct VoiceSet
 {
     Language music_package;       //
@@ -106,5 +108,9 @@ struct VoiceSet
     std::string music_md5;
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(VoiceSet, music_package, category, music_url, music_md5)
-
+#else
+struct VoiceSet
+{
+}
+#endif
 }

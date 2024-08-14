@@ -16,12 +16,13 @@ public:
 
     void OnInit();
 
-    bool StartDownLoad();
+    bool StartDownLoad(const std::string& ota_param);
 
     void StopDownLoad();
 
     bool isDownloadFinish(bool& is_download_result);
 
+    void DownLoadProgress(int progress);
 private:
     std::atomic<bool> is_download_success_  {false};
     std::atomic<bool> is_download_finish_   {false};

@@ -72,6 +72,9 @@ public:
     }
 
     void Start() {
+        if (service_manager_ptr_) {
+            service_manager_ptr_->Start();
+        }
         if (iot_ble_inf_ptr_) {
             iot_ble_inf_ptr_->Start();
         }

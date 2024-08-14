@@ -64,7 +64,7 @@ std::tuple<bool, std::string> ParseServiceMessageToJson(const std::string& messa
 std::string ParseReplyCodeMessage(const std::string& cmd, int code)
 {
     nlohmann::json root_json;
-    root_json = { "state", { "reported", { "cmd", cmd, "code", code } }};
+    root_json = {{ "state", {{ "reported", {{ "cmd", cmd}, {"code",code }} }} }};
     return root_json.dump();
 }
 
@@ -76,7 +76,7 @@ std::string ParseReplyCodeMessage(const std::string& cmd, int code)
 std::string ParseReplyStateMessage(const std::string& cmd)
 {
     nlohmann::json root_json;
-    root_json = { "state", { "reported", { "cmd", cmd, "state", 1 } }};
+    root_json = {{ "state", {{ "reported", {{ "cmd", cmd}, {"state", 1 }} }} }};
     return root_json.dump();
 }
 

@@ -132,7 +132,7 @@ private:
 
     std::atomic<bool> is_connected_                 {false};
     std::atomic<bool> is_subscribed_success_        {false};
-    std::atomic<bool> cmd_stop_                     {false};
+    std::atomic<bool> cmd_stop_                     {true};
     std::atomic<bool> stop_reconnect_thread_        {false};
 
     MqttConnectCallBack           connection_callback_;

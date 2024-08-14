@@ -1,11 +1,16 @@
 #include "log_upload.h"
 #include <future>
+#include <nlohmann/json.hpp>
 #include "iot_environment.h"
 #include "service_manager.h"
 
+#if IOT_PLATFORM == AWS_IOT
+#include "s3_protocol_define.h"
+#endif
+
 LogUpload::LogUpload(ServiceManager *service_manager_ptr) : service_manager_ptr_(service_manager_ptr) 
 {
-    
+
 }
 
 void LogUpload::OnInit()
@@ -40,6 +45,12 @@ void LogUpload::UploadThread()
         // 1. 获取日志文件
         // 2. 上传日志文件
         // 3. 删除日志文件
+        std::string upload_param;
+#if IOT_PLATFORM == AWS_IOT
+        S3Protocol::UploadFileRequest upload_req = {"", "", "", ""};
+        upload_param = nlohmann::json(upload_req).dump();
+#endif
+
         if(is_upload_finish_ && storage_factory_ptr_){
             is_upload_finish_ = false;
             upload_obj_ = storage_factory_ptr_->CreateObj();
@@ -48,7 +59,7 @@ void LogUpload::UploadThread()
                 is_upload_success_ = iRet == 0 ? true : false;
                 is_upload_finish_ = true;
 
-            }, "param");
+            }, upload_param);
         }
         std::this_thread::sleep_for(std::chrono::seconds(100));
     }

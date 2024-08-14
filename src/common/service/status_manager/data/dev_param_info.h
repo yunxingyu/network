@@ -64,7 +64,12 @@ extern ParamMonitor<int> indoor_switch;     //室内模式
 extern ParamMonitor<int> anti_loss_switch;  //防丢模式
 extern ParamMonitor<int> rain_switch;       //雨水检测
 extern PoseInfo anti_loss_pose;             //防丢位置信息
+extern FwVersion fw_version;               //固件版本
 
+#if IOT_PLATFORM == AWS_IOT
+extern ParamMonitor<std::string>aws_iot_host;  //aws_iot 主机host
+extern ParamMonitor<int>aws_iot_port;          //aws_iot 端口
+#endif
 
 void on_init();
 

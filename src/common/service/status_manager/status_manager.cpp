@@ -17,6 +17,10 @@ void StatusManager::OnInit()
     DevDataStatus::on_init();
     DevModelStatus::on_init();
     DevParamInfo::on_init();
+}
+
+void StatusManager::StartMonitor()
+{
     std::thread(&StatusManager::ParamMonitorThread, this).detach();
 }
 

@@ -18,6 +18,8 @@ namespace Protocol
 /**
  * @brief OTA升级：S3服务有效
  */
+#if IOT_PLATFORM == AWS_IOT
+/*****S3服务有效********/
 struct OtaStart
 {
     std::string url; // 升级包地址
@@ -26,6 +28,11 @@ struct OtaStart
     std::string md5; // MD5
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(OtaStart, url, category, version, md5)
+#else
+struct OtaStart
+{
+};
+#endif
 
 /**
  * @brief 验证PIN码

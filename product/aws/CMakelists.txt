@@ -36,6 +36,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/common/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/service/shm/*.CPP"
     "${TOP_CMAKE_DIR}/network/src/common/service/iot_service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/service/iot_service/distribution_network/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/service/status_manager/*.cpp"
@@ -62,6 +63,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/common/protocol/define/
     ${TOP_CMAKE_DIR}/network/src/common/protocol/
     ${TOP_CMAKE_DIR}/network/src/common/service/
+    ${TOP_CMAKE_DIR}/network/src/common/service/shm/
     ${TOP_CMAKE_DIR}/network/src/common/service/iot_service/
     ${TOP_CMAKE_DIR}/network/src/common/service/iot_service/distribution_network
     ${TOP_CMAKE_DIR}/network/src/common/service/status_manager/

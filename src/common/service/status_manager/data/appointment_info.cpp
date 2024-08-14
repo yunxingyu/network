@@ -1,5 +1,6 @@
 #include "appointment_info.h"
-
+#include <file_utils.h>
+#define TIMING_CONFIG      "/tmp/run/config/time_setting.json" //时间设置的文件
 namespace AppointmentInfo
 {
 
@@ -38,24 +39,18 @@ void get_changed_status(nlohmann::json& root_json)
 
 void get_appointment_info(nlohmann::json& root_json)
 {
-    nlohmann::json file_json;
- 
-    std::ifstream file("example.json");
-     if (!file.is_open()) {
-        std::cerr << "无法打开文件" << std::endl;
-        return;
-    }
-
     try{
-        file_json = nlohmann::json::parse(file);
-        file.close();
+        std::string appointment_file = TIMING_CONFIG;
+        nlohmann::json appointment_json;
+        std::ifstream jfile(appointment_file.c_str());
+        jfile >> appointment_json;
+        jfile.close();
+
+        root_json.merge_patch({{"appointment", appointment_json}});
     }
     catch (nlohmann::json::parse_error& e){
-        file.close();
-        return;   
+        std::cout << "parse error: " << e.what() << std::endl;
     }
-
-    root_json.merge_patch({{"appointment", file_json}});
 }
 
 }

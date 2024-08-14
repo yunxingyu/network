@@ -19,6 +19,15 @@ void ServiceManager::OnInit()
     file_service->OnInit();
 }
 
+void ServiceManager::Start()
+{
+    auto status_mgr_obj = GetService<StatusManager>();
+    if(status_mgr_obj)
+    {
+        status_mgr_obj->StartMonitor();
+    }
+}
+
 void ServiceManager::RegisterStatusReportCallback(EU_PlatformType platform_type, std::function<void(nlohmann::json&)> callback)
 {
     auto status_mgr_obj = GetService<StatusManager>();

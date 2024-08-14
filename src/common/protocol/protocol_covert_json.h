@@ -59,7 +59,11 @@ public:
    
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VoiceSet& protocol_data)
     {
+#if IOT_PLATFORM == AWS_IOT
         JSON_TO_PROTOCOL(protocol_data, data)
+#else
+        return true;
+#endif
     }
 
     // 任务
@@ -147,7 +151,11 @@ public:
     // 其他
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, OtaStart& protocol_data)
     {
+#if IOT_PLATFORM == AWS_IOT
         JSON_TO_PROTOCOL(protocol_data, data)
+#else
+        return true;
+#endif
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, PinInput& protocol_data)

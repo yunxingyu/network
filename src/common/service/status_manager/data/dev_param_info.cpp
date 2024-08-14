@@ -1,5 +1,16 @@
 #include "dev_param_info.h"
+#include <file_utils.h>
+#include <fstream>
+#include <iostream>
+#include <nlohmann/json.hpp>
+#include <file_utils.h>
+#include <data_protocol.h>
+#include <default_config.h>
 
+#include "dev_shm.h"
+
+#define MACHIN_INFO_FILE "/oem/bin/sys_data/factory/machine_info.json"
+#define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
 namespace DevParamInfo
 {
 std::string dev_sn  {""};
@@ -16,17 +27,38 @@ ParamMonitor<int> indoor_switch {0};
 ParamMonitor<int> anti_loss_switch  {0};
 ParamMonitor<int> rain_switch       {0};
 PoseInfo anti_loss_pose {0, 0, 0, 0, 0};
+FwVersion fw_version {"", 0, 0, 0};
 
-void get_fw_version(nlohmann::json& root_json); //获取设备版本信息
+#if IOT_PLATFORM == AWS_IOT
+ParamMonitor<std::string>aws_iot_host   {""};
+ParamMonitor<int>aws_iot_port   {8883};
+#endif
+
+static ShmCfg dev_cfg_shm;   //参数配置flash
+
+void init_fw_version(); //获取设备版本信息
+
+void init_config(); //初始化参数配置
+
+void init_machin_info(); //初始化设备信息
 
 void changed_user_id(int user_id);
 
 void changed_pin(int pin);
 
+void changed_aws_iot_host(std::string host);
+
 void on_init()
 {
+    init_fw_version();
+    init_config();
+    init_machin_info();
+
     dev_pin.RegisterChangedCallback([](int pin) { changed_pin(pin); });
     user_id.RegisterChangedCallback([](int user_id) { changed_user_id(user_id); });
+#if IOT_PLATFORM == AWS_IOT
+    aws_iot_host.RegisterChangedCallback([](std::string host) { changed_aws_iot_host(host); });
+#endif
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -55,7 +87,8 @@ void get_all_status(nlohmann::json& root_json)
         {"rain_switch", rain_switch()},
     });
 
-    get_fw_version(root_json);
+    nlohmann::json fw_version_json = fw_version;
+    root_json.merge_patch({{"fw_version", fw_version_json}});
 
     if(anti_loss_switch() == 1){
         root_json.merge_patch({ {"anti_loss_pose", anti_loss_pose} });
@@ -107,26 +140,65 @@ void get_changed_status(nlohmann::json& root_json)
 }
 
 
-void get_fw_version(nlohmann::json& root_json)
+void init_fw_version()
 {
-    nlohmann::json file_json;
- 
-    std::ifstream file("example.json");
-     if (!file.is_open()) {
-        std::cerr << "无法打开文件" << std::endl;
-        return;
+    char system_version[128] = {0};
+    FileUtils::ReadBinaryFile(SYSTEM_VERSION_FILE, system_version, sizeof(system_version));
+    std::string ver(system_version);
+    size_t pos = ver.find('_');
+    if (pos != std::string::npos) {
+        std::string version_number = ver.substr(0, pos);
+        memset(system_version, 0, sizeof(system_version));
+        snprintf(system_version, sizeof(system_version), version_number.c_str());
     }
 
+    ModInfoFb main_board_info;
+    ModInfoFb exten_board_info;
+    ModRTKbase_heartbeat_data_st rtk_base;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_INFO_FB, &main_board_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_SENSOR_BOARD_INFO_FB, &exten_board_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_RTK_HEARTBEAT_FB, &rtk_base);
+
+    fw_version.system_version = system_version;
+    fw_version.main_board = main_board_info.sw_board_ver;
+    fw_version.exten_board = exten_board_info.sw_board_ver;
+    fw_version.rtk_base = rtk_base.version;
+}
+
+void init_config()
+{
+    cutter_height.reset(DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50));
+    mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("mow_count", 1));
+    mow_mode.reset(DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0));
+    rain_switch.reset(DevShmObj::dev_cfg_shm.GetInt("rain_switch", 0));
+    rain_continue_time.reset(DevShmObj::dev_cfg_shm.GetInt("rain_continue_time", 10800));
+    volume.reset(DevShmObj::dev_cfg_shm.GetInt("volume", 100));
+    music_package.reset(DevShmObj::dev_cfg_shm.GetInt("music_package", 0));
+    user_id.reset(DevShmObj::dev_cfg_shm.GetInt("user_id", -1));
+    dev_pin.reset(DevShmObj::dev_cfg_shm.GetInt("pin_code", 0));
+}
+
+void init_machin_info()
+{
+    std::string machin_file = MACHIN_INFO_FILE;
     try{
-        file_json = nlohmann::json::parse(file);
-        file.close();
+        nlohmann::json root_json;
+        std::ifstream jfile(machin_file.c_str());
+        jfile >> root_json;
+        jfile.close();
+        std::cout << root_json.dump(4) << std::endl;
+        std::string str_dev_sn = root_json["sn"].get<std::string>();
+#if IOT_PLATFORM == AWS_IOT
+        std::string str_aws_iot_host = root_json["aws_iot_host"].get<std::string>();
+        std::string str_aws_port = root_json["aws_iot_port"].get<std::string>();
+
+        aws_iot_host.reset(str_aws_iot_host);
+        aws_iot_port.reset(std::stoi(str_aws_port));
+#endif
     }
     catch (nlohmann::json::parse_error& e){
-        file.close();
-        return;   
+        std::cout << "parse error: " << e.what() << std::endl;
     }
-
-    root_json.merge_patch({{"fw_version", file_json}});
 }
 
 void changed_user_id(int user_id)
@@ -137,6 +209,25 @@ void changed_user_id(int user_id)
 void changed_pin(int pin)
 {
     // 写入配置文件
+}
+
+void changed_aws_iot_host(std::string host)
+{
+    std::string machin_file = MACHIN_INFO_FILE;
+    try{
+        nlohmann::json root_json;
+        std::ifstream jfile(machin_file.c_str());
+        jfile >> root_json;
+        jfile.close();
+
+        root_json["aws_iot_host"] = host;
+        std::ofstream o_file(machin_file.c_str());
+        o_file << root_json.dump(4);
+        o_file.close();
+    }
+    catch (nlohmann::json::parse_error& e){
+        std::cout << "parse error: " << e.what() << std::endl;
+    }
 }
 
 }
