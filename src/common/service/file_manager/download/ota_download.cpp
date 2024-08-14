@@ -9,8 +9,7 @@ OtaDownload::OtaDownload(ServiceManager *service_manager_ptr) : service_manager_
 
 void OtaDownload::OnInit()
 {
-    storage_factory_ptr_ = service_manager_ptr_->getIotEnv()->GetIotCloudStorageFactoryPtr();
-
+    storage_factory_ptr_ = service_manager_ptr_->getIotEnv()->GetCloudStorageFactoryPtr();
 }
 
     //阻塞式

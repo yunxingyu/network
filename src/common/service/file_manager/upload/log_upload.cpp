@@ -10,7 +10,7 @@ LogUpload::LogUpload(ServiceManager *service_manager_ptr) : service_manager_ptr_
 
 void LogUpload::OnInit()
 {
-    storage_factory_ptr_ = service_manager_ptr_->getIotEnv()->GetIotCloudStorageFactoryPtr();
+    storage_factory_ptr_ = service_manager_ptr_->getIotEnv()->GetCloudStorageFactoryPtr();
 }
 
 void LogUpload::StartUploadThread()

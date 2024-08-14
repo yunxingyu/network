@@ -85,7 +85,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(IndoorSwitch, indoor_switch)
 
 
 /**
- * @brief 语言设置
+ * @brief 语言设置：S3服务有效
  */
 // 1中文，2英语，3德语，4意大利语，5西班牙语，6澳大利亚语
 enum class Language

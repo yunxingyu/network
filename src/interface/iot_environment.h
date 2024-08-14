@@ -12,7 +12,7 @@
 #include <memory>
 
 #include "iot_platform_inf.h"
-#include "iot_cloud_storage.h"
+#include "cloud_storage_platform.h"
 #include "iot_ble_inf.h"
 #include "service_manager.h"
 #include "ld_log.h"
@@ -21,7 +21,7 @@ class IotEnvironment
 {
 private:
     std::shared_ptr<IotPlatformInf> iot_platform_inf_ptr_                   {nullptr};
-    std::shared_ptr<IotCloudStorageFactory> iot_cloud_storage_factory_ptr_  {nullptr};
+    std::shared_ptr<CloudStoragePlatFormFactory> cloud_storage_factory_ptr_  {nullptr};
     std::shared_ptr<IotBleInf> iot_ble_inf_ptr_                             {nullptr};
     std::shared_ptr<ServiceManager> service_manager_ptr_                    {nullptr};
 
@@ -43,10 +43,10 @@ public:
     /**
      * @brief 注册云存储接口
      */
-    template<class T, class = typename std::enable_if<std::is_base_of<IotCloudStorageFactory,T>::value>::type>
-    void SetIotCloudStorageFactory()
+    template<class T, class = typename std::enable_if<std::is_base_of<CloudStoragePlatFormFactory,T>::value>::type>
+    void SetCloudStorageFactory()
     {
-        iot_cloud_storage_factory_ptr_ = std::make_shared<T>(this);
+        cloud_storage_factory_ptr_ = std::make_shared<T>(this);
     }
 
     /**
@@ -58,13 +58,13 @@ public:
     }
 
     void OnInit() {
-        // if (service_manager_ptr_) {
-        //     service_manager_ptr_->OnInit();
-        // }
+        if (service_manager_ptr_) {
+            service_manager_ptr_->OnInit();
+        }
 
-        // if(iot_platform_inf_ptr_){
-        //     iot_platform_inf_ptr_->OnInit();
-        // }
+        if(iot_platform_inf_ptr_){
+            iot_platform_inf_ptr_->OnInit();
+        }
 
         if(iot_ble_inf_ptr_) {
             iot_ble_inf_ptr_->OnInit();
@@ -82,9 +82,9 @@ public:
         return iot_platform_inf_ptr_;
     }
 
-    std::shared_ptr<IotCloudStorageFactory> GetIotCloudStorageFactoryPtr()
+    std::shared_ptr<CloudStoragePlatFormFactory> GetCloudStorageFactoryPtr()
     {
-        return iot_cloud_storage_factory_ptr_;
+        return cloud_storage_factory_ptr_;
     }
 
     std::shared_ptr<IotBleInf> GetIotBleInfPtr()

@@ -23,7 +23,42 @@ public:
 
     void OnInit();
     
-    std::shared_ptr<ServiceBase> GetService(EU_ServiceType service_type);
+    /**
+     * @brief Get the Service object
+     * @tparam T 
+     * @return T* 
+     */
+    template<typename T>
+    T* GetService()
+    {
+        if constexpr (std::is_same_v<T,IotService>){
+            auto itor = service_map_.find(EU_ServiceType::IOT_SERVICE);
+            if(itor == service_map_.end()){
+                return nullptr;
+            }
+
+            return static_cast<T*>(itor->second.get());
+        }
+        else if constexpr (std::is_same_v<T,StatusManager>){
+            auto itor = service_map_.find(EU_ServiceType::STATUS_MANAGER);
+            if(itor == service_map_.end()){
+                return nullptr;
+            }
+
+            return static_cast<T*>(itor->second.get());
+        }
+        else if constexpr (std::is_same_v<T,FileManager>){
+            auto itor = service_map_.find(EU_ServiceType::FILE_MANAGER);
+            if(itor == service_map_.end()){
+                return nullptr;
+            }
+
+            return static_cast<T*>(itor->second.get());
+        }
+        else{
+            return nullptr;
+        }
+    }
 
     IotEnvironment* getIotEnv() { return iot_env_ptr_; }
 
@@ -37,9 +72,9 @@ public:
     {
         int ret = 0;
 
-        auto iot_obj = GetService(EU_ServiceType::IOT_SERVICE);
+        auto iot_obj = GetService<IotService>();
         if(iot_obj)
-            ret = static_cast<IotService*>(iot_obj.get())->exec_handle(data);
+            ret = iot_obj->exec_handle(data);
         return ret;
     }
 

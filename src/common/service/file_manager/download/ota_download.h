@@ -4,7 +4,7 @@
 #include <thread>
 #include <atomic>
 #include <mutex>
-#include "iot_cloud_storage.h"
+#include "cloud_storage_platform.h"
 
 class ServiceManager;
 
@@ -27,8 +27,8 @@ private:
     std::atomic<bool> is_download_finish_   {false};
     std::mutex download_mutex_;
 
-    std::shared_ptr<IotCloudStorageFactory> storage_factory_ptr_ {nullptr};
-    std::shared_ptr<IotCloudStorageInf> download_obj_     {nullptr};
+    std::shared_ptr<CloudStoragePlatFormFactory> storage_factory_ptr_ {nullptr};
+    std::shared_ptr<CloudStoragePlatFormInf> download_obj_     {nullptr};
 
     ServiceManager *service_manager_ptr_;
 };

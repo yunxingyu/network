@@ -17,7 +17,7 @@ void StatusManager::OnInit()
     DevDataStatus::on_init();
     DevModelStatus::on_init();
     DevParamInfo::on_init();
-    std::thread monitor_thread(&StatusManager::ParamMonitorThread, this);
+    std::thread(&StatusManager::ParamMonitorThread, this).detach();
 }
 
 void StatusManager::ParamMonitorThread()
@@ -95,10 +95,11 @@ void StatusManager::ReportStatus(bool is_report_all, std::function<void(nlohmann
 
 void StatusManager::StartUploadLog(bool is_upload)
 {   
-    auto iot_obj =  service_manager_ptr_->GetService(EU_ServiceType::FILE_MANAGER);
-    if(iot_obj == nullptr)
+    auto file_mgr_obj = service_manager_ptr_->GetService<FileManager>();
+    if(file_mgr_obj == nullptr)
         return;
-    auto upload_log_obj = static_cast<FileManager*>(iot_obj.get())->GetLogUpload();
+
+    auto upload_log_obj = file_mgr_obj->GetLogUpload();
     if(is_upload){
         if(upload_log_obj->IsThreadFinish()){
             upload_log_obj->StartUploadThread();
