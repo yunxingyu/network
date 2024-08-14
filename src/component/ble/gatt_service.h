@@ -1,5 +1,15 @@
 #pragma once
 
+/**
+ * @file gatt_service.h
+ * @author zhoukanghua (zhoukanghua@ldrobot.com)
+ * @brief 蓝牙底层通讯类
+ * @version 1.0
+ * @date 2024-08-12
+ * @copyright Copyright (c) 2024
+ * 
+ */
+
 #include "bt_manager.h"
 #include "bluetooth/bluetooth.h"
 #include "bluetooth/hci.h"
@@ -17,9 +27,9 @@
 #define CCCD_UUID               ((char *)"2902")
 
 typedef std::function<void(char *addr, gatts_connection_event_t event, int err)>    BTConnectionCallBack;
-typedef std::function<void(gatts_add_svc_msg_t *pData)>                             BTAddSvcMsgCallback;
-typedef std::function<void(gatts_add_char_msg_t *pData)>                            BTAddCharMsgCallback;
-typedef std::function<void(gatts_add_desc_msg_t *pData)>                            BTAddDescMsgCallback;
+typedef std::function<void(gatts_add_svc_msg_t *p_data)>                            BTAddSvcMsgCallback;
+typedef std::function<void(gatts_add_char_msg_t *p_data)>                           BTAddCharMsgCallback;
+typedef std::function<void(gatts_add_desc_msg_t *p_data)>                           BTAddDescMsgCallback;
 typedef std::function<void(gatts_char_read_req_t *char_read)>                       BTReadMsgCallback;
 typedef std::function<void(gatts_char_write_req_t *char_write)>                     BTWriteMsgCallback;
 typedef std::function<void(gatts_desc_read_req_t *desc_read)>                       BTDescReadReqCallback;
@@ -161,28 +171,69 @@ public:
      */
     static void BtConnectionCb(char *addr, gatts_connection_event_t event, int err);
 
-    static void BtAddSvcMsgCb(gatts_add_svc_msg_t *pData);
+    /**
+     * @brief GATT服务回调函数
+     */
+    static void BtAddSvcMsgCb(gatts_add_svc_msg_t *p_data);
 
-    static void BtAddCharMsgCb(gatts_add_char_msg_t *pData);
+    /**
+     * @brief 添加GATT特征回调函数
+     */
+    static void BtAddCharMsgCb(gatts_add_char_msg_t *p_data);
 
-    static void BtAddDescMsgCb(gatts_add_desc_msg_t *pData);
+    /**
+     * @brief 添加GATT描述符回调函数
+     */
+    static void BtAddDescMsgCb(gatts_add_desc_msg_t *p_data);
 
+    /**
+     * @brief 远程设备读取特征数据回调函数
+     */
     static void BtReadMsgCb(gatts_char_read_req_t *char_read);
 
     /**
-     * @brief 远程设备写入数据回调函数
+     * @brief 远程设备写入特征数据回调函数
      * @param char_write 
      */
     static void BtWriteRequestCb(gatts_char_write_req_t *char_write);
 
+    /**
+     * @brief 远程设备读取描述符数据回调函数
+     */
     static void BtDescReadReqCb(gatts_desc_read_req_t *desc_read);
 
+    /**
+     * @brief 远程设备写入描述符数据回调函数
+     */
     static void BtDescWriteReqCb(gatts_desc_write_req_t *desc_write);
 
+    /**
+     * @brief 发送GATT通知回调函数
+     */
     static void BtSendIndicationCb(gatts_send_indication_t *send_ind);
 
 private:
+    static void DefaultBtConnectionCb(char *addr, gatts_connection_event_t event, int err);
+
+    static void DefaultBtAddSvcMsgCb(gatts_add_svc_msg_t *p_data);
+
+    static void DefaultBtAddCharMsgCb(gatts_add_char_msg_t *p_data);
+
+    static void DefaultBtAddDescMsgCb(gatts_add_desc_msg_t *p_data);
+
+    static void DefaultBtReadMsgCb(gatts_char_read_req_t *char_read);
+
+    static void DefaultBtWriteRequestCb(gatts_char_write_req_t *char_write);
+
+    static void DefaultBtDescReadReqCb(gatts_desc_read_req_t *desc_read);
+
+    static void DefaultBtDescWriteReqCb(gatts_desc_write_req_t *desc_write);
+
+    static void DefaultBtSendIndicationCb(gatts_send_indication_t *send_ind);
+
+private:
     static GattServer   *instance_;
+    static uint16_t service_handle;
     btmg_callback_t *bt_callback = nullptr;
     BTConnectionCallBack    bt_connection_callback_;
     BTAddSvcMsgCallback     bt_gatts_add_service_callback_;
@@ -193,7 +244,6 @@ private:
     BTDescReadReqCallback   bt_gatts_desc_read_req_callback_;
     BTDescWriteReqCallback  bt_gatts_desc_write_req_callback_;
     BTSendIndicationCallback   bt_gatts_send_indication_callback_;
-    uint16_t service_handle;
 };
 
 #define BLE_SERVICE GattServer::GetInstance()
