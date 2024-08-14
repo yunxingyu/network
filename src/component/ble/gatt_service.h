@@ -15,6 +15,7 @@
 #include "bluetooth/hci.h"
 #include "bluetooth/hci_lib.h"
 #include <functional>
+#include <mutex>
 
 #define LD_BLE_LOG              "/tmp/mp_data/logs/ble.log"
 #define BLE_START_CMD           "/etc/bluetooth/bt_init.sh ble_start"
@@ -38,7 +39,9 @@ typedef std::function<void(gatts_send_indication_t *send_ind)>                  
 
 class GattServer {
 public:
-    GattServer();
+    GattServer(const GattServer &GattServer) = delete;
+    GattServer &operator=(const GattServer &GattServer) = delete;
+
     ~GattServer();
     static GattServer *GetInstance();
 
@@ -213,6 +216,8 @@ public:
     static void BtSendIndicationCb(gatts_send_indication_t *send_ind);
 
 private:
+    GattServer();
+
     static void DefaultBtConnectionCb(char *addr, gatts_connection_event_t event, int err);
 
     static void DefaultBtAddSvcMsgCb(gatts_add_svc_msg_t *p_data);
@@ -233,6 +238,7 @@ private:
 
 private:
     static GattServer   *instance_;
+    static std::mutex instance_mutex_;
     static uint16_t service_handle;
     btmg_callback_t *bt_callback = nullptr;
     BTConnectionCallBack    bt_connection_callback_;

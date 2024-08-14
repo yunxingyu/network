@@ -68,6 +68,15 @@ BleClient::BleClient(IotEnvironment* iot_env_ptr) : IotBleInf(iot_env_ptr) {
 
 BleClient::~BleClient() {
     Stop();
+
+    if (send_buf_) {
+        delete[] send_buf_;
+        send_buf_ = nullptr;
+    }
+    if (recv_buf_) {
+        delete[] recv_buf_;
+        recv_buf_ = nullptr;
+    }
 }
 
 void BleClient::OnInit() {
