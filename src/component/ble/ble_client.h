@@ -9,9 +9,12 @@
 
 #pragma once
 
+#include "iot_environment.h"
+#include "ld_ble_protocol.h"
 #include "event_bus.h"
 #include "iot_ble_inf.h"
 #include "gatt_service.h"
+#include "ble_task.h"
 #include <functional>
 #include <string>
 #include <thread>
@@ -28,7 +31,7 @@ typedef std::function<BleStatus()> BleStatusProcssFunction;
 class BleClient : public IotBleInf {
 public:
 
-    BleClient(IotEnvironment* ble_env);
+    BleClient(IotEnvironment* iot_env_ptr);
     virtual ~BleClient();
 
     /**
@@ -74,8 +77,16 @@ private:
     void GatConnectCb(char *addr, gatts_connection_event_t event, int err);
     void GatMessageCb(gatts_char_write_req_t *char_write);
 
+    /**
+     * @brief 更新心跳包时间戳
+     * @param heartbeat_time_ms 
+     */
+    void UpdateHeartTimems(uint64_t heartbeat_time_ms);
+
 private:
     // EventBus  evb;
+    std::shared_ptr<BleTask> ble_task_ptr_  {nullptr};
+
     BleStatus ble_status_       = BleStatus::BS_UNCONNECT;
     BleStatus ble_new_status_   = BleStatus::BS_UNCONNECT;
     bool ble_status_changed_    = false;
@@ -84,7 +95,7 @@ private:
 
     bool connect_flag_          = false;        // 连接蓝牙标志位
     bool pin_check_flag_        = false;        // pin码校验标志位
-    uint64_t last_heart_time_ms = 0;            // 蓝牙心跳包时间
+    uint64_t last_heart_ms_     = 0;            // 蓝牙心跳包时间
     uint64_t connected_time_ms  = 0;            // 蓝牙连接成功时间（未成功解锁pin码）
 
     bool thread_flag_           = false;
@@ -92,5 +103,5 @@ private:
 
     char *send_buf_             = nullptr;      // 发送缓冲区指针
     char *recv_buf_             = nullptr;      // 接收缓冲区指针
-    int cur_recv_index_         = 0;      // 接收缓冲区当前位置指针
+    int cur_recv_index_         = 0;            // 接收缓冲区当前位置指针
 };

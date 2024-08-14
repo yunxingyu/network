@@ -6,14 +6,6 @@
 #include "date_time.h"
 #include "aes128.h"
 
-#define MAX_PACKAGE_DATA_LEN    (144)
-#define HEAD_DATA_LEN           (10)
-#define CRC_DATA_LEN            (2)
-#define SEND_BUF_LEN            (HEAD_DATA_LEN + MAX_PACKAGE_DATA_LEN + CRC_DATA_LEN)
-#define RECV_BUF_LEN            (50 * SEND_BUF_LEN)
-#define AES_MIN_DATA_LEN        (16)
-#define AES_KEY                 0x1a9e0c97, 0xe922c847, 0xd934f781, 0x1e9c0215
-
 // --------------------------------------------------------------
 //                          CRC16校验
 // --------------------------------------------------------------
@@ -64,7 +56,7 @@ static uint16_t CRC16_Cal(uint16_t inital, const uint8_t *pchMsg, int32_t offset
     return ((chCRCHi << 8) | chCRCLo);
 }
 
-BleClient::BleClient(IotEnvironment* ble_env) {
+BleClient::BleClient(IotEnvironment* iot_env_ptr) : IotBleInf(iot_env_ptr) {
     ble_process_map_.insert(std::make_pair(BleStatus::BS_UNCONNECT,     std::bind(&BleClient::BsUnconnect, this)));
     ble_process_map_.insert(std::make_pair(BleStatus::BS_PIN_CHECKING,  std::bind(&BleClient::BsPinChecking, this)));
     ble_process_map_.insert(std::make_pair(BleStatus::BS_CONNECTED,     std::bind(&BleClient::BsConnected, this)));
@@ -86,6 +78,17 @@ void BleClient::OnInit() {
     BLE_SERVICE->RegisterBTWriteMsgCallback([this](gatts_char_write_req_t *char_write) {
         GatMessageCb(char_write);
     });
+
+    auto service_mng = iot_env_ptr_->GetServiceManagerPtr();
+    ble_task_ptr_ = std::make_shared<BleTask>(service_mng);
+    ble_task_ptr_->RegisterSendDataCallback([this](uint8_t package_type, uint8_t package_cmd, char *p_data, int p_data_len) {
+        return SendData(package_type, package_cmd, p_data, p_data_len);
+    });
+    ble_task_ptr_->RegisterUpdateHeartTimeCallback([this](uint64_t heartbeat_time_ms) {
+        UpdateHeartTimems(heartbeat_time_ms);
+    });
+
+    LOGD("BleClient::OnInit success");
 }
 
 void BleClient::Start() {
@@ -107,7 +110,7 @@ void BleClient::Stop() {
 }
 
 void BleClient::WorkThread(void) {
-    LOGD("BleClient::WorkThread");
+    LOGD("BleClient::WorkThread success");
 
     uint64_t start_time_ms = 0;
     uint64_t sleep_time_ms = 0;
@@ -149,6 +152,7 @@ BleStatus BleClient::BsUnconnect() {
     }
 
     if (broadcast_success == false) {
+        LOGD("need broadcast");
         broadcast_success = BLE_SERVICE->BroadCast();
     }
 
@@ -206,6 +210,10 @@ void BleClient::GatMessageCb(gatts_char_write_req_t *char_write) {
     if (char_write != nullptr && char_write->value_len > 0) {
         RecvData(char_write->value, char_write->value_len);
     }
+}
+
+void BleClient::UpdateHeartTimems(uint64_t heartbeat_time_ms) {
+    last_heart_ms_ = heartbeat_time_ms;
 }
 
 int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, char *p_data, int p_data_len) {
@@ -283,6 +291,7 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
         LOGE("Invalid data %d %d", p_data[0], p_data[1]);
         return;
     }
+    LOGD("recv data p_data_len:%d", p_data_len);
 
     uint16_t data_len = p_data[6];
     if (cur_recv_index_ + data_len > RECV_BUF_LEN) {
@@ -321,7 +330,7 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
     cur_recv_index_ += data_len;
 
     if (p_data[4] == p_data[5]) {
-        // TODO:数据处理
+        ble_task_ptr_->RecvMessageProcessor(p_data[2],p_data[3],(uint8_t *)p_data, p_data_len);
         cur_recv_index_ = 0;
         return;
     }

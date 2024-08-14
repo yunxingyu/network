@@ -15,6 +15,7 @@
 #include "iot_cloud_storage.h"
 #include "iot_ble_inf.h"
 #include "service_manager.h"
+#include "ld_log.h"
 
 class IotEnvironment
 {
@@ -52,25 +53,28 @@ public:
      * @brief 注册蓝牙接口
      */
     template<class T, class = typename std::enable_if<std::is_base_of<IotBleInf,T>::value>::type>
-    void setBleInfPtr(std::shared_ptr<IotBleInf> ble_inf_ptr)
-    {
-        iot_ble_inf_ptr_ = ble_inf_ptr;
+    void setBleInfPtr() {
+        iot_ble_inf_ptr_ = std::make_shared<T>(this);
     }
 
-    void OnInit()
-    {
-        service_manager_ptr_->OnInit();
+    void OnInit() {
+        // if (service_manager_ptr_) {
+        //     service_manager_ptr_->OnInit();
+        // }
 
-        if(iot_platform_inf_ptr_){
-            iot_platform_inf_ptr_->OnInit();
-        }
-        if(iot_ble_inf_ptr_){
+        // if(iot_platform_inf_ptr_){
+        //     iot_platform_inf_ptr_->OnInit();
+        // }
+
+        if(iot_ble_inf_ptr_) {
             iot_ble_inf_ptr_->OnInit();
         }
     }
 
     void Start() {
-        
+        if (iot_ble_inf_ptr_) {
+            iot_ble_inf_ptr_->Start();
+        }
     }
 
     std::shared_ptr<IotPlatformInf> GetIotPlatformInfPtr()

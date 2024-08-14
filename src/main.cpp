@@ -15,12 +15,10 @@ int main(int argc, char *argv[]) {
     std::shared_ptr<IotEnvironment>  iot_env_ptr_ = std::make_shared<IotEnvironment>();
     iot_env_ptr_->SetIotCloudStorageFactory<AwsS3::AwsS3Factory>();
     iot_env_ptr_->SetIotPlatformInfPtr<Aws::Iot::AwsIotPlatFrom>();
+    iot_env_ptr_->setBleInfPtr<BleClient>();
 
-    std::shared_ptr<BleClient> ble_client_ = std::make_shared<BleClient>(iot_env_ptr_.get());
-    iot_env_ptr_->setBleInfPtr<BleClient>(ble_client_);
-
-    // iot_env_ptr_->OnInit();
-    // iot_env_ptr_->Start();
+    iot_env_ptr_->OnInit();
+    iot_env_ptr_->Start();
 
     while (g_running) {
 
