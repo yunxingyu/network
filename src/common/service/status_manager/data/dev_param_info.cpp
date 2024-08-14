@@ -30,8 +30,11 @@ PoseInfo anti_loss_pose {0, 0, 0, 0, 0};
 FwVersion fw_version {"", 0, 0, 0};
 
 #if IOT_PLATFORM == AWS_IOT
-ParamMonitor<std::string>aws_iot_host   {""};
-ParamMonitor<int>aws_iot_port   {8883};
+ParamMonitor<std::string> aws_iot_host      {""};
+ParamMonitor<int> aws_iot_port      {8883};
+ParamMonitor<std::string> aws_cert_path     {""};  //aws_iot 证书路径
+ParamMonitor<std::string> aws_key_path      {""};  //aws_iot 密钥路径
+ParamMonitor<std::string> aws_ca_path       {""};  //aws_iot CA路径
 #endif
 
 static ShmCfg dev_cfg_shm;   //参数配置flash
@@ -188,16 +191,23 @@ void init_machin_info()
         jfile.close();
         std::cout << root_json.dump(4) << std::endl;
         std::string str_dev_sn = root_json["sn"].get<std::string>();
+        dev_sn = str_dev_sn;
 #if IOT_PLATFORM == AWS_IOT
         std::string str_aws_iot_host = root_json["aws_iot_host"].get<std::string>();
         std::string str_aws_port = root_json["aws_iot_port"].get<std::string>();
+        std::string str_aws_cert_path = FileUtils::GetCurAppPath() + root_json["aws_iot_cert_file"].get<std::string>();
+        std::string str_aws_key_path = FileUtils::GetCurAppPath() + root_json["aws_iot_key_file"].get<std::string>();
+        std::string str_aws_ca_path = FileUtils::GetCurAppPath() + root_json["aws_iot_ca_file"].get<std::string>();
 
         aws_iot_host.reset(str_aws_iot_host);
         aws_iot_port.reset(std::stoi(str_aws_port));
+        aws_cert_path.reset(str_aws_cert_path);
+        aws_key_path.reset(str_aws_key_path);
+        aws_ca_path.reset(str_aws_ca_path);
 #endif
     }
     catch (nlohmann::json::parse_error& e){
-        std::cout << "parse error: " << e.what() << std::endl;
+        std::cout << "parse aws param error: " << e.what() << std::endl;
     }
 }
 
@@ -226,7 +236,7 @@ void changed_aws_iot_host(std::string host)
         o_file.close();
     }
     catch (nlohmann::json::parse_error& e){
-        std::cout << "parse error: " << e.what() << std::endl;
+        std::cout << "parse aws param error: " << e.what() << std::endl;
     }
 }
 

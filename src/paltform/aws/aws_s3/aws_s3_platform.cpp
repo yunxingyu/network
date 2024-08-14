@@ -36,7 +36,7 @@ int AwsS3Platform::UploadFile(const std::string& param)
     }
     catch(nlohmann::json::parse_error& e)
     {
-        std::cerr << e.what() << '\n';
+        std::cout << "parse upload param" << e.what() << std::endl;
         return -1;
     }
 
@@ -72,7 +72,7 @@ int AwsS3Platform::DownLoadFile(const std::string& param)
     }
     catch(nlohmann::json::parse_error& e)
     {
-        std::cerr << e.what() << '\n';
+       std::cout << "parse down param" << e.what() << std::endl;
         return -1;
     }
     return -1;
@@ -159,7 +159,7 @@ bool AwsS3Platform::parse_s3_param(const std::string& param, S3Param& s3_data)
     }
     catch(nlohmann::json::parse_error& e)
     {
-        std::cerr << e.what() << '\n';
+        std::cout << "parse s3 sts param" << e.what() << std::endl;
         return false;
     }
     return true;

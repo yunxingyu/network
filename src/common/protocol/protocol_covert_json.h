@@ -2,7 +2,7 @@
 
 #include "protocol_covert_base.h"
 #include <nlohmann/json.hpp>
-
+#include <iostream>
 
 #define JSON_TO_PROTOCOL(protocol_data, str_data) \
     try{ \
@@ -10,6 +10,7 @@
         protocol_data = root_json; \
     } \
     catch (nlohmann::json::parse_error& e){ \
+        std::cout << "parse service protocol error: " << e.what() << std::endl; \
         return false; \
     } \
     return true; \

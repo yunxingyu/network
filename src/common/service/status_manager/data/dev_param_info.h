@@ -67,8 +67,11 @@ extern PoseInfo anti_loss_pose;             //防丢位置信息
 extern FwVersion fw_version;               //固件版本
 
 #if IOT_PLATFORM == AWS_IOT
-extern ParamMonitor<std::string>aws_iot_host;  //aws_iot 主机host
-extern ParamMonitor<int>aws_iot_port;          //aws_iot 端口
+extern ParamMonitor<std::string> aws_iot_host;  //aws_iot 主机host
+extern ParamMonitor<int> aws_iot_port;          //aws_iot 端口
+extern ParamMonitor<std::string> aws_cert_path;  //aws_iot 证书路径
+extern ParamMonitor<std::string> aws_key_path;  //aws_iot 密钥路径
+extern ParamMonitor<std::string> aws_ca_path;  //aws_iot CA路径
 #endif
 
 void on_init();

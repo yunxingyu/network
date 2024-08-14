@@ -34,6 +34,7 @@ bool OtaDownload::StartDownLoad(const std::string& ota_param)
         str_down_param = nlohmann::json(down_req).dump();
     }
     catch (nlohmann::json::parse_error& e){
+        std::cout << "parse ota message error: " << e.what() << std::endl;
         return false;
     }
 #endif

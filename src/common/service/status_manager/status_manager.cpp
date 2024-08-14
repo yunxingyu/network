@@ -39,8 +39,13 @@ void StatusManager::ParamMonitorThread()
         if( (ConnectedStatus::iot_state() == 1) && (ConnectedStatus::app_active() == 1)){
             // TODO: 推送IOT状态
             bool is_report_all = false; // 推送所有状态
-            if(ConnectedStatus::iot_state || ConnectedStatus::app_active){
+            if(ConnectedStatus::iot_state){
                 is_report_all = true;
+                ConnectedStatus::iot_state.reset();
+            }
+            if(ConnectedStatus::app_active){
+                is_report_all = true;
+                ConnectedStatus::app_active.reset();
             }
 
             auto itor = status_report_callbacks_.find(EU_PlatformType::IOT_PLATFORM);
@@ -50,11 +55,12 @@ void StatusManager::ParamMonitorThread()
             }
         }
 
-        if(ConnectedStatus::bt_state() == 1){
+        if(ConnectedStatus::bt_state() == 1 && ConnectedStatus::bt_state){
             // TODO: 推送蓝牙状态
             bool is_report_all = false;  // 推送所有状态
             if(ConnectedStatus::bt_state){
                 is_report_all = true;
+                ConnectedStatus::bt_state.reset();
             }
 
             auto itor = status_report_callbacks_.find(EU_PlatformType::BLE_PLATFORM);

@@ -3,6 +3,7 @@
 #include "service_manager.h"
 #include "aws_iot_define.h"
 #include "connect_status.h"
+#include "dev_param_info.h"
 #include <ctime>
 namespace Aws{
 
@@ -44,7 +45,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
 {
     std::string str_cmd;
     std::string json_data;
-    auto [bRet, error_msg] = JsonParse::ParseServiceMessageToJson(msg, PlatFormParam::GetInstance()->UserId(), str_cmd, json_data);
+    auto [bRet, error_msg] = JsonParse::ParseServiceMessageToJson(msg, DevParamInfo::user_id(), str_cmd, json_data);
     if (!bRet)
     {
         std::cout << "parse service message failed, error msg: " << error_msg << std::endl;
@@ -91,6 +92,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
 
 void TaskExecute::ConnectedCallBack(bool connected)
 {
+    std::cout << "connected: " << connected << std::endl;
     ConnectedStatus::iot_state = connected ? 1 : 0;
 }
 
@@ -98,7 +100,8 @@ void TaskExecute::ConnectedCallBack(bool connected)
 void TaskExecute::PubStatus(nlohmann::json &root_json)
 {
     if(mqtt_client_ptr_){
-        std::string str_state = root_json.dump();
+        std::string str_state = JsonParse::ParseUpdateStatusMessage(root_json);
+
         mqtt_client_ptr_->Publish(PLATFORM_PARAM->PropertyTopic(), str_state);
     }
 }

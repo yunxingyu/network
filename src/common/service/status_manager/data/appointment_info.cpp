@@ -1,5 +1,10 @@
 #include "appointment_info.h"
 #include <file_utils.h>
+extern "C" {
+    #include <stdio.h>
+    #include <unistd.h>
+}
+
 #define TIMING_CONFIG      "/tmp/run/config/time_setting.json" //时间设置的文件
 namespace AppointmentInfo
 {
@@ -39,8 +44,12 @@ void get_changed_status(nlohmann::json& root_json)
 
 void get_appointment_info(nlohmann::json& root_json)
 {
+    std::string appointment_file = TIMING_CONFIG;
+    if(access(appointment_file.c_str(), F_OK | R_OK) != 0){
+        return;
+    }
+
     try{
-        std::string appointment_file = TIMING_CONFIG;
         nlohmann::json appointment_json;
         std::ifstream jfile(appointment_file.c_str());
         jfile >> appointment_json;
@@ -49,7 +58,7 @@ void get_appointment_info(nlohmann::json& root_json)
         root_json.merge_patch({{"appointment", appointment_json}});
     }
     catch (nlohmann::json::parse_error& e){
-        std::cout << "parse error: " << e.what() << std::endl;
+        std::cout << "parse appointment error: " << e.what() << std::endl;
     }
 }
 

@@ -78,6 +78,10 @@ public:
         if (iot_ble_inf_ptr_) {
             iot_ble_inf_ptr_->Start();
         }
+        // 测试使用
+        // if(iot_platform_inf_ptr_){
+        //     iot_platform_inf_ptr_->Start();
+        // }
     }
 
     std::shared_ptr<IotPlatformInf> GetIotPlatformInfPtr()

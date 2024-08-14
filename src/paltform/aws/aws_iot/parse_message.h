@@ -11,6 +11,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <tuple>
+#include <chrono>
 
 namespace Aws
 {
@@ -29,18 +30,13 @@ namespace JsonParse
  * @param data_json 
  * @return std::tuple<bool, std::string> 
  */
-std::tuple<bool, std::string> ParseServiceMessageToJson(const std::string& message, const std::string& userId, std::string& cmd, std::string& data_json)
+std::tuple<bool, std::string> ParseServiceMessageToJson(const std::string& message, int userId, std::string& cmd, std::string& data_json)
 {
     try
     {
         nlohmann::json message_json = nlohmann::json::parse(message);
 
-        int generation = message_json["state"]["reported"]["generation"].get<int>();
-        if(generation != 2){
-            return std::make_tuple(false, "generation is not 2");
-        }
-
-        std::string user_id = message_json["state"]["reported"]["generation"].get<std::string>();
+        int user_id = message_json["state"]["reported"]["user_id"].get<int>();
         if(user_id != userId){
             return std::make_tuple(false, "userid is not correct");
         }
@@ -77,6 +73,19 @@ std::string ParseReplyStateMessage(const std::string& cmd)
 {
     nlohmann::json root_json;
     root_json = {{ "state", {{ "reported", {{ "cmd", cmd}, {"state", 1 }} }} }};
+    return root_json.dump();
+}
+
+std::string ParseUpdateStatusMessage(nlohmann::json& status_json)
+{
+    nlohmann::json root_json;
+    status_json.merge_patch({{"generation", 2}});
+
+    auto now_time = std::chrono::system_clock::now();
+    uint64_t time_stamp = std::chrono::duration_cast<std::chrono::milliseconds>(now_time.time_since_epoch()).count();
+    status_json.merge_patch({{"time_stamp", time_stamp}});
+
+    root_json = {{ "state", {{ "reported",  status_json }} }};
     return root_json.dump();
 }
 
