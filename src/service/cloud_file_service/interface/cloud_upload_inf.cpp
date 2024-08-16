@@ -1,0 +1,54 @@
+#include "cloud_upload_inf.h"
+#include <future>
+
+#include "model_manager.h"
+
+CloudUploadInf::CloudUploadInf()
+{
+}
+
+bool CloudUploadInf::StartUpload(const std::string& upload_param)
+{
+    std::lock_guard<std::mutex> lock(upload_mutex_);
+    if(!is_upload_finish_){
+        return false;
+    }
+
+    is_upload_finish_ = false;
+    upload_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
+
+    if(upload_progress_callback_){
+        upload_obj_->RegisterUploadProgress(upload_progress_callback_);
+    }
+    
+    std::future<void> upload_future = std::async(std::launch::async, [this](const std::string& param){
+        int iRet = upload_obj_->UploadFile(param);
+        is_upload_success_ = iRet == 0 ? true : false;
+        is_upload_finish_ = true;
+
+    }, upload_param);
+
+    return true;
+}
+
+void CloudUploadInf::StopUpload()
+{
+    std::lock_guard<std::mutex> lock(upload_mutex_);
+    if(!is_upload_finish_){
+        upload_obj_->Stop();
+    }
+}
+
+bool CloudUploadInf::IsUploadFinished(bool& is_success)
+{
+    if(is_upload_finish_){
+        is_success = is_upload_success_;
+    }
+
+    return is_upload_finish_;
+}
+
+void CloudUploadInf::RegisterUploadProgressCallback(std::function<void(int)> callback)
+{
+    upload_progress_callback_ = std::move(callback);
+}

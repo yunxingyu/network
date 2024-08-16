@@ -25,7 +25,7 @@ namespace Iot{
 class TaskExecute {
 
 public:
-    TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr, std::shared_ptr<ServiceManager> service_manager_ptr);
+    TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr);
     ~TaskExecute();
     
     /**
@@ -49,9 +49,10 @@ private:
     bool is_app_online_     {false};
 
     std::shared_ptr<Protocol::ProtocolCovert> protocol_covert_ptr_  {nullptr};  //协议转换
-    std::shared_ptr<ServiceManager> service_manager_ptr_            {nullptr};  //服务管理
     std::shared_ptr<Net::MqttClient> mqtt_client_ptr_               {nullptr};  // MQTT客户端
     std::shared_ptr<CommonTimer> common_timer_ptr_                  {nullptr};  // 定时器
+
+    std::set<std::string> working_ctrl_lst_;  //正在执行的任务
 };
 
 } // namespace Iot

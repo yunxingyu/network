@@ -3,7 +3,6 @@
 #include <chrono>
 #include <md5.h>
 #include "nlohmann/json.hpp"
-#include "iot_environment.h"
 #include "dev_param_info.h"
 
 #define URL_PREFIX  "http://61.144.189.143:21489"
@@ -11,8 +10,7 @@
 namespace AwsS3
 {
 
-AwsS3Platform::AwsS3Platform(IotEnvironment* iot_env) : CloudStoragePlatFormInf(iot_env), 
-        s3_http_client_ptr_(std::make_unique<S3HttpClient>())
+AwsS3Platform::AwsS3Platform()
 {
 
 }

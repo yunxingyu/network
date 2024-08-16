@@ -1,8 +1,7 @@
 #include <iostream>
+#include "model_manager.h"
 #include "aws_iot_platform.h"
-#include "iot_environment.h"
 #include "aws_s3_platform.h"
-#include "iot_ble_inf.h"
 #include "ble_client.h"
 #include "date_time.h"
 
@@ -12,13 +11,16 @@ int main(int argc, char *argv[]) {
     std::cout << "Hello, World!" << std::endl;
     g_running = true;
 
-    std::shared_ptr<IotEnvironment>  iot_env_ptr_ = std::make_shared<IotEnvironment>();
-    iot_env_ptr_->SetCloudStorageFactory<AwsS3::AwsS3Factory>();
-    iot_env_ptr_->SetIotPlatformInfPtr<Aws::Iot::AwsIotPlatFrom>();
-    iot_env_ptr_->setBleInfPtr<BleClient>();
+    std::shared_ptr<ModelIotNetwork> iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
+    std::shared_ptr<CloudStorageFactory> cloud_storage_factory_ptr = std::make_shared<AwsS3::AwsS3Factory>();
+    std::shared_ptr<ModelBle> ble_model_ptr = std::make_shared<BleClient>();
 
-    iot_env_ptr_->OnInit();
-    iot_env_ptr_->Start();
+    ModelManager::Instance()->SetIotNetWorkModel(iot_network_ptr);
+    ModelManager::Instance()->SetCloudStorageFactory(cloud_storage_factory_ptr);
+    ModelManager::Instance()->SetModelBle(ble_model_ptr);
+
+    ModelManager::Instance()->OnInit();
+    ModelManager::Instance()->Start();
 
     while (g_running) {
 
@@ -28,3 +30,7 @@ int main(int argc, char *argv[]) {
 
     return 0; 
 }
+
+// int main(int argc, char *argv[]) {
+//     return 0;
+// }

@@ -1,5 +1,4 @@
 #include "aws_iot_platform.h"
-#include "iot_environment.h"
 #include "platform_param.h"
 #include "aws_iot_define.h"
 #include "dev_param_info.h"
@@ -8,9 +7,10 @@ namespace Aws{
 
 namespace Iot{
 
-AwsIotPlatFrom::AwsIotPlatFrom(IotEnvironment* env) : IotPlatformInf(env)
+AwsIotPlatFrom::AwsIotPlatFrom() : ModelIotNetwork()
 {
     aws_mqtt_client_ptr_ = std::make_shared<Net::MqttClient>();
+    task_execute_ptr_ = std::make_shared<TaskExecute>(aws_mqtt_client_ptr_);
 }
 
 AwsIotPlatFrom::~AwsIotPlatFrom() 
@@ -19,10 +19,7 @@ AwsIotPlatFrom::~AwsIotPlatFrom()
 }
 
 void AwsIotPlatFrom::OnInit() 
-{
-    auto service_mng = iot_env_ptr_->GetServiceManagerPtr();
-    task_execute_ptr_ = std::make_shared<TaskExecute>(aws_mqtt_client_ptr_, service_mng);
-    
+{    
     // 获取参数
     PlatFormParam::GetInstance()->OnInit();
     InitMqttClient();

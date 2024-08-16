@@ -7,7 +7,7 @@
  * @date 2024-08-14
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
  */
-#include "cloud_storage_platform.h"
+#include "model_cloud_storage.h"
 #include <memory>
 
 #include "s3_http_client.h"
@@ -16,10 +16,10 @@
 namespace AwsS3
 {
 
-class AwsS3Platform : public CloudStoragePlatFormInf
+class AwsS3Platform : public ModelCloudStorage
 {
 public:
-    AwsS3Platform(IotEnvironment* iot_env);
+    AwsS3Platform();
     virtual ~AwsS3Platform();
 
     /**
@@ -67,16 +67,16 @@ private:
     std::shared_ptr<S3HttpClient> s3_http_client_ptr_   {nullptr};
 };
 
-class AwsS3Factory : public CloudStoragePlatFormFactory
+class AwsS3Factory : public CloudStorageFactory
 {
 public:
-    AwsS3Factory(IotEnvironment* iot_env) : CloudStoragePlatFormFactory(iot_env) {}
+    AwsS3Factory() : CloudStorageFactory() {}
 
     virtual ~AwsS3Factory() {}
 
-    virtual std::shared_ptr<CloudStoragePlatFormInf> CreateObj()
+    virtual std::shared_ptr<ModelCloudStorage> CreateObj()
     {
-        std::shared_ptr<CloudStoragePlatFormInf> aws_s3 = std::make_shared<AwsS3Platform>(iot_env_ptr_);
+        std::shared_ptr<ModelCloudStorage> aws_s3 = std::make_shared<AwsS3Platform>();
         return aws_s3;
     }
 };

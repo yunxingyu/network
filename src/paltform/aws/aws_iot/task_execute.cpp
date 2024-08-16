@@ -1,18 +1,19 @@
 #include "task_execute.h"
 #include "parse_message.h"
-#include "service_manager.h"
 #include "aws_iot_define.h"
 #include "connect_status.h"
 #include "dev_param_info.h"
+#include "status_manager_service.h"
+#include "business_service.h"
 #include <ctime>
+#include <future>
 namespace Aws{
 
 namespace Iot{
 
-TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr, std::shared_ptr<ServiceManager> service_manager_ptr)
+TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr)
 {
     mqtt_client_ptr_ = mqtt_client_ptr;
-    service_manager_ptr_ = service_manager_ptr;
     protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
 
     // TODO: 注册MQTT回调
@@ -24,7 +25,7 @@ TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr, std::
     });
 
     // TODO: 注册回调
-    service_manager_ptr_->RegisterStatusReportCallback(EU_PlatformType::IOT_PLATFORM, [this](nlohmann::json& root_json){
+    StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::IOT_PLATFORM, [this](nlohmann::json& root_json){
         PubStatus(root_json);
     });
 
@@ -79,10 +80,28 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
 
         // 执行
         auto exec_func = [&](auto&& arg) {
-            int ret = service_manager_ptr_->exec_service(arg);
+            std::cout << "exec service: " << str_cmd << std::endl;
+            int ret = 0;
+            // 耗时任务
+            if(str_cmd == "voice_set" || str_cmd == "ota_start"){
+                
+                if(working_ctrl_lst_.find(str_cmd) == working_ctrl_lst_.end()){
+                    working_ctrl_lst_.insert(str_cmd);
+
+                    auto protocol_data = arg;
+
+                    std::future<void> fut = std::async(std::launch::async, [this](auto&& data){
+                        BusinessService::Instance()->exec_handle(data);
+                    },protocol_data);
+                }
+            }else{
+                ret = BusinessService::Instance()->exec_handle(arg);
+            }
             std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
             mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
         };
+
+
         std::visit(exec_func, protocol_data);
 
     }

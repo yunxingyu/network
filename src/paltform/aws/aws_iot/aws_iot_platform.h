@@ -10,7 +10,7 @@
 
 #include <memory>
 
-#include "iot_platform_inf.h"
+#include "model_iot_network.h"
 #include "mqtt_client.h"
 #include "task_execute.h"
 
@@ -18,10 +18,10 @@ namespace Aws{
 
 namespace Iot{
 
-class AwsIotPlatFrom : public IotPlatformInf
+class AwsIotPlatFrom : public ModelIotNetwork
 {
 public:
-    AwsIotPlatFrom(IotEnvironment* iot_env);
+    AwsIotPlatFrom();
 
     virtual ~AwsIotPlatFrom();
 

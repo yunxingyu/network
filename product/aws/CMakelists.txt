@@ -2,11 +2,11 @@ SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -pthread")
 
 SET(CMAKE_BUILD_TYPE "Release")
 SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack ")
-SET(BUILD_TEST ON)
+SET(BUILD_TEST OFF)
 
 # INCLUDE_DIRECTORIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/include/)
-LINK_LIBRARIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/lib/aarch64/glibc)
-LINK_LIBRARIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/lib/aarch64/glibc-gcc12_3_0)
+# LINK_LIBRARIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/lib/aarch64/glibc)
+# LINK_LIBRARIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/lib/aarch64/glibc-gcc12_3_0)
 
 ###########
 # aws-crt-cpp
@@ -27,23 +27,24 @@ aws_use_package(aws-c-io)
 aws_use_package(aws-crt-cpp)
 
 FILE(GLOB_RECURSE SRC_LIST
-    "${TOP_CMAKE_DIR}/network/src/main.cpp"
-    "${TOP_CMAKE_DIR}/network/src/component/http/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/component/mqtt/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/component/ble/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/interface/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/mqtt/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/ble/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/shm/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/service/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/service/shm/*.CPP"
-    "${TOP_CMAKE_DIR}/network/src/common/service/iot_service/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/service/iot_service/distribution_network/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/service/status_manager/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/service/status_manager/data/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/service/file_manager/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/service/file_manager/upload/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/service/file_manager/download/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/distribution_network/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/status_manager/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/event_service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/main.cpp"
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST})
@@ -52,25 +53,25 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
     ${TOP_CMAKE_DIR}/network/src/utils/
     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
-    ${TOP_CMAKE_DIR}/network/src/component/http/
-    ${TOP_CMAKE_DIR}/network/src/component/mqtt/
-    ${TOP_CMAKE_DIR}/network/src/component/ble/
     # ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/include/
+    ${TOP_CMAKE_DIR}/network/src/interface/
+    ${TOP_CMAKE_DIR}/network/src/common/http/
+    ${TOP_CMAKE_DIR}/network/src/common/mqtt/
+    ${TOP_CMAKE_DIR}/network/src/common/ble/
+    ${TOP_CMAKE_DIR}/network/src/common/shm/
+    ${TOP_CMAKE_DIR}/network/src/common/protocol/
+    ${TOP_CMAKE_DIR}/network/src/common/protocol/define/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/
-    ${TOP_CMAKE_DIR}/network/src/interface/
-    ${TOP_CMAKE_DIR}/network/src/common/
-    ${TOP_CMAKE_DIR}/network/src/common/protocol/define/
-    ${TOP_CMAKE_DIR}/network/src/common/protocol/
-    ${TOP_CMAKE_DIR}/network/src/common/service/
-    ${TOP_CMAKE_DIR}/network/src/common/service/shm/
-    ${TOP_CMAKE_DIR}/network/src/common/service/iot_service/
-    ${TOP_CMAKE_DIR}/network/src/common/service/iot_service/distribution_network
-    ${TOP_CMAKE_DIR}/network/src/common/service/status_manager/
-    ${TOP_CMAKE_DIR}/network/src/common/service/status_manager/data/
-    ${TOP_CMAKE_DIR}/network/src/common/service/file_manager/
-    ${TOP_CMAKE_DIR}/network/src/common/service/file_manager/upload/
-    ${TOP_CMAKE_DIR}/network/src/common/service/file_manager/download/
+    ${TOP_CMAKE_DIR}/network/src/service/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/distribution_network/
+    ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/
+    ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/
+    ${TOP_CMAKE_DIR}/network/src/service/event_service/
 )
 
 SET(BTMG_LIB z m gcc_s  c asound gio-2.0 glib-2.0.so.0 gobject-2.0.so.0 gmodule-2.0.so.0 ffi.so.7 json-c bluetooth dbus-1 wirelesscom resolv btmg)
@@ -81,19 +82,19 @@ set(LIB_SOURCES ${BTMG_LIB} ${BTMG_LIB_A})
 TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS} )
 
 if(BUILD_TEST)
-##################################################
-###     TEST_MQTT
+#################################################
+##     TEST_MQTT
 ##################################################
 FILE(GLOB_RECURSE TEST_SRC_LIST
-    "${TOP_CMAKE_DIR}/network/src/component/test/test_mqtt.cpp"
-    "${TOP_CMAKE_DIR}/network/src/component/mqtt/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/test/test_mqtt.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/mqtt/*.cpp"
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}_test_mqtt ${TEST_SRC_LIST})
 
 TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PUBLIC 
     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
-    ${TOP_CMAKE_DIR}/network/src/component/mqtt/
+    ${TOP_CMAKE_DIR}/network/src/common/mqtt/
 )
 
 TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
@@ -102,15 +103,15 @@ TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt curl ${COMMON_LIB} ${LIB_SOURCES
 ### TEST_HTTP
 ##################################################
 FILE(GLOB_RECURSE TEST_HTTP_SRC_LIST
-    "${TOP_CMAKE_DIR}/network/src/component/test/test_http.cpp"
-    "${TOP_CMAKE_DIR}/network/src/component/http/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/test/test_http.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}_test_http ${TEST_HTTP_SRC_LIST})
 
 TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC 
     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
-    ${TOP_CMAKE_DIR}/network/src/component/http/
+    ${TOP_CMAKE_DIR}/network/src/common/http/
 )
 
 TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_http mpc curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})

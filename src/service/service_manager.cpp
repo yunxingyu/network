@@ -1,0 +1,20 @@
+#include "service_manager.h"
+
+#include "business_service.h"
+#include "cloud_file_service.h"
+#include "event_service.h"
+#include "status_manager_service.h"
+
+void ServiceManager::OnInit()
+{
+    BusinessService::Instance()->OnInit();
+    CloudFileService::Instance()->OnInit();
+    EventBusService::Instance()->OnInit();
+    StatusManagerService::Instance()->OnInit();
+}
+
+void ServiceManager::Start()
+{
+    StatusManagerService::Instance()->StartMonitor();
+    EventBusService::Instance()->StartMonitor();
+}
