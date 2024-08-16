@@ -10,11 +10,16 @@
 #include "ld_log.h"
 
 GattServer *GattServer::instance_ = nullptr;
+std::mutex GattServer::instance_mutex_;
 uint16_t GattServer::service_handle = 0;
 
 GattServer *GattServer::GetInstance() {
     if (instance_ == nullptr) {
-        instance_ = new GattServer();
+        instance_mutex_.lock();
+        if (instance_ == nullptr) {
+            instance_ = new GattServer();
+        }
+        instance_mutex_.unlock();
     }
     return instance_;
 }
