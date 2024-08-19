@@ -40,11 +40,17 @@ public:
 private:
     void ParamMonitorThread();
 
-    void ReportStatus(bool is_report_all, std::function<void(nlohmann::json&)> callback);
-
     void IsStartUploadLog();
 
     void IsConnectIotNet();
+
+    void IsReportStatus();
+
+    inline void PushStatus(bool is_push_all, EU_PlatformType push_platform, nlohmann::json& change_status_json);
+
+    void ResetChangeStatus(nlohmann::json& status_json);
+
+    void GetAllStatus(nlohmann::json& status_json);
 private:
     bool is_monitor_thread_running_ {true};
     std::map<EU_PlatformType, std::function<void(nlohmann::json&)>> status_report_callbacks_;

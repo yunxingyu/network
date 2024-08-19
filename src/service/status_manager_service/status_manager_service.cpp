@@ -31,40 +31,9 @@ void StatusManagerService::ParamMonitorThread()
         IsStartUploadLog();
         IsConnectIotNet();
 
-        if( (ConnectedStatus::iot_state() == 1) && (ConnectedStatus::app_active() == 1)){
-            // TODO: 推送IOT状态
-            bool is_report_all = false; // 推送所有状态
-            if(ConnectedStatus::iot_state){
-                is_report_all = true;
-                ConnectedStatus::iot_state.reset();
-            }
-            if(ConnectedStatus::app_active){
-                is_report_all = true;
-                ConnectedStatus::app_active.reset();
-            }
-
-            auto itor = status_report_callbacks_.find(EU_PlatformType::IOT_PLATFORM);
-            if(itor != status_report_callbacks_.end()){
-                auto callback = itor->second;
-                ReportStatus(is_report_all, callback);
-            }
-        }
-
-        if(ConnectedStatus::bt_state() == 1 && ConnectedStatus::bt_state){
-            // TODO: 推送蓝牙状态
-            bool is_report_all = false;  // 推送所有状态
-            if(ConnectedStatus::bt_state){
-                is_report_all = true;
-                ConnectedStatus::bt_state.reset();
-            }
-
-            auto itor = status_report_callbacks_.find(EU_PlatformType::BLE_PLATFORM);
-            if(itor != status_report_callbacks_.end()){
-                auto callback = itor->second;
-                ReportStatus(is_report_all, callback);
-            }
-        }
-
+        
+        // TODO: 该流程放置在结尾，因为上报状态会重置状态更改标志位
+        IsReportStatus();
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
 }
@@ -72,30 +41,6 @@ void StatusManagerService::ParamMonitorThread()
 void StatusManagerService::RegisterStatusReportCallback(EU_PlatformType platform_type, std::function<void(nlohmann::json&)> callback)
 {
     status_report_callbacks_.emplace(platform_type, callback);
-}
-
-void StatusManagerService::ReportStatus(bool is_report_all, std::function<void(nlohmann::json&)> callback)
-{
-    nlohmann::json root_json;
-    if(is_report_all){
-        AppointmentInfo::get_all_status(root_json);
-        ConnectedStatus::get_all_status(root_json);
-        DevDataStatus::get_all_status(root_json);
-        DevModelStatus::get_all_status(root_json);
-        DevParamInfo::get_all_status(root_json);
-    }else{
-        AppointmentInfo::get_changed_status(root_json);
-        ConnectedStatus::get_changed_status(root_json);
-        DevDataStatus::get_changed_status(root_json);
-        DevModelStatus::get_changed_status(root_json);
-        DevParamInfo::get_changed_status(root_json);
-
-        if(root_json.empty()){
-            return;
-        }
-    }
-
-    callback(root_json);
 }
 
 void StatusManagerService::IsStartUploadLog()
@@ -141,4 +86,72 @@ void StatusManagerService::IsConnectIotNet()
             iot_model->Start();
         }
     }
+}
+
+void StatusManagerService::IsReportStatus()
+{
+    // 重置更改状态
+    nlohmann::json change_status_json;
+    ResetChangeStatus(change_status_json);
+
+    // 向IOT推送状态
+    if( (ConnectedStatus::iot_state() == 1) && (ConnectedStatus::app_active() == 1)){
+        // TODO: 推送IOT状态
+        bool is_push_all = false; // 推送所有状态
+        if(ConnectedStatus::iot_state){
+            is_push_all = true;
+            ConnectedStatus::iot_state.reset();
+        }
+        if(ConnectedStatus::app_active){
+            is_push_all = true;
+            ConnectedStatus::app_active.reset();
+        }
+
+        PushStatus(is_push_all, EU_PlatformType::IOT_PLATFORM, change_status_json);
+    }
+
+    // 向蓝牙推送状态
+    if(ConnectedStatus::bt_state() == 1 && ConnectedStatus::bt_state){
+        // TODO: 推送蓝牙状态
+        bool is_push_all = false;  // 推送所有状态
+        if(ConnectedStatus::bt_state){
+            is_push_all = true;
+            ConnectedStatus::bt_state.reset();
+        }
+
+        PushStatus(is_push_all, EU_PlatformType::BLE_PLATFORM, change_status_json);
+    }
+}
+
+void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_platform, nlohmann::json& change_status_json)
+{
+    auto itor = status_report_callbacks_.find(push_platform);
+    if(itor != status_report_callbacks_.end()){
+        auto callback = itor->second;
+        if(is_push_all){
+            nlohmann::json all_status_json;
+            GetAllStatus(all_status_json);
+            callback(all_status_json);
+        }else{
+            callback(change_status_json);
+        }
+    }
+}
+
+void StatusManagerService::ResetChangeStatus(nlohmann::json& status_json)
+{
+    AppointmentInfo::get_changed_status(status_json);
+    ConnectedStatus::get_changed_status(status_json);
+    DevDataStatus::get_changed_status(status_json);
+    DevModelStatus::get_changed_status(status_json);
+    DevParamInfo::get_changed_status(status_json);
+}
+
+void StatusManagerService::GetAllStatus(nlohmann::json& status_json)
+{
+    AppointmentInfo::get_all_status(status_json);
+    ConnectedStatus::get_all_status(status_json);
+    DevDataStatus::get_all_status(status_json);
+    DevModelStatus::get_all_status(status_json);
+    DevParamInfo::get_all_status(status_json);
 }

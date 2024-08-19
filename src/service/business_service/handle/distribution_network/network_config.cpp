@@ -24,7 +24,7 @@ NetworkConfig::~NetworkConfig()
 
 void NetworkConfig::OnInit()
 {
-    ReadStaConfigInfo();    
+    ReadStaConfigInfo();  
     std::thread(&NetworkConfig::NetStatusMonitorThread, this).detach();
 }
 
@@ -88,6 +88,7 @@ void NetworkConfig::NetStatusMonitorThread()
                     sta_reconnect_cnt ++;
                 } else {
                     is_sta_net_connected_ = true;
+                    sta_reconnect_cnt = 0;
                     EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
                 }
                 break;
