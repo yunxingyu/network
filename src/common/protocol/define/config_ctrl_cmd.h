@@ -11,8 +11,8 @@
 #include <string>
 #include <nlohmann/json.hpp>
 #include <variant>
-
-namespace Protocol
+#include <optional>
+namespace LDCtrlCmd
 {
 
 /**
@@ -26,63 +26,22 @@ struct DistributionNet
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DistributionNet, uuid, ssid, password)
 
-/**
- * @brief 语音设置
- */
-struct VolumeConfig
-{
-    int volume;     // 音量
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(VolumeConfig, volume)
 
 /**
- * @brief 割草参数设置
+ * @brief 参数配置
  */
-struct MowConfig
+struct ParamSet
 {
-    int mow_count; // 割草次数
-    int mow_mode;  // 割草模式
-    int cutter_height; // 割草高度
+    std::optional<int> volume; // 音量
+    std::optional<int> mow_count; // 割草次数
+    std::optional<int> mow_mode; // 割草模式
+    std::optional<int> cutter_height; // 割草高度
+    std::optional<int> rain_switch; // 雨量回充开关
+    std::optional<int> rain_continue_time; // 断点续割时间
+    std::optional<int> anti_loss_switch; // 防丢开关
+    std::optional<int> log_switch; // 日志开关
+    std::optional<int> indoor_switch; // 室内开关
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowConfig, mow_count, mow_mode, cutter_height)
-
-/**
- * @brief 雨量回充设置
- */
-struct RainConfig
-{
-    int rain_switch;   // 雨量回充开启
-    int rain_continue_time; // 断点续割时间
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RainConfig, rain_switch, rain_continue_time)
-
-/**
- * @brief 防丢开关
- */
-struct AntiLossSwitch
-{
-    int anti_loss_switch; // 防丢开关
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AntiLossSwitch, anti_loss_switch)
-
-/**
- * @brief 日志开关
- */
-struct LogSwitch
-{
-    int log_switch; // 日志开关
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LogSwitch, log_switch)
-
-/**
- * @brief 室内开关
- */
-struct IndoorSwitch
-{
-    int indoor_switch; // 室内开关
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(IndoorSwitch, indoor_switch)
-
 
 /**
  * @brief 语言设置：S3服务有效

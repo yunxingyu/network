@@ -12,7 +12,7 @@
 #include <nlohmann/json.hpp>
 #include <variant>
 
-namespace Protocol
+namespace LDCtrlCmd
 {
 
 /**

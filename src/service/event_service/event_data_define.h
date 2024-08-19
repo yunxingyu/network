@@ -3,6 +3,10 @@
 #include "event_def.h"
 #include "event_bus.h"
 
+#include <map>
+#include <set>
+
+
 const int16_t iot_events_list[] = {
     EV_WIFI_CONFIG_RESET,
 };

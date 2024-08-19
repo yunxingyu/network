@@ -4,6 +4,8 @@
 #include "protocol_covert_json.h"
 #include <memory>
 
+using namespace LDCtrlCmd;
+
 namespace Protocol
 {
 
@@ -29,29 +31,29 @@ public:
     ProtocolCovert() {
         covert_map_ = {
             {EU_IotCmd::IOT_CMD_CONFIG_DISTRIBUTE_NET, COVERT_FUN(DistributionNet)},
-            {EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET, COVERT_FUN(VolumeConfig)},
-            {EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG, COVERT_FUN(MowConfig)},
-            {EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG, COVERT_FUN(RainConfig)},
-            {EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS, COVERT_FUN(AntiLossSwitch)},
-            {EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH, COVERT_FUN(LogSwitch)},
-            {EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH, COVERT_FUN(IndoorSwitch)},
+            {EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET, COVERT_FUN(ParamSet)},
+            {EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG, COVERT_FUN(ParamSet)},
+            {EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG, COVERT_FUN(ParamSet)},
+            {EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS, COVERT_FUN(ParamSet)},
+            {EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH, COVERT_FUN(ParamSet)},
+            {EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH, COVERT_FUN(ParamSet)},
             {EU_IotCmd::IOT_CMD_CONFIG_VOICE_SET, COVERT_FUN(VoiceSet)},
 
-            {EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START, COVERT_FUN(MowTaskGlobalStart)},
-            {EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START, COVERT_FUN(MowTaskAreaStart)},
-            {EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE, COVERT_FUN(MowTaskPause)},
-            {EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE, COVERT_FUN(MowTaskContinue)},
-            {EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR, COVERT_FUN(MowRegular)},
-            {EU_IotCmd::IOT_CMD_TASK_MOW_POINT, COVERT_FUN(MowPoint)},
-            {EU_IotCmd::IOT_CMD_TASK_REQ_ALL_PATH, COVERT_FUN(ReqAllPath)},
-            {EU_IotCmd::IOT_CMD_TASK_CHARGE_START, COVERT_FUN(ChargeStart)},
-            {EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE, COVERT_FUN(ChargePause)},
-            {EU_IotCmd::IOT_CMD_TASK_CHARGE_CONTINUE, COVERT_FUN(ChargeContinue)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_POINT, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_REQ_ALL_PATH, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_CHARGE_START, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_CHARGE_CONTINUE, COVERT_FUN(MowTaskCtrl)},
 
-            {EU_IotCmd::IOT_CMD_MAPPING_START, COVERT_FUN(MappingStart)},
-            {EU_IotCmd::IOT_CMD_MAPPING_STOP, COVERT_FUN(MappingStop)},
-            {EU_IotCmd::IOT_CMD_MAPPING_SWITCH, COVERT_FUN(MappingSwitchModel)},
-            {EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH, COVERT_FUN(GetAllMappingPath)},
+            {EU_IotCmd::IOT_CMD_MAPPING_START, COVERT_FUN(MappingCtrl)},
+            {EU_IotCmd::IOT_CMD_MAPPING_STOP, COVERT_FUN(MappingCtrl)},
+            {EU_IotCmd::IOT_CMD_MAPPING_SWITCH, COVERT_FUN(MappingCtrl)},
+            {EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH, COVERT_FUN(MappingCtrl)},
             {EU_IotCmd::IOT_CMD_MAP_AREA_SET, COVERT_FUN(AreaSet)},
             {EU_IotCmd::IOT_CMD_MAP_DELETE_MAP, COVERT_FUN(DeleteMap)},
 

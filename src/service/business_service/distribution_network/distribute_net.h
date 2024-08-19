@@ -1,10 +1,10 @@
 #pragma once
-#include "protocol_define.h"
+#include "ld_ctrl_cmd_define.h"
 
 namespace DistributeNet
 {
 
-int exec_handle(Protocol::DistributionNet data)
+int exec_handle(LDCtrlCmd::DistributionNet data)
 {
     return 0;
 }

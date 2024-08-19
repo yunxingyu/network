@@ -1,10 +1,12 @@
+#include "event_data_define.h"
 #include "event_service.h"
+#include "service_manager.h"
 
-EventBusService::EventBusService() 
+EventBusService::EventBusService()
 {
-    event_monitor_ptr_ = std::make_shared<EventMonitor>();
+    event_bus_ptr_ = std::make_shared<EventBus>(iot_events_list, sizeof(iot_events_list) / sizeof(int16_t));
 }
-
+    
 void EventBusService::OnInit()
 {
 
@@ -12,63 +14,48 @@ void EventBusService::OnInit()
 
 void EventBusService::StartMonitor()
 {
-
+    std::thread(&EventBusService::MonitorThread, this).detach();
 }
 
-int32_t EventBusService::SendEvent(EV_ID event_id, const void *data, int32_t data_len, int time_out)
+int32_t EventBusService::SendEvent(EV_ID event_id, const void *data, int32_t data_len)
 {
-    if(time_out == 0){
-        return event_monitor_ptr_->SendEvent(event_id, data, data_len);
-    }
-
-    auto itor = event_result_monitor_map_.find(event_id);
-    if(itor == event_result_monitor_map_.end())
-    {
-        return event_monitor_ptr_->SendEvent(event_id, data, data_len);
-    }
-
-    itor->second.ResetEventResult();
-    int iRet = event_monitor_ptr_->SendEvent(event_id, data, data_len);
-    if(iRet != 0){
-        return iRet;
-    }
-
-    int cnt  = 0;
-    while(true){
-        if(itor->second.GetEventResult() == EventResultStatus::SUCCESS){
-            return 0;
-        }
-        if(cnt *100 > time_out){
-            return -1;
-        }
-        cnt ++;
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-
-    return -1;
-}
-
-int32_t EventBusService::SendEvent(EV_ID event_id, int time_out)
-{
-    if(time_out == 0){
-        return event_monitor_ptr_->SendEvent(event_id);
+    if(event_bus_ptr_){
+        event_bus_ptr_->SendEvent(event_id, data, data_len);
     }
     return -1;
 }
 
-void EventBusService::RegisterEventResult(EV_ID send_event_id, std::vector<EV_ID> success_event_ids, std::vector<EV_ID> fail_event_ids)
+int32_t EventBusService::SendEvent(EV_ID event_id)
 {
-    if(event_monitor_ptr_ == nullptr){
-        return;
+    if(event_bus_ptr_){
+        event_bus_ptr_->SendEvent(event_id);
     }
-
-    auto itor = event_result_monitor_map_.find(send_event_id);
-    if(itor != event_result_monitor_map_.end()){
-        return;
-    }
-
-    EventSend event_send;
-    event_send.RegisterEventResult(event_monitor_ptr_, success_event_ids, fail_event_ids);
-    event_result_monitor_map_.emplace(send_event_id,  event_send);
+    return -1;
 }
+
+void EventBusService::MonitorThread()
+{
+    if(event_bus_ptr_ == nullptr){
+        return;
+    }
+    char event_buffer[128];
+    while(is_monitor_thread_running_){
+        int32_t recv_len = event_bus_ptr_->WaitEvent(event_buffer, sizeof(event_buffer), 100);
+        if(recv_len <= 0){
+            continue;
+        }
+
+        EvMsg msg(event_buffer, recv_len);
+        if (msg.valid) {
+
+            OnEventMsg(msg);
+        } else {
+
+        }
+    }
+}
+
+void EventBusService::OnEventMsg(EvMsg& msg)
+{
     
+}

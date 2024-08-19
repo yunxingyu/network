@@ -4,6 +4,8 @@
 #include <nlohmann/json.hpp>
 #include <iostream>
 
+using namespace LDCtrlCmd;
+
 #define JSON_TO_PROTOCOL(protocol_data, str_data) \
     try{ \
         nlohmann::json root_json = nlohmann::json::parse(str_data); \
@@ -28,36 +30,47 @@ public:
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VolumeConfig& protocol_data)
+    // 参数
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ParamSet& protocol_data)
     {
-        JSON_TO_PROTOCOL(protocol_data, data)
+        try{
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if(root_json.contains("volume")){
+                protocol_data.volume = root_json["volume"].get<int>();
+            }
+            if(root_json.contains("mow_count")){
+                protocol_data.mow_count = root_json["mow_count"].get<int>();
+            }
+            if(root_json.contains("mow_mode")){
+                protocol_data.mow_mode = root_json["mow_mode"].get<int>();
+            }
+            if(root_json.contains("cutter_height")){
+                protocol_data.cutter_height = root_json["cutter_height"].get<int>();
+            }
+            if(root_json.contains("rain_switch")){
+                protocol_data.rain_switch = root_json["rain_switch"].get<int>();
+            }
+            if(root_json.contains("rain_continue_time")){
+                protocol_data.rain_continue_time = root_json["rain_continue_time"].get<int>();
+            }
+            if(root_json.contains("anti_loss_switch")){
+                protocol_data.anti_loss_switch = root_json["anti_loss_switch"].get<int>();
+            }
+            if(root_json.contains("log_switch")){
+                protocol_data.log_switch = root_json["log_switch"].get<int>();
+            }
+            if(root_json.contains("indoor_switch")){
+                protocol_data.indoor_switch = root_json["indoor_switch"].get<int>();
+            }
+            return true;
+        }
+        catch (nlohmann::json::parse_error& e){
+            std::cout << "parse service param protocol error: " << e.what() << std::endl;
+        }
+        return false;
     }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowConfig& protocol_data)
-    {
-        JSON_TO_PROTOCOL(protocol_data, data)
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, RainConfig& protocol_data)
-    {
-        JSON_TO_PROTOCOL(protocol_data, data)
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AntiLossSwitch& protocol_data)
-    {
-        JSON_TO_PROTOCOL(protocol_data, data)
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, LogSwitch& protocol_data)
-    {
-        JSON_TO_PROTOCOL(protocol_data, data)
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, IndoorSwitch& protocol_data)
-    {
-        JSON_TO_PROTOCOL(protocol_data, data)
-    }
-   
+    
+    // 语音
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VoiceSet& protocol_data)
     {
 #if IOT_PLATFORM == AWS_IOT
@@ -68,74 +81,92 @@ public:
     }
 
     // 任务
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskGlobalStart& protocol_data)
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskCtrl& protocol_data)
     {
-        return true;
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskAreaStart& protocol_data)
-    {
-        return true;
-    }
-    
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskPause& protocol_data)
-    {
-        return true;
-    }
-    
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskContinue& protocol_data)
-    {
-        return true;
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowRegular& protocol_data)
-    {
-        JSON_TO_PROTOCOL(protocol_data, data)
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowPoint& protocol_data)
-    {
-        JSON_TO_PROTOCOL(protocol_data, data)
-    }
-    
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ReqAllPath& protocol_data)
-    {
-        return true;
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ChargeStart& protocol_data)
-    {
-        return true;
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ChargePause& protocol_data)
-    {
-        return true;
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ChargeContinue& protocol_data)
-    {
+        switch (cmd){
+        case EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START:
+            protocol_data.task_cmd = TaskCtrlCmd::START_GLOBAL_MOW_TASK;
+            break;
+        case EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START:
+            protocol_data.task_cmd = TaskCtrlCmd::START_AREA_MOW_TASK;
+            break;
+        case EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE:
+            protocol_data.task_cmd = TaskCtrlCmd::PAUSE_MOW_TASK;
+            break;
+        case EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE:
+            protocol_data.task_cmd = TaskCtrlCmd::CONTINUE_TASK;
+            break;
+        case EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR:
+            protocol_data.task_cmd = TaskCtrlCmd::MOW_REGULAR;
+            try{
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                protocol_data.task_data.mow_regular = root_json;
+            }catch (nlohmann::json::parse_error& e){
+                std::cout << "parse service task protocol error: " << e.what() << std::endl;
+                return false;
+            }
+            break;
+        case EU_IotCmd::IOT_CMD_TASK_MOW_POINT:
+            protocol_data.task_cmd = TaskCtrlCmd::START_NAV_TASK;
+            try{
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                protocol_data.task_data.mow_point = root_json;
+            }catch (nlohmann::json::parse_error& e){
+                std::cout << "parse service task protocol error: " << e.what() << std::endl;
+                return false;
+            }
+            break;
+        case EU_IotCmd::IOT_CMD_TASK_REQ_ALL_PATH:
+            protocol_data.task_cmd = TaskCtrlCmd::REQ_ALL_PATH;
+            break;
+        case EU_IotCmd::IOT_CMD_TASK_CHARGE_START:
+            protocol_data.task_cmd = TaskCtrlCmd::START_CHARGE_TASK;
+            break;
+        case EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE:
+            protocol_data.task_cmd = TaskCtrlCmd::PAUSE_CHARGE_TASK;
+            break;
+        case EU_IotCmd::IOT_CMD_TASK_CHARGE_CONTINUE:
+            protocol_data.task_cmd = TaskCtrlCmd::CONTINUE_CHARGE_TASK;
+            break;
+        default:
+            return false;
+        }
         return true;
     }
 
     // 地图
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingStart& protocol_data)
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingCtrl& protocol_data)
     {
-        JSON_TO_PROTOCOL(protocol_data, data)
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingSwitchModel& protocol_data)
-    {
-        JSON_TO_PROTOCOL(protocol_data, data)
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingStop& protocol_data)
-    {
-        JSON_TO_PROTOCOL(protocol_data, data)
-    }
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, GetAllMappingPath& protocol_data)
-    {
+        if(len > 0){
+            try{
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                if(root_json.contains("mapping_type")){
+                    protocol_data.mapping_type = root_json["mapping_type"];
+                }
+                if(root_json.contains("cmd")){
+                    protocol_data.stop_type = root_json["cmd"];
+                }
+            }catch (nlohmann::json::parse_error& e){
+                std::cout << "parse service task protocol error: " << e.what() << std::endl;
+                return false;
+            }
+        }
+        switch (cmd){
+        case EU_IotCmd::IOT_CMD_MAPPING_START:
+            protocol_data.ctrl_cmd = MappingCtrlCmd::START;
+            break;
+        case EU_IotCmd::IOT_CMD_MAPPING_STOP:
+            protocol_data.ctrl_cmd = MappingCtrlCmd::STOP;
+            break;
+        case EU_IotCmd::IOT_CMD_MAPPING_SWITCH:
+            protocol_data.ctrl_cmd = MappingCtrlCmd::SWITCH;
+            break;
+        case EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH:
+            protocol_data.ctrl_cmd = MappingCtrlCmd::GET_ALL_PATH;
+            break;
+        default:
+            return false;
+        }
         return true;
     }
 

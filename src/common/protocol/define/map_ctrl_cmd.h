@@ -12,7 +12,7 @@
 #include <nlohmann/json.hpp>
 #include <variant>
 
-namespace Protocol
+namespace LDCtrlCmd
 {
 
 // 0-ACC; 1-遥控建图；2-遥控建禁区
@@ -23,43 +23,24 @@ enum class MappingType
     REMOTE_BAN = 2,
 };
 
-enum class MappingStopCmd
+enum class MappingStopType
 {
     STOP = 0,  // 停止建图
     SAVE,      // 停止并保存建图
 };
 
-/**
- * @brief 开始建图
- */
-struct MappingStart{
-    MappingType mapping_type;
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MappingStart, mapping_type)
-
-/**
- * @brief 切换建图模式
- */
-struct MappingSwitchModel{
-    MappingType mapping_type;
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MappingSwitchModel, mapping_type)
-
-/**
- * @brief 结束建图
- */
-struct MappingStop{
-    MappingType mapping_type;
-    MappingStopCmd cmd; // 是否保存建图数据
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MappingStop, mapping_type, cmd)
-
-/**
- * @brief 获取所有建图数据
- */
-struct GetAllMappingPath
+enum class MappingCtrlCmd
 {
-
+    START = 0,  // 开始建图
+    SWITCH,     // 切换建图模式
+    STOP,       // 停止建图
+    GET_ALL_PATH, // 获取所有建图数据
+};
+struct MappingCtrl
+{
+    MappingCtrlCmd ctrl_cmd;  // 建图控制命令
+    MappingType mapping_type; // 建图类型
+    MappingStopType stop_type; // 停止建图类型
 };
 
 struct AreaSet

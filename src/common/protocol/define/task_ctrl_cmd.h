@@ -11,38 +11,10 @@
 #include <string>
 #include <nlohmann/json.hpp>
 #include <variant>
+#include <optional>
 
-namespace Protocol
+namespace LDCtrlCmd
 {
-
-/**
- * @brief 开始全局割草割草
- */
-struct MowTaskGlobalStart
-{
-};
-
-/**
- * @brief 开始区域割草
- */
-struct MowTaskAreaStart
-{
-};
-
-/**
- * @brief 暂停割草
- */
-struct MowTaskPause
-{
-};
-
-/**
- * @brief 继续割草
- */
-struct MowTaskContinue
-{
-};
-
 
 /** 
  * @brief 预约割草
@@ -67,7 +39,6 @@ struct MowRegular
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowRegular, timezone_sec, value)
 
-
 /**
  * @brief 定点导航
  */
@@ -79,31 +50,37 @@ struct MowPoint
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowPoint, x, y)
 
 /**
- * @brief 请求全量路径
+ * @brief 任务控制
  */
-struct ReqAllPath
-{};
-
-/**
- * @brief 开始回充
- */
-struct ChargeStart
+enum class TaskCtrlCmd
 {
+    MOW_REGULAR,            // 预约割草
+    START_GLOBAL_MOW_TASK,  // 开始全局割草
+    START_AREA_MOW_TASK,    // 开始区域割草
+    PAUSE_MOW_TASK,         // 暂停割草
+    CONTINUE_TASK,          // 继续割草
+    REQ_ALL_PATH,           // 请求全量路径
+    START_NAV_TASK,         // 开始定点导航
+    START_CHARGE_TASK,      // 开始回充
+    PAUSE_CHARGE_TASK,      // 暂停回充
+    CONTINUE_CHARGE_TASK,   // 继续回充
 };
 
 /**
- * @brief 暂停回充
+ * @brief 任务数据
  */
-struct ChargePause
-{
+struct TaskData{
+    std::optional<MowRegular> mow_regular;
+    std::optional<MowPoint> mow_point;
 };
 
-/**
- * @brief 继续回充
- */
-struct ChargeContinue
+/*
+* @brief 任务控制数据
+*/
+struct MowTaskCtrl
 {
+    TaskCtrlCmd task_cmd;   // 任务控制命令
+    TaskData task_data;     // 任务数据
 };
-
 
 }

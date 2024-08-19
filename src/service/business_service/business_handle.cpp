@@ -4,165 +4,47 @@
 namespace BusinessHandle
 {
 
-int exec_handle(Protocol::VolumeConfig data)
+int exec_handle(LDCtrlCmd::DistributionNet data)
+{
+    return 0;
+}
+
+int exec_handle(LDCtrlCmd::ParamSet data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
     return 0;
 }
 
-int exec_handle(Protocol::DistributionNet data)
-{
-    return 0;
-}
-
-int exec_handle(Protocol::MowConfig data)
+int exec_handle(LDCtrlCmd::VoiceSet data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
     return 0;
 }
 
-int exec_handle(Protocol::RainConfig data)
+int exec_handle(LDCtrlCmd::MowTaskCtrl data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
     return 0;
 }
 
-int exec_handle(Protocol::AntiLossSwitch data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::LogSwitch data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::IndoorSwitch data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::VoiceSet data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-
-int exec_handle(Protocol::MowTaskGlobalStart data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::MowTaskAreaStart data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::MowTaskPause data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::MowTaskContinue data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::MowRegular data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::MowPoint data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::ReqAllPath data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::ChargeStart data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-    return 0;
-}
-
-int exec_handle(Protocol::ChargePause data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-    return 0;
-}
-
-int exec_handle(Protocol::ChargeContinue data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-    return 0;
-}
-
-
-int exec_handle(Protocol::MappingStart data)
+int exec_handle(LDCtrlCmd::MappingCtrl data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
     return 0;   
 }
 
-int exec_handle(Protocol::MappingSwitchModel data)
+int exec_handle(LDCtrlCmd::AreaSet data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
     return 0;
 }
 
-int exec_handle(Protocol::MappingStop data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::GetAllMappingPath data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::AreaSet data)
-{
-    // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
-
-    return 0;
-}
-
-int exec_handle(Protocol::DeleteMap data)
+int exec_handle(LDCtrlCmd::DeleteMap data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
@@ -171,49 +53,49 @@ int exec_handle(Protocol::DeleteMap data)
 
 
 
-int exec_handle(Protocol::OtaStart data)
+int exec_handle(LDCtrlCmd::OtaStart data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
     return 0;
 }
 
-int exec_handle(Protocol::PinInput data)
+int exec_handle(LDCtrlCmd::PinInput data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
     
     return 0;
 }
 
-int exec_handle(Protocol::PinCodeReset data)
+int exec_handle(LDCtrlCmd::PinCodeReset data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
     return 0;
 }
 
-int exec_handle(Protocol::LocalTime data)
+int exec_handle(LDCtrlCmd::LocalTime data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
     return 0;
 }
 
-int exec_handle(Protocol::FactoryReset data)
+int exec_handle(LDCtrlCmd::FactoryReset data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
     return 0;
 }
 
-int exec_handle(Protocol::FindDev data)
+int exec_handle(LDCtrlCmd::FindDev data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 
     return 0;
 }
 
-int exec_handle(Protocol::RemoteControl data)
+int exec_handle(LDCtrlCmd::RemoteControl data)
 {
     // ServiceManager *service_obj = static_cast<ServiceManager*>(obj);
 

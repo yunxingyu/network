@@ -1,5 +1,4 @@
 #include "ble_task.h"
-#include "protocol_define.h"
 #include "date_time.h"
 #include "status_manager_service.h"
 #include "business_service.h"
@@ -42,7 +41,7 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
         auto iot_cmd = itor->second;
 
         // 数据转换：JSON格式
-        Protocol::ProtocolAnyType protocol_data;
+        LDCtrlCmd::ProtocolAnyType protocol_data;
         if (protocol_covert_ptr_->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON, (char *)recv_buf, buf_len, protocol_data) == false) {
             LOGE("ble data covert json failed");
             return;

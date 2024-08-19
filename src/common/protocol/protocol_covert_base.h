@@ -1,7 +1,8 @@
 #pragma once
 
-#include "protocol_define.h"
+#include "ld_ctrl_cmd_define.h"
 
+using namespace LDCtrlCmd;
 namespace Protocol{
 
 enum class EU_IotCmd: std::uint8_t
@@ -61,49 +62,15 @@ public:
     // 配置
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DistributionNet& protocol_data) = 0;
 
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VolumeConfig& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowConfig& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, RainConfig& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AntiLossSwitch& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, LogSwitch& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, IndoorSwitch& protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ParamSet& protocol_data) = 0;
    
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VoiceSet& protocol_data) = 0;
 
     // 任务
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskGlobalStart& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskAreaStart& protocol_data) = 0;
-    
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskPause& protocol_data) = 0;
-    
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskContinue& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowRegular& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowPoint& protocol_data) = 0;
-    
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ReqAllPath& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ChargeStart& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ChargePause& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ChargeContinue& protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskCtrl& protocol_data) = 0;
 
     // 地图
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingStart& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingSwitchModel& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingStop& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, GetAllMappingPath& protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingCtrl& protocol_data) = 0;
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSet& protocol_data) = 0;
 
