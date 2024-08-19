@@ -1,10 +1,40 @@
 #include "event_data_define.h"
 #include "event_service.h"
 #include "service_manager.h"
+#include "connect_status.h"
+#include "dev_data_status.h"
+#include "ld_log.h"
 
 EventBusService::EventBusService()
 {
-    event_bus_ptr_ = std::make_shared<EventBus>(iot_events_list, sizeof(iot_events_list) / sizeof(int16_t));
+    //初始化事件列表
+    int32_t size_1 = sizeof(iot_events_list) / sizeof(int16_t);
+    int32_t size_2 = event_map.size();
+    int32_t size_3 = error_map.size();
+
+    int32_t len = size_1 + size_2 + size_3;
+    EV_ID monitor_event_list[len];
+
+    int pos = 0;
+    for(int i = 0; i < size_1; i++){
+        monitor_event_list[pos] = iot_events_list[i];
+        pos++;
+    }
+
+    for(auto[key, value] : event_map){
+        //注册事件
+        monitor_event_list[pos] = key;
+        pos++;
+    }
+
+    for(auto[key, value] : error_map){
+        //注册事件
+        monitor_event_list[pos] = key;
+        pos++;
+    }
+
+    const EV_ID *sub_event_list = monitor_event_list;
+    event_bus_ptr_ = std::make_shared<EventBus>(sub_event_list, len);
 }
     
 void EventBusService::OnInit()
@@ -47,15 +77,37 @@ void EventBusService::MonitorThread()
 
         EvMsg msg(event_buffer, recv_len);
         if (msg.valid) {
-
+            auto it = event_map.find(msg.id);
+            if (it != event_map.end()) {
+                LOGD("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
+                int event_code = it->second;
+                DevDataStatus::event_code = event_code;
+            }
+            it = error_map.find(msg.id);
+            if (it != error_map.end()) {
+                LOGD("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
+                int err_code = it->second;
+                DevDataStatus::err_code = err_code;
+            }
             OnEventMsg(msg);
         } else {
-
+            LOGE("recv event msg incomplete,recv_len:%d,msg.id:%d,msg.from:%s,msg.data_len:%d", recv_len, msg.id, msg.from, msg.data_len);
         }
     }
 }
 
 void EventBusService::OnEventMsg(EvMsg& msg)
 {
-    
+    auto event_id = msg.id;
+    switch(event_id)
+    {
+    case EV_WIFI_STA_CONNECTED_SUCCESS:
+        ConnectedStatus::wifi_state = 1;
+        break;
+    case EV_WIFI_STA_CONNECTED_FAIL:
+        ConnectedStatus::wifi_state = 0;
+        break;
+    default:
+        break;  
+    }
 }

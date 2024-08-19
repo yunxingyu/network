@@ -7,10 +7,10 @@
 
 void ServiceManager::OnInit()
 {
-    BusinessService::Instance()->OnInit();
-    CloudFileService::Instance()->OnInit();
     EventBusService::Instance()->OnInit();
     StatusManagerService::Instance()->OnInit();
+    BusinessService::Instance()->OnInit();
+    CloudFileService::Instance()->OnInit();
 }
 
 void ServiceManager::Start()

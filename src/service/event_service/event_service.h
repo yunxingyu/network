@@ -54,6 +54,5 @@ private:
 
 private:
     bool is_monitor_thread_running_ {true};
-
     std::shared_ptr<EventBus> event_bus_ptr_    {nullptr};
 };

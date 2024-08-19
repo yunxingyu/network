@@ -42,7 +42,9 @@ private:
 
     void ReportStatus(bool is_report_all, std::function<void(nlohmann::json&)> callback);
 
-    void StartUploadLog(bool is_upload);
+    void IsStartUploadLog();
+
+    void IsConnectIotNet();
 private:
     bool is_monitor_thread_running_ {true};
     std::map<EU_PlatformType, std::function<void(nlohmann::json&)>> status_report_callbacks_;

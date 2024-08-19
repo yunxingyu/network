@@ -1,12 +1,12 @@
 #pragma once
 
 #include <string>
-#include "business_handle.h"
+#include "distribute_network.h"
 
 class BusinessService
 {
 private:
-    BusinessService(){}
+    BusinessService();
 public:
     ~BusinessService(){}
 
@@ -18,10 +18,34 @@ public:
 
     void OnInit();
 
-    template<typename T>
-    int exec_handle(T data){
-        return BusinessHandle::exec_handle(data);
-    }
+    int exec_handle(LDCtrlCmd::DistributionNet data);
+
+    int exec_handle(LDCtrlCmd::ParamSet data);
+
+    int exec_handle(LDCtrlCmd::VoiceSet data);
+
+    int exec_handle(LDCtrlCmd::MowTaskCtrl data);
+
+    int exec_handle(LDCtrlCmd::MappingCtrl data);
+
+    int exec_handle(LDCtrlCmd::AreaSet data);
+
+    int exec_handle(LDCtrlCmd::DeleteMap data);
+
+    int exec_handle(LDCtrlCmd::OtaStart data);
+
+    int exec_handle(LDCtrlCmd::PinInput data);
+
+    int exec_handle(LDCtrlCmd::PinCodeReset data);
+
+    int exec_handle(LDCtrlCmd::LocalTime data);
+
+    int exec_handle(LDCtrlCmd::FactoryReset data);
+
+    int exec_handle(LDCtrlCmd::FindDev data);
+
+    int exec_handle(LDCtrlCmd::RemoteControl data);
+
 private:
-    // TODO: implement
+    std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};
 };

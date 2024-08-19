@@ -20,11 +20,11 @@ namespace LDCtrlCmd
  */
 struct DistributionNet
 {
-    std::string uuid; // 用户唯一标识
+    int user_id; // 用户唯一标识
     std::string ssid; // 网络名称
     std::string password; // 网络密码
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DistributionNet, uuid, ssid, password)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DistributionNet, user_id, ssid, password)
 
 
 /**

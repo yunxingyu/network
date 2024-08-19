@@ -37,7 +37,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/business_service/*.cpp"
-    "${TOP_CMAKE_DIR}/network/src/service/business_service/distribution_network/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/distribution_network/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/status_manager/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/*.cpp"
@@ -65,7 +65,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/
     ${TOP_CMAKE_DIR}/network/src/service/
     ${TOP_CMAKE_DIR}/network/src/service/business_service/
-    ${TOP_CMAKE_DIR}/network/src/service/business_service/distribution_network/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/distribution_network/
     ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/
     ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/

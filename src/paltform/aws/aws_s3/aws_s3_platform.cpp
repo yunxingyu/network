@@ -4,8 +4,9 @@
 #include <md5.h>
 #include "nlohmann/json.hpp"
 #include "dev_param_info.h"
+#include "http_util.h"
 
-#define URL_PREFIX  "http://61.144.189.143:21489"
+// #define URL_PREFIX  "http://61.144.189.143:21489"
 
 namespace AwsS3
 {
@@ -100,14 +101,14 @@ void AwsS3Platform::Stop()
 bool AwsS3Platform::get_sts_param(std::string & param, const S3Protocol::UploadFileRequest& upload_file_req)
 {
     Net::HttpClient client;
-    std::string url_prefix = URL_PREFIX;
+    std::string url_prefix = LD_URL_PREFIX;
 
     std::string category = upload_file_req.category;
     std::string sub_category = upload_file_req.sub_category;
     std::string file_name = upload_file_req.file_name;
 
     std::string sn = DevParamInfo::dev_sn;
-    std::string verification_token = get_token(sn);
+    std::string verification_token = HttpUtil::get_ld_token(sn);
 
     nlohmann::json query_param = {{"filename", file_name}, {"sn", sn}, {"category", category}, {"sub_category", sub_category}, {"verification_token", verification_token}};
     std::cout << query_param.dump() << std::endl;

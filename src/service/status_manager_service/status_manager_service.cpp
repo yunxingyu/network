@@ -7,6 +7,7 @@
 #include "dev_param_info.h"
 
 #include "cloud_file_service.h"
+#include "model_manager.h"
 
 void StatusManagerService::OnInit() 
 {
@@ -27,13 +28,8 @@ void StatusManagerService::ParamMonitorThread()
 {
     while (is_monitor_thread_running_)
     {
-        if(DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::BACK_TO_DOCK){
-            // TODO: 开启日志上传
-            StartUploadLog(true);
-        }else{
-            // TODO: 关闭日志上传
-            StartUploadLog(false);
-        }
+        IsStartUploadLog();
+        IsConnectIotNet();
 
         if( (ConnectedStatus::iot_state() == 1) && (ConnectedStatus::app_active() == 1)){
             // TODO: 推送IOT状态
@@ -102,8 +98,14 @@ void StatusManagerService::ReportStatus(bool is_report_all, std::function<void(n
     callback(root_json);
 }
 
-void StatusManagerService::StartUploadLog(bool is_upload)
+void StatusManagerService::IsStartUploadLog()
 {   
+    bool is_upload = false; // TODO: 获取日志上传状态
+    if(DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::BACK_TO_DOCK){
+        // TODO: 开启日志上传
+        is_upload = true;
+    }
+
     auto log_cloud_handle_obj = CloudFileService::Instance()->GetLogCloudHandle();
     if(log_cloud_handle_obj == nullptr)
         return;
@@ -116,6 +118,27 @@ void StatusManagerService::StartUploadLog(bool is_upload)
     else{
         if(!log_cloud_handle_obj->IsThreadFinish()){
             log_cloud_handle_obj->StopUploadThread();
+        }
+    }
+}
+
+void StatusManagerService::IsConnectIotNet()
+{
+    // STA连接成功
+    if(ConnectedStatus::wifi_state && ConnectedStatus::wifi_state() == 1){
+        // TODO: 连接IOT网络
+        auto iot_model = ModelManager::Instance()->IotNetWorkModel();
+        if(iot_model){
+            iot_model->Start();
+        }
+    }
+
+    // 4G
+    if(ConnectedStatus::net4g_state && ConnectedStatus::net4g_state() == 1){
+        // TODO: 连接IOT网络
+        auto iot_model = ModelManager::Instance()->IotNetWorkModel();
+        if(iot_model){
+            iot_model->Start();
         }
     }
 }
