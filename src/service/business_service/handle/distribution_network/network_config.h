@@ -37,6 +37,6 @@ private:
     std::atomic<bool> is_stop_monitor_       {false}; // 是否停止监控
     std::mutex net_config_mutex_; // 配置文件锁
 
-    bool is_sta_net_connected_  {false}; // 是否连接热点
-    bool is_4g_net_connected_   {false};  // 是否连接4G
+    std::atomic<int> netWlan0_model_  {0}; // 网络WLAN0 模式 0: AP 1: STA 2: 无效
+    std::atomic<int> net4g_model_   {0}; // 4G 模式 0: 无效 1: 4G
 };

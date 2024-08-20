@@ -1,12 +1,10 @@
 SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -pthread")
 
 SET(CMAKE_BUILD_TYPE "Release")
-SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack ")
+SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack")
+# set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -march=native")
+# set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -march=native")
 SET(BUILD_TEST OFF)
-
-# INCLUDE_DIRECTORIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/include/)
-# LINK_LIBRARIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/lib/aarch64/glibc)
-# LINK_LIBRARIES(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/lib/aarch64/glibc-gcc12_3_0)
 
 ###########
 # aws-crt-cpp
@@ -38,6 +36,8 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/business_service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/distribution_network/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/param_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/ctrl_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/status_manager/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/*.cpp"
@@ -66,6 +66,8 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/service/
     ${TOP_CMAKE_DIR}/network/src/service/business_service/
     ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/distribution_network/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/param_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/ctrl_handle
     ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/
     ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/

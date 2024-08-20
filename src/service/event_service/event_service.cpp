@@ -3,7 +3,10 @@
 #include "service_manager.h"
 #include "connect_status.h"
 #include "dev_data_status.h"
+#include "dev_model_status.h"
 #include "ld_log.h"
+#include "dev_shm.h"
+#include "data_protocol.h"
 
 EventBusService::EventBusService()
 {
@@ -101,11 +104,28 @@ void EventBusService::OnEventMsg(EvMsg& msg)
     auto event_id = msg.id;
     switch(event_id)
     {
-    case EV_WIFI_STA_CONNECTED_SUCCESS:
-        ConnectedStatus::wifi_state = 1;
+    case EV_GPS_CONNECTED:
+        ConnectedStatus::rtk_state = 1;
         break;
-    case EV_WIFI_STA_CONNECTED_FAIL:
-        ConnectedStatus::wifi_state = 0;
+    case EV_GPS_DISCONNECTED:
+        ConnectedStatus::rtk_state = 0;
+        break;
+    case EV_MS_UPDATA:
+        ModUIBoardStatusFb mow_status;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
+        DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
+        break;
+    case EV_OTA_FIRMWARE_UPGRADING: {
+        // 按键触发OTA升级
+        break;
+    }
+    case EV_FIRMWARE_UPGRADE_DONE:
+        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
+        DevModelStatus::change_ota_status();
+        break;
+    case EV_FIRMWARE_UPGRADE_FAIL:
+        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
+        DevModelStatus::change_ota_status();
         break;
     default:
         break;  

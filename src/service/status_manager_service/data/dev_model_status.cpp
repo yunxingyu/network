@@ -1,24 +1,36 @@
 #include "dev_model_status.h"
+#include "dev_shm.h"
+#include "data_protocol.h"
 
 namespace DevModelStatus
 {
 ParamMonitor<EU_DevModel> dev_model     {EU_DevModel::IDLE};
 OtaStatus ota_status                    {EU_OtaState::WAIT_DOWNLOAD, 0};
 MowingStatus mowing_status              {0, 0};  
+ParamMonitor<bool> ota_status_changed   {false};
+
+void change_ota_status()
+{
+    if(ota_status_changed()){
+        ota_status_changed = false;
+    }else{
+        ota_status_changed = true;
+    }
+}
+
+void get_upgrading_status(nlohmann::json& root_json); //TODO: 获取固件升级进度
 
 void on_init()
 {
     
 }
-
 void get_all_status(nlohmann::json& root_json) 
 {
     dev_model.reset();
     root_json.merge_patch({{"dev_model", dev_model()}});
-    if(dev_model() == EU_DevModel::OTA) {
-        root_json.merge_patch({{"ota_status", ota_status}});
-    } 
-    else if(dev_model() == EU_DevModel::MAPPING) {
+    get_upgrading_status(root_json);
+
+    if(dev_model() == EU_DevModel::MAPPING) {
         root_json.merge_patch({{"mapping_status", EU_MappingStatus::ACC_MAPPING}});
     } 
     else if(dev_model() == EU_DevModel::ZONE_MOWING ||
@@ -35,10 +47,9 @@ void get_changed_status(nlohmann::json& root_json)
         dev_model.reset();
         root_json.merge_patch({{"dev_model", dev_model()}});
     }
-    if(dev_model() == EU_DevModel::OTA) {
-        root_json.merge_patch({{"ota_status", ota_status}});
-    } 
-    else if(dev_model() == EU_DevModel::MAPPING) {
+    get_upgrading_status(root_json);
+
+    if(dev_model() == EU_DevModel::MAPPING) {
         root_json.merge_patch({{"mapping_status", EU_MappingStatus::ACC_MAPPING}});
     } 
     else if(dev_model() == EU_DevModel::ZONE_MOWING ||
@@ -48,5 +59,24 @@ void get_changed_status(nlohmann::json& root_json)
     }
 }  
 
+void get_upgrading_status(nlohmann::json& root_json)
+{
+    if(dev_model() == EU_DevModel::OTA){
+        // 固件升级中，获取进度
+        if(ota_status.ota_state != EU_OtaState::FAILED ||
+        ota_status.ota_state != EU_OtaState::SUCCESS){
+
+            ota_status.ota_state = EU_OtaState::UPGRADING;
+            ModOtaProgressFb ota_upgrade_progress;
+            DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
+            ota_status.ota_progress = ota_upgrade_progress.total_progress;
+
+            root_json.merge_patch({{"ota_status", ota_status}});
+        }
+    }else if(ota_status_changed){
+        root_json.merge_patch({{"ota_status", ota_status}});
+        ota_status_changed.reset();
+    }
+}
 
 }

@@ -51,6 +51,20 @@ void changed_pin(int pin);
 
 void changed_aws_iot_host(std::string host);
 
+void changed_volume(int value);
+
+void changed_mow_count(int value);
+
+void changed_mow_mode(int value);
+
+void changed_cutter_height(int value);
+
+void changed_rain_switch(int value);
+
+void changed_rain_end_continue_mow_time(int value);
+
+void changed_music_package(int value);
+
 void on_init()
 {
     init_fw_version();
@@ -62,6 +76,13 @@ void on_init()
 #if IOT_PLATFORM == AWS_IOT
     aws_iot_host.RegisterChangedCallback([](std::string host) { changed_aws_iot_host(host); });
 #endif
+    volume.RegisterChangedCallback([](int value) { changed_volume(value); });
+    mow_count.RegisterChangedCallback([](int value) { changed_mow_count(value); });
+    mow_mode.RegisterChangedCallback([](int value) { changed_mow_mode(value); });
+    cutter_height.RegisterChangedCallback([](int value) { changed_cutter_height(value); });
+    rain_switch.RegisterChangedCallback([](int value) { changed_rain_switch(value); });
+    rain_continue_time.RegisterChangedCallback([](int value) { changed_rain_end_continue_mow_time(value); });
+    music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -214,11 +235,13 @@ void init_machin_info()
 void changed_user_id(int user_id)
 {
     // 写入配置文件
+    DevShmObj::dev_cfg_shm.SetInt("user_id", user_id);
 }
 
 void changed_pin(int pin)
 {
     // 写入配置文件
+    DevShmObj::dev_cfg_shm.SetInt("pin_code", pin);
 }
 
 void changed_aws_iot_host(std::string host)
@@ -238,6 +261,41 @@ void changed_aws_iot_host(std::string host)
     catch (nlohmann::json::parse_error& e){
         std::cout << "parse aws param error: " << e.what() << std::endl;
     }
+}
+
+void changed_volume(int value)
+{
+    DevShmObj::dev_cfg_shm.SetInt("volume", value);
+}
+
+void changed_mow_count(int value)
+{
+    DevShmObj::dev_cfg_shm.SetInt("mow_count", value);
+}
+
+void changed_mow_mode(int value)
+{
+    DevShmObj::dev_cfg_shm.SetInt("mow_mode", value);
+}
+
+void changed_cutter_height(int value)
+{
+    DevShmObj::dev_cfg_shm.SetInt("cutter_height", value);
+}
+
+void changed_rain_switch(int value)
+{
+    DevShmObj::dev_cfg_shm.SetInt("rain_switch", value);
+}
+
+void changed_rain_end_continue_mow_time(int value)
+{
+    DevShmObj::dev_cfg_shm.SetInt("rain_end_continue_mow_time", value);
+}
+
+void changed_music_package(int value)
+{
+    DevShmObj::dev_cfg_shm.SetInt("music_package", value);
 }
 
 }

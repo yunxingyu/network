@@ -5,6 +5,7 @@
 #include "http_util.h"
 #include "network_config.h"
 #include "dev_param_info.h"
+#include "event_service.h"
 
 DistributeNet::DistributeNet()
 {
@@ -16,8 +17,13 @@ void DistributeNet::OnInit()
 
 }
 
-int DistributeNet::exec_handle(LDCtrlCmd::DistributionNet data)
+int DistributeNet::exec_handle(LDCtrlCmd::DistributionNet& data)
 {
+    // 发送事件
+    EventBusService::Instance()->SendEvent(EV_BT_DISTRIBUTION_NETWORK);
+    // 发送语音"开始配对"
+    EventBusService::Instance()->SendEvent(EV_BT_CONNECTING);
+    
     if(data.ssid.empty() || data.password.empty()){
         return -1;
     }
@@ -40,6 +46,9 @@ int DistributeNet::exec_handle(LDCtrlCmd::DistributionNet data)
 
     // 设置user_id
     DevParamInfo::user_id = data.user_id;
+
+    // 发送语音"配对成功"
+    EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_SUCCESS);
     return 0;
 }
 

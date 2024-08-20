@@ -1,0 +1,211 @@
+#include "ctrl_handle.h"
+#include <nlohmann/json.hpp>
+#include "event_service.h"
+#include "ld_log.h"
+#include "carrier_io.h"
+#include "cloud_download_inf.h"
+#include "dev_param_info.h"
+#include "dev_model_status.h"
+#include "md5.h"
+#include <filesystem>
+
+#define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
+#define OTA_DOWNLOAD_TIME_OUT 600
+
+namespace fs = std::filesystem;
+
+CtrlHandle::CtrlHandle()
+{
+
+}
+
+CtrlHandle::~CtrlHandle()
+{
+
+}
+
+void CtrlHandle::OnInit()
+{
+
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
+{
+    int ret = -1;
+    // 发送语音 “固件开始升级"
+    EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START);
+
+    // 1. OTA下载
+    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::WAIT_DOWNLOAD;
+    DevModelStatus::change_ota_status();
+#if IOT_PLATFORM == AWS_IOT
+    ret = aws_s3_download_ota(data);
+#endif
+    if(ret != 0){
+        if(ret != -2){
+            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
+            DevModelStatus::change_ota_status();
+        }
+        // 发送语音 “下载失败”
+        EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+        return ret;
+    }
+    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
+    DevModelStatus::change_ota_status();
+    // 发送UI “下载完成”屏显
+    EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
+
+    // 2. 发送OTA升级事件
+    ret = EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
+    if(ret != 0){
+        return -1;
+    }
+
+    return ret;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::PinInput& data)
+{
+    int pin = DevParamInfo::dev_pin();
+    if(pin == data.pin_code){
+        return 0;
+    }
+    return -1;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::PinCodeReset& data)
+{
+    DevParamInfo::dev_pin = 0;
+    return 0;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime& data)
+{
+    try{
+        nlohmann::json json_data = data;
+        std::string time_str = json_data.dump();
+        //TODO:设置本地时间
+        int ret = EventBusService::Instance()->SendEvent(EV_APP_SET_SYSTEM_TIME,time_str.c_str(),time_str.size());
+        if(ret != 0){
+            LOGE("exec_handle LocalTime send event error");
+            return -1;
+        }
+    }catch(nlohmann::json::parse_error& e){
+        LOGE("exec_handle LocalTime json parse error:%s",e.what());
+        return -1;
+    }
+    return 0;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::FactoryReset& data)
+{
+    int ret = EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
+    if(ret != 0){
+        LOGE("exec_handle FactoryReset send event error");
+        return -1;
+    }
+    return 0;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::FindDev& data)
+{
+    int ret = EventBusService::Instance()->SendEvent(EV_FIND_ROBOT);
+    if(ret != 0){
+        LOGE("exec_handle FindDev send event error");
+        return -1;
+    }
+    return 0;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl& data)
+{
+    CarrierIo::SetSpeed(data.speed_v, data.speed_w);
+    return 0;
+}
+
+int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
+{
+    int ret = 0;
+    std::string url = data.url;
+    std::string category = data.category;
+    std::string ota_version = data.version;
+    std::string ota_md5 = data.md5;
+
+    std::string str_dest_file = OTA_FILE_DEST_PATH;
+    std::string str_dest_temp_file = str_dest_file + "_tmp";
+
+    CloudDownloadInf cloud_download_inf;
+    cloud_download_inf.RegisterDownloadProgressCallback([this](int progress){
+        ota_download_progress(progress);
+    });
+
+    // 开始下载
+    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
+    DevModelStatus::change_ota_status();
+    cloud_download_inf.StartDownLoad(url, str_dest_temp_file);
+
+    auto start_clock = std::chrono::steady_clock::now();
+    bool is_download_finished = false;
+    bool is_download_success = false;
+
+    // 监听下载进度
+    while (is_download_finished)
+    {
+        is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
+        std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
+        int download_time_out = OTA_DOWNLOAD_TIME_OUT;
+        // 下载超时中断下载
+        if(diff.count() > download_time_out){
+            cloud_download_inf.StopDownload();
+            LOGE("ota download timeout %2f> %d", diff.count(), download_time_out);
+            is_download_success = false;
+            ret = -1;
+        }
+        std::this_thread::sleep_for(std::chrono::seconds(30));
+    }
+    
+    // 下载失败，删除临时文件
+    fs::path dest_temp_path = str_dest_temp_file;
+    if(!is_download_success){
+        LOGE("ota download failed");
+        ret = -1;
+    }
+
+    // MD5校验
+    MD5 md5_t;
+    char *md5out = md5_t.digestFile(str_dest_temp_file.c_str());
+
+    if(strcmp(md5out, ota_md5.c_str()) != 0){
+        LOGE("ota download md5 check failed");
+        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR; // MD5校验失败
+        DevModelStatus::change_ota_status();
+        ret = -2;
+    }
+
+    // 下载成功，重命名文件
+    fs::path dest_path = str_dest_file;
+    try {
+        fs::copy(dest_temp_path, dest_path, fs::copy_options::update_existing);
+    } catch (const fs::filesystem_error& e) {
+        std::cerr << e.what() << std::endl;
+        LOGE("ota download copy file failed: %s", e.what());
+        ret = -1;
+    }
+
+    // 删除临时文件
+    try {
+        if(fs::exists(dest_temp_path)){
+            fs::remove(dest_temp_path);
+        }
+    }catch (const fs::filesystem_error& e) {
+        std::cerr << e.what() << std::endl;
+    }
+
+    return ret;
+}
+
+void CtrlHandle::ota_download_progress(int progress)
+{
+    DevModelStatus::ota_status.ota_progress = progress;
+    DevModelStatus::change_ota_status();
+}

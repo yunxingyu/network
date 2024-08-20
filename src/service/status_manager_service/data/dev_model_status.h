@@ -10,29 +10,30 @@
  */
 #include <nlohmann/json.hpp>
 #include "param_monitor.h"
+#include "mower_def.h"
 
 namespace DevModelStatus {
 
-// 设备状态
 enum class EU_DevModel {
-    IDLE,           // 空闲
-    PAUSE,          // 暂停
-    CHARGE,         // 充电
-    SLEEP,          // 休眠
-    OTA,            // OTA
-    POSITION,       // 定位
-    GLOBAL_MOWING,  // 全局割草
-    ZONE_MOWING,    // 区域割草
-    POINT_MOWING,   // 定点割草
-    MAPPING,        // 建图
-    BACK_TO_DOCK,   // 回充
-    RESUME_POINT,   // 返回断点
-    SHUTDOWN,       // 关机
-    REMOTE_CTRL,    // 远程控制
-    FACTORY,        // 工厂模式
-    DORMANT,        // 休眠模式
-    CAMERA_CLEANING,    // 相机清洁
-    GOTO_TARGET     // 定点到达
+    IDLE    = MowStatus::MS_IDLE,       // 空闲
+    PAUSE   = MowStatus::MS_PAUSE,      // 暂停
+    CHARGE  = MowStatus::MS_CHARGING,   // 充电
+    SLEEP   = MowStatus::MS_SLEEP,      // 休眠
+    OTA     = MowStatus::MS_OTA,        // OTA
+    POSITION        = MowStatus::MS_POSITION,    // 定位
+    GLOBAL_MOWING   = MowStatus::MS_MOW,         // 全局割草
+    ZONE_MOWING     = MowStatus::MS_MOW_ZONE,    // 区域割草
+    POINT_MOWING    = MowStatus::MS_MOW_POINT,   // 定点割草
+    MAPPING         = MowStatus::MS_BUILD_MAP,          // 建图
+    BACK_TO_DOCK    = MowStatus::MS_BACK_TO_CHARGER,    // 回充
+    RESUME_POINT    = MowStatus::MS_RESUME_TO_MOW_POINT,   // 返回断点
+    SHUTDOWN        = MowStatus::MS_SHUTDOWN,       // 关机
+    REMOTE_CTRL     = MowStatus::MS_REMOTE_CTRL,    // 远程控制
+    FACTORY         = MowStatus::MS_FACTORY,        // 工厂模式
+    DORMANT         = MowStatus::MS_DORMANT,        // 休眠模式
+    CAMERA_CLEANING = MowStatus::MS_CAMERA_CLEAN,   // 相机清洁
+    GOTO_TARGET     = MowStatus::MS_GO_TARGET_POINT, // 定点到达
+    MS_CNT          = MowStatus::MS_CNT             // 状态数量
 };
 NLOHMANN_JSON_SERIALIZE_ENUM(EU_DevModel, {
     {EU_DevModel::IDLE, "idle"},
@@ -52,7 +53,8 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_DevModel, {
     {EU_DevModel::FACTORY, "factory"},
     {EU_DevModel::DORMANT, "dormant"},
     {EU_DevModel::CAMERA_CLEANING, "camera_cleaning"},
-    {EU_DevModel::GOTO_TARGET, "gototarget"}
+    {EU_DevModel::GOTO_TARGET, "gototarget"},
+    {EU_DevModel::MS_CNT, ""}
 })
 
 /**
@@ -112,7 +114,16 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_MappingStatus, {
 extern ParamMonitor<EU_DevModel> dev_model; // 设备模式
 extern OtaStatus ota_status;                // ota状态
 extern MowingStatus mowing_status;          // 割草数据
+extern ParamMonitor<bool> ota_status_changed; // ota状态是否变化
 
+/**
+ * OTA状态更新调用
+ */
+void change_ota_status();
+
+/**
+ * @brief 参数初始化
+ */
 void on_init();
 
 /**

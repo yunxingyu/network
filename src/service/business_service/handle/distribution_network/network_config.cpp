@@ -9,6 +9,7 @@ extern "C" {
 #include "system_utils.h"
 #include "event_service.h"
 #include "dev_param_info.h"
+#include "connect_status.h"
 
 #define WIFI_NETWORK_INTERFACE "wlan0"
 #define NET4G_NETWORK_INTERFACE2 "usb0"
@@ -31,7 +32,6 @@ void NetworkConfig::OnInit()
 int NetworkConfig::ConnectStaNet(const std::string& ssid, const std::string& pwd)
 {
     std::lock_guard<std::mutex> lock(net_config_mutex_);
-    is_sta_net_connected_ = false;
     system("killall -9 hostapd");
     system("killall -9 dnsmasq");
     system("killall -9 wpa_supplicant");
@@ -40,14 +40,14 @@ int NetworkConfig::ConnectStaNet(const std::string& ssid, const std::string& pwd
     snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid.c_str(), pwd.c_str());
     system(cmd);
 
-    // 判断是否配置成功
+    // 判断是否配置成功,延时等待20S
     int cnt = 0;
-    while (cnt < 6) {
+    while (cnt < 30) {
         cnt ++;
         std::this_thread::sleep_for(std::chrono::seconds(1));
     }
 
-    if(is_sta_net_connected_){
+    if(netWlan0_model_ == 0){
         return 0;
     }
     return -1;
@@ -69,7 +69,7 @@ void NetworkConfig::ResetNet()
 
     // 判断是否配置成功
     int cnt = 0;
-    while (cnt < 3) {
+    while (cnt < 30) {
         cnt ++;
         std::this_thread::sleep_for(std::chrono::seconds(1));
     }
@@ -77,34 +77,57 @@ void NetworkConfig::ResetNet()
 
 void NetworkConfig::NetStatusMonitorThread()
 {
-    int sta_reconnect_cnt = 0;
+    // 发送“连接wifi中”屏显
+    EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTING);
     while (!is_stop_monitor_) {
+
         // 监测 sta_ap 状态
         char ip_address[16] = {0};
         if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
             if (ip_address[0] != 0) {
                 if (strcmp(ip_address, "192.168.78.1") == 0) {
+                    netWlan0_model_ = 0; // ap
+                    ConnectedStatus::wifi_state = 0;
+                    // 发送语音 "WIFI断开"
+                    EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+                    // 发送UI“AP模式”屏显
                     EventBusService::Instance()->SendEvent(EV_WIFI_AP_CREATE_SUCCESS);
-                    sta_reconnect_cnt ++;
                 } else {
-                    is_sta_net_connected_ = true;
-                    sta_reconnect_cnt = 0;
+                    netWlan0_model_ = 1; // sta
+                    ConnectedStatus::wifi_state = 1;
+                    // 发送语音 "WIFI已连接"
                     EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
                 }
                 break;
+            }else{
+                netWlan0_model_ = 2; // disable
+                ConnectedStatus::wifi_state = 0;
+                // 发送语音 "WIFI断开"
+                EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
             }
+        }else{
+            netWlan0_model_ = 2; // disable
+            ConnectedStatus::wifi_state = 0;
+            // 发送语音 "WIFI断开"
+            EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
         }
 
-        if(sta_reconnect_cnt > 30){
-            sta_reconnect_cnt = 0;
-            EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_FAIL);
-            EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_ERROR);
-        }
         // 监测 4g 状态
         if (SystemUtils::GetIp(ip_address, "usb0", sizeof(ip_address)) == true) {
             if (ip_address[0] != 0 && strncmp(ip_address, "192.168", 7) == 0) {
+                net4g_model_ = 1; //4g
+                ConnectedStatus::net4g_state = 1;
+                // 发送UI“4G已连接”屏显
                 EventBusService::Instance()->SendEvent(EV_4G_CONNECTED);
+            }else{
+                net4g_model_ = 0; // disable
+                ConnectedStatus::net4g_state = 0;
+                // 发送UI“4G断开连接”屏显
+                EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
             }
+        }else{
+            net4g_model_ = 0; // disable
+            ConnectedStatus::net4g_state = 0;
         }
 
         std::this_thread::sleep_for(std::chrono::seconds(1));

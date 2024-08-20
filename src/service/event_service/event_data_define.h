@@ -8,12 +8,9 @@
 
 
 const int16_t iot_events_list[] = {
-    EV_WIFI_STA_CONNECTED_FAIL,     // wifi STA 连接失败
-    EV_WIFI_AP_CREATE_SUCCESS,      // wifi AP 创建成功
-    EV_4G_CONNECTED,                // 4G 连接成功
-    EV_4G_DISCONNECTED,             // 4G 断开连接       
     EV_GPS_CONNECTED,               // GPS 连接成功
     EV_GPS_DISCONNECTED,            // GPS 断开连接
+    EV_MS_UPDATA,                   // mow_model 状态更新
 };
 
 const std::map<EV_ID, int> event_map {
