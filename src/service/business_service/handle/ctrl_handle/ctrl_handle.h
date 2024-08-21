@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ld_ctrl_cmd_define.h"
+#include <mutex>
 
 class CtrlHandle
 {
@@ -27,4 +28,7 @@ private:
     int aws_s3_download_ota(LDCtrlCmd::OtaStart& data); // 下载固件
 
     void ota_download_progress(int progress);
+
+private:
+    std::mutex ota_mutex_;
 };

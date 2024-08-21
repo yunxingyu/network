@@ -9,6 +9,7 @@ ParamMonitor<int> elec      {0};
 ParamMonitor<std::string> curpath {""};
 ParamMonitor<int> err_code  {0};
 ParamMonitor<int> event_code {0};
+bool need_send_his_path {false};
 
 void on_init()
 {

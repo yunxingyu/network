@@ -4,6 +4,7 @@
 #include "connect_status.h"
 #include "dev_data_status.h"
 #include "dev_model_status.h"
+#include "appointment_info.h"
 #include "ld_log.h"
 #include "dev_shm.h"
 #include "data_protocol.h"
@@ -115,10 +116,6 @@ void EventBusService::OnEventMsg(EvMsg& msg)
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
         DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
         break;
-    case EV_OTA_FIRMWARE_UPGRADING: {
-        // 按键触发OTA升级
-        break;
-    }
     case EV_FIRMWARE_UPGRADE_DONE:
         DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
         DevModelStatus::change_ota_status();
@@ -126,6 +123,9 @@ void EventBusService::OnEventMsg(EvMsg& msg)
     case EV_FIRMWARE_UPGRADE_FAIL:
         DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
         DevModelStatus::change_ota_status();
+        break;
+    case EV_SET_TIMETACTICS_CHANGE:
+        AppointmentInfo::change_status();
         break;
     default:
         break;  

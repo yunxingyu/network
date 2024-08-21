@@ -31,6 +31,11 @@ void CtrlHandle::OnInit()
 
 int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
 {
+    std::unique_lock<std::mutex> lock(ota_mutex_, std::defer_lock);
+    if(!lock.try_lock()){
+        LOGE("ota is busy, operation not allow");
+        return -1;
+    }
     int ret = -1;
     // 发送语音 “固件开始升级"
     EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START);
@@ -75,7 +80,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::PinInput& data)
 
 int CtrlHandle::exec_handle(LDCtrlCmd::PinCodeReset& data)
 {
-    DevParamInfo::dev_pin = 0;
+    DevParamInfo::dev_pin = data.pin_code;
     return 0;
 }
 

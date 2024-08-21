@@ -2,6 +2,9 @@
 
 #include <string>
 #include "distribute_network.h"
+#include "ctrl_handle.h"
+#include "param_handle.h"
+#include "task_handle.h"
 
 class BusinessService
 {
@@ -48,4 +51,6 @@ public:
 
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};
+    std::shared_ptr<CtrlHandle> ctrl_net_ptr_   {nullptr};
+    std::shared_ptr<ParamHandle> param_net_ptr_     {nullptr};
 };

@@ -46,7 +46,14 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(PinInput, pin_code)
  * @brief 重置PIN码
  */
 struct PinCodeReset
-{};
+{
+    PinCodeReset(){
+        pin_code = 0;
+    };
+
+    int pin_code; // PIN码
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(PinCodeReset, pin_code)
 
 struct LocalTime
 {

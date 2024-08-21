@@ -125,9 +125,6 @@ public:
         case EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE:
             protocol_data.task_cmd = TaskCtrlCmd::PAUSE_CHARGE_TASK;
             break;
-        case EU_IotCmd::IOT_CMD_TASK_CHARGE_CONTINUE:
-            protocol_data.task_cmd = TaskCtrlCmd::CONTINUE_CHARGE_TASK;
-            break;
         default:
             return false;
         }
@@ -197,6 +194,7 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, PinCodeReset& protocol_data)
     {
+        JSON_TO_PROTOCOL(protocol_data, data)
         return true;
     }
 

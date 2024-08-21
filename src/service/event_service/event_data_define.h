@@ -11,6 +11,7 @@ const int16_t iot_events_list[] = {
     EV_GPS_CONNECTED,               // GPS 连接成功
     EV_GPS_DISCONNECTED,            // GPS 断开连接
     EV_MS_UPDATA,                   // mow_model 状态更新
+    EV_SET_TIMETACTICS_CHANGE,      // 定时任务更新
 };
 
 const std::map<EV_ID, int> event_map {

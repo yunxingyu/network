@@ -27,7 +27,6 @@ enum class EU_IotCmd: std::uint8_t
     IOT_CMD_TASK_REQ_ALL_PATH,   // 请求所有路径
     IOT_CMD_TASK_CHARGE_START,        // 开始回充
     IOT_CMD_TASK_CHARGE_PAUSE,        // 停止回充
-    IOT_CMD_TASK_CHARGE_CONTINUE,     // 继续回充
 
     IOT_CMD_MAPPING_START,      // 开始建图
     IOT_CMD_MAPPING_STOP,       // 停止建图
