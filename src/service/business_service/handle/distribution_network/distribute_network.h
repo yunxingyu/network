@@ -10,6 +10,4 @@ public:
     void OnInit();
 
     int exec_handle(LDCtrlCmd::DistributionNet& data);
-private:
-    int UserAuthentication(int user_id); //用户认证
 };

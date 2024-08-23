@@ -37,12 +37,12 @@ public:
                     return *this;
                 }
             }
+            value = (new_val.value);
             is_changed = true;
             if(changed_callback_){
-                changed_callback_(value);
+                changed_callback_(new_val.value);
             }
         }
-        value = (new_val.value);
         return *this;
     }
     
@@ -59,12 +59,12 @@ public:
                     return *this;
                 }
             }
+            value = new_val;
             is_changed = true;
             if(changed_callback_){
-                changed_callback_(value);
+                changed_callback_(new_val);
             }
         }
-        value = new_val;
         return *this;
     }
 

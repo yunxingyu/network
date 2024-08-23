@@ -15,7 +15,6 @@ namespace DevParamInfo
 {
 std::string dev_sn  {""};
 ParamMonitor<int> dev_pin {0};
-ParamMonitor<int> user_id {0};
 ParamMonitor<int> mow_count     {0};
 ParamMonitor<int> mow_mode      {0};
 ParamMonitor<int> cutter_height {0};
@@ -45,8 +44,6 @@ void init_config(); //初始化参数配置
 
 void init_machin_info(); //初始化设备信息
 
-void changed_user_id(int user_id);
-
 void changed_pin(int pin);
 
 void changed_aws_iot_host(std::string host);
@@ -72,7 +69,6 @@ void on_init()
     init_machin_info();
 
     dev_pin.RegisterChangedCallback([](int pin) { changed_pin(pin); });
-    user_id.RegisterChangedCallback([](int user_id) { changed_user_id(user_id); });
 #if IOT_PLATFORM == AWS_IOT
     aws_iot_host.RegisterChangedCallback([](std::string host) { changed_aws_iot_host(host); });
 #endif
@@ -87,17 +83,6 @@ void on_init()
 
 void get_all_status(nlohmann::json& root_json) 
 {
-    mow_count.reset();
-    mow_mode.reset();
-    cutter_height.reset();
-    volume.reset();
-    music_package.reset();
-    rain_continue_time.reset();
-    log_switch.reset();
-    indoor_switch.reset();
-    anti_loss_switch.reset();
-    rain_switch.reset();
-    
     root_json.merge_patch({
         {"mow_count", mow_count()},
         {"mow_mode", mow_mode()},
@@ -198,7 +183,6 @@ void init_config()
     rain_continue_time.reset(DevShmObj::dev_cfg_shm.GetInt("rain_continue_time", 10800));
     volume.reset(DevShmObj::dev_cfg_shm.GetInt("volume", 100));
     music_package.reset(DevShmObj::dev_cfg_shm.GetInt("music_package", 0));
-    user_id.reset(DevShmObj::dev_cfg_shm.GetInt("user_id", -1));
     dev_pin.reset(DevShmObj::dev_cfg_shm.GetInt("pin_code", 0));
 }
 
@@ -216,9 +200,9 @@ void init_machin_info()
 #if IOT_PLATFORM == AWS_IOT
         std::string str_aws_iot_host = root_json["aws_iot_host"].get<std::string>();
         std::string str_aws_port = root_json["aws_iot_port"].get<std::string>();
-        std::string str_aws_cert_path = FileUtils::GetCurAppPath() + root_json["aws_iot_cert_file"].get<std::string>();
-        std::string str_aws_key_path = FileUtils::GetCurAppPath() + root_json["aws_iot_key_file"].get<std::string>();
-        std::string str_aws_ca_path = FileUtils::GetCurAppPath() + root_json["aws_iot_ca_file"].get<std::string>();
+        std::string str_aws_cert_path = "/oem/bin/sys_data/factory/" + root_json["aws_iot_cert_file"].get<std::string>();
+        std::string str_aws_key_path = "/oem/bin/sys_data/factory/" + root_json["aws_iot_key_file"].get<std::string>();
+        std::string str_aws_ca_path = "/oem/bin/sys_data/factory/" + root_json["aws_iot_ca_file"].get<std::string>();
 
         aws_iot_host.reset(str_aws_iot_host);
         aws_iot_port.reset(std::stoi(str_aws_port));
@@ -230,12 +214,6 @@ void init_machin_info()
     catch (nlohmann::json::parse_error& e){
         std::cout << "parse aws param error: " << e.what() << std::endl;
     }
-}
-
-void changed_user_id(int user_id)
-{
-    // 写入配置文件
-    DevShmObj::dev_cfg_shm.SetInt("user_id", user_id);
 }
 
 void changed_pin(int pin)

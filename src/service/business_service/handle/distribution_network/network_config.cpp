@@ -1,6 +1,8 @@
 #include "network_config.h"
 #include <fstream>
 #include <iostream>
+#include <future>
+
 extern "C" {
     #include "stdio.h"
     #include "stdlib.h"
@@ -10,9 +12,11 @@ extern "C" {
 #include "event_service.h"
 #include "dev_param_info.h"
 #include "connect_status.h"
+#include "model_manager.h"
 
 #define WIFI_NETWORK_INTERFACE "wlan0"
-#define NET4G_NETWORK_INTERFACE2 "usb0"
+#define NET4G_NETWORK_INTERFACE "usb0"
+#define NET_CONFIG_TIMEOUT 30
 
 NetworkConfig::NetworkConfig()
 {  
@@ -25,54 +29,87 @@ NetworkConfig::~NetworkConfig()
 
 void NetworkConfig::OnInit()
 {
-    ReadStaConfigInfo();  
+    ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_);  
+    ReadNetStatus();
+
+    // 设备未配网，禁止连接切换网络
+    if(net_sta_ssid_.empty()){
+        is_reset_net_ = true;
+        LOGE("dev is init factory model, no sta ssid info");
+        return;
+    }else{
+        is_reset_net_ = false;
+    }
+
+    if(netWlan0_model_ == 1){
+        std::string net_4g_name =  NET4G_NETWORK_INTERFACE;
+        std::string net_4g_close_cmd = "ifconfig " + net_4g_name + " down";
+
+        // 卸载4G模块
+        LOGE("init***************************close 4g net");
+        system(net_4g_close_cmd.c_str());
+    }
+}
+
+void NetworkConfig::StartMonitor()
+{
+    ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_);  
+    // 设备未配网，禁止连接切换网络
+    if(net_sta_ssid_.empty()){
+        is_reset_net_ = true;
+        LOGE("dev is init factory model, no sta ssid info");
+        return;
+    }else{
+        is_reset_net_ = false;
+    }
+
+    ReadNetStatus();
+    
     std::thread(&NetworkConfig::NetStatusMonitorThread, this).detach();
 }
 
-int NetworkConfig::ConnectStaNet(const std::string& ssid, const std::string& pwd)
+int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& pwd)
 {
-    std::lock_guard<std::mutex> lock(net_config_mutex_);
-    system("killall -9 hostapd");
-    system("killall -9 dnsmasq");
-    system("killall -9 wpa_supplicant");
+    is_distributing_net_ = true;
+    int ret = -1;
 
-    char cmd[256] = {0};
-    snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid.c_str(), pwd.c_str());
-    system(cmd);
+    bool wait_interrupt = false;
 
-    // 判断是否配置成功,延时等待20S
-    int cnt = 0;
-    while (cnt < 30) {
-        cnt ++;
-        std::this_thread::sleep_for(std::chrono::seconds(1));
+    // 正在切换网络中，中断其他操作
+    if(is_switching_net_){
+        is_interrupt_switch_net_ = true;
+        wait_interrupt = true;
     }
 
-    if(netWlan0_model_ == 0){
-        return 0;
+    ret = SwitchNetModel(1, ssid, pwd);
+
+    if(ret == 1001){
+        is_interrupt_switch_net_ = true;
+        wait_interrupt = true;
     }
-    return -1;
-}
 
-void NetworkConfig::ResetNet()
-{
-    std::lock_guard<std::mutex> lock(net_config_mutex_);
-    system("killall -9 hostapd");
-    system("killall -9 dnsmasq");
-    system("killall -9 wpa_supplicant");
-    system("rm -f /data/cfg/wifi/wpa_supplicant.conf");
+    if(wait_interrupt){
+        int cnt = 0;
+        while(true){
+            cnt++;
+            if(cnt > 7){
+                LOGE("interrupt switch net timeout");
+                return -1;
+            }
+            if(cnt > 2 && !is_switching_net_){
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
 
-    std::string ap_ssid = DevParamInfo::dev_sn;
-    std::string ap_pwd =  "ldrobot168";
-    char cmd[128] = {0};
-    sprintf(cmd, "/data/bin/wifi_config -m ap -s \"%s\" -p \"%s\" --segment=78", ap_ssid.c_str(), ap_pwd.c_str());
-    system(cmd);
-
-    // 判断是否配置成功
-    int cnt = 0;
-    while (cnt < 30) {
-        cnt ++;
-        std::this_thread::sleep_for(std::chrono::seconds(1));
+        ret = SwitchNetModel(1, ssid, pwd);
+        LOGE("SwitchNetModel net success");
     }
+
+    is_distributing_net_ = false;
+    // 读取当前STA 网络配置
+    ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_); 
+    return ret;
 }
 
 void NetworkConfig::NetStatusMonitorThread()
@@ -81,81 +118,426 @@ void NetworkConfig::NetStatusMonitorThread()
     EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTING);
     while (!is_stop_monitor_) {
 
-        // 监测 sta_ap 状态
-        char ip_address[16] = {0};
-        if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
-            if (ip_address[0] != 0) {
-                if (strcmp(ip_address, "192.168.78.1") == 0) {
-                    netWlan0_model_ = 0; // ap
-                    ConnectedStatus::wifi_state = 0;
-                    // 发送语音 "WIFI断开"
-                    EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
-                    // 发送UI“AP模式”屏显
-                    EventBusService::Instance()->SendEvent(EV_WIFI_AP_CREATE_SUCCESS);
-                } else {
-                    netWlan0_model_ = 1; // sta
-                    ConnectedStatus::wifi_state = 1;
-                    // 发送语音 "WIFI已连接"
-                    EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+        ReadNetStatus();
+
+        // 屏显
+        SendUIEvent();
+
+        // 设备被重置，禁止监听用户网络状态，禁止连接切换网络
+        if(is_distributing_net_){
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            continue;
+        }
+
+        // 第一次使用未配网，禁止切换网络
+        if(is_reset_net_){
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            continue;
+        }
+
+        // 切换网络中
+        if(is_switching_net_){
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            continue;
+        }
+
+        if(cur_used_net_model_ == 0){
+            if(netWlan0_model_ == 1 && !is_switching_net_){
+                auto iot_model_obj = ModelManager::Instance()->IotNetWorkModel();
+                if(iot_model_obj){
+                    iot_model_obj->Start();
                 }
-                break;
-            }else{
-                netWlan0_model_ = 2; // disable
-                ConnectedStatus::wifi_state = 0;
-                // 发送语音 "WIFI断开"
-                EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+                cur_used_net_model_ = 1;
+                LOGI("============cur model changed===== %d", cur_used_net_model_.load());
             }
-        }else{
-            netWlan0_model_ = 2; // disable
-            ConnectedStatus::wifi_state = 0;
-            // 发送语音 "WIFI断开"
-            EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+            else if(net4g_model_ == 1 && !is_switching_net_){
+                auto iot_model_obj = ModelManager::Instance()->IotNetWorkModel();
+                if(iot_model_obj){
+                    iot_model_obj->Start();
+                }
+                cur_used_net_model_ = 2;
+                LOGI("==============cur model changed====== %d", cur_used_net_model_.load());
+            }
+            else {
+                // 无任何网络，且已配网，尝试切4G
+                std::future switch_net_fu = std::async(std::launch::async, [this](){
+                    SwitchNetModel(2);
+                });
+            }
         }
 
-        // 监测 4g 状态
-        if (SystemUtils::GetIp(ip_address, "usb0", sizeof(ip_address)) == true) {
-            if (ip_address[0] != 0 && strncmp(ip_address, "192.168", 7) == 0) {
-                net4g_model_ = 1; //4g
-                ConnectedStatus::net4g_state = 1;
-                // 发送UI“4G已连接”屏显
-                EventBusService::Instance()->SendEvent(EV_4G_CONNECTED);
-            }else{
-                net4g_model_ = 0; // disable
-                ConnectedStatus::net4g_state = 0;
-                // 发送UI“4G断开连接”屏显
-                EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
-            }
-        }else{
-            net4g_model_ = 0; // disable
-            ConnectedStatus::net4g_state = 0;
+        // WIFI网络断开切换为4G
+        if(cur_used_net_model_ == 1 && netWlan0_model_!= 1){
+            
+            std::thread([this](){
+                SwitchNetModel(2);
+            }).detach();
+        }
+        // WIFI网络状态良好，切换为WIFI状态
+        else if(cur_used_net_model_ == 2 && netWlan0_model_== 1){
+            std::thread([this](){
+                SwitchNetModel(1, net_sta_ssid_, net_sta_pwd_);
+            }).detach();
         }
 
-        std::this_thread::sleep_for(std::chrono::seconds(1));
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
 }
 
-void NetworkConfig::ReadStaConfigInfo()
+int NetworkConfig::SwitchNetModel(int net_model, const std::string& ssid, const std::string& pwd, bool is_rest_net)
+{
+    LOGE("SwitchNetModel net_model %d", net_model);
+    std::unique_lock<std::mutex> lock(net_config_mutex_, std::defer_lock);
+    if(!lock.try_lock()) {
+        LOGE("not get net config lock, other thread is config net");
+        return 1001;
+    }
+    is_switching_net_ = true;
+    int ret = -1;
+
+    // 关闭mqtt
+    auto iot_model_obj = ModelManager::Instance()->IotNetWorkModel();
+    if(iot_model_obj){
+        iot_model_obj->Stop();
+    }
+    if (net_model == 0) {
+        ret = ConnectApNet(is_rest_net);
+        if(ret == 0){
+            cur_used_net_model_ = 3;
+        }else{
+            cur_used_net_model_ = 0;
+        }
+    } 
+    else if (net_model == 1) {
+        ret = ConnectStaNet(ssid, pwd);
+        if(ret == 0){
+            cur_used_net_model_ = 1;
+        }else{
+            cur_used_net_model_ = 0;
+        }
+    } 
+    else if(net_model == 2) {
+        ret = Connect4GNet();
+        if(ret == 0){
+            cur_used_net_model_ = 2;
+        }else{
+            cur_used_net_model_ = 0;
+        }
+    }else{
+        cur_used_net_model_ = 0; 
+    }
+
+    // 打开mqtt
+    if(ret == 0){
+        if(iot_model_obj){
+            iot_model_obj->Start();
+        }
+        LOGI("SwitchNetModel success cur_used_net_model_ %d", cur_used_net_model_.load());
+    }
+    else{
+        LOGE("SwitchNetModel fail cur_used_net_model_ %d", cur_used_net_model_.load());
+    }
+
+    is_switching_net_ = false;
+    return ret;
+}
+
+int NetworkConfig::ConnectStaNet(const std::string& ssid, const std::string& pwd)
+{
+    LOGI("*********************switch to sta model**************************");
+    std::string net_4g_name =  NET4G_NETWORK_INTERFACE;
+    std::string net_4g_close_cmd = "ifconfig " + net_4g_name + " down";
+
+    // 卸载4G模块
+    LOGI("*****************close 4g net**********");
+    system(net_4g_close_cmd.c_str());
+
+    // 配网参数相同，且为STA模式，不再重复配网
+    ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_);
+    if(netWlan0_model_ == 1 && net_sta_ssid_ == ssid && net_sta_pwd_ == pwd){
+        LOGI("cur model is sta, and ssid and pwd is same, no need to switch");
+        
+        // 挂载4G
+        system(net_4g_close_cmd.c_str());
+        int cnt = 0;
+
+        while(true){
+            cnt++;
+
+            if(is_interrupt_switch_net_){
+                LOGI("interrupt switch sta net");
+                return -1;
+            }
+
+            if(IsExist4GNet(net_4g_name)){
+                system(net_4g_close_cmd.c_str());
+                if(cnt > 5 ){
+                    LOGE("switch sta model mount 4g fail");
+                    return -1;
+                }
+                else{
+                    std::this_thread::sleep_for(std::chrono::seconds(1));
+                    continue;
+                }
+            }
+
+            // 延时，等待IOT关闭
+            if(cnt > 5 && netWlan0_model_ == 1){
+                return 0;
+            }
+
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+    }
+
+    // 关闭相关进程
+    system("killall -9 hostapd");
+    system("killall -9 dnsmasq");
+    system("killall -9 wpa_supplicant");
+
+    system(net_4g_close_cmd.c_str());
+
+    // 脚本切换STA模式
+    char cmd[256] = {0};
+    snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid.c_str(), pwd.c_str());
+    system(cmd);
+
+    int cnt = 0;
+    while(true){
+        cnt ++;
+        if(cnt > NET_CONFIG_TIMEOUT){
+            LOGI("switch to sta model timeout 30s");
+            return -1;
+        }
+
+        system(net_4g_close_cmd.c_str());
+
+        // 延时，等待IOT关闭
+        if(cnt > 5 && netWlan0_model_ == 1){
+            return 0;
+        }
+
+        if(is_interrupt_switch_net_){
+            LOGI("interrupt switch sta net");
+            return -1;
+        }
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+    net_sta_ssid_ = ssid;
+    net_sta_pwd_ = pwd;
+    return 0;
+}
+
+
+int NetworkConfig::ConnectApNet(bool is_rest_net)
+{
+    LOGI("**********************switch to ap model*************************");
+    std::string net_4g_name =  NET4G_NETWORK_INTERFACE;
+    std::string net_4g_close_cmd = "ifconfig " + net_4g_name + " down";
+
+    // 卸载4G模块
+    LOGI("**************close 4g net*************");
+    system(net_4g_close_cmd.c_str());
+
+    // 删除STA模式网络配置 文件
+    if(is_rest_net){
+        system("rm -f /data/cfg/wifi/wpa_supplicant.conf");
+        net_sta_ssid_ = "";
+        net_sta_pwd_ = "";
+    }
+
+    if(netWlan0_model_ == 0){
+        LOGI("cur model is ap, no need to switch");
+        return 0; // 已经是ap模式
+    }
+
+    // 关闭相关进程
+    system("killall -9 hostapd");
+    system("killall -9 dnsmasq");
+    system("killall -9 wpa_supplicant");
+
+    system(net_4g_close_cmd.c_str());
+
+    // 脚本切换AP模式
+    std::string ap_ssid = DevParamInfo::dev_sn;
+    char cmd[256] = {0};
+    snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m ap -s \"%s\" -p \"ldrobot168\" --segment=78", ap_ssid.c_str());
+    system(cmd);
+
+    int cnt = 0;
+    while(true){
+        cnt ++;
+        if(cnt > NET_CONFIG_TIMEOUT){
+            LOGI("switch to ap model timeout 30s");
+            return -1;
+        }
+        system(net_4g_close_cmd.c_str());
+        if(cnt > 5){
+            if(netWlan0_model_ == 0){
+                return 0;
+            }
+        }
+
+        if(is_interrupt_switch_net_){
+            LOGI("interrupt switch ap net");
+            return -1;
+        }
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+    return 0;
+}
+
+
+int NetworkConfig::Connect4GNet()
+{
+    LOGI("*******************switch to 4g model*****************");
+    std::string net_4g_name =  NET4G_NETWORK_INTERFACE;
+    std::string net_4g_close_cmd = "ifconfig " + net_4g_name +" up";
+
+    system(net_4g_close_cmd.c_str());
+    
+    if(IsExist4GNet(net_4g_name) != 0){
+        // 挂载4G
+        system(net_4g_close_cmd.c_str());
+        // 判断4G是否挂载成功
+        int cnt = 0;
+        while(!IsExist4GNet(net_4g_name)){
+            cnt++;
+            system(net_4g_close_cmd.c_str());
+            if(cnt > 10){
+                LOGE("mount 4g fail");
+                return -1;
+            }
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+            break;
+        }
+    }
+
+    // 启用4G模块
+    system("/oem/bin/4g_setup.sh");
+
+    int cnt = 0;
+    while(true){
+        cnt ++;
+        if(cnt > NET_CONFIG_TIMEOUT){
+            LOGE("switch to 4g model timeout 30s");
+            return -1;
+        }
+
+        // 延时，等待IOT关闭
+        if(cnt > 3 && net4g_model_ == 1){
+            return 0;
+        }
+        if(is_interrupt_switch_net_){
+            LOGE("interrupt switch 4g net by other");
+            return -1;
+        }
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+    return 0;
+}
+
+void NetworkConfig::ReadNetStatus()
+{
+    // 过滤STA零食IP
+    // 监测 sta_ap 状态
+    char ip_address[16] = {0};
+    if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
+        if (ip_address[0] != 0) {
+            if (strcmp(ip_address, "192.168.78.1") == 0) {
+                netWlan0_model_ = 0; // ap
+                sta_ip_addr_ = "";
+                ConnectedStatus::wifi_state = 0;
+            }
+            else if(strncmp(ip_address, "169.254", 7) == 0){
+                netWlan0_model_ = 2; // 无效IP，访问DHCP失败分配临时IP
+                sta_ip_addr_ = ip_address;
+                ConnectedStatus::wifi_state = 0;
+            }
+            // 过滤临时IP
+            else {
+                sta_ip_addr_ = ip_address;
+                netWlan0_model_ = 1; // sta
+                ConnectedStatus::wifi_state = 1;
+            }
+        }else{
+            sta_ip_addr_ = "";
+            netWlan0_model_ = 2; // sta
+            ConnectedStatus::wifi_state = 0;
+        }
+    }else{
+        sta_ip_addr_ = "";
+        netWlan0_model_ = 2; // disable
+        ConnectedStatus::wifi_state = 0;
+    }
+
+    // 监测 4g 状态
+    char ip_address1[16] = {0};
+    if (SystemUtils::GetIp(ip_address1, "usb0", sizeof(ip_address1)) == true) {
+        if (ip_address1[0] != 0) {
+            net4g_model_ = 1; //4g
+            net4g_ip_addr_ = ip_address1;
+            ConnectedStatus::net4g_state = 1;
+        }else{
+            net4g_model_ = 0; // disable
+            net4g_ip_addr_ = "";
+            ConnectedStatus::net4g_state = 0;
+        }
+    }else{
+        net4g_model_ = 0; // disable
+        ConnectedStatus::net4g_state = 0;
+    }
+}
+
+void NetworkConfig::ReadStaConfigInfo(std::string& sta_net_ssid, std::string& sta_net_pwd)
 {
     std::ifstream file("/data/cfg/wifi/wpa_supplicant.conf");
     std::string line;
     if (file.is_open()) {
         while (std::getline(file, line)) {
+            LOGI("1  line: %s", line.c_str());
             if (line.find("ssid=\"") != std::string::npos) {
-                net_sta_ssid_ = ParseStrToStaInfo(line, "ssid");
+                LOGI("2  line: %s", line.c_str());
+                sta_net_ssid = ParseStrToStaInfo(line, "ssid");
             } else if (line.find("psk=\"") != std::string::npos) {
+                LOGI("3  line: %s", line.c_str());
                 net_sta_pwd_ = ParseStrToStaInfo(line, "psk");
             }
             // If both ssid and psk are found, you can break the loop
-            if (!net_sta_ssid_.empty() && !net_sta_pwd_.empty()) {
+            if (!sta_net_pwd.empty() && !net_sta_pwd_.empty()) {
                 break;
             }
         }
         file.close();
     } else {
-        std::cerr << "Unable to open file" << std::endl;
+        LOGE("Unable to open file: /data/cfg/wifi/wpa_supplicant.conf");
+        sta_net_ssid = "";
+        sta_net_pwd = "";
     }
 }
 
+bool NetworkConfig::IsExist4GNet(const std::string& net_name)
+{
+    std::string cmd = "route -n | grep '"+net_name+"' | grep 'UG' | awk '{print $5}'";
+    FILE* fd = popen(cmd.c_str(), "r");
+
+    if(fd == NULL){
+        LOGE("open cmd null");
+        return false;
+    }
+
+    char buff[1024] = {0};
+    if(fgets(buff, sizeof(buff), fd) != NULL)
+    {
+        std::string str_line = buff;
+        LOGE("str_line %s:%d", str_line.c_str(), str_line.length());
+        if(!str_line.empty()){
+            return true;
+        }
+    }
+    fclose(fd);
+    return false;
+}
 
 std::string NetworkConfig::ParseStrToStaInfo(const std::string& str_line, const std::string& key)
 {
@@ -167,17 +549,60 @@ std::string NetworkConfig::ParseStrToStaInfo(const std::string& str_line, const 
     if(start_pos == std::string::npos){
         return ""; 
     }
-
-    size_t end_pos = str_line.find("\"", start_pos);
-    if(end_pos == std::string::npos){
-        return "";
-    }
-
     start_pos += key.length() + 2;
-    if(end_pos <= start_pos){
-        return "";
+    size_t length = str_line.length();
 
+    return str_line.substr(start_pos, length-start_pos-1);
+}
+
+void NetworkConfig::SendUIEvent()
+{
+    // 控制屏显发送次数
+    static int old_wlan0_model = -1;
+    static int old_4g_model = -1;
+
+    static int send_wlan0_cnt = 0;
+    static int send_4g_cnt = 0;
+
+    send_wlan0_cnt++;
+    send_4g_cnt ++;
+
+    if(old_wlan0_model != netWlan0_model_){
+        send_wlan0_cnt = 0;
+        old_wlan0_model = netWlan0_model_;
+    }
+    if(old_4g_model != net4g_model_){
+        send_4g_cnt = 0;
+        old_4g_model = net4g_model_;
     }
 
-    return str_line.substr(start_pos, end_pos - start_pos);
+    if(send_wlan0_cnt > 600){
+        send_wlan0_cnt = 0;
+    }
+
+    if(send_4g_cnt > 600){
+        send_4g_cnt = 0;
+    }
+
+    if(send_wlan0_cnt == 0){
+        if( netWlan0_model_ == 0){
+            EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+            EventBusService::Instance()->SendEvent(EV_WIFI_AP_CREATE_SUCCESS);
+        }
+        else if( netWlan0_model_ == 1 ) {
+            EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+        }
+        else {
+            EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+        }
+    }
+
+    if(send_4g_cnt == 0){
+        if( net4g_model_ == 0 ){
+            EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
+        }
+        else {
+            EventBusService::Instance()->SendEvent(EV_4G_CONNECTED);
+        }
+    }
 }

@@ -11,6 +11,7 @@ namespace Aws{
 namespace Iot{
 
 const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
+    {"distribute_net", Protocol::EU_IotCmd::IOT_CMD_CONFIG_DISTRIBUTE_NET},  //测试
     {"volume_ctl", Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET},
     {"param_Set", Protocol::EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG},
     {"ctl_rain", Protocol::EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG},

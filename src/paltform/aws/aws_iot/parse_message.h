@@ -30,17 +30,11 @@ namespace JsonParse
  * @param data_json 
  * @return std::tuple<bool, std::string> 
  */
-std::tuple<bool, std::string> ParseServiceMessageToJson(const std::string& message, int userId, std::string& cmd, std::string& data_json)
+std::tuple<bool, std::string> ParseServiceMessageToJson(const std::string& message, std::string& cmd, std::string& data_json)
 {
     try
     {
         nlohmann::json message_json = nlohmann::json::parse(message);
-
-        int user_id = message_json["state"]["reported"]["user_id"].get<int>();
-        if(user_id != userId){
-            return std::make_tuple(false, "userid is not correct");
-        }
-
         cmd = message_json["state"]["reported"]["cmd"].get<std::string>();
         data_json = message_json["state"]["reported"]["data"].dump();
         return std::make_tuple(true, "");

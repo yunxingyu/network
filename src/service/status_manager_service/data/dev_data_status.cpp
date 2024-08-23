@@ -18,13 +18,6 @@ void on_init()
 
 void get_all_status(nlohmann::json& root_json) 
 {
-    map_time.reset();
-    path_time.reset();
-    elec.reset();
-    curpath.reset();
-    err_code.reset();
-    event_code.reset();
-
     root_json.merge_patch({
         {"map_time", map_time()},
         {"path_time", path_time()},

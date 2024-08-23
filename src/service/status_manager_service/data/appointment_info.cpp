@@ -30,7 +30,6 @@ void change_status()
 
 void get_all_status(nlohmann::json& root_json) 
 {
-    appointment_changed.reset();
     get_appointment_info(root_json);
 }
 

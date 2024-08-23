@@ -8,8 +8,10 @@
 
 #include "cloud_file_service.h"
 #include "model_manager.h"
+#include "ld_log.h"
+#include "event_service.h"
 
-void StatusManagerService::OnInit() 
+StatusManagerService::StatusManagerService()
 {
     // TODO: Initialize the service manager
     AppointmentInfo::on_init();
@@ -17,6 +19,38 @@ void StatusManagerService::OnInit()
     DevDataStatus::on_init();
     DevModelStatus::on_init();
     DevParamInfo::on_init();
+
+    //注册上报状态回调(原因，采用循环获取会存在临界状态情况，会有异常)
+    ConnectedStatus::iot_state.RegisterChangedCallback([this](int status)
+    {
+        if(status == 1){
+            nlohmann::json change_status_json;
+            PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
+            ConnectedStatus::iot_state.reset();
+        }
+    });
+
+    ConnectedStatus::app_active.RegisterChangedCallback([this](int status)
+    {
+        if(status == 1){
+            nlohmann::json change_status_json;
+            PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
+            ConnectedStatus::app_active.reset();
+        }
+    });
+
+    ConnectedStatus::bt_state.RegisterChangedCallback([this](int status){
+        if(status == 1){
+            nlohmann::json change_status_json;
+            PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
+            ConnectedStatus::bt_state.reset();
+        }
+    });
+}
+
+void StatusManagerService::OnInit() 
+{
+    
 }
 
 void StatusManagerService::StartMonitor()
@@ -29,9 +63,6 @@ void StatusManagerService::ParamMonitorThread()
     while (is_monitor_thread_running_)
     {
         IsStartUploadLog();
-        IsConnectIotNet();
-
-        
         // TODO: 该流程放置在结尾，因为上报状态会重置状态更改标志位
         IsReportStatus();
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
@@ -67,26 +98,6 @@ void StatusManagerService::IsStartUploadLog()
     }
 }
 
-void StatusManagerService::IsConnectIotNet()
-{
-    // STA连接成功
-    if(ConnectedStatus::wifi_state && ConnectedStatus::wifi_state() == 1){
-        // TODO: 连接IOT网络
-        auto iot_model = ModelManager::Instance()->IotNetWorkModel();
-        if(iot_model){
-            iot_model->Start();
-        }
-    }
-
-    // 4G
-    if(ConnectedStatus::net4g_state && ConnectedStatus::net4g_state() == 1){
-        // TODO: 连接IOT网络
-        auto iot_model = ModelManager::Instance()->IotNetWorkModel();
-        if(iot_model){
-            iot_model->Start();
-        }
-    }
-}
 
 void StatusManagerService::IsReportStatus()
 {
@@ -94,32 +105,34 @@ void StatusManagerService::IsReportStatus()
     nlohmann::json change_status_json;
     ResetChangeStatus(change_status_json);
 
-    // 向IOT推送状态
-    if( (ConnectedStatus::iot_state() == 1) && (ConnectedStatus::app_active() == 1)){
-        // TODO: 推送IOT状态
-        bool is_push_all = false; // 推送所有状态
-        if(ConnectedStatus::iot_state){
-            is_push_all = true;
-            ConnectedStatus::iot_state.reset();
-        }
-        if(ConnectedStatus::app_active){
-            is_push_all = true;
-            ConnectedStatus::app_active.reset();
-        }
-
-        PushStatus(is_push_all, EU_PlatformType::IOT_PLATFORM, change_status_json);
+    if(change_status_json.empty() || change_status_json.is_null()){
+        return;
     }
 
-    // 向蓝牙推送状态
-    if(ConnectedStatus::bt_state() == 1 && ConnectedStatus::bt_state){
-        // TODO: 推送蓝牙状态
-        bool is_push_all = false;  // 推送所有状态
-        if(ConnectedStatus::bt_state){
-            is_push_all = true;
-            ConnectedStatus::bt_state.reset();
-        }
+    if(ConnectedStatus::iot_state() == 1){
+        PushStatus(false, EU_PlatformType::IOT_PLATFORM, change_status_json);
+    }
 
-        PushStatus(is_push_all, EU_PlatformType::BLE_PLATFORM, change_status_json);
+    if(ConnectedStatus::bt_state() == 1){
+        PushStatus(false, EU_PlatformType::BLE_PLATFORM, change_status_json);
+    }
+}
+
+void StatusManagerService::IsConnectedIot()
+{
+    if(ConnectedStatus::wifi_state() == 1 && ConnectedStatus::wifi_state){
+        // 连接IOT
+        auto iot_model_obj = ModelManager::Instance()->IotNetWorkModel();
+        if(iot_model_obj){
+            iot_model_obj->Start();
+        }
+    }
+    if(ConnectedStatus::net4g_state() == 1 && ConnectedStatus::net4g_state){
+        // 连接IOT
+        auto iot_model_obj = ModelManager::Instance()->IotNetWorkModel();
+        if(iot_model_obj){
+            iot_model_obj->Start();
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ld_ctrl_cmd_define.h"
+#include <array>
 
 class ParamHandle
 {
@@ -16,5 +17,10 @@ public:
 private:
     int aws_s3_download_voice(LDCtrlCmd::VoiceSet& data);
 
+    int voice_file_config(int music_package);
+
     void voice_download_progress(int progress);
+
+private:
+    std::vector<std::string> voice_file_list_;
 };

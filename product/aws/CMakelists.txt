@@ -39,6 +39,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/param_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/ctrl_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/task_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/map_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/status_manager/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/*.cpp"
@@ -70,6 +71,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/param_handle/
     ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/ctrl_handle/
     ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/task_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/map_handle/
     ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/
     ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/

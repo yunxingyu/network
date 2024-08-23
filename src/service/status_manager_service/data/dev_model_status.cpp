@@ -26,7 +26,6 @@ void on_init()
 }
 void get_all_status(nlohmann::json& root_json) 
 {
-    dev_model.reset();
     root_json.merge_patch({{"dev_model", dev_model()}});
     get_upgrading_status(root_json);
 

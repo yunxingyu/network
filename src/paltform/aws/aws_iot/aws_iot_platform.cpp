@@ -2,6 +2,7 @@
 #include "platform_param.h"
 #include "aws_iot_define.h"
 #include "dev_param_info.h"
+#include "ld_log.h"
 #include <file_utils.h>
 namespace Aws{
 
@@ -50,7 +51,7 @@ void AwsIotPlatFrom::InitMqttClient()
 {
     Net::MqttConfigParam aws_mqtt_param;
 
-    aws_mqtt_param.sn = DevParamInfo::dev_sn;
+    aws_mqtt_param.sn = DevParamInfo::dev_sn + "_test";
     aws_mqtt_param.host = DevParamInfo::aws_iot_host();
     aws_mqtt_param.host_port = DevParamInfo::aws_iot_port();
     aws_mqtt_param.ca_file = DevParamInfo::aws_ca_path();
@@ -66,7 +67,7 @@ void AwsIotPlatFrom::InitMqttClient()
 
     if(!aws_mqtt_client_ptr_->OnInit(aws_mqtt_param))
     {
-        std::cout << "aws mqtt init failed" << std::endl;
+        LOGE("aws mqtt init failed");
     }
 }
 

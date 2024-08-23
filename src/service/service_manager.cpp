@@ -4,22 +4,22 @@
 #include "cloud_file_service.h"
 #include "event_service.h"
 #include "status_manager_service.h"
+#include "network_config.h"
 
 #include <iostream>
 
 void ServiceManager::OnInit()
 {
-    std::cout << "=======ServiceManager::OnInit()" << std::endl;
+    NetworkConfig::Instance()->OnInit();
     EventBusService::Instance()->OnInit();
-    std::cout << "=======StatusManagerService::OnInit()" << std::endl;
     StatusManagerService::Instance()->OnInit();
-    std::cout << "=======BusinessService::OnInit()" << std::endl;
     BusinessService::Instance()->OnInit();
     CloudFileService::Instance()->OnInit();
 }
 
 void ServiceManager::Start()
-{
+{   
+    NetworkConfig::Instance()->StartMonitor();
     StatusManagerService::Instance()->StartMonitor();
     EventBusService::Instance()->StartMonitor();
 }

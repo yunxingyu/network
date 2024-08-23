@@ -19,16 +19,9 @@ void on_init()
 
 void get_all_status(nlohmann::json& root_json)
 {
-    iot_state.reset();
-    wifi_state.reset();
-    net4g_state.reset();
-    bt_state.reset();
-    rtk_state.reset();
-
-    nlohmann::json root_obj;
     get_ipaddr(root_json);
 
-    root_obj.merge_patch({
+    root_json.merge_patch({
         { "iot_state",  iot_state() },
         { "wifi_state", wifi_state() },
         { "4g_state",   net4g_state() },

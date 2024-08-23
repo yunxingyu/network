@@ -52,7 +52,6 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(PoseInfo, pose_type, pose2d, pos
 
 extern std::string dev_sn;                  // 设备序列号
 extern ParamMonitor<int> dev_pin;           // 设备pin码
-extern ParamMonitor<int> user_id;           // 用户id
 extern ParamMonitor<int> mow_count;         //割草次数
 extern ParamMonitor<int> mow_mode;          //割草模式
 extern ParamMonitor<int> cutter_height;     //割草高度

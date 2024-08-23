@@ -15,7 +15,7 @@ enum class EU_PlatformType : std::uint8_t
 class StatusManagerService
 {
 private:
-    StatusManagerService(){}
+    StatusManagerService();
 public:
     static StatusManagerService* Instance()
     {
@@ -42,9 +42,9 @@ private:
 
     void IsStartUploadLog();
 
-    void IsConnectIotNet();
-
     void IsReportStatus();
+
+    void IsConnectedIot();
 
     inline void PushStatus(bool is_push_all, EU_PlatformType push_platform, nlohmann::json& change_status_json);
 
@@ -54,4 +54,6 @@ private:
 private:
     bool is_monitor_thread_running_ {true};
     std::map<EU_PlatformType, std::function<void(nlohmann::json&)>> status_report_callbacks_;
+
+    bool is_first_start_monitor_ {true};
 };

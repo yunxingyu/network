@@ -5,6 +5,7 @@
 #include "ctrl_handle.h"
 #include "param_handle.h"
 #include "task_handle.h"
+#include "map_handle.h"
 
 class BusinessService
 {
@@ -51,6 +52,8 @@ public:
 
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};
-    std::shared_ptr<CtrlHandle> ctrl_net_ptr_   {nullptr};
-    std::shared_ptr<ParamHandle> param_net_ptr_     {nullptr};
+    std::shared_ptr<CtrlHandle> ctrl_handle_ptr_   {nullptr};
+    std::shared_ptr<ParamHandle> param_handle_ptr_     {nullptr};
+    std::shared_ptr<MapHandle> map_handle_ptr_   {nullptr};
+    std::shared_ptr<TaskHandle> task_handle_ptr_     {nullptr};
 };
