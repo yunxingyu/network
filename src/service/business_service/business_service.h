@@ -20,6 +20,11 @@ public:
         return &instance;
     }
 
+    std::shared_ptr<MapHandle> GetMapHandle()
+    {
+        return map_handle_ptr_;
+    }
+
     void OnInit();
 
     int exec_handle(LDCtrlCmd::DistributionNet data);
@@ -32,7 +37,7 @@ public:
 
     int exec_handle(LDCtrlCmd::MappingCtrl data);
 
-    int exec_handle(LDCtrlCmd::AreaSet data);
+    int exec_handle(LDCtrlCmd::AreaSetCtrl data);
 
     int exec_handle(LDCtrlCmd::DeleteMap data);
 

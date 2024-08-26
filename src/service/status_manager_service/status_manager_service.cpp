@@ -77,7 +77,9 @@ void StatusManagerService::RegisterStatusReportCallback(EU_PlatformType platform
 void StatusManagerService::IsStartUploadLog()
 {   
     bool is_upload = false; // TODO: 获取日志上传状态
-    if(DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::BACK_TO_DOCK){
+    if(DevParamInfo::log_switch() == 1 && 
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::BACK_TO_DOCK &&
+        DevParamInfo::factory_reset() == 0){
         // TODO: 开启日志上传
         is_upload = true;
     }

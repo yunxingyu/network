@@ -13,6 +13,7 @@ extern "C" {
 #include "dev_param_info.h"
 #include "connect_status.h"
 #include "model_manager.h"
+#include "http_util.h"
 
 #define WIFI_NETWORK_INTERFACE "wlan0"
 #define NET4G_NETWORK_INTERFACE "usb0"
@@ -34,11 +35,7 @@ void NetworkConfig::OnInit()
 
     // 设备未配网，禁止连接切换网络
     if(net_sta_ssid_.empty()){
-        is_reset_net_ = true;
         LOGE("dev is init factory model, no sta ssid info");
-        return;
-    }else{
-        is_reset_net_ = false;
     }
 
     if(netWlan0_model_ == 1){
@@ -56,15 +53,10 @@ void NetworkConfig::StartMonitor()
     ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_);  
     // 设备未配网，禁止连接切换网络
     if(net_sta_ssid_.empty()){
-        is_reset_net_ = true;
         LOGE("dev is init factory model, no sta ssid info");
-        return;
-    }else{
-        is_reset_net_ = false;
     }
 
     ReadNetStatus();
-    
     std::thread(&NetworkConfig::NetStatusMonitorThread, this).detach();
 }
 
@@ -106,6 +98,59 @@ int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& p
         LOGE("SwitchNetModel net success");
     }
 
+    if(DevParamInfo::factory_reset() == 1){
+        
+        if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
+            std::string cert_file = DevParamInfo::aws_cert_path();
+            HttpUtil::SendClearServer(cert_file);
+        }
+    }
+
+    DevParamInfo::factory_reset = 0;
+    is_distributing_net_ = false;
+    // 读取当前STA 网络配置
+    ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_); 
+    return ret;
+}
+
+int NetworkConfig::ResetNetConfig()
+{
+    is_distributing_net_ = true;
+    int ret = -1;
+
+    bool wait_interrupt = false;
+
+    // 正在切换网络中，中断其他操作
+    if(is_switching_net_){
+        is_interrupt_switch_net_ = true;
+        wait_interrupt = true;
+    }
+
+    ret = SwitchNetModel(0, "", "", true);
+
+    if(ret == 1001){
+        is_interrupt_switch_net_ = true;
+        wait_interrupt = true;
+    }
+
+    if(wait_interrupt){
+        int cnt = 0;
+        while(true){
+            cnt++;
+            if(cnt > 7){
+                LOGE("interrupt switch net timeout");
+                return -1;
+            }
+            if(cnt > 2 && !is_switching_net_){
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+
+        ret = SwitchNetModel(1, "", "", true);
+        LOGE("SwitchNetModel net success");
+    }
+
     is_distributing_net_ = false;
     // 读取当前STA 网络配置
     ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_); 
@@ -130,7 +175,7 @@ void NetworkConfig::NetStatusMonitorThread()
         }
 
         // 第一次使用未配网，禁止切换网络
-        if(is_reset_net_){
+        if(DevParamInfo::factory_reset() == 1 || net_sta_ssid_.empty()){
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
             continue;
         }
@@ -228,7 +273,7 @@ int NetworkConfig::SwitchNetModel(int net_model, const std::string& ssid, const 
     }
 
     // 打开mqtt
-    if(ret == 0){
+    if(ret == 0 && cur_used_net_model_ != 3){
         if(iot_model_obj){
             iot_model_obj->Start();
         }

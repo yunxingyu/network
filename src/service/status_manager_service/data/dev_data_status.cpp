@@ -1,15 +1,30 @@
 #include "dev_data_status.h"
+#include "date_time.h"
+#include "data_protocol.h"
+#include "dev_shm.h"
 
 namespace DevDataStatus
 {
 
 ParamMonitor<int> map_time  {0};
 ParamMonitor<int> path_time {0};
-ParamMonitor<int> elec      {0};
+ParamMonitor<int> forbid_time {0};
+int elec      {0};
 ParamMonitor<std::string> curpath {""};
 ParamMonitor<int> err_code  {0};
 ParamMonitor<int> event_code {0};
+AreaInfo area = {};
+
+bool need_send_cur_path {false};
 bool need_send_his_path {false};
+bool need_send_area {false};
+
+
+int32_t last_send_path_time = GetCurrentTickMs();
+
+void UploadCurPath(nlohmann::json& root_json); //更新当前路径
+
+void UploadBattery(nlohmann::json& root_json); //更新电池数据
 
 void on_init()
 {
@@ -21,11 +36,18 @@ void get_all_status(nlohmann::json& root_json)
     root_json.merge_patch({
         {"map_time", map_time()},
         {"path_time", path_time()},
-        {"elec", elec()},
+        {"forbid_time", forbid_time()},
+        {"elec", elec},
         {"curpath", curpath()},
         {"err_code", err_code()},
         {"event_code", event_code()}
     });
+
+    if(area.forbid_areas.size() > 0){
+        root_json.merge_patch({ {"area", area}});
+    }
+
+    UploadCurPath(root_json);
 }
 
 void get_changed_status(nlohmann::json& root_json) 
@@ -38,9 +60,9 @@ void get_changed_status(nlohmann::json& root_json)
         path_time.reset();
         root_json.merge_patch({ {"path_time", path_time()}});
     }
-    if(elec){
-        elec.reset();
-        root_json.merge_patch({ {"elec", elec()}});
+    if(forbid_time){
+        forbid_time.reset();
+        root_json.merge_patch({ {"forbid_time", forbid_time()}});
     }
     if(curpath){
         curpath.reset();
@@ -53,6 +75,32 @@ void get_changed_status(nlohmann::json& root_json)
     if(event_code){
         event_code.reset();
         root_json.merge_patch({ {"event_code", event_code()}});
+    }
+
+    if(need_send_area){
+        need_send_area = false;
+        root_json.merge_patch({ {"area", area}});
+    }
+
+    UploadBattery(root_json);
+    UploadCurPath(root_json);
+}
+
+void UploadCurPath(nlohmann::json& root_json)
+{
+    if (need_send_cur_path || GetCurrentTickMs() - last_send_path_time > 2000)
+    {
+        need_send_cur_path = false;
+    }
+}
+
+void UploadBattery(nlohmann::json& root_json)
+{
+    ModBatteryFb bat;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BATTERY_FB, &bat);
+    if (bat.real_battery_level != elec) {
+        elec = bat.real_battery_level;
+        root_json.merge_patch({ {"elec", elec}});
     }
 }
 

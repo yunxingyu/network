@@ -53,7 +53,7 @@ int BusinessService::exec_handle(LDCtrlCmd::MappingCtrl data)
     return 0;   
 }
 
-int BusinessService::exec_handle(LDCtrlCmd::AreaSet data)
+int BusinessService::exec_handle(LDCtrlCmd::AreaSetCtrl data)
 {
     return 0;
 }

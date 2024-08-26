@@ -167,9 +167,9 @@ public:
         return true;
     }
 
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSet& protocol_data)
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSetCtrl& protocol_data)
     {
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data.area_info, data)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DeleteMap& protocol_data)

@@ -27,6 +27,12 @@ public:
      */
     int DistributionNet(const std::string& ssid, const std::string& pwd);
 
+    /**
+     * @brief 重置网络：恢复出厂模式
+     */
+    int ResetNetConfig();
+
+    
 private:
 
     void NetStatusMonitorThread(); // 网络状态监控线程
@@ -85,7 +91,6 @@ private:
     std::string net_sta_pwd_    {""};   // 连接热点密码
 
     std::atomic<bool> is_stop_monitor_   {false};     // 是否停止监控线程
-    std::atomic<bool> is_reset_net_      {false};    // 是否重置网络
     bool is_distributing_net_  {false};  // 配网过程中
     std::atomic<bool> is_switching_net_     {false};  // 切换网络中
     std::atomic<bool> is_interrupt_switch_net_ {false}; // 中断切换网络

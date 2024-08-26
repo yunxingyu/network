@@ -1,13 +1,16 @@
 #include "event_data_define.h"
 #include "event_service.h"
-#include "service_manager.h"
 #include "connect_status.h"
 #include "dev_data_status.h"
 #include "dev_model_status.h"
+#include "dev_param_info.h"
 #include "appointment_info.h"
 #include "ld_log.h"
 #include "dev_shm.h"
 #include "data_protocol.h"
+#include "http_util.h"
+#include "network_config.h"
+#include "business_service.h"
 
 EventBusService::EventBusService()
 {
@@ -126,6 +129,49 @@ void EventBusService::OnEventMsg(EvMsg& msg)
         break;
     case EV_SET_TIMETACTICS_CHANGE:
         AppointmentInfo::change_status();
+        break;
+    case EV_UI_START:
+        if(ConnectedStatus::wifi_state() == 1){
+            SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+        }
+        if(ConnectedStatus::bt_state() == 1){
+            SendEvent(EV_BT_CONNECTED);
+        }
+        if(ConnectedStatus::net4g_state() == 1){
+            SendEvent(EV_4G_CONNECTED);
+        }
+        break;
+    case EV_UI_CUTTER_DONE:
+        DevParamInfo::mow_count = DevShmObj::dev_cfg_shm.GetInt("mow_count", 1);
+        DevParamInfo::mow_mode = DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0);
+        DevParamInfo::cutter_height = DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50);
+        break;
+    case EV_FACTORY_RESET_SUCCESS:
+    {
+        DevParamInfo::factory_reset = 1;
+        if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
+            std::string cert_file = DevParamInfo::aws_cert_path();
+            HttpUtil::SendClearServer(cert_file);
+        }
+        NetworkConfig::Instance()->ResetNetConfig();
+        break;
+    }
+    case EV_ANTI_LOSS_POSE_UPDATE:
+        DevParamInfo::anti_loss_pose = *((ModAntiLossPose *)msg.data);
+        break;
+    case EV_MOW_START: 
+        DevModelStatus::mowing_status = {0, 0};
+        break;
+    case EV_CLEAN_NAVIMAP_DONE:
+    {
+        auto map_handle = BusinessService::Instance()->GetMapHandle();
+        if(map_handle){
+            map_handle->delete_map_info();
+        }
+        break;
+    }
+    case EV_CHARGER_LOCATION:
+        DevDataStatus::need_send_cur_path = true;
         break;
     default:
         break;  

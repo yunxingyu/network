@@ -11,6 +11,7 @@
 #include <string>
 #include <nlohmann/json.hpp>
 #include <variant>
+#include "dev_data_status.h"
 
 namespace LDCtrlCmd
 {
@@ -20,7 +21,7 @@ enum class MappingType
 {
     ACC = 0,
     REMOTE = 1,
-    REMOTE_BAN = 2,
+    REMOTE_AREA = 2,
 };
 
 enum class MappingStopType
@@ -43,17 +44,10 @@ struct MappingCtrl
     MappingStopType stop_type; // 停止建图类型
 };
 
-struct AreaSet
+struct AreaSetCtrl
 {
-    std::string  custom_areas;  // 区域信息
-    int  id;            // 区域标识
-    std::string  vertexes;       // 区域坐标
-    std::string  name;          // 区域名称
-    int  mow_count;     // 割草次数
-    int  mow_order;     // 割草顺序
-    int  cutter_height; // 刀盘高度
+    DevDataStatus::AreaInfo area_info;  // 禁区信息
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AreaSet, custom_areas, id, vertexes, name, mow_count, mow_order, cutter_height)
 
 struct DeleteMap
 {};

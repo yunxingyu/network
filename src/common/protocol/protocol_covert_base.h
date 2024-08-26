@@ -71,7 +71,7 @@ public:
     // 地图
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingCtrl& protocol_data) = 0;
 
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSet& protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSetCtrl& protocol_data) = 0;
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DeleteMap& protocol_data) = 0;
 

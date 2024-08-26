@@ -13,13 +13,32 @@
 
 namespace DevDataStatus {
 
+struct ForbidArea
+{
+    int  id;            // 禁区标识
+    std::string type;   // 禁区名称
+    std::vector<std::array<int, 2>> vertexes;       // 禁区坐标
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ForbidArea, id, type, vertexes)
+
+struct AreaInfo
+{
+    std::vector<ForbidArea> forbid_areas;  // 禁区信息
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AreaInfo, forbid_areas)
+
 extern ParamMonitor<int> map_time;      //时间戳：app根据时间戳从S3拉取地图
 extern ParamMonitor<int> path_time;     //时间戳：app根据时间戳从S3拉取历史路径
-extern ParamMonitor<int> elec;          //(0-100)剩余电量%
+extern ParamMonitor<int> forbid_time;   //时间戳：app根据时间戳从S3拉取禁区信息
+extern int elec;          //(0-100)剩余电量%
 extern ParamMonitor<std::string> curpath;   //当前路径
 extern ParamMonitor<int> err_code;      //错误码
 extern ParamMonitor<int> event_code;    //事件码
+extern AreaInfo area;      //禁区信息
+
+extern bool need_send_cur_path;         //是否需要上传当前路径
 extern bool need_send_his_path;         //是否需要上传历史路径
+extern bool need_send_area;             //是否需要上传禁区
 
 void on_init();
 

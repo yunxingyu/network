@@ -24,7 +24,7 @@ namespace LDCtrlCmd
 
 //注册
 REGISTER_PROTOCOL(DistributionNet, ParamSet, VoiceSet, MowTaskCtrl,
-    MappingCtrl, AreaSet, DeleteMap, OtaStart, PinInput, 
+    MappingCtrl, AreaSetCtrl, DeleteMap, OtaStart, PinInput, 
     PinCodeReset, LocalTime, FactoryReset, FindDev, RemoteControl)
 } // namespace name
 

@@ -25,8 +25,9 @@ ParamMonitor<int> log_switch    {0};
 ParamMonitor<int> indoor_switch {0};
 ParamMonitor<int> anti_loss_switch  {0};
 ParamMonitor<int> rain_switch       {0};
-PoseInfo anti_loss_pose {0, 0, 0, 0, 0};
+ModAntiLossPose anti_loss_pose {0, {0, 0}};
 FwVersion fw_version {"", 0, 0, 0};
+ParamMonitor<int> factory_reset {1};
 
 #if IOT_PLATFORM == AWS_IOT
 ParamMonitor<std::string> aws_iot_host      {""};
@@ -38,29 +39,31 @@ ParamMonitor<std::string> aws_ca_path       {""};  //aws_iot CA路径
 
 static ShmCfg dev_cfg_shm;   //参数配置flash
 
+void get_anti_loss_pose(nlohmann::json& root_json); //获取防丢模式位置
+
 void init_fw_version(); //获取设备版本信息
 
 void init_config(); //初始化参数配置
 
 void init_machin_info(); //初始化设备信息
 
-void changed_pin(int pin);
+void changed_pin(int pin);  //pin变化回调
 
-void changed_aws_iot_host(std::string host);
+void changed_volume(int value); //音量变化回调
 
-void changed_volume(int value);
+void changed_mow_count(int value); //割草次数变化回调
 
-void changed_mow_count(int value);
+void changed_mow_mode(int value); //割草模式变化回调
 
-void changed_mow_mode(int value);
+void changed_cutter_height(int value); //割草高度变化回调
 
-void changed_cutter_height(int value);
+void changed_rain_switch(int value); //雨天开关变化回调
 
-void changed_rain_switch(int value);
+void changed_rain_end_continue_mow_time(int value); //雨天结束继续割草时间变化回调
 
-void changed_rain_end_continue_mow_time(int value);
+void changed_music_package(int value); //音乐包变化回调
 
-void changed_music_package(int value);
+void changed_factory_reset(int value); //恢复出厂设置变化回调
 
 void on_init()
 {
@@ -69,9 +72,6 @@ void on_init()
     init_machin_info();
 
     dev_pin.RegisterChangedCallback([](int pin) { changed_pin(pin); });
-#if IOT_PLATFORM == AWS_IOT
-    aws_iot_host.RegisterChangedCallback([](std::string host) { changed_aws_iot_host(host); });
-#endif
     volume.RegisterChangedCallback([](int value) { changed_volume(value); });
     mow_count.RegisterChangedCallback([](int value) { changed_mow_count(value); });
     mow_mode.RegisterChangedCallback([](int value) { changed_mow_mode(value); });
@@ -79,6 +79,7 @@ void on_init()
     rain_switch.RegisterChangedCallback([](int value) { changed_rain_switch(value); });
     rain_continue_time.RegisterChangedCallback([](int value) { changed_rain_end_continue_mow_time(value); });
     music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
+    factory_reset.RegisterChangedCallback([](int value) { changed_factory_reset(value); });
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -98,10 +99,7 @@ void get_all_status(nlohmann::json& root_json)
 
     nlohmann::json fw_version_json = fw_version;
     root_json.merge_patch({{"fw_version", fw_version_json}});
-
-    if(anti_loss_switch() == 1){
-        root_json.merge_patch({ {"anti_loss_pose", anti_loss_pose} });
-    }
+    get_anti_loss_pose(root_json);
 }
 
 void get_changed_status(nlohmann::json& root_json) 
@@ -143,8 +141,23 @@ void get_changed_status(nlohmann::json& root_json)
         root_json.merge_patch({ {"anti_loss_switch", anti_loss_switch()} });
     }
 
+    get_anti_loss_pose(root_json);
+}
+
+void get_anti_loss_pose(nlohmann::json& root_json)
+{
+    nlohmann::json anti_loss_pose_json;
+    anti_loss_pose_json["pose_type"] = anti_loss_pose.pose_type;
+    if (anti_loss_pose.pose_type == 1) {
+        anti_loss_pose_json["pose2d"]["x"] = anti_loss_pose.pose[0];
+        anti_loss_pose_json["pose2d"]["y"] = anti_loss_pose.pose[1];
+    } else if (anti_loss_pose.pose_type == 2) {
+        anti_loss_pose_json["posegps"]["lon"] = anti_loss_pose.pose[0];
+        anti_loss_pose_json["posegps"]["lat"] = anti_loss_pose.pose[1];
+    }
+
     if(anti_loss_switch() == 1){
-        root_json.merge_patch({ {"anti_loss_pose", anti_loss_pose} });
+        root_json.merge_patch({ {"anti_loss_pose", anti_loss_pose_json} });
     }
 }
 
@@ -189,6 +202,7 @@ void init_config()
 void init_machin_info()
 {
     std::string machin_file = MACHIN_INFO_FILE;
+    int tmp_factory_reset = 1;
     try{
         nlohmann::json root_json;
         std::ifstream jfile(machin_file.c_str());
@@ -197,6 +211,9 @@ void init_machin_info()
         std::cout << root_json.dump(4) << std::endl;
         std::string str_dev_sn = root_json["sn"].get<std::string>();
         dev_sn = str_dev_sn;
+        if(root_json.contains("factory_reset")){
+            tmp_factory_reset = root_json["factory_reset"].get<int>();
+        }
 #if IOT_PLATFORM == AWS_IOT
         std::string str_aws_iot_host = root_json["aws_iot_host"].get<std::string>();
         std::string str_aws_port = root_json["aws_iot_port"].get<std::string>();
@@ -214,31 +231,14 @@ void init_machin_info()
     catch (nlohmann::json::parse_error& e){
         std::cout << "parse aws param error: " << e.what() << std::endl;
     }
+
+    factory_reset.reset(tmp_factory_reset);
 }
 
 void changed_pin(int pin)
 {
     // 写入配置文件
     DevShmObj::dev_cfg_shm.SetInt("pin_code", pin);
-}
-
-void changed_aws_iot_host(std::string host)
-{
-    std::string machin_file = MACHIN_INFO_FILE;
-    try{
-        nlohmann::json root_json;
-        std::ifstream jfile(machin_file.c_str());
-        jfile >> root_json;
-        jfile.close();
-
-        root_json["aws_iot_host"] = host;
-        std::ofstream o_file(machin_file.c_str());
-        o_file << root_json.dump(4);
-        o_file.close();
-    }
-    catch (nlohmann::json::parse_error& e){
-        std::cout << "parse aws param error: " << e.what() << std::endl;
-    }
 }
 
 void changed_volume(int value)
@@ -274,6 +274,25 @@ void changed_rain_end_continue_mow_time(int value)
 void changed_music_package(int value)
 {
     DevShmObj::dev_cfg_shm.SetInt("music_package", value);
+}
+
+void changed_factory_reset(int value)
+{
+    std::string machin_file = MACHIN_INFO_FILE;
+    try{
+        nlohmann::json root_json;
+        std::ifstream jfile(machin_file.c_str());
+        jfile >> root_json;
+        jfile.close();
+
+        root_json["factory_reset"] = value;
+        std::ofstream o_file(machin_file.c_str());
+        o_file << root_json.dump(4);
+        o_file.close();
+    }
+    catch (nlohmann::json::parse_error& e){
+        std::cout << "parse aws param error: " << e.what() << std::endl;
+    }
 }
 
 }
