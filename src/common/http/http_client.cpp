@@ -131,6 +131,60 @@ int HttpClient::SendPostFromRequest(const std::string& url, std::vector<std::str
     return 0;  
 }
 
+int HttpClient::UploadFromData(const std::string& url, std::vector<std::string> header_lst, const char* data, long len, std::map<std::string, std::string> request_form, 
+                        std::string& response_str, const std::string& cert_file)
+{
+    std::string response;
+    if(!curl_){
+        std::cout << "curl init fail" << std::endl;
+        return -1;
+    }
+
+    if(len < 0 ){
+        std::cout << "file size error: buff is empty" << std::endl;
+        return -1;
+    }
+
+    for(auto head_str : header_lst)
+    {
+        header_list_ = curl_slist_append(header_list_, head_str.c_str());
+    }
+    header_list_ = curl_slist_append(header_list_, "Content-Type:multipart/form-data; boundary=something");
+    
+    struct curl_httppost* post = NULL;
+    struct curl_httppost* last = NULL;
+    if(!request_form.empty()){
+        for (auto& [k, v] : request_form){
+            curl_formadd(&post, &last, CURLFORM_COPYNAME, k.c_str(), CURLFORM_COPYCONTENTS, v.c_str(), CURLFORM_END);
+        }
+    }
+    curl_formadd(&post, &last,
+             CURLFORM_PTRNAME, "file",
+             CURLFORM_BUFFER, "file",
+             CURLFORM_BUFFERPTR, data,
+             CURLFORM_BUFFERLENGTH, len,
+             CURLFORM_END);
+
+    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_list_);
+    curl_easy_setopt(curl_, CURLOPT_URL, url.c_str());
+    // // 设置最大上传速度
+    // curl_easy_setopt(curl_, CURLOPT_MAX_SEND_SPEED_LARGE, 1024L); // 限制为每秒1KB
+    curl_easy_setopt(curl_, CURLOPT_HTTPPOST, post);
+    curl_easy_setopt(curl_, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &WriteCallback);
+    curl_easy_setopt(curl_, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper);
+    curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);
+    curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &response);
+
+    CURLcode res = curl_easy_perform(curl_);  //同步阻塞
+    if(res != CURLE_OK){
+        std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
+        return -1;
+    }
+    response_str = response;
+    return 0;  
+}
+
 int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, std::map<std::string, std::string> request_form, 
                     std::string& response_str, const std::string& cert_file)
 {

@@ -74,6 +74,21 @@ public:
      * @brief 上传文件(表单格式)
      * @param url           请求URL
      * @param header_lst    请求头
+     * @param data          文件数据
+     * @param len           数据长度
+     * @param request_form  请求内容
+     * @param response_str  返回结果
+     * @param cert_file     证书文件(针对https请求有效)
+     * @return int          code 0-成功， 其他-失败
+     */
+    int UploadFromData(const std::string& url, std::vector<std::string> header_lst, const char* data, long len, std::map<std::string, std::string> request_form, 
+                        std::string& response_str, const std::string& cert_file = "");
+
+    
+    /**
+     * @brief 上传文件(表单格式)
+     * @param url           请求URL
+     * @param header_lst    请求头
      * @param file_path     文件路径
      * @param request_form  请求内容
      * @param response_str  返回结果

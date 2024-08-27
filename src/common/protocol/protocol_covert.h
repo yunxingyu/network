@@ -66,6 +66,8 @@ public:
         };
     }
 
+
+
     bool CovertToProtocolData(const EU_IotCmd& iot_cmd, const EU_ProtocolCovertType& covert_type, const char* data, std::uint32_t len, ProtocolAnyType& protocol_data)
     {
         std::shared_ptr<ProtocolCovertBase> covert_base_ptr = CreateCovertObj(covert_type);

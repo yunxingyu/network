@@ -4,7 +4,7 @@ SET(CMAKE_BUILD_TYPE "Release")
 SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack")
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -march=native")
 # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -march=native")
-SET(BUILD_TEST OFF)
+SET(BUILD_TEST ON)
 
 ###########
 # aws-crt-cpp
@@ -44,6 +44,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/log_cloud_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/event_service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/main.cpp"
@@ -76,6 +77,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/log_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/
     ${TOP_CMAKE_DIR}/network/src/service/event_service/
 )
@@ -103,7 +105,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PUBLIC
     ${TOP_CMAKE_DIR}/network/src/common/mqtt/
 )
 
-TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt mpc curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
 
 ##################################################
 ### TEST_HTTP

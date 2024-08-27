@@ -30,7 +30,16 @@ public:
      * @param param 
      * @return int 
      */
-    virtual int UploadFile(const std::string& param) = 0;
+    virtual int UploadFile(const std::string& param, const std::string& file_path) = 0;
+
+    /**
+     * @brief 上传文件接口
+     * @param param 参数列表
+     * @param data 上传数据
+     * @param len 数据长度
+     * @return int 
+     */
+    virtual int UploadFile(const std::string& param, const char* data, long len) = 0;
 
     /**
      * @brief 下载文件接口

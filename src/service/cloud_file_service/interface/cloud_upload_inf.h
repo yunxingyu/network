@@ -22,7 +22,7 @@ public:
 
     virtual ~CloudUploadInf() {}
 
-    bool StartUpload(const std::string& upload_param);
+    bool StartUpload(const std::string& upload_param, const std::string& file_path);
 
     void StopUpload();
 

@@ -165,6 +165,35 @@ bool TEST_UPLOAD_LOG(std::string & param, S3Data s3_data, const std::string& fil
     return true;
 }
 
+bool TEST_UPLOAD_LOG_DATA(std::string & param, S3Data s3_data, const char* data, long len)
+{
+    Net::HttpClient client;
+
+    std::vector<std::string> headers;
+    headers.push_back("User-Agent:");
+    headers.push_back("Accept:*/*");
+    headers.push_back("Accept-Encoding:gzip,deflate,br");
+    headers.push_back("Connection:keep-alive");
+
+    std::map<std::string, std::string> form_map;
+    form_map["key"] = s3_data.param.key;
+    form_map["policy"] = s3_data.param.policy;
+    form_map["x-amz-algorithm"] = s3_data.param.algorithm;
+    form_map["x-amz-credential"] = s3_data.param.credential;
+    form_map["x-amz-date"] = s3_data.param.date;
+    form_map["x-amz-signature"] = s3_data.param.signature;
+
+    int ret = client.UploadFromData(s3_data.url, headers, data, len, form_map, param, "");
+    if(ret == 0){
+        std::cout << param << std::endl;
+    }else {
+        std::cout << "error" << std::endl;
+        return false;
+    }
+
+    return true;
+}
+
 /**
  * @brief 文件上传中断测试
  * @param param 
@@ -225,20 +254,20 @@ int main()
     //     return -1;
     // }
 
-    // std::string sts_param;
-    // std::string file_name = "test.log";
-    // bool bRet = TEST_GET_STS(sts_param, file_name);
+    std::string sts_param;
+    std::string file_name = "test12.log";
+    bool bRet = TEST_GET_STS(sts_param, file_name);
 
-    // if(!bRet){
-    //     std::cout << "get sts failed" << std::endl;
-    //     return 0;
-    // }
+    if(!bRet){
+        std::cout << "get sts failed" << std::endl;
+        return 0;
+    }
 
-    // S3Data s3_data;
-    // if(!gen_s3_param(sts_param, s3_data)){
-    //     std::cout << "gen s3 param failed" << std::endl;
-    //     return 0;
-    // }
+    S3Data s3_data;
+    if(!gen_s3_param(sts_param, s3_data)){
+        std::cout << "gen s3 param failed" << std::endl;
+        return 0;
+    }
 
     // std::string response;
     // bRet = TEST_UPLOAD_LOG(response, s3_data, file_path);
@@ -248,6 +277,17 @@ int main()
     // }else{
     //     std::cout << "upload log success" << std::endl;
     // }
+
+    std::string response;
+    std::string upload_data = "test data";
+    long len  = upload_data.length();
+    bRet = TEST_UPLOAD_LOG_DATA(response, s3_data, upload_data.c_str(), len);
+    if (!bRet)
+    {
+        std::cout << "upload log failed" << std::endl;
+    }else{
+        std::cout << "upload log success" << std::endl;
+    }
 
     // std::string response;
     // TEST_UPLOAD_LOG_INTERVAL(response, s3_data, file_path);

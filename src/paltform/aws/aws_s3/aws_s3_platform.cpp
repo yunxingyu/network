@@ -25,7 +25,7 @@ int AwsS3Platform::OnInit()
     return 0;
 }
 
-int AwsS3Platform::UploadFile(const std::string& param)
+int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_path)
 {
     S3Protocol::UploadFileRequest upload_file_req;
     try
@@ -56,7 +56,43 @@ int AwsS3Platform::UploadFile(const std::string& param)
     
     //上传文件
     std::string response;
-    bool bRet = s3_http_client_ptr_->UploadFile(s3_data, upload_file_req.file_path, response);
+    bool bRet = s3_http_client_ptr_->UploadFile(s3_data, file_path, response);
+
+    return bRet? 0 : -1;
+}
+
+int AwsS3Platform::UploadFile(const std::string& param, const char* data, long len)
+{
+    S3Protocol::UploadFileRequest upload_file_req;
+    try
+    {
+        nlohmann::json json_param = nlohmann::json::parse(param);
+        upload_file_req = json_param;
+    }
+    catch(nlohmann::json::parse_error& e)
+    {
+        std::cout << "parse upload param" << e.what() << std::endl;
+        return -1;
+    }
+
+    //获取预连接参数
+    std::string str_s3_param;
+    if(get_sts_param(str_s3_param, upload_file_req) == false)
+    {
+        std::cout << "get_sts_param failed" << std::endl;
+        return -1;
+    }
+
+    S3Param s3_data;
+    if(parse_s3_param(str_s3_param, s3_data) == false)
+    {
+        std::cout << "parse_s3_param failed" << std::endl;
+        return -1;
+    }
+    
+    //上传文件
+    std::string response;
+    bool bRet = s3_http_client_ptr_->UploadFile(s3_data, data, len, response);
 
     return bRet? 0 : -1;
 }

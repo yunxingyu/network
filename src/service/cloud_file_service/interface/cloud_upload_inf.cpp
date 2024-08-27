@@ -7,7 +7,7 @@ CloudUploadInf::CloudUploadInf()
 {
 }
 
-bool CloudUploadInf::StartUpload(const std::string& upload_param)
+bool CloudUploadInf::StartUpload(const std::string& upload_param, const std::string& file_path)
 {
     std::lock_guard<std::mutex> lock(upload_mutex_);
     if(!is_upload_finish_){
@@ -21,12 +21,12 @@ bool CloudUploadInf::StartUpload(const std::string& upload_param)
         upload_obj_->RegisterUploadProgress(upload_progress_callback_);
     }
     
-    std::future<void> upload_future = std::async(std::launch::async, [this](const std::string& param){
-        int iRet = upload_obj_->UploadFile(param);
+    std::future<void> upload_future = std::async(std::launch::async, [this](const std::string& param, const std::string& file_path){
+        int iRet = upload_obj_->UploadFile(param, file_path);
         is_upload_success_ = iRet == 0 ? true : false;
         is_upload_finish_ = true;
 
-    }, upload_param);
+    }, upload_param, file_path);
 
     return true;
 }

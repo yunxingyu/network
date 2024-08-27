@@ -21,6 +21,8 @@ public:
         http_client_ptr_->StopRequest();
     };
 
+    bool UploadFile(S3Param s3_data, const char* data, long len, std::string & response);
+
     bool UploadFile(S3Param s3_data, const std::string& file_path, std::string & response);
 
     bool DownloadFile(const std::string & url, const std::string& file_path);
