@@ -11,6 +11,8 @@
 #include "http_util.h"
 #include "network_config.h"
 #include "business_service.h"
+#include "date_time.h"
+#include "path_util.h"
 
 EventBusService::EventBusService()
 {
@@ -41,6 +43,33 @@ EventBusService::EventBusService()
     }
 
     const EV_ID *sub_event_list = monitor_event_list;
+
+    event_map_handle_ = {
+        {EV_GPS_CONNECTED,          std::bind(&EventBusService::ev_rtk_connect_handle, this, std::placeholders::_1)},
+        {EV_GPS_DISCONNECTED,       std::bind(&EventBusService::ev_rtk_disconnect_handle, this, std::placeholders::_1)},
+        {EV_MS_UPDATA,              std::bind(&EventBusService::ev_mow_status_update_handle, this, std::placeholders::_1)},
+        {EV_FIRMWARE_UPGRADE_DONE,  std::bind(&EventBusService::ev_firmware_upgrade_done_handle, this, std::placeholders::_1)},
+        {EV_FIRMWARE_UPGRADE_FAIL,  std::bind(&EventBusService::ev_firmware_upgrade_fail_handle, this, std::placeholders::_1)},
+        {EV_SET_TIMETACTICS_CHANGE, std::bind(&EventBusService::ev_appointment_task_change_handle, this, std::placeholders::_1)},
+        {EV_UI_START,               std::bind(&EventBusService::ev_ui_start_handle, this, std::placeholders::_1)},
+        {EV_UI_CUTTER_DONE,         std::bind(&EventBusService::ev_ui_cutter_done_handle, this, std::placeholders::_1)},
+        {EV_FACTORY_RESET_SUCCESS,  std::bind(&EventBusService::ev_factory_reset_handle, this, std::placeholders::_1)},
+        {EV_ANTI_LOSS_POSE_UPDATE,  std::bind(&EventBusService::ev_anti_loss_pose_update_handle, this, std::placeholders::_1)},
+        {EV_MOW_START,              std::bind(&EventBusService::ev_mow_start_handle, this, std::placeholders::_1)},
+        {EV_CLEAN_NAVIMAP_DONE,     std::bind(&EventBusService::ev_clear_navi_map_handle, this, std::placeholders::_1)},
+        {EV_CHARGER_LOCATION,       std::bind(&EventBusService::ev_changer_location_handle, this, std::placeholders::_1)},
+        {EV_START_RECORD_REMOTE_FORBID_PATH,    std::bind(&EventBusService::ev_start_mapping_forbid_path_handle, this, std::placeholders::_1)},
+        {EV_RECORD_REMOTE_FORBID_PATH_DONE,     std::bind(&EventBusService::ev_mapping_forbid_path_done_handle, this, std::placeholders::_1)},
+        {EV_RECORD_REMOTE_FORBID_PATH_FAIL,     std::bind(&EventBusService::ev_mapping_forbid_path_fail_handle, this, std::placeholders::_1)},
+        {EV_START_RECORD_REMOTE_CONTROL_PATH,   std::bind(&EventBusService::ev_start_mapping_remote_ctrl_path_handle, this, std::placeholders::_1)},
+        {EV_RECORD_REMOTE_CONTROL_PATH_DONE,    std::bind(&EventBusService::ev_mapping_remote_ctrl_path_done_handle, this, std::placeholders::_1)},
+        {EV_RECORD_REMOTE_CONTROL_PATH_FAIL,    std::bind(&EventBusService::ev_mapping_remote_ctrl_path_fail_handle, this, std::placeholders::_1)},
+        {EV_START_ACC_MAPPING,      std::bind(&EventBusService::ev_start_mapping_acc_handle, this, std::placeholders::_1)},
+        {EV_STOP_ACC_MAPPING,       std::bind(&EventBusService::ev_stop_mapping_acc_handle, this, std::placeholders::_1)},
+        {EV_REQ_SAVE_CLEAN_RECORD,  std::bind(&EventBusService::ev_req_save_mow_record_handle, this, std::placeholders::_1)},
+
+    };
+
     event_bus_ptr_ = std::make_shared<EventBus>(sub_event_list, len);
 }
     
@@ -96,84 +125,176 @@ void EventBusService::MonitorThread()
                 int err_code = it->second;
                 DevDataStatus::err_code = err_code;
             }
-            OnEventMsg(msg);
+            auto handle_itor = event_map_handle_.find(msg.id);
+            if(handle_itor != event_map_handle_.end()){
+                handle_itor->second(msg);
+            }
         } else {
             LOGE("recv event msg incomplete,recv_len:%d,msg.id:%d,msg.from:%s,msg.data_len:%d", recv_len, msg.id, msg.from, msg.data_len);
         }
     }
 }
 
-void EventBusService::OnEventMsg(EvMsg& msg)
+void EventBusService::ev_rtk_connect_handle(EvMsg& msg)
 {
-    auto event_id = msg.id;
-    switch(event_id)
-    {
-    case EV_GPS_CONNECTED:
-        ConnectedStatus::rtk_state = 1;
-        break;
-    case EV_GPS_DISCONNECTED:
-        ConnectedStatus::rtk_state = 0;
-        break;
-    case EV_MS_UPDATA:
-        ModUIBoardStatusFb mow_status;
-        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
-        DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
-        break;
-    case EV_FIRMWARE_UPGRADE_DONE:
-        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
-        DevModelStatus::change_ota_status();
-        break;
-    case EV_FIRMWARE_UPGRADE_FAIL:
-        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
-        DevModelStatus::change_ota_status();
-        break;
-    case EV_SET_TIMETACTICS_CHANGE:
-        AppointmentInfo::change_status();
-        break;
-    case EV_UI_START:
-        if(ConnectedStatus::wifi_state() == 1){
-            SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
-        }
-        if(ConnectedStatus::bt_state() == 1){
-            SendEvent(EV_BT_CONNECTED);
-        }
-        if(ConnectedStatus::net4g_state() == 1){
-            SendEvent(EV_4G_CONNECTED);
-        }
-        break;
-    case EV_UI_CUTTER_DONE:
-        DevParamInfo::mow_count = DevShmObj::dev_cfg_shm.GetInt("mow_count", 1);
-        DevParamInfo::mow_mode = DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0);
-        DevParamInfo::cutter_height = DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50);
-        break;
-    case EV_FACTORY_RESET_SUCCESS:
-    {
-        DevParamInfo::factory_reset = 1;
-        if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
-            std::string cert_file = DevParamInfo::aws_cert_path();
-            HttpUtil::SendClearServer(cert_file);
-        }
-        NetworkConfig::Instance()->ResetNetConfig();
-        break;
+    ConnectedStatus::rtk_state = 1;
+}
+
+void EventBusService::ev_rtk_disconnect_handle(EvMsg& msg)
+{
+    ConnectedStatus::rtk_state = 0;
+}   
+
+void EventBusService::ev_mow_status_update_handle(EvMsg& msg)
+{
+    ModUIBoardStatusFb mow_status;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
+    DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
+}
+
+void EventBusService::ev_firmware_upgrade_done_handle(EvMsg& msg)
+{
+    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
+    DevModelStatus::change_ota_status();
+}
+
+void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg& msg)
+{
+    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
+    DevModelStatus::change_ota_status();
+}
+
+void EventBusService::ev_appointment_task_change_handle(EvMsg& msg)
+{
+    AppointmentInfo::change_status();
+}
+
+void EventBusService::ev_ui_start_handle(EvMsg& msg)
+{
+    if(ConnectedStatus::wifi_state() == 1){
+        SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
     }
-    case EV_ANTI_LOSS_POSE_UPDATE:
-        DevParamInfo::anti_loss_pose = *((ModAntiLossPose *)msg.data);
-        break;
-    case EV_MOW_START: 
-        DevModelStatus::mowing_status = {0, 0};
-        break;
-    case EV_CLEAN_NAVIMAP_DONE:
-    {
-        auto map_handle = BusinessService::Instance()->GetMapHandle();
-        if(map_handle){
-            map_handle->delete_map_info();
-        }
-        break;
+    if(ConnectedStatus::bt_state() == 1){
+        SendEvent(EV_BT_CONNECTED);
     }
-    case EV_CHARGER_LOCATION:
-        DevDataStatus::need_send_cur_path = true;
-        break;
-    default:
-        break;  
+    if(ConnectedStatus::net4g_state() == 1){
+        SendEvent(EV_4G_CONNECTED);
     }
+}
+
+void EventBusService::ev_ui_cutter_done_handle(EvMsg& msg)
+{
+    DevParamInfo::mow_count = DevShmObj::dev_cfg_shm.GetInt("mow_count", 1);
+    DevParamInfo::mow_mode = DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0);
+    DevParamInfo::cutter_height = DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50);
+}
+
+void EventBusService::ev_factory_reset_handle(EvMsg& msg)
+{
+    DevDataStatus::need_send_cur_path = false;
+    // 重置配置文件地图信息
+    DevParamInfo::cur_map_time = DevParamInfo::MapTimeInfo{0,0};
+    DevParamInfo::cur_forbidden_time = 0;
+
+    DevParamInfo::factory_reset = 1;
+    if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
+        std::string cert_file = DevParamInfo::aws_cert_path();
+        HttpUtil::SendClearServer(cert_file);
+    }
+    // 重置网络为AP模式，清空STA配置数据
+    NetworkConfig::Instance()->ResetNetConfig();
+
+    DevDataStatus::map_time = 0;
+    DevDataStatus::path_time = 0;
+    DevDataStatus::forbid_time = 0;
+}
+
+void EventBusService::ev_anti_loss_pose_update_handle(EvMsg& msg)
+{
+    DevParamInfo::anti_loss_pose = *((ModAntiLossPose *)msg.data);
+}
+
+void EventBusService::ev_mow_start_handle(EvMsg& msg)
+{
+    DevDataStatus::need_send_mow_report = false;
+    DevModelStatus::mowing_status = {0, 0};
+}
+
+void EventBusService::ev_clear_navi_map_handle(EvMsg& msg)
+{
+    // 重置配置文件地图信息
+    DevParamInfo::cur_map_time = DevParamInfo::MapTimeInfo{0,0};
+    DevParamInfo::cur_forbidden_time = 0;
+
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if(map_handle){
+        map_handle->delete_map_info();
+    }
+    DevDataStatus::map_time = 0;
+    DevDataStatus::path_time = 0;
+    DevDataStatus::forbid_time = 0;
+}
+
+void EventBusService::ev_changer_location_handle(EvMsg& msg)
+{
+    DevDataStatus::need_send_cur_path = true;
+}
+
+void EventBusService::ev_start_mapping_forbid_path_handle(EvMsg& msg)
+{
+    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
+}
+
+void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
+{
+    PathUtil::Instance()->LoadRemoteForbidData();
+    DevParamInfo::cur_forbidden_time = GetCurrentTickMs();
+    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+}
+
+void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg& msg)
+{
+    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+}
+
+void EventBusService::ev_start_mapping_remote_ctrl_path_handle(EvMsg& msg)
+{
+    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
+}
+
+void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
+{   
+    PathUtil::Instance()->LoadMapEdgePathData();
+    DevParamInfo::MapTimeInfo map_time_info;
+    map_time_info.map_data_time = GetCurrentTickMs();
+    map_time_info.map_edge_path_time = GetCurrentTickMs();
+    DevParamInfo::cur_map_time = map_time_info;
+    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+}
+
+void EventBusService::ev_mapping_remote_ctrl_path_fail_handle(EvMsg& msg)
+{
+    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+}
+
+void EventBusService::ev_start_mapping_acc_handle(EvMsg& msg)
+{
+    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::ACC_MAPPING;
+}
+
+void EventBusService::ev_stop_mapping_acc_handle(EvMsg& msg)
+{
+    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+}
+
+void EventBusService::ev_req_save_mow_record_handle(EvMsg& msg)
+{
+    uint64_t now = GetSystemTick();
+    tm *t = GetSystemLocalTime(now);
+    char record_file_name[128] = {0};
+    snprintf(record_file_name, sizeof(record_file_name), "%02d%02d%02d_%02d%02d%02d",
+                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    
+    DevDataStatus::mow_report_time = record_file_name;
+    DevDataStatus::need_send_mow_report = true;
 }

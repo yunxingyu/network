@@ -13,6 +13,8 @@
 #include <variant>
 #include <optional>
 
+#pragma pack(push, 1)  // 1字节对齐
+
 namespace LDCtrlCmd
 {
 
@@ -83,3 +85,5 @@ struct MowTaskCtrl
 };
 
 }
+
+#pragma pack(pop)  // 1字节对齐

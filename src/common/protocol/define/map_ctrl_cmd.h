@@ -13,6 +13,8 @@
 #include <variant>
 #include "dev_data_status.h"
 
+#pragma pack(push, 1)  // 1字节对齐
+
 namespace LDCtrlCmd
 {
 
@@ -54,3 +56,5 @@ struct DeleteMap
 
 
 }
+
+#pragma pack(pop)  // 1字节对齐

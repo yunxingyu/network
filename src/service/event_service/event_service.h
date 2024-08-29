@@ -50,9 +50,74 @@ public:
 private:
     void MonitorThread();
 
-    void OnEventMsg(EvMsg& msg);
+    // rtk连接成功
+    inline void ev_rtk_connect_handle(EvMsg& msg);
+
+    // rtk断开连接
+    inline void ev_rtk_disconnect_handle(EvMsg& msg);
+
+    // 设备状态更新
+    inline void ev_mow_status_update_handle(EvMsg& msg);
+
+    // 固件升级成功
+    inline void ev_firmware_upgrade_done_handle(EvMsg& msg);
+
+    // 固件升级失败
+    inline void ev_firmware_upgrade_fail_handle(EvMsg& msg);
+
+    // 预约任务更新
+    inline void ev_appointment_task_change_handle(EvMsg& msg);
+
+    // ui启动
+    inline void ev_ui_start_handle(EvMsg& msg);
+
+    // 按键操作割草参数更改
+    inline void ev_ui_cutter_done_handle(EvMsg& msg);
+
+    // 恢复出厂设置
+    inline void ev_factory_reset_handle(EvMsg& msg);
+
+    // 防丢模式位置更新
+    inline void ev_anti_loss_pose_update_handle(EvMsg& msg);
+
+    // 任务开始
+    inline void ev_mow_start_handle(EvMsg& msg);
+
+    // 地图删除
+    inline void ev_clear_navi_map_handle(EvMsg& msg);
+    
+    // 设备充电桩上摆好位姿
+    inline void ev_changer_location_handle(EvMsg& msg);
+
+    // 规控，开始录制禁区
+    inline void ev_start_mapping_forbid_path_handle(EvMsg& msg);
+
+    // 规控，录制禁区完成
+    inline void ev_mapping_forbid_path_done_handle(EvMsg& msg);
+
+    // 规控，录制禁区失败
+    inline void ev_mapping_forbid_path_fail_handle(EvMsg& msg);
+
+    // 规控，开始录制遥控控制路径
+    inline void ev_start_mapping_remote_ctrl_path_handle(EvMsg& msg);
+
+    // 规控，录制遥控控制路径完成
+    inline void ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg);
+
+    // 规控，录制遥控控制路径失败
+    inline void ev_mapping_remote_ctrl_path_fail_handle(EvMsg& msg);
+
+    // 规控，开始ACC
+    inline void ev_start_mapping_acc_handle(EvMsg& msg);
+
+    // 规控，ACC完成
+    inline void ev_stop_mapping_acc_handle(EvMsg& msg);
+
+    // 请求上报割草记录
+    inline void ev_req_save_mow_record_handle(EvMsg& msg);
 
 private:
     bool is_monitor_thread_running_ {true};
+    std::map<EV_ID, std::function<void(EvMsg&)>> event_map_handle_;
     std::shared_ptr<EventBus> event_bus_ptr_    {nullptr};
 };

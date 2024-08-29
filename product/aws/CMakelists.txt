@@ -30,6 +30,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/common/mqtt/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/ble/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/shm/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/path/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/*.cpp"
@@ -45,6 +46,8 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/log_cloud_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/map_cloud_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/record_cloud_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/event_service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/main.cpp"
@@ -62,6 +65,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/common/mqtt/
     ${TOP_CMAKE_DIR}/network/src/common/ble/
     ${TOP_CMAKE_DIR}/network/src/common/shm/
+    ${TOP_CMAKE_DIR}/network/src/common/path/
     ${TOP_CMAKE_DIR}/network/src/common/protocol/
     ${TOP_CMAKE_DIR}/network/src/common/protocol/define/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/
@@ -78,6 +82,8 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/log_cloud_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/map_cloud_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/record_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/
     ${TOP_CMAKE_DIR}/network/src/service/event_service/
 )
@@ -100,6 +106,7 @@ FILE(GLOB_RECURSE TEST_SRC_LIST
 
 ADD_EXECUTABLE(${PROJECT_NAME}_test_mqtt ${TEST_SRC_LIST})
 
+
 TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PUBLIC 
     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
     ${TOP_CMAKE_DIR}/network/src/common/mqtt/
@@ -116,6 +123,7 @@ FILE(GLOB_RECURSE TEST_HTTP_SRC_LIST
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}_test_http ${TEST_HTTP_SRC_LIST})
+
 
 TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC 
     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/

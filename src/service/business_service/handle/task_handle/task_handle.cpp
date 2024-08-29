@@ -43,7 +43,7 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
         ret = StopCharge();
         break;
     case LDCtrlCmd::TaskCtrlCmd::REQ_ALL_PATH:
-        DevDataStatus::need_send_his_path = true; // 请求历史路径
+        // DevDataStatus::need_send_his_path = true; // 请求历史路径
         break;
     case LDCtrlCmd::TaskCtrlCmd::START_NAV_TASK:
         if(data.task_data.mow_point){

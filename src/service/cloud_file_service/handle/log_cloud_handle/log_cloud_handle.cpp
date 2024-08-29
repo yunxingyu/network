@@ -131,7 +131,7 @@ void LogCloudHandle::SendAllFile(int file_type, const std::string& root_dir)
             }
         }
         else{
-            bool upload_result; // 上传结果
+            bool upload_result = false; // 上传结果
             if(upload_inf_ptr_->IsUploadFinished(upload_result)){
                 std::string str_result  = upload_result ? "true" : "false";
                 LOGI("upload log file %s result: %s", upload_req.file_name.c_str(), str_result.c_str());
@@ -247,20 +247,20 @@ bool LogCloudHandle::GetUploadLogInfo(int file_type, const std::string& root_dir
     // 日志文件
     if(file_type == 0){
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/txt_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
-        upload_request.sub_category = "device";
+        upload_request.category = "device";
     }
     else if(file_type == 1){
         // 图片文件
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
-        upload_request.sub_category = "picture";
+        upload_request.category = "picture";
     }else if(file_type == 2){
         //drc文件
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/drc_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
-        upload_request.sub_category = "device";
+        upload_request.category = "device";
     }
     snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/txt_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
             
-    upload_request.category = "log";
+    upload_request.sub_category = "log";
     upload_request.file_name = name_;
 
     return true;

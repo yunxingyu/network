@@ -112,6 +112,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_MappingStatus, {
 
 
 extern ParamMonitor<EU_DevModel> dev_model; // 设备模式
+extern ParamMonitor<EU_MappingStatus> mapping_status; // 建图状态
 extern OtaStatus ota_status;                // ota状态
 extern MowingStatus mowing_status;          // 割草数据
 extern ParamMonitor<bool> ota_status_changed; // ota状态是否变化

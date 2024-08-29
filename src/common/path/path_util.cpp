@@ -1,0 +1,323 @@
+#include "path_util.h"
+#include "shm_path.h"
+#include "shm_navi_map.h"
+#include "base64_encode.h"
+#include "lz4.h"
+#include "file_utils.h"
+#include "default_config.h"
+#include "ld_log.h"
+#include "data_common.h"
+#include "dev_shm.h"
+#include "dev_param_info.h"
+#include <fstream>
+
+#define  MAP_EDGE_PATH_FILE "/tmp/run/config/map_edge_path.json"
+
+bool PathUtil::GetTaskPathData(uint32_t increment, std::string& buffer)
+{
+    static uint32_t last_start_pos = 0;
+    static uint32_t last_send_pos = 0;
+
+    MowPath mow_path_;
+    if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        return false;
+    }
+
+    uint32_t all_path_len = mow_path_.path_len;
+    uint32_t cur_start_pos = 0;
+    if(increment > 0){
+        uint32_t total_pos = mow_path_.path_len;
+        if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
+            return false;
+        }
+        all_path_len = mow_path_.path_len;
+        if (last_start_pos + last_send_pos == total_pos) {
+            return false;
+        }
+        cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
+        if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
+            return false;
+        }
+        LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
+
+    }
+
+    int32_t head_len = sizeof(file_data_head_t);
+    int path_len = all_path_len * sizeof(Point2D);
+    file_data_head_t s3_file_head;
+    s3_file_head.header_len     = head_len;
+    s3_file_head.pack_index     = 0;
+    s3_file_head.pack_max       = all_path_len; // 有效路径点数
+    s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
+    s3_file_head.time_stamp     = NowMs();
+    s3_file_head.angle          = 0;
+    s3_file_head.start_pos      = cur_start_pos; // 起始点位 0[全部]
+    s3_file_head.path_id        = mow_path_.path_id;
+    last_start_pos = s3_file_head.start_pos;
+    last_send_pos = s3_file_head.pack_max;
+    // 使用std::vector来存储合并后的数据
+    size_t total_len = head_len + path_len;
+
+    std::vector<char> lz4_buffer;
+    lz4_buffer.resize(total_len);
+    
+    memcpy(lz4_buffer.data(), &s3_file_head, head_len);
+    memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), path_len);
+
+    LOGI("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d", head_len, all_path_len, path_len, total_len);
+    LOGD("head_len:%d\ndata_len:%d\ntimestamp:%d\nstart_pos:%d\npath_id:%d", s3_file_head.header_len,
+         s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos, s3_file_head.path_id);
+    
+    std::vector<char> base64_buffer;
+    base64_buffer.resize(total_len * 2);
+    base64_encode((const uint8_t *)lz4_buffer.data(), total_len, base64_buffer.data());
+
+    buffer = base64_buffer.data(); // 返回base64编码后的数据
+    return true;
+}
+
+bool PathUtil::GetMappingPathData(uint32_t increment, std::vector<char>& buffer, uint32_t& cur_start_pos)
+{
+    static uint32_t last_start_pos = 0;
+    static uint32_t last_send_pos = 0;
+
+    MowPath mow_path_;
+    if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        return false;
+    }
+
+    uint32_t all_path_len = mow_path_.path_len;
+    if(increment > 0){
+        uint32_t total_pos = mow_path_.path_len;
+        if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
+            return false;
+        }
+        all_path_len = mow_path_.path_len;
+        if (last_start_pos + last_send_pos == total_pos) {
+            return false;
+        }
+        cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
+        if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
+            return false;
+        }
+        LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
+    }else{
+        cur_start_pos = 0;
+    }
+
+    int path_len = all_path_len * sizeof(Point2D);
+    buffer.resize(path_len);
+    memcpy(buffer.data(), (const char *)mow_path_.path_points.data(), path_len);
+
+    return true;
+}
+
+bool PathUtil::GetMowRecordData(nlohmann::json& root_json)
+{
+    ModMowRecordFb mow_record_fb;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
+    ModFusionPoseFb fusion_pose_fb;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_FUSION_POSE_FB, &fusion_pose_fb);
+
+    mow_record_data mow_record;
+    mow_record.pos              = Pose2D(fusion_pose_fb.trans_x / 1000.0f, fusion_pose_fb.trans_y / 1000.0f, fusion_pose_fb.yaw / 1000.0f);
+    mow_record.sn               = DevParamInfo::dev_sn;
+    mow_record.mow_cnt          = mow_record.mow_cnt + 1;
+    mow_record.mowing_progress  = 100;
+    mow_record.charge_time      = 0;
+    mow_record.finish_cause     = 1;
+    mow_record.mow_time         = mow_record_fb.mow_time;
+    mow_record.mowing_area      = mow_record_fb.mow_area;
+    mow_record.charge_cnt       = mow_record_fb.recharge_times;
+    mow_record.start_cause      = mow_record_fb.start_reason;
+    mow_record.mow_mode         = mow_record_fb.mow_type;
+    
+    nlohmann::json pos;
+    pos["x"]        = mow_record.pos.x;
+    pos["y"]        = mow_record.pos.y;
+    pos["angle"]    = 0;
+    nlohmann::json rtc;
+    rtc["year"]     = mow_record.rtc.Year;
+    rtc["month"]    = mow_record.rtc.Month;
+    rtc["date"]     = mow_record.rtc.Date;
+    rtc["weekday"]  = mow_record.rtc.WeekDay;
+    rtc["hour"]     = mow_record.rtc.Hours;
+    rtc["min"]      = mow_record.rtc.Minutes;
+    rtc["sec"]      = mow_record.rtc.Seconds;
+    rtc["rtc"]      = mow_record.rtc.power;
+
+    // 为mow_record_data创建一个子对象
+    nlohmann::json mow_record_data;
+    mow_record_data["mow_cnt"]          = mow_record.mow_cnt;
+    mow_record_data["charge_cnt"]       = mow_record.charge_cnt;
+    mow_record_data["mow_time"]         = mow_record.mow_time;
+    mow_record_data["mowing_area"]      = mow_record.mowing_area;
+    mow_record_data["mowing_progress"]  = mow_record.mowing_progress;
+    mow_record_data["start_cause"]      = mow_record.start_cause;
+    mow_record_data["finish_cause"]     = mow_record.finish_cause;
+    mow_record_data["mow_mode"]         = mow_record.mow_mode;
+    mow_record_data["sn"]               = mow_record.sn.c_str();
+    mow_record_data["map_name"]         = mow_record.map_name.c_str();
+    mow_record_data["path_name"]        = mow_record.path_name.c_str();
+    mow_record_data["pos"]              = pos;
+    mow_record_data["tm"]               = rtc;
+
+    // 将mow_record_data添加到根对象中
+    root_json["mow_record_data"] = mow_record_data;
+    return true;
+}
+
+bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& len)
+{
+    MapData map_data_; // 获取地图数据
+    int32_t ret = SHM_NAVIMAP->getRemoteMapFromShm(map_data_);
+    LOGD("map data get ret = %d", ret);
+    // LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, map_data_.GetId, mow_path_.path_points.size(), mow_path_.path_len);
+    if (ret) {
+        uint32_t map_len = map_data_.MapSize();
+        MapParam map_param = map_data_.GetMapParam();
+        uint32_t has_one = 0;
+        for (uint32_t i = 0; i < map_len; i++) {
+            if (map_data_.GetMapDataPtr()[i] != 0) {
+                has_one++;
+            }
+        }
+        LOGI("one has:%u,map_len:%u,map_id:%lu,width:%u,height:%u,resolution::%f",has_one, map_len, map_data_.GetId(), map_data_.Width(), map_data_.Height(), map_data_.GetMapParam().resolution_);
+        LOGI("id:%d,x_min:%f,y_min:%f", map_param.GetId(), map_param.x_min_, map_param.y_min_);
+ 
+        int32_t head_len = sizeof(file_data_head_t);
+        int32_t info_len = sizeof(MapParam);
+        size_t new_size = (map_len + info_len + head_len);
+        file_data_head_t s3_file_head;
+        s3_file_head.header_len     = head_len + info_len;
+        s3_file_head.pack_index     = head_len;
+        s3_file_head.pack_max       = info_len;
+        s3_file_head.data_len       = map_len;
+        s3_file_head.time_stamp     = NowMs();
+        s3_file_head.angle          = 0;
+        s3_file_head.start_pos      = 0;
+        s3_file_head.path_id        = 0;
+
+        std::vector<char> map_buffer;
+        LOGI("head_len:%d,info_len:%d,map_len:%u,new_size:%d", head_len, info_len, map_len, new_size);
+        map_buffer.resize(new_size);
+        memcpy(map_buffer.data(), &s3_file_head, head_len);
+        memcpy(map_buffer.data() + head_len, &map_param, info_len);
+
+        int32_t lz4_out_len = LZ4_compress_default((const char *)map_data_.GetMapDataPtr(), (char *)(map_buffer.data() + head_len + info_len), map_len, new_size);
+        len = lz4_out_len + head_len + info_len;
+        return map_buffer.data();
+    }
+    return false;
+}
+
+bool PathUtil::LoadMapEdgePathData()
+{
+    std::string str_path_data;
+    if(GetTaskPathData(0, str_path_data))
+    {
+        if (FileUtils::FileExist(MAP_EDGE_PATH_FILE) == false) {
+            FileUtils::CreateEmptyFile(MAP_EDGE_PATH_FILE);
+            FileUtils::WriteBinaryFile(MAP_EDGE_PATH_FILE, str_path_data.c_str(), str_path_data.size());
+        }else{
+            FileUtils::WriteBinaryFile(MAP_EDGE_PATH_FILE, str_path_data.c_str(), str_path_data.size());
+        }
+        return true;
+    }
+    return false;
+}
+
+bool PathUtil::LoadRemoteForbidData()
+{
+    MowPath forbid_path_; // 获取禁止区域
+    if (SHM_PATH->GetForbidPathPoint(forbid_path_) == false) {
+        LOGE("GetForbidPathPoint fail\n");
+        return false;
+    }
+
+    if (FileUtils::FileExist(REMOTE_FORBID_AREA) == false) {
+        FileUtils::CreateEmptyFile(REMOTE_FORBID_AREA);
+        std::string area_info_json = "{\"forbid_areas\":[]}";
+        LOGD("Area set:%s", area_info_json.c_str());
+        FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, area_info_json.c_str(), area_info_json.size());
+    }
+
+    nlohmann::json root_json;
+    try{
+        std::ifstream area_file(REMOTE_FORBID_AREA);
+        area_file >> root_json;
+        area_file.close();
+    }catch (nlohmann::json::parse_error& e){
+        LOGE("parse get remote forbid data error: %s", e.what());
+        return false;
+    }
+
+    //获取id
+    int max_id = 0;
+    if(root_json.contains("forbid_areas")){
+        nlohmann::json remote_forbid_json = root_json["forbid_areas"];
+        if(remote_forbid_json.is_array()){
+            int size = remote_forbid_json.size();
+            if(size > 0){
+                max_id = remote_forbid_json[size - 1]["id"].get<int>();
+            }
+        }
+    }
+
+
+    //载入禁区数据
+    nlohmann::json vertex_json;
+    for(auto& path_point: forbid_path_.path_points){
+        nlohmann::json vertex_pos;
+        vertex_pos.push_back(path_point.x);
+        vertex_pos.push_back(path_point.y);
+
+        vertex_json.push_back(vertex_pos);
+    }
+
+    nlohmann::json forbid_json;
+    forbid_json["type"] = "remote_forbid";
+    forbid_json["id"] = max_id + 1;
+    forbid_json["vertexs"] = vertex_json;
+
+    root_json["forbid_areas"].push_back(forbid_json);
+
+    std::string buffer = root_json.dump();
+    LOGI("%s", buffer.c_str());
+    FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, buffer.c_str(), strlen(buffer.c_str()));
+    return true;
+}
+
+void PathUtil::GetMapEdgePathData(std::string& data)
+{
+    std::ifstream file(MAP_EDGE_PATH_FILE);
+    if(file.is_open()){
+        file >> data;
+        file.close();
+    }
+}
+
+void PathUtil::GetRemoteForbidData(nlohmann::json& root_json)
+{
+    try{
+        std::ifstream area_file(REMOTE_FORBID_AREA);
+        area_file >> root_json;
+        area_file.close();
+    }catch (nlohmann::json::parse_error& e){
+        LOGE("parse get remote forbid data error: %s", e.what());
+        return;
+    }
+}
+
+bool PathUtil::GetForbidData(nlohmann::json& root_json)
+{
+    try{
+        std::ifstream area_file(AREA_SETTING);
+        area_file >> root_json;
+        area_file.close();
+    }catch (nlohmann::json::parse_error& e){
+        LOGE("parse get remote forbid data error: %s", e.what());
+        return false;
+    }
+    return true;
+}

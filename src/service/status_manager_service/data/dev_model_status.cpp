@@ -5,6 +5,7 @@
 namespace DevModelStatus
 {
 ParamMonitor<EU_DevModel> dev_model     {EU_DevModel::IDLE};
+ParamMonitor<EU_MappingStatus> mapping_status   {EU_MappingStatus::IDLE};
 OtaStatus ota_status                    {EU_OtaState::WAIT_DOWNLOAD, 0};
 MowingStatus mowing_status              {0, 0};  
 ParamMonitor<bool> ota_status_changed   {false};
@@ -30,7 +31,7 @@ void get_all_status(nlohmann::json& root_json)
     get_upgrading_status(root_json);
 
     if(dev_model() == EU_DevModel::MAPPING) {
-        root_json.merge_patch({{"mapping_status", EU_MappingStatus::ACC_MAPPING}});
+        root_json.merge_patch({{"mapping_status", mapping_status()}});
     } 
     else if(dev_model() == EU_DevModel::ZONE_MOWING ||
                dev_model() == EU_DevModel::GLOBAL_MOWING ||
@@ -49,7 +50,7 @@ void get_changed_status(nlohmann::json& root_json)
     get_upgrading_status(root_json);
 
     if(dev_model() == EU_DevModel::MAPPING) {
-        root_json.merge_patch({{"mapping_status", EU_MappingStatus::ACC_MAPPING}});
+        root_json.merge_patch({{"mapping_status", mapping_status()}});
     } 
     else if(dev_model() == EU_DevModel::ZONE_MOWING ||
                dev_model() == EU_DevModel::GLOBAL_MOWING ||

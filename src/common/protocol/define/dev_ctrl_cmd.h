@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 #include <variant>
 
+#pragma pack(push, 1)  // 1字节对齐
 namespace LDCtrlCmd
 {
 
@@ -93,4 +94,6 @@ struct RemoteControl
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RemoteControl, speed_v, speed_w)
 
 }
+
+#pragma pack(pop)
 

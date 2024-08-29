@@ -29,6 +29,12 @@ ModAntiLossPose anti_loss_pose {0, {0, 0}};
 FwVersion fw_version {"", 0, 0, 0};
 ParamMonitor<int> factory_reset {1};
 
+ParamMonitor<MapTimeInfo> cur_map_time  {{0, 0}};          //当前地图
+ParamMonitor<int> cur_forbidden_time {0};     //地图禁入区域
+
+ParamMonitor<MapTimeInfo> uploaded_map_time   {{0, 0}};  //已上传地图
+ParamMonitor<int> uploaded_forbidden_time  {0};     //已上传地图禁入区域
+
 #if IOT_PLATFORM == AWS_IOT
 ParamMonitor<std::string> aws_iot_host      {""};
 ParamMonitor<int> aws_iot_port      {8883};
@@ -46,6 +52,8 @@ void init_fw_version(); //获取设备版本信息
 void init_config(); //初始化参数配置
 
 void init_machin_info(); //初始化设备信息
+
+void init_map_info(); //初始化地图信息
 
 void changed_pin(int pin);  //pin变化回调
 
@@ -65,11 +73,20 @@ void changed_music_package(int value); //音乐包变化回调
 
 void changed_factory_reset(int value); //恢复出厂设置变化回调
 
+void changed_cur_map_time(MapTimeInfo value); //当前地图变化回调
+
+void changed_cur_forbidden_time(int value); //当前地图禁入区域变化回调
+
+void changed_uploaded_map_time(MapTimeInfo value); //当前地图变化回调
+
+void changed_uploaded_forbidden_time(int value); //当前地图禁入区域变化回调
+
 void on_init()
 {
     init_fw_version();
     init_config();
     init_machin_info();
+    init_map_info();
 
     dev_pin.RegisterChangedCallback([](int pin) { changed_pin(pin); });
     volume.RegisterChangedCallback([](int value) { changed_volume(value); });
@@ -80,6 +97,12 @@ void on_init()
     rain_continue_time.RegisterChangedCallback([](int value) { changed_rain_end_continue_mow_time(value); });
     music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
     factory_reset.RegisterChangedCallback([](int value) { changed_factory_reset(value); });
+
+    cur_map_time.RegisterChangedCallback([](MapTimeInfo value) { changed_cur_map_time(value); });
+    cur_forbidden_time.RegisterChangedCallback([](int value) { changed_cur_forbidden_time(value); });
+
+    uploaded_map_time.RegisterChangedCallback([](MapTimeInfo value) { changed_uploaded_map_time(value); });
+    uploaded_forbidden_time.RegisterChangedCallback([](int value) { changed_uploaded_forbidden_time(value); });
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -235,6 +258,21 @@ void init_machin_info()
     factory_reset.reset(tmp_factory_reset);
 }
 
+void init_map_info()
+{
+    int map_data_time = DevShmObj::dev_cfg_shm.GetInt("cur_map_time", 0);
+    int map_edge_path_time = DevShmObj::dev_cfg_shm.GetInt("cur_map_edge_path_time", 0);
+    MapTimeInfo map_time_info {map_data_time, map_edge_path_time};
+    cur_map_time.reset(map_time_info);
+    cur_forbidden_time.reset(DevShmObj::dev_cfg_shm.GetInt("cur_forbidden_time", 0));
+
+    map_data_time = DevShmObj::dev_cfg_shm.GetInt("uploaded_map_time", 0);
+    map_edge_path_time = DevShmObj::dev_cfg_shm.GetInt("uploaded_map_edge_path_time", 0);
+    map_time_info = {map_data_time, map_edge_path_time};
+    uploaded_map_time.reset(map_time_info);
+    uploaded_forbidden_time.reset(DevShmObj::dev_cfg_shm.GetInt("uploaded_forbidden_time", 0));
+}
+
 void changed_pin(int pin)
 {
     // 写入配置文件
@@ -293,6 +331,32 @@ void changed_factory_reset(int value)
     catch (nlohmann::json::parse_error& e){
         std::cout << "parse aws param error: " << e.what() << std::endl;
     }
+}
+
+void changed_cur_map_time(MapTimeInfo value)
+{
+    cur_map_time.reset(value);
+    DevShmObj::dev_cfg_shm.SetInt("cur_map_time", value.map_data_time);
+    DevShmObj::dev_cfg_shm.SetInt("cur_map_edge_path_time", value.map_edge_path_time);
+}
+
+void changed_cur_forbidden_time(int value)
+{
+    cur_forbidden_time.reset(value);
+    DevShmObj::dev_cfg_shm.SetInt("cur_forbidden_time", value);
+}
+
+void changed_uploaded_map_time(MapTimeInfo value)
+{
+    uploaded_map_time.reset(value);
+    DevShmObj::dev_cfg_shm.SetInt("uploaded_map_time", value.map_data_time);
+    DevShmObj::dev_cfg_shm.SetInt("uploaded_map_edge_path_time", value.map_edge_path_time);
+}
+
+void changed_uploaded_forbidden_time(int value)
+{
+    uploaded_forbidden_time.reset(value);
+    DevShmObj::dev_cfg_shm.SetInt("uploaded_forbidden_time", value);
 }
 
 }

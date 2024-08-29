@@ -2,6 +2,7 @@
 #include "date_time.h"
 #include "data_protocol.h"
 #include "dev_shm.h"
+#include "path_util.h"
 
 namespace DevDataStatus
 {
@@ -13,18 +14,19 @@ int elec      {0};
 ParamMonitor<std::string> curpath {""};
 ParamMonitor<int> err_code  {0};
 ParamMonitor<int> event_code {0};
-AreaInfo area = {};
 
 bool need_send_cur_path {false};
-bool need_send_his_path {false};
 bool need_send_area {false};
-
+bool need_send_mow_report {false};
+std::string mow_report_time {""};
 
 int32_t last_send_path_time = GetCurrentTickMs();
 
 void UploadCurPath(nlohmann::json& root_json); //更新当前路径
 
 void UploadBattery(nlohmann::json& root_json); //更新电池数据
+
+void GetCurArea(nlohmann::json& root_json); //更新当前区域
 
 void on_init()
 {
@@ -43,10 +45,7 @@ void get_all_status(nlohmann::json& root_json)
         {"event_code", event_code()}
     });
 
-    if(area.forbid_areas.size() > 0){
-        root_json.merge_patch({ {"area", area}});
-    }
-
+    GetCurArea(root_json);
     UploadCurPath(root_json);
 }
 
@@ -79,7 +78,7 @@ void get_changed_status(nlohmann::json& root_json)
 
     if(need_send_area){
         need_send_area = false;
-        root_json.merge_patch({ {"area", area}});
+        GetCurArea(root_json);
     }
 
     UploadBattery(root_json);
@@ -101,6 +100,16 @@ void UploadBattery(nlohmann::json& root_json)
     if (bat.real_battery_level != elec) {
         elec = bat.real_battery_level;
         root_json.merge_patch({ {"elec", elec}});
+    }
+}
+
+void GetCurArea(nlohmann::json& root_json)
+{
+    nlohmann::json area_json;
+    if(PATH_UTIL_OBJ->GetForbidData(area_json)){
+        if(area_json.contains("forbid_areas")){
+            root_json.merge_patch({ {"area", area_json["forbid_areas"]}});
+        }
     }
 }
 

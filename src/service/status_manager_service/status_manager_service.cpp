@@ -120,21 +120,56 @@ void StatusManagerService::IsReportStatus()
     }
 }
 
-void StatusManagerService::IsConnectedIot()
+void StatusManagerService::IsUploadMapData()
 {
-    if(ConnectedStatus::wifi_state() == 1 && ConnectedStatus::wifi_state){
-        // 连接IOT
-        auto iot_model_obj = ModelManager::Instance()->IotNetWorkModel();
-        if(iot_model_obj){
-            iot_model_obj->Start();
+    auto map_cloud_handle_obj = CloudFileService::Instance()->GetMapCloudHandle();
+    if(map_cloud_handle_obj == nullptr)
+        return;
+
+    if(ConnectedStatus::wifi_state() == 1){
+        if(DevParamInfo::cur_map_time().map_data_time == 0){
+            map_cloud_handle_obj->StopUploadMapThread();
         }
+        // TODO: 上传地图数据
+        if(DevParamInfo::cur_map_time() != DevParamInfo::uploaded_map_time()){
+            map_cloud_handle_obj->StartUploadMapThread(DevParamInfo::cur_map_time().map_data_time, DevParamInfo::cur_map_time().map_edge_path_time);
+        }
+    }else{
+         map_cloud_handle_obj->StopUploadMapThread();
     }
-    if(ConnectedStatus::net4g_state() == 1 && ConnectedStatus::net4g_state){
-        // 连接IOT
-        auto iot_model_obj = ModelManager::Instance()->IotNetWorkModel();
-        if(iot_model_obj){
-            iot_model_obj->Start();
+}
+
+void StatusManagerService::IsUploadForbidData()
+{
+    auto map_cloud_handle_obj = CloudFileService::Instance()->GetMapCloudHandle();
+    if(map_cloud_handle_obj == nullptr)
+        return;
+
+    if(ConnectedStatus::wifi_state() == 1){
+        if(DevParamInfo::cur_forbidden_time() == 0){
+            map_cloud_handle_obj->StopUploadForbidThread();
         }
+        // TODO: 上传地图数据
+        if(DevParamInfo::cur_forbidden_time() != DevParamInfo::uploaded_forbidden_time()){
+            map_cloud_handle_obj->StartUploadForbidThread(DevParamInfo::cur_forbidden_time());
+        }
+    }else{
+        map_cloud_handle_obj->StopUploadForbidThread();
+    }
+}
+
+void StatusManagerService::IsUploadMowReport()
+{
+    auto record_cloud_handle_obj = CloudFileService::Instance()->GetRecordCloudHandle();
+    if(record_cloud_handle_obj == nullptr)
+        return;
+
+    if(ConnectedStatus::wifi_state() == 1){
+        if(DevDataStatus::need_send_mow_report && record_cloud_handle_obj->GetFinishReport() != DevDataStatus::mow_report_time){
+            record_cloud_handle_obj->StartUploadThread();
+        }
+    }else{
+        record_cloud_handle_obj->StopUploadThread();
     }
 }
 

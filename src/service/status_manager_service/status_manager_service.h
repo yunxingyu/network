@@ -44,7 +44,11 @@ private:
 
     void IsReportStatus();
 
-    void IsConnectedIot();
+    void IsUploadMapData();
+
+    void IsUploadForbidData();
+
+    void IsUploadMowReport();
 
     inline void PushStatus(bool is_push_all, EU_PlatformType push_platform, nlohmann::json& change_status_json);
 

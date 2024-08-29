@@ -18,7 +18,17 @@ const int16_t iot_events_list[] = {
     EV_ANTI_LOSS_POSE_UPDATE,       // 位置反丢失更新
     EV_MOW_START,                   // 任务开始
     EV_CLEAN_NAVIMAP_DONE,          // 导航地图清理完成
-    EV_CHARGER_LOCATION             //在充电桩上摆好位姿
+    EV_CHARGER_LOCATION,            //在充电桩上摆好位姿
+
+    EV_START_RECORD_REMOTE_FORBID_PATH ,    // 开始远程遥控禁止区域
+    EV_RECORD_REMOTE_FORBID_PATH_DONE,      // 远程遥控禁止区域完成
+    EV_RECORD_REMOTE_FORBID_PATH_FAIL,      // 远程遥控禁止区域失败
+    EV_START_RECORD_REMOTE_CONTROL_PATH,    // 开始远程遥控路径
+    EV_RECORD_REMOTE_CONTROL_PATH_DONE,     // 远程遥控路径完成
+    EV_RECORD_REMOTE_CONTROL_PATH_FAIL,     // 远程遥控路径失败
+    EV_START_ACC_MAPPING,                   // 开始自动ACC建图
+    EV_STOP_ACC_MAPPING,                    // 停止ACC建图 
+    EV_REQ_SAVE_CLEAN_RECORD                // 请求保存清扫记录
 };
 
 const std::map<EV_ID, int> event_map {

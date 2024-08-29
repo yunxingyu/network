@@ -7,6 +7,8 @@
 #include <nlohmann/json.hpp>
 
 #include "log_cloud_handle.h"
+#include "map_cloud_handle.h"
+#include "record_cloud_handle.h"
 
 class CloudFileService
 {
@@ -25,6 +27,12 @@ public:
 
     std::shared_ptr<LogCloudHandle> GetLogCloudHandle();
 
+    std::shared_ptr<MapCloudHandle> GetMapCloudHandle();
+
+    std::shared_ptr<RecordCloudHandle> GetRecordCloudHandle();
+
 private:
     std::shared_ptr<LogCloudHandle> log_cloud_handle_ptr_   {nullptr};
+    std::shared_ptr<MapCloudHandle> map_cloud_handle_ptr_    {nullptr};
+    std::shared_ptr<RecordCloudHandle> record_cloud_handle_ptr_    {nullptr};
 };

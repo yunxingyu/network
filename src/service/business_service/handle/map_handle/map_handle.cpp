@@ -108,7 +108,6 @@ void MapHandle::delete_map_info()
     std::string remote_area_info_json = "{\"forbid_areas\":[]}";
     FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, remote_area_info_json.c_str(),remote_area_info_json.length());
 
-    DevDataStatus::area = {};
     DevDataStatus::need_send_area = true;
     DevDataStatus::map_time = 0, DevDataStatus::path_time = 0, DevDataStatus::forbid_time = 0;
 }

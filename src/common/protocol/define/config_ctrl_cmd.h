@@ -12,6 +12,9 @@
 #include <nlohmann/json.hpp>
 #include <variant>
 #include <optional>
+
+#pragma pack(push, 1)  // 1字节对齐
+
 namespace LDCtrlCmd
 {
 
@@ -71,4 +74,7 @@ struct VoiceSet
 {
 }
 #endif
+
 }
+
+#pragma pack(pop)

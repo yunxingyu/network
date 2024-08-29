@@ -12,6 +12,7 @@
 #include <thread>
 #include <atomic>
 #include <mutex>
+#include <stdint.h>
 #include <functional>
 #include "model_cloud_storage.h"
 
@@ -23,6 +24,8 @@ public:
     virtual ~CloudUploadInf() {}
 
     bool StartUpload(const std::string& upload_param, const std::string& file_path);
+
+    bool StartUpload(const std::string& upload_param, const char* file_data, uint64_t len);
 
     void StopUpload();
 
