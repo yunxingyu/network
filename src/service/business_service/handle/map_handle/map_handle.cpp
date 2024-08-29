@@ -4,7 +4,12 @@
 #include "ld_log.h"
 #include "file_utils.h"
 #include "dev_data_status.h"
+#include "connect_status.h"
+#include "path_util.h"
+#include "date_time.h"
+#include "model_manager.h"
 #include <nlohmann/json.hpp>
+#include <future>
 
 #define AREA_SETTING       "/tmp/run/config/area_setting.json" //区域设置的文件
 #define REMOTE_FORBID_AREA  "/tmp/run/config/remote_forbid_area.json" // 遥控禁区设置的文件
@@ -39,6 +44,7 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl& data)
         StopMapping(data);
         break;
     case LDCtrlCmd::MappingCtrlCmd::GET_ALL_PATH:
+        return GetAllPath(data);
         break;
     }
     return -1;
@@ -112,6 +118,26 @@ void MapHandle::delete_map_info()
     DevDataStatus::map_time = 0, DevDataStatus::path_time = 0, DevDataStatus::forbid_time = 0;
 }
 
+void MapHandle::StartUploadMappingPathThread()
+{
+    if(stop_thread && is_thread_finish){
+        std::thread(&MapHandle::UploadMappingPath, this).detach();
+    }
+}
+
+void MapHandle::StopUploadMappingPathThread()
+{
+    stop_thread = true;
+}
+
+void MapHandle::SendMappingPathClosed(uint8_t data)
+{
+    auto ble_obj = ModelManager::Instance()->BleModel();
+    if(ble_obj){            
+        ble_obj->PubData((uint8_t)0x12, (char*)(&data), 1);
+    }
+}
+
 int MapHandle::StartMapping(LDCtrlCmd::MappingCtrl& data)
 {
     if(data.mapping_type == LDCtrlCmd::MappingType::ACC){
@@ -138,7 +164,9 @@ int MapHandle::StartMapping(LDCtrlCmd::MappingCtrl& data)
         LOGE("unknown mapping type");
         return -1;
     }
-    return -1;
+
+    StartUploadMappingPathThread();
+    return 0;
 }
 
 int MapHandle::StopMapping(LDCtrlCmd::MappingCtrl& data)
@@ -148,6 +176,7 @@ int MapHandle::StopMapping(LDCtrlCmd::MappingCtrl& data)
         LOGE("send stop_remote_ctrl_build_map event failed");
         return -1;
     }
+    StopUploadMappingPathThread();
     return 0;
 }
 
@@ -155,5 +184,52 @@ int MapHandle::SwitchMapping(LDCtrlCmd::MappingCtrl& data)
 {
     // 暂不支持
     LOGE("switch mapping");
-    return -1;
+    return 0;
+}
+
+int MapHandle::GetAllPath(LDCtrlCmd::MappingCtrl& data)
+{
+    std::vector<char> buffer;
+    uint32_t cur_start_pos = 0;
+
+    if(!PathUtil::Instance()->GetMappingPathData(0, buffer, cur_start_pos)){
+        return -1;
+    }
+
+    std::future<void> fut = std::async(std::launch::async, [this, buffer](){
+        auto ble_obj = ModelManager::Instance()->BleModel();
+        if(ble_obj){            
+            ble_obj->PubData((uint8_t)0x07, buffer.data(), buffer.size());
+        }
+    });
+    return 0;
+}
+
+
+void MapHandle::UploadMappingPath()
+{
+    uint64_t last_send_path_time = 0;
+    uint64_t cur_time = GetCurrentTickMs();
+
+    while(!stop_thread)
+    {   
+        if(ConnectedStatus::bt_state() == 1 && cur_time - last_send_path_time >= 1000){
+            last_send_path_time = cur_time;
+
+            std::vector<char> buffer;
+            uint32_t cur_start_pos = 0;
+
+            if(!PathUtil::Instance()->GetMappingPathData(12, buffer, cur_start_pos)){
+                std::this_thread::sleep_for(std::chrono::milliseconds(200));
+                continue;
+            }
+
+            auto ble_obj = ModelManager::Instance()->BleModel();
+            if(ble_obj){            
+                ble_obj->PubData((uint8_t)0x08, buffer.data(), buffer.size());
+            }
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
 }

@@ -103,11 +103,16 @@ bool PathUtil::GetMappingPathData(uint32_t increment, std::vector<char>& buffer,
         LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
     }else{
         cur_start_pos = 0;
+        last_start_pos = 0;
+        last_send_pos = all_path_len;
     }
 
     int path_len = all_path_len * sizeof(Point2D);
-    buffer.resize(path_len);
+    buffer.resize(path_len+1);
+    memcpy(buffer.data(), &cur_start_pos, 4);
     memcpy(buffer.data(), (const char *)mow_path_.path_points.data(), path_len);
+    last_start_pos = cur_start_pos;
+    last_send_pos = path_len;
 
     return true;
 }

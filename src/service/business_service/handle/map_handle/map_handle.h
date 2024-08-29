@@ -1,6 +1,8 @@
 #pragma once
 
 #include "ld_ctrl_cmd_define.h"
+#include <atomic>
+#include <thread>
 
 class MapHandle
 {
@@ -16,12 +18,25 @@ public:
 
     int exec_handle(LDCtrlCmd::DeleteMap data);
 
-    void delete_map_info();
-    
+    void delete_map_info(); 
+
+    void StartUploadMappingPathThread();
+
+    void StopUploadMappingPathThread();
+
+    void SendMappingPathClosed(uint8_t data);
+
 private:
     int StartMapping(LDCtrlCmd::MappingCtrl& data);  // 开始地图
 
     int StopMapping(LDCtrlCmd::MappingCtrl& data);  // 停止地图
 
     int SwitchMapping(LDCtrlCmd::MappingCtrl& data); // 切换地图
+
+    int GetAllPath(LDCtrlCmd::MappingCtrl& data); // 获取所有路径
+
+    void UploadMappingPath(); // 上传地图路径
+private:
+    std::atomic<bool> stop_thread    {true};
+    std::atomic<bool> is_thread_finish {true};
 };

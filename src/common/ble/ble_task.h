@@ -69,6 +69,7 @@ private:
     void UpdateStatus(nlohmann::json& root_json);
 
 private:
+
     BleSendDataCallBack send_data_cb_;  // 发送消息回调函数
     BleUpdateHeartTimeCallBack update_heart_time_cb_;   // 更新蓝牙心跳包时间戳回调函数
     std::shared_ptr<Protocol::ProtocolCovert> protocol_covert_ptr_  {nullptr};  // 协议转换

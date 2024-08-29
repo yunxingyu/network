@@ -49,12 +49,20 @@ public:
     virtual void Stop() override;
 
     /**
+     * @brief 
+     * @param cmd 
+     * @param path 
+     * @param len 
+     */
+    virtual void PubData(uint8_t cmd, const char* data, uint32_t len) override;
+
+    /**
      * @brief 发送数据 蓝牙协议封装 数据加密
      * @param p_data 
      * @param p_data_len 
      * @return int32_t 
      */
-    int32_t SendData(uint8_t package_type, uint8_t package_cmd, char *p_data, int p_data_len);
+    int32_t SendData(uint8_t package_type, uint8_t package_cmd, const char *p_data, uint32_t p_data_len);
 
     /**
      * @brief 接收数据 蓝牙协议解析 数据解密

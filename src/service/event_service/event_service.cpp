@@ -247,6 +247,11 @@ void EventBusService::ev_start_mapping_forbid_path_handle(EvMsg& msg)
 
 void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
 {
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if(map_handle){
+        map_handle->StopUploadMappingPathThread();
+        map_handle->SendMappingPathClosed(2);
+    }
     PathUtil::Instance()->LoadRemoteForbidData();
     DevParamInfo::cur_forbidden_time = GetCurrentTickMs();
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
@@ -254,6 +259,10 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
 
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg& msg)
 {
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if(map_handle){
+        map_handle->StopUploadMappingPathThread();
+    }
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
@@ -264,6 +273,11 @@ void EventBusService::ev_start_mapping_remote_ctrl_path_handle(EvMsg& msg)
 
 void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
 {   
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if(map_handle){
+        map_handle->StopUploadMappingPathThread();
+        map_handle->SendMappingPathClosed(1);
+    }
     PathUtil::Instance()->LoadMapEdgePathData();
     DevParamInfo::MapTimeInfo map_time_info;
     map_time_info.map_data_time = GetCurrentTickMs();
@@ -274,6 +288,10 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
 
 void EventBusService::ev_mapping_remote_ctrl_path_fail_handle(EvMsg& msg)
 {
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if(map_handle){
+        map_handle->StopUploadMappingPathThread();
+    }
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 

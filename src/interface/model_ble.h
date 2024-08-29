@@ -29,4 +29,12 @@ public:
      * @brief 停止蓝牙服务
      */
     virtual void Stop() = 0;
+
+    /**
+     * @brief 发布建图实时路径
+     * @param path 
+     * @param len 
+     */
+    virtual void PubData(uint8_t cmd, const char* data, uint32_t len) = 0;
+
 };

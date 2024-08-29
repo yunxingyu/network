@@ -74,11 +74,6 @@ std::string ParseUpdateStatusMessage(nlohmann::json& status_json)
 {
     nlohmann::json root_json;
     status_json.merge_patch({{"generation", 2}});
-
-    auto now_time = std::chrono::system_clock::now();
-    uint64_t time_stamp = std::chrono::duration_cast<std::chrono::milliseconds>(now_time.time_since_epoch()).count();
-    status_json.merge_patch({{"time_stamp", time_stamp}});
-
     root_json = {{ "state", {{ "reported",  status_json }} }};
     return root_json.dump();
 }

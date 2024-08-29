@@ -10,6 +10,7 @@
 #include "model_manager.h"
 #include "ld_log.h"
 #include "event_service.h"
+#include <chrono>
 
 StatusManagerService::StatusManagerService()
 {
@@ -175,12 +176,17 @@ void StatusManagerService::IsUploadMowReport()
 
 void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_platform, nlohmann::json& change_status_json)
 {
+    auto now_time = std::chrono::system_clock::now();
+    uint64_t time_stamp = std::chrono::duration_cast<std::chrono::milliseconds>(now_time.time_since_epoch()).count();
+    change_status_json.merge_patch({{"time_stamp", time_stamp}});
+
     auto itor = status_report_callbacks_.find(push_platform);
     if(itor != status_report_callbacks_.end()){
         auto callback = itor->second;
         if(is_push_all){
             nlohmann::json all_status_json;
             GetAllStatus(all_status_json);
+            all_status_json.merge_patch({{"time_stamp", time_stamp}});
             callback(all_status_json);
         }else{
             callback(change_status_json);

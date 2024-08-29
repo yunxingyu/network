@@ -1,7 +1,9 @@
 #include "ble_task.h"
 #include "date_time.h"
 #include "status_manager_service.h"
+#include "dev_model_status.h"
 #include "business_service.h"
+#include <nlohmann/json.hpp>
 
 BleTask::BleTask() {
     protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
@@ -66,4 +68,25 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
     // TODO:需要做数据筛选
     // std::string str_state = root_json.dump();
     // send_data_cb_(PACKAGE_TYPE_CMD_CTL, LdBleByteCmd::LD_BLE_CMD_UPDATE_STATUS, (char *)str_state.c_str(), str_state.size());
+    
+    static DevModelStatus::EU_DevModel dev_model;
+    static DevModelStatus::EU_MappingStatus mapping_type;
+    static uint64_t time_stamp = 0;
+
+    if (root_json.contains("dev_model")) {
+        dev_model = root_json["dev_model"];
+    }
+    if(root_json.contains("mapping_status")){
+        mapping_type = root_json["mapping_status"];
+    }
+    if (root_json.contains("time_stamp")) {
+        time_stamp = root_json["time_stamp"].get<uint64_t>();
+    }
+
+    char char_status [10] = {0};
+    char_status[0] = (char)dev_model;
+    char_status[1] = (char)mapping_type;
+    memcpy(char_status + 2, (char *)&time_stamp, sizeof(time_stamp));
+
+    send_data_cb_((uint8_t)0x01, (uint8_t)0xff, char_status, 10);
 }

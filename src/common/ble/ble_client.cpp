@@ -117,6 +117,11 @@ void BleClient::Stop() {
     BLE_SERVICE->Stop();
 }
 
+void BleClient::PubData(uint8_t cmd, const char* data, uint32_t len)
+{
+    SendData((uint8_t)0x01, cmd, data, len);
+}
+
 void BleClient::WorkThread(void) {
     LOGD("BleClient::WorkThread success");
 
@@ -229,7 +234,7 @@ void BleClient::UpdateHeartTimems(uint64_t heartbeat_time_ms) {
     last_heart_ms_ = heartbeat_time_ms;
 }
 
-int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, char *p_data, int p_data_len) {
+int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const char *p_data, uint32_t p_data_len) {
     // 数据加密 + 封装协议
     if (p_data == nullptr || p_data_len <= 0) {
         return -1;
