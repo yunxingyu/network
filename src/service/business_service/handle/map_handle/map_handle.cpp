@@ -189,19 +189,7 @@ int MapHandle::SwitchMapping(LDCtrlCmd::MappingCtrl& data)
 
 int MapHandle::GetAllPath(LDCtrlCmd::MappingCtrl& data)
 {
-    std::vector<char> buffer;
-    uint32_t cur_start_pos = 0;
-
-    if(!PathUtil::Instance()->GetMappingPathData(0, buffer, cur_start_pos)){
-        return -1;
-    }
-
-    std::future<void> fut = std::async(std::launch::async, [this, buffer](){
-        auto ble_obj = ModelManager::Instance()->BleModel();
-        if(ble_obj){            
-            ble_obj->PubData((uint8_t)0x07, buffer.data(), buffer.size());
-        }
-    });
+    is_upload_all_path = true;
     return 0;
 }
 
@@ -211,22 +199,60 @@ void MapHandle::UploadMappingPath()
     uint64_t last_send_path_time = 0;
     uint64_t cur_time = GetCurrentTickMs();
 
+    static uint32_t cur_real_path_pos = 0;
+
     while(!stop_thread)
     {   
+        if(is_upload_all_path){
+            uint32_t pos = 0;
+            while(!stop_thread){
+                MowPath buff = {};
+                uint32_t cur_send_pos = pos;
+                if(!PathUtil::Instance()->GetPathData(12, buff, pos, false)){
+                    if(buff.path_len == 0){
+                        is_upload_all_path = false;
+                        break;
+                    }else{
+                        is_upload_all_path = false;
+                    }
+                }
+
+                //发送
+                std::vector<char> send_buffer;
+                send_buffer.resize(buff.path_len + 4);
+                memcpy(send_buffer.data(), &cur_send_pos, 4);
+                memcpy(send_buffer.data() + 4, (const char *)buff.path_points.data(), buff.path_len);
+                auto ble_obj = ModelManager::Instance()->BleModel();
+                if(ble_obj){            
+                    ble_obj->PubData((uint8_t)0x08, send_buffer.data(), buff.path_len + 4);
+                }
+
+                if(!is_upload_all_path){
+                    break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+            is_upload_all_path = false;
+        }
+
         if(ConnectedStatus::bt_state() == 1 && cur_time - last_send_path_time >= 1000){
             last_send_path_time = cur_time;
 
-            std::vector<char> buffer;
-            uint32_t cur_start_pos = 0;
-
-            if(!PathUtil::Instance()->GetMappingPathData(12, buffer, cur_start_pos)){
+            MowPath buff = {};
+            if(!PathUtil::Instance()->GetPathData(12, buff, cur_real_path_pos, true)){
                 std::this_thread::sleep_for(std::chrono::milliseconds(200));
                 continue;
             }
 
+            //发送
+            uint32_t cur_send_pos = cur_real_path_pos-12;
+            std::vector<char> send_buffer;
+            send_buffer.resize(buff.path_len + 4);
+            memcpy(send_buffer.data(), &cur_send_pos, 4);
+            memcpy(send_buffer.data() + 4, (const char *)buff.path_points.data(), buff.path_len);
             auto ble_obj = ModelManager::Instance()->BleModel();
             if(ble_obj){            
-                ble_obj->PubData((uint8_t)0x08, buffer.data(), buffer.size());
+                ble_obj->PubData((uint8_t)0x08, send_buffer.data(), buff.path_len + 4);
             }
         }
 

@@ -76,48 +76,45 @@ bool PathUtil::GetTaskPathData(uint32_t increment, std::string& buffer)
     return true;
 }
 
-bool PathUtil::GetMappingPathData(uint32_t increment, std::vector<char>& buffer, uint32_t& cur_start_pos)
+bool PathUtil::GetPathData(uint32_t increment, MowPath buffer, uint32_t& pos, bool is_new_path)
 {
-    static uint32_t last_start_pos = 0;
-    static uint32_t last_send_pos = 0;
+    bool bret = true; 
+    if(increment == 0){
+        return false;
+    }
 
     MowPath mow_path_;
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
         return false;
     }
 
-    uint32_t all_path_len = mow_path_.path_len;
-    if(increment > 0){
-        uint32_t total_pos = mow_path_.path_len;
-        if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
-            return false;
-        }
-        all_path_len = mow_path_.path_len;
-        if (last_start_pos + last_send_pos == total_pos) {
-            return false;
-        }
-        cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
-        if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
-            return false;
-        }
-        LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
-    }else{
-        cur_start_pos = 0;
-        last_start_pos = 0;
-        last_send_pos = all_path_len;
+    if(mow_path_.path_len <= pos){
+        return false;
     }
 
-    int path_len = all_path_len * sizeof(Point2D);
-    buffer.resize(path_len+1);
-    memcpy(buffer.data(), &cur_start_pos, 4);
-    memcpy(buffer.data(), (const char *)mow_path_.path_points.data(), path_len);
-    last_start_pos = cur_start_pos;
-    last_send_pos = path_len;
-
-    return true;
+    if(is_new_path){
+        if (SHM_PATH->GetPathPoint(increment, buffer) == false) {
+            pos = mow_path_.path_len;
+            return false;
+        }
+    }else{
+        std::vector<Point2D>::const_iterator First = mow_path_.path_points.begin() + pos; // 找到第二个迭代器
+        std::vector<Point2D>::const_iterator Second;
+        if(mow_path_.path_len <= (pos + increment)){
+            Second = mow_path_.path_points.end(); // 找到第三个迭代器
+            bret = false; // 最后一个包
+        }else{
+            Second = mow_path_.path_points.begin() + (pos + increment); // 找到第三个迭代器
+            pos = pos + increment;
+        }
+        buffer.path_points.assign(First,Second);
+        buffer.path_id = mow_path_.path_id;
+        buffer.path_len = buffer.path_points.size() * sizeof(Point2D);
+    }
+    return bret;
 }
 
-bool PathUtil::GetMowRecordData(nlohmann::json& root_json)
+bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
 {
     ModMowRecordFb mow_record_fb;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
@@ -136,6 +133,8 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json)
     mow_record.charge_cnt       = mow_record_fb.recharge_times;
     mow_record.start_cause      = mow_record_fb.start_reason;
     mow_record.mow_mode         = mow_record_fb.mow_type;
+    mow_record.map_name         = str_time + "map.txt";
+    mow_record.path_name        = str_time + "path.txt";
     
     nlohmann::json pos;
     pos["x"]        = mow_record.pos.x;

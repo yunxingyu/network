@@ -86,6 +86,7 @@ int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& p
             cnt++;
             if(cnt > 7){
                 LOGE("interrupt switch net timeout");
+                is_distributing_net_ = false;
                 return -1;
             }
             if(cnt > 2 && !is_switching_net_){
@@ -139,6 +140,7 @@ int NetworkConfig::ResetNetConfig()
             cnt++;
             if(cnt > 7){
                 LOGE("interrupt switch net timeout");
+                is_distributing_net_ = false;
                 return -1;
             }
             if(cnt > 2 && !is_switching_net_){
@@ -175,7 +177,7 @@ void NetworkConfig::NetStatusMonitorThread()
         }
 
         // 第一次使用未配网，禁止切换网络
-        if(DevParamInfo::factory_reset() == 1 || net_sta_ssid_.empty()){
+        if(/**DevParamInfo::factory_reset() == 1 ||**/ net_sta_ssid_.empty()){
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
             continue;
         }
@@ -559,6 +561,8 @@ void NetworkConfig::ReadStaConfigInfo(std::string& sta_net_ssid, std::string& st
         sta_net_ssid = "";
         sta_net_pwd = "";
     }
+
+    LOGI("sta_net_ssid: %s, Sta_net_pwd: %s", sta_net_ssid.c_str(), net_sta_pwd_.c_str());
 }
 
 bool NetworkConfig::IsExist4GNet(const std::string& net_name)

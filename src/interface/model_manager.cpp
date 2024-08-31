@@ -41,9 +41,9 @@ void ModelManager::Start() {
     if (service_manager_ptr_) {
         service_manager_ptr_->Start();
     }
-    // if (ble_model_ptr_) {
-    //     ble_model_ptr_->Start();
-    // }
+    if (ble_model_ptr_) {
+        ble_model_ptr_->Start();
+    }
     // if (iot_network_ptr_) {
     //     iot_network_ptr_->Start();
     // }

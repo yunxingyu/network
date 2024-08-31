@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <nlohmann/json.hpp>
+#include <navi_stat.h>
 
 #pragma pack(push, 1)
 typedef struct {           // 为了兼容一代的app尽量不修改一代的结构体，修改变量的含义
@@ -64,14 +65,14 @@ public:
     * @param len 
     * @return char* 
     */
-    bool GetMappingPathData(uint32_t increment, std::vector<char>& buffer, uint32_t& cur_start_pos);
+    bool GetPathData(uint32_t increment, MowPath buffer, uint32_t& pos, bool is_new_path);
 
     /**
      * @brief Get the Mow Record Data object；json字符串
      * @param len 
      * @return char* 
      */
-    bool GetMowRecordData(nlohmann::json& root_json);
+    bool GetMowRecordData(nlohmann::json& root_json, std::string str_time);
 
     /**
      * @brief Get the Remote Map Data object；zip压缩

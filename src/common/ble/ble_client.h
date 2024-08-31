@@ -14,6 +14,7 @@
 #include "model_ble.h"
 #include "gatt_service.h"
 #include "ble_task.h"
+#include "ld_ble_parse_data.h"
 #include <functional>
 #include <string>
 #include <thread>
@@ -108,7 +109,5 @@ private:
     bool thread_flag_           = false;
     std::thread ble_thread_;
 
-    char *send_buf_             = nullptr;      // 发送缓冲区指针
-    char *recv_buf_             = nullptr;      // 接收缓冲区指针
-    int cur_recv_index_         = 0;            // 接收缓冲区当前位置指针
+    std::map<uint8_t,LDBleTotalPackage> recv_pack_map_;     //蓝牙协议数据包
 };

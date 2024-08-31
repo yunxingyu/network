@@ -47,7 +47,7 @@ void RecordCloudHandle::UploadThread()
     // 获取数据
     if(uploaded_report_name_ != cur_upload_report_name){
         nlohmann::json root_json;
-        if(!PathUtil::Instance()->GetMowRecordData(root_json))
+        if(!PathUtil::Instance()->GetMowRecordData(root_json, report_time))
         {
             LOGE("GetMowRecordData failed");
             return;
