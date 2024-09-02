@@ -16,6 +16,7 @@ class StatusManagerService
 {
 private:
     StatusManagerService();
+    
 public:
     static StatusManagerService* Instance()
     {

@@ -21,12 +21,16 @@ StatusManagerService::StatusManagerService()
     DevModelStatus::on_init();
     DevParamInfo::on_init();
 
+    LOGI("===============ConnectedStatus::iot_state %d=======", ConnectedStatus::iot_state());
+
     //注册上报状态回调(原因，采用循环获取会存在临界状态情况，会有异常)
     ConnectedStatus::iot_state.RegisterChangedCallback([this](int status)
     {
+        LOGI("iot_state is changed: bt_state: %d", status);
         if(status == 1){
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
+            PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
             ConnectedStatus::iot_state.reset();
         }
     });
@@ -41,6 +45,7 @@ StatusManagerService::StatusManagerService()
     });
 
     ConnectedStatus::bt_state.RegisterChangedCallback([this](int status){
+        LOGI("bt_state is changed: bt_state: %d", status);
         if(status == 1){
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
@@ -188,8 +193,10 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
             GetAllStatus(all_status_json);
             all_status_json.merge_patch({{"time_stamp", time_stamp}});
             callback(all_status_json);
+            LOGD("pub status: %s", all_status_json.dump(4).c_str());
         }else{
             callback(change_status_json);
+            LOGD("pub status: %s", change_status_json.dump(4).c_str());
         }
     }
 }

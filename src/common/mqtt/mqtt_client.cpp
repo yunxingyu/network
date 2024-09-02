@@ -42,8 +42,6 @@ bool MqttClient::OnInit(MqttConfigParam aws_param)
         }
     }
 
-    std::thread(&MqttClient::ReconnectThread, this).detach();
-
     if(!BuildMqtt()){
         LOGE("mqtt client BuildMqtt failed");
         return false;
@@ -91,6 +89,10 @@ bool MqttClient::Publish(const std::string& topic, const std::string& payload)
 void MqttClient::Start()
 {
     LOGI("Start ...");
+    if(!is_reconnect_thread_running_){
+        is_reconnect_thread_running_ = true;
+        std::thread(&MqttClient::ReconnectThread, this).detach();
+    }
     cmd_stop_ = false;
 }
 

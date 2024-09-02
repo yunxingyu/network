@@ -8,7 +8,9 @@
 BleTask::BleTask() {
     protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
 
-    StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::IOT_PLATFORM, [this](nlohmann::json& root_json){
+    LOGE("****************************************************");
+    StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::BLE_PLATFORM, [this](nlohmann::json& root_json){
+        LOGE("==========BleTask::UpdateStatus=============");
         UpdateStatus(root_json);
     });
 }
@@ -28,7 +30,9 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
         return;
     }
 
-    send_data_cb_(PACKAGE_TYPE_ACK_CTL, byte_cmd, nullptr, 0);
+    if(send_data_cb_){
+        send_data_cb_(PACKAGE_TYPE_ACK_CTL, byte_cmd, nullptr, 0);
+    }
 
     // 心跳包处理
     if (byte_cmd == LdBleByteCmd::LD_BLE_CMD_CHECK_ONLINE_HEARTBEAT) {
@@ -36,11 +40,13 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
         return;
     }
 
-    LOGD("BleTask::RecvMessageProcessor:package_type:%d,byte_cmd:%d,buf_len:%d", package_type,byte_cmd,buf_len);
-    // 指令查表，消息处理
+    LOGD("BleTask::RecvMessageProcessor:package_type:%02x, byte_cmd:%02x, buf_len:%d", package_type, byte_cmd, buf_len);
+    // // 指令查表，消息处理
     auto itor = ble_protocol_map.find(static_cast<LdBleByteCmd>(byte_cmd));
     if (itor != ble_protocol_map.end()) {
         auto iot_cmd = itor->second;
+
+        LOGI("iot_cmd:%d", (int)iot_cmd);
 
         // 数据转换：JSON格式
         LDCtrlCmd::ProtocolAnyType protocol_data;
@@ -59,9 +65,16 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
 }
 
 void BleTask::ReportCommandResult(uint8_t package_type, uint8_t package_cmd, int code) {
-    Json::Value root;
-    root["code"] = code;
-    send_data_cb_(PACKAGE_TYPE_CMD_CTL, package_cmd, (char *)root.toStyledString().c_str(), root.toStyledString().size());
+    // Json::Value root;
+    // root["code"] = code;
+    // LOGI("send result: %s", root.toStyledString().c_str());
+    // send_data_cb_(PACKAGE_TYPE_CMD_CTL, package_cmd, (char *)root.toStyledString().c_str(), root.toStyledString().size());
+
+    nlohmann::json root_json;
+    root_json = {{"code", code}};
+
+    std::string str_state = root_json.dump();
+    send_data_cb_(PACKAGE_TYPE_CMD_CTL, package_cmd, (char *)str_state.c_str(), str_state.size());
 }
 
 void BleTask::UpdateStatus(nlohmann::json& root_json) {
@@ -69,6 +82,8 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
     // std::string str_state = root_json.dump();
     // send_data_cb_(PACKAGE_TYPE_CMD_CTL, LdBleByteCmd::LD_BLE_CMD_UPDATE_STATUS, (char *)str_state.c_str(), str_state.size());
     
+    LOGD("==========BleTask::UpdateStatus=============");
+
     static DevModelStatus::EU_DevModel dev_model;
     static DevModelStatus::EU_MappingStatus mapping_type;
     static uint64_t time_stamp = 0;

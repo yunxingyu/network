@@ -18,12 +18,14 @@ void DistributeNet::OnInit()
 
 int DistributeNet::exec_handle(LDCtrlCmd::DistributionNet& data)
 {
+    LOGI("start distribution network");
     // 发送事件
     EventBusService::Instance()->SendEvent(EV_BT_DISTRIBUTION_NETWORK);
     // 发送语音"开始配对"
     EventBusService::Instance()->SendEvent(EV_BT_CONNECTING);
     
-    if(data.ssid.empty() || data.password.empty()){
+    if(data.ssid.empty() || data.pwd.empty()){
+        LOGE("ssid or password is empty");
         return -1;
     }
     //停止IOT连接
@@ -31,7 +33,7 @@ int DistributeNet::exec_handle(LDCtrlCmd::DistributionNet& data)
     if(iot_net_model){
         iot_net_model->Stop();
     }
-    if(NetworkConfig::Instance()->DistributionNet(data.ssid, data.password) != 0)
+    if(NetworkConfig::Instance()->DistributionNet(data.ssid, data.pwd) != 0)
     {
         LOGE("connect sta network failed");
         return -1;

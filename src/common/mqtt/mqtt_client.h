@@ -134,6 +134,7 @@ private:
     std::atomic<bool> is_subscribed_success_        {false};
     std::atomic<bool> cmd_stop_                     {true};
     std::atomic<bool> stop_reconnect_thread_        {false};
+    std::atomic<bool> is_reconnect_thread_running_  {false};
 
     MqttConnectCallBack           connection_callback_;
     MqttMessageCallBack           message_callback_;

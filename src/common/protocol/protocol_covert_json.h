@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol_covert_base.h"
+#include "ld_log.h"
 #include <nlohmann/json.hpp>
 #include <iostream>
 
@@ -27,12 +28,14 @@ public:
     // 配置
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DistributionNet& protocol_data)
     {
+        LOGI("DistributionNet recv msg: %s", data);
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 
     // 参数
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ParamSet& protocol_data)
     {
+        LOGI("ParamSet recv msg: %s", data);
         try{
             nlohmann::json root_json = nlohmann::json::parse(data);
             if(root_json.contains("volume")){
@@ -73,6 +76,7 @@ public:
     // 语音
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VoiceSet& protocol_data)
     {
+        LOGI("VoiceSet recv msg: %s", data);
 #if IOT_PLATFORM == AWS_IOT
         JSON_TO_PROTOCOL(protocol_data, data)
 #else
@@ -83,6 +87,7 @@ public:
     // 任务
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskCtrl& protocol_data)
     {
+        LOGI("MowTaskCtrl recv msg: %s", data);
         switch (cmd){
         case EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START:
             protocol_data.task_cmd = TaskCtrlCmd::START_GLOBAL_MOW_TASK;
@@ -134,6 +139,7 @@ public:
     // 地图
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingCtrl& protocol_data)
     {
+        LOGI("MappingCtrl recv msg: %s", data);
         if(len > 0){
             try{
                 nlohmann::json root_json = nlohmann::json::parse(data);
@@ -169,11 +175,13 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSetCtrl& protocol_data)
     {
+        LOGI("AreaSetCtrl recv msg: %s", data);
         JSON_TO_PROTOCOL(protocol_data.area_info, data)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DeleteMap& protocol_data)
     {
+        LOGI("DeleteMap recv msg: %s", data);
         return true;
     }
 
@@ -189,27 +197,32 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, PinInput& protocol_data)
     {
+        LOGI("PinInput recv msg: %s", data);
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, PinCodeReset& protocol_data)
     {
+        LOGI("PinCodeReset recv msg: %s", data);
         JSON_TO_PROTOCOL(protocol_data, data)
         return true;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, LocalTime& protocol_data)
     {
+        LOGI("LocalTime recv msg: %s", data);
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, FactoryReset& protocol_data)
     {
+        LOGI("FactoryReset recv msg: %s", data);
         return true;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, FindDev& protocol_data)
     {
+        LOGI("FindDev recv msg: %s", data);
         return true;
     }
 

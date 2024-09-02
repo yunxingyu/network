@@ -63,7 +63,7 @@ void NetworkConfig::StartMonitor()
 int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& pwd)
 {
     is_distributing_net_ = true;
-    int ret = -1;
+    int ret = 0;
 
     bool wait_interrupt = false;
 

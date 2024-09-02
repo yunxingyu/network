@@ -5,6 +5,7 @@
 #include "bt_log.h"
 #include "date_time.h"
 #include "aes128.h"
+#include "connect_status.h"
 #include <cstdio>
 
 BleClient::BleClient() : ModelBle() {
@@ -33,6 +34,9 @@ void BleClient::OnInit() {
     ble_task_ptr_->RegisterUpdateHeartTimeCallback([this](uint64_t heartbeat_time_ms) {
         UpdateHeartTimems(heartbeat_time_ms);
     });
+
+    uint8_t data[] = {0x55, 0xaa, 0x01, 0x01, 0x01, 0x01, 0x20, 0x0e, 0x00, 0x00, 0xad, 0x29, 0x98, 0xde, 0x2c, 0xa1, 0xd1, 0x7d, 0x87, 0xcc, 0x08, 0x82, 0xf7, 0x60, 0x9d, 0x64, 0x17, 0x98, 0x7b, 0x1e, 0xc9, 0xba, 0x4e, 0x43, 0x0c, 0xf0, 0x4e, 0x76, 0xbb, 0x21, 0x96, 0x08, 0x63, 0x4e};
+    RecvData((char*)data, 44);
 
     LOGD("BleClient::OnInit success");
 }
@@ -89,6 +93,7 @@ void BleClient::WorkThread(void) {
 
 void BleClient::UpdateConnected(bool connect_flag) {
     connect_flag_ = connect_flag;
+    ConnectedStatus::bt_state = connect_flag ? 1 : 0; // 连接成功
 }
 
 bool BleClient::IsConnected(void) {
@@ -173,19 +178,30 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
 
     // 数据加密 + 封装协议
     if (p_data == nullptr || p_data_len <= 0) {
-        return -1;
+        LOGE("p_data is null or p_data_len is 0");
     }
 
-    LOGD("package_type:%d,package_cmd:%d,p_data_len:%d", package_type, package_cmd, p_data_len);
+    LOGI("send data package_type:%d,package_cmd:%d,p_data_len:%d", package_type, package_cmd, p_data_len);
     std::vector<LDBleSendPackage> data_vec;
-    if(!LDParseData::pack_total_data(p_data, p_data_len, uint8_t(0x01), data_vec)){
+    if(!LDParseData::pack_total_data(p_data, p_data_len, package_type, package_cmd, data_vec)){
         std::cout << "pack total data failed" << std::endl;
     }
 
     for(auto itor : data_vec){
-        int ret = BLE_SERVICE->BtSendNotify(0x0010, itor.data, itor.data_len);
+        int data_len = itor.data_len;
+        char* data = itor.data;
+
+        //
+        LOGI("send decrypt data:==========");
+        for (int i = 0; i < data_len; i++)
+        {
+            printf("0x%02x, ", (uint8_t)(*(data + i)));
+        }
+        printf("\n");
+
+        int ret = BLE_SERVICE->BtSendNotify(0x0010, data, data_len);
         if (ret != 0) {
-            LOGE("ERROR! cur_package_len:%d, error_ret:%d", itor.data_len, ret);
+            LOGE("send cmd %02x ERROR! cur_package_len:%d, error_ret:%d", package_cmd, data_len, ret);
             return -1;
         }
     }
@@ -222,15 +238,25 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
     // 提取数据
     int max_len = recv_total_package.pack_total * MAX_PACK_DATA_LEN;
     std::vector<char> recv_data;
-    recv_data.resize(max_len);
+    recv_data.resize(max_len+1);
 
     int buff_len = 0;
     for(auto pack_itor : recv_total_package.data_map){
         int cur_len = pack_itor.second.data_len;
-        buff_len += cur_len;
 
         memcpy((void *)(recv_data.data() + buff_len), pack_itor.second.data, cur_len);
+        buff_len += cur_len;
     }
+
+    LOGI("recv data:==========");
+    for (int i = 0; i < buff_len; i++)
+    {
+        printf("0x%02x, ", (uint8_t)(*(recv_data.data() + i)));
+    }
+    printf("\n");
+
+    std::string str = std::string(recv_data.data(), buff_len);
+    LOGD("recv package: str %s", str.c_str());
 
     ble_task_ptr_->RecvMessageProcessor(recv_total_package.pack_type, recv_total_package.pack_cmd, (uint8_t *)recv_data.data(), buff_len);
     return;

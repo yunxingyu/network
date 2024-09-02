@@ -19,7 +19,7 @@ void ServiceManager::OnInit()
 
 void ServiceManager::Start()
 {   
-    NetworkConfig::Instance()->StartMonitor();
     StatusManagerService::Instance()->StartMonitor();
+    NetworkConfig::Instance()->StartMonitor();
     EventBusService::Instance()->StartMonitor();
 }
