@@ -17,6 +17,8 @@ enum class EU_IotCmd: std::uint8_t
     IOT_CMD_CONFIG_LOG_SWITCH,     // 日志开关
     IOT_CMD_CONFIG_INDOOR_SWITCH,  // 室内开关
     IOT_CMD_CONFIG_VOICE_SET,      // 语音设置
+    IOT_CMD_CONFIG_DRC_SWITCH,     // DRC上传开关
+    IOT_CMD_CONFIG_REQ_ALL,        // 上报所有参数
 
     IOT_CMD_TASK_MOW_GLOBAL_START,    // 开始全局割草任务
     IOT_CMD_TASK_MOW_AREA_START,      // 开始区域割草任务
@@ -64,6 +66,8 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ParamSet& protocol_data) = 0;
    
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VoiceSet& protocol_data) = 0;
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, GetAllProperty& protocol_data) = 0;
 
     // 任务
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskCtrl& protocol_data) = 0;

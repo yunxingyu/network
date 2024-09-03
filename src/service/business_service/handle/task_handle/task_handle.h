@@ -25,5 +25,10 @@ private:
 
     int StartNavTask(LDCtrlCmd::MowPoint& data);
 
-    int SendMowRegular(LDCtrlCmd::MowRegular& data);
+    int SendMowRegular(std::string& data);
+
+    void ReqAllPath(); // 请求所有路径
+private:
+    bool stop_thread_   {false};
+    bool is_path_upload_thread_finish {true};
 };

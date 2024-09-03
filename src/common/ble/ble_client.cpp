@@ -27,12 +27,23 @@ void BleClient::OnInit() {
         GatMessageCb(char_write);
     });
 
+
     ble_task_ptr_ = std::make_shared<BleTask>();
     ble_task_ptr_->RegisterSendDataCallback([this](uint8_t package_type, uint8_t package_cmd, char *p_data, int p_data_len) {
         return SendData(package_type, package_cmd, p_data, p_data_len);
     });
     ble_task_ptr_->RegisterUpdateHeartTimeCallback([this](uint64_t heartbeat_time_ms) {
         UpdateHeartTimems(heartbeat_time_ms);
+    });
+    ble_task_ptr_->RegisterCtrlResultCallback([this](uint8_t pack_cmd, int code) {
+        LOGD("BleClient::RegisterCtrlResultCallback pack_cmd:%02x, code:%d", pack_cmd, code);
+        if(pack_cmd == (uint8_t)0x01){
+            if(code == 0){
+                pin_check_flag_ = true;
+            }else{
+                pin_check_flag_ = false;
+            }
+        }
     });
 
     uint8_t data[] = {0x55, 0xaa, 0x01, 0x01, 0x01, 0x01, 0x20, 0x0e, 0x00, 0x00, 0xad, 0x29, 0x98, 0xde, 0x2c, 0xa1, 0xd1, 0x7d, 0x87, 0xcc, 0x08, 0x82, 0xf7, 0x60, 0x9d, 0x64, 0x17, 0x98, 0x7b, 0x1e, 0xc9, 0xba, 0x4e, 0x43, 0x0c, 0xf0, 0x4e, 0x76, 0xbb, 0x21, 0x96, 0x08, 0x63, 0x4e};
@@ -93,6 +104,9 @@ void BleClient::WorkThread(void) {
 
 void BleClient::UpdateConnected(bool connect_flag) {
     connect_flag_ = connect_flag;
+    if(!connect_flag){
+        ConnectedStatus::bt_login_state = 0;
+    }
     ConnectedStatus::bt_state = connect_flag ? 1 : 0; // 连接成功
 }
 
@@ -132,6 +146,7 @@ BleStatus BleClient::BsPinChecking() {
     }
 
     if (pin_check_flag_ == true) {
+        ConnectedStatus::bt_login_state = 1;
         return BleStatus::BS_CONNECTED;
     }
 
@@ -192,12 +207,12 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
         char* data = itor.data;
 
         //
-        LOGI("send decrypt data:==========");
-        for (int i = 0; i < data_len; i++)
-        {
-            printf("0x%02x, ", (uint8_t)(*(data + i)));
-        }
-        printf("\n");
+        // LOGI("send decrypt data:==========");
+        // for (int i = 0; i < data_len; i++)
+        // {
+        //     printf("0x%02x, ", (uint8_t)(*(data + i)));
+        // }
+        // printf("\n");
 
         int ret = BLE_SERVICE->BtSendNotify(0x0010, data, data_len);
         if (ret != 0) {
@@ -248,12 +263,12 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
         buff_len += cur_len;
     }
 
-    LOGI("recv data:==========");
-    for (int i = 0; i < buff_len; i++)
-    {
-        printf("0x%02x, ", (uint8_t)(*(recv_data.data() + i)));
-    }
-    printf("\n");
+    // LOGI("recv data:==========");
+    // for (int i = 0; i < buff_len; i++)
+    // {
+    //     printf("0x%02x, ", (uint8_t)(*(recv_data.data() + i)));
+    // }
+    // printf("\n");
 
     std::string str = std::string(recv_data.data(), buff_len);
     LOGD("recv package: str %s", str.c_str());

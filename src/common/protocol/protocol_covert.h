@@ -38,6 +38,8 @@ public:
             {EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH, COVERT_FUN(ParamSet)},
             {EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH, COVERT_FUN(ParamSet)},
             {EU_IotCmd::IOT_CMD_CONFIG_VOICE_SET, COVERT_FUN(VoiceSet)},
+            {EU_IotCmd::IOT_CMD_CONFIG_DRC_SWITCH, COVERT_FUN(ParamSet)},
+            {EU_IotCmd::IOT_CMD_CONFIG_REQ_ALL, COVERT_FUN(GetAllProperty)},
 
             {EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START, COVERT_FUN(MowTaskCtrl)},

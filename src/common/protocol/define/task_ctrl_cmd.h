@@ -18,29 +18,6 @@
 namespace LDCtrlCmd
 {
 
-/** 
- * @brief 预约割草
-*/
-// 预约割草信息
-struct MowRegularInfo  
-{
-    int start_time; // 开始时间
-    int end_time;   // 结束时间
-    int active;     // 是否激活
-    int unlock;     // 是否解锁
-    int repeat;     // 重复
-    int week;       // 周几
-    int work_mode;  // 工作模式
-    int cutter_height;  // 割草高度
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowRegularInfo, start_time, end_time, active, unlock, repeat, week, work_mode, cutter_height)
-struct MowRegular
-{
-    int timezone_sec; // 时区
-    std::vector<MowRegularInfo> value; // 定时割草信息
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowRegular, timezone_sec, value)
-
 /**
  * @brief 定点导航
  */
@@ -71,7 +48,7 @@ enum class TaskCtrlCmd
  * @brief 任务数据
  */
 struct TaskData{
-    std::optional<MowRegular> mow_regular;
+    std::optional<std::string> mow_regular;
     std::optional<MowPoint> mow_point;
 };
 

@@ -89,11 +89,7 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data)
 
 int MapHandle::exec_handle(LDCtrlCmd::DeleteMap data)
 {
-    int ret = EventBusService::Instance()->SendEvent(EV_DELETE_MAP);
-    if(ret != 0){
-        LOGE("send delete_map event failed");
-        return -1;
-    }
+    EventBusService::Instance()->SendEvent(EV_DELETE_MAP);
     return 0;
 }
 
@@ -141,25 +137,13 @@ void MapHandle::SendMappingPathClosed(uint8_t data)
 int MapHandle::StartMapping(LDCtrlCmd::MappingCtrl& data)
 {
     if(data.mapping_type == LDCtrlCmd::MappingType::ACC){
-        int ret = EventBusService::Instance()->SendEvent(EV_APP_START_ACC_MAP);
-        if(ret != 0){
-            LOGE("send app_start_acc_map event failed");
-            return -1;
-        }
+        EventBusService::Instance()->SendEvent(EV_APP_START_ACC_MAP);
     }
     else if(data.mapping_type == LDCtrlCmd::MappingType::REMOTE){
-        int ret = EventBusService::Instance()->SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-        if(ret != 0){
-            LOGE("send start_remote_ctrl_build_map event failed");
-            return -1;
-        }
+        EventBusService::Instance()->SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
     }
     else if(data.mapping_type == LDCtrlCmd::MappingType::REMOTE_AREA){
-        int ret = EventBusService::Instance()->SendEvent(EV_START_BUILD_FORBID_CMD);
-        if(ret != 0){
-            LOGE("send start_area_ctrl_build_map event failed");
-            return -1;
-        }
+        EventBusService::Instance()->SendEvent(EV_START_BUILD_FORBID_CMD);
     }else{
         LOGE("unknown mapping type");
         return -1;
@@ -171,11 +155,7 @@ int MapHandle::StartMapping(LDCtrlCmd::MappingCtrl& data)
 
 int MapHandle::StopMapping(LDCtrlCmd::MappingCtrl& data)
 {
-    int ret = EventBusService::Instance()->SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
-    if(ret != 0){
-        LOGE("send stop_remote_ctrl_build_map event failed");
-        return -1;
-    }
+    EventBusService::Instance()->SendEvent(EV_STOP_REMOTE_CTRL_BUILD_MAP);
     StopUploadMappingPathThread();
     return 0;
 }

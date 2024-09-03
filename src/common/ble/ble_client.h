@@ -75,7 +75,7 @@ public:
     bool IsConnected();
 
     void UpdateConnected(bool connect_flag);
-
+    
 private:
     BleStatus BsUnconnect();
     BleStatus BsPinChecking();

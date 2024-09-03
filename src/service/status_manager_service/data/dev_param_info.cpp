@@ -22,10 +22,10 @@ ParamMonitor<int> volume        {0};
 ParamMonitor<int> music_package {0};
 ParamMonitor<int> rain_continue_time {0};
 ParamMonitor<int> log_switch    {0};
-ParamMonitor<int> indoor_switch {0};
+ParamMonitor<int> indoor_switch  {0};
+ParamMonitor<int> dir_switch {0};
 ParamMonitor<int> anti_loss_switch  {0};
 ParamMonitor<int> rain_switch       {0};
-ModAntiLossPose anti_loss_pose {0, {0, 0}};
 FwVersion fw_version {"", 0, 0, 0};
 ParamMonitor<int> factory_reset {1};
 
@@ -44,8 +44,6 @@ ParamMonitor<std::string> aws_ca_path       {""};  //aws_iot CA路径
 #endif
 
 static ShmCfg dev_cfg_shm;   //参数配置flash
-
-void get_anti_loss_pose(nlohmann::json& root_json); //获取防丢模式位置
 
 void init_fw_version(); //获取设备版本信息
 
@@ -118,11 +116,11 @@ void get_all_status(nlohmann::json& root_json)
         {"indoor_switch", indoor_switch()},
         {"anti_loss_switch", anti_loss_switch()},
         {"rain_switch", rain_switch()},
+        {"dir_switch", dir_switch()},
     });
 
     nlohmann::json fw_version_json = fw_version;
     root_json.merge_patch({{"fw_version", fw_version_json}});
-    get_anti_loss_pose(root_json);
 }
 
 void get_changed_status(nlohmann::json& root_json) 
@@ -163,27 +161,11 @@ void get_changed_status(nlohmann::json& root_json)
         anti_loss_switch.reset();
         root_json.merge_patch({ {"anti_loss_switch", anti_loss_switch()} });
     }
-
-    get_anti_loss_pose(root_json);
-}
-
-void get_anti_loss_pose(nlohmann::json& root_json)
-{
-    nlohmann::json anti_loss_pose_json;
-    anti_loss_pose_json["pose_type"] = anti_loss_pose.pose_type;
-    if (anti_loss_pose.pose_type == 1) {
-        anti_loss_pose_json["pose2d"]["x"] = anti_loss_pose.pose[0];
-        anti_loss_pose_json["pose2d"]["y"] = anti_loss_pose.pose[1];
-    } else if (anti_loss_pose.pose_type == 2) {
-        anti_loss_pose_json["posegps"]["lon"] = anti_loss_pose.pose[0];
-        anti_loss_pose_json["posegps"]["lat"] = anti_loss_pose.pose[1];
-    }
-
-    if(anti_loss_switch() == 1){
-        root_json.merge_patch({ {"anti_loss_pose", anti_loss_pose_json} });
+    if(dir_switch){
+        dir_switch.reset();
+        root_json.merge_patch({ {"dir_switch", dir_switch()} });
     }
 }
-
 
 void init_fw_version()
 {

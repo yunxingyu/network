@@ -134,12 +134,12 @@ static bool IsAckPack(LDBleSubPackage& ble_package)
 // 单包数据解析数据
 static bool parse_ble_data(uint8_t* data, int len, LDBleSubPackage& ble_package, std::string& err_msg)
 {
-    LOGI("AES-128 ORIGIN data:==========");
-    for (int i = 0; i < len; i++)
-    {
-        printf("0x%02x, ", (uint8_t)(*(data + i)));
-    }
-    printf("\n");
+    // LOGI("AES-128 ORIGIN data:==========");
+    // for (int i = 0; i < len; i++)
+    // {
+    //     printf("0x%02x, ", (uint8_t)(*(data + i)));
+    // }
+    // printf("\n");
 
     char err_buff[256] = {0};
     if(len < MIN_PACK_LEN){
@@ -192,12 +192,12 @@ static bool parse_ble_data(uint8_t* data, int len, LDBleSubPackage& ble_package,
 
     // TODO: AES-128 解密
     AES_128_decrypt((uint8_t*)data + PACK_HEARD_LEN, data_len);
-    LOGI("AES-128 decrypt data:==========");
-    for (int i = 0; i < len; i++)
-    {
-        printf("0x%02x, ", (uint8_t)(*(data + i)));
-    }
-    printf("\n");
+    // LOGI("AES-128 decrypt data:==========");
+    // for (int i = 0; i < len; i++)
+    // {
+    //     printf("0x%02x, ", (uint8_t)(*(data + i)));
+    // }
+    // printf("\n");
 
     // TODO: 存储数据包
     LDBleHeader pack_header;

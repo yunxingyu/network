@@ -51,6 +51,14 @@ int BusinessService::exec_handle(LDCtrlCmd::VoiceSet data)
     return -1;
 }
 
+int BusinessService::exec_handle(LDCtrlCmd::GetAllProperty data)
+{
+    if(param_handle_ptr_){
+        return param_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
 int BusinessService::exec_handle(LDCtrlCmd::MowTaskCtrl data)
 {
 #ifdef TEST

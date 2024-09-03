@@ -37,8 +37,8 @@ void RecordCloudHandle::UploadThread()
 
     // 上传文件名称
     std::string cur_upload_report_name = "record_data_" + report_time + ".txt";
-    std::string cur_upload_map_name = report_time + "map.txt";;
-    std::string cur_upload_path_name = report_time + "path.txt";;
+    std::string cur_upload_map_name = report_time + "_map.txt";;
+    std::string cur_upload_path_name = report_time + "_path.txt";;
 
     std::string str_report_data;
     std::vector<char> map_buffer; 
@@ -119,6 +119,7 @@ void RecordCloudHandle::UploadThread()
                     }
                 }else{
                     uploaded_report_name_ = cur_upload_report_name;
+                    DevDataStatus::record_file_name = cur_upload_report_name;
                     break;
                 }
             }  
@@ -135,6 +136,7 @@ void RecordCloudHandle::UploadThread()
                     }
                 }else{
                     uploaded_map_name_ = cur_upload_map_name;
+                    DevDataStatus::map_time = GetCurrentTickMs();
                     break;
                 }
             }  
@@ -151,6 +153,7 @@ void RecordCloudHandle::UploadThread()
                     }
                 }else{
                     uploaded_map_name_ = cur_upload_map_name;
+                    DevDataStatus::path_time = GetCurrentTickMs();
                     return;
                 }
             }  
@@ -175,9 +178,9 @@ int RecordCloudHandle::UploadDataToCloud(const std::string& upload_param, const 
         if(upload_inf_ptr_->IsUploadFinished(upload_result))
         {
             if(upload_result){
-                return -1;
-            }else{
                 return 0;
+            }else{
+                return -1;
             }
         }
 

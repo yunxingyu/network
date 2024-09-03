@@ -33,6 +33,8 @@ public:
 
     int exec_handle(LDCtrlCmd::VoiceSet data);
 
+    int exec_handle(LDCtrlCmd::GetAllProperty data);
+
     int exec_handle(LDCtrlCmd::MowTaskCtrl data);
 
     int exec_handle(LDCtrlCmd::MappingCtrl data);

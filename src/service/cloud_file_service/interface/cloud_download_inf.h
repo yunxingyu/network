@@ -22,6 +22,8 @@ public:
 
     virtual ~CloudDownloadInf() {}
 
+    bool StartDownLoad(const std::string& download_url, const std::string& save_path, std::function<void(int)> callback);
+
     bool StartDownLoad(const std::string& download_url, const std::string& save_path);
 
     void StopDownload();
@@ -31,7 +33,7 @@ public:
     void RegisterDownloadProgressCallback(std::function<void(int)> callback);
 
 private:
-    std::atomic<bool> is_download_finish_     {false};
+    std::atomic<bool> is_download_finish_     {true};
     std::atomic<bool> is_download_success_    {false};
     std::mutex download_mutex_;
 

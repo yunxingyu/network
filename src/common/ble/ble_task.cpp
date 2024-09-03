@@ -25,6 +25,11 @@ void BleTask::RegisterUpdateHeartTimeCallback(BleUpdateHeartTimeCallBack cb) {
     update_heart_time_cb_ = cb;
 }
 
+void BleTask::RegisterCtrlResultCallback(std::function<void(uint8_t, int)> cb)
+{
+    ble_ctrl_rst_cb_ = cb;
+}
+
 void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8_t *recv_buf, uint16_t buf_len) {
     if (package_type == PACKAGE_TYPE_ACK_CTL) {
         return;
@@ -65,15 +70,15 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
 }
 
 void BleTask::ReportCommandResult(uint8_t package_type, uint8_t package_cmd, int code) {
-    // Json::Value root;
-    // root["code"] = code;
-    // LOGI("send result: %s", root.toStyledString().c_str());
-    // send_data_cb_(PACKAGE_TYPE_CMD_CTL, package_cmd, (char *)root.toStyledString().c_str(), root.toStyledString().size());
-
     nlohmann::json root_json;
     root_json = {{"code", code}};
 
+    if(ble_ctrl_rst_cb_){
+        ble_ctrl_rst_cb_(package_cmd, code);
+    }
+
     std::string str_state = root_json.dump();
+    LOGI("ble send result: %s", str_state.c_str());
     send_data_cb_(PACKAGE_TYPE_CMD_CTL, package_cmd, (char *)str_state.c_str(), str_state.size());
 }
 

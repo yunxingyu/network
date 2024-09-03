@@ -238,6 +238,7 @@ int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> 
 int HttpClient::DownloadFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, 
                     const std::string& cert_file)
 {
+    std::cout << "download file: " << file_path << std::endl;
     if(!curl_){
         std::cout << "curl init fail" << std::endl;
         return -1;
@@ -263,9 +264,23 @@ int HttpClient::DownloadFile(const std::string& url, std::vector<std::string> he
     curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);
     curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &ftp_file_stu_);
 
+    std::cout << "curl_easy_perform: " << file_path << std::endl;
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){
         std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
+        ftp_file_stu_.stream.close();
+        return -1;
+    }
+
+    long responseCode = 0;
+    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+    std::cout << "got CURLINFO_RESPONSE_CODE: " << responseCode << std::endl;
+    if (responseCode >= 200 && responseCode < 300) {
+        ftp_file_stu_.stream.close();
+        return 0;
+    } else {
+        std::cout << "response code not 200 series, download failed" << std::endl;
+        ftp_file_stu_.stream.close();
         return -1;
     }
     return 0;

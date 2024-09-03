@@ -69,14 +69,17 @@ void LogCloudHandle::UploadThread()
             break;
         }
 
-        SendOneFile(drc_root_dir);
-        if(stop_thread_){
-            is_thread_finish_ = true;
-            break;
+        if(DevParamInfo::dir_switch() == 1){
+            SendOneFile(drc_root_dir);
+            if(stop_thread_){
+                is_thread_finish_ = true;
+                break;
+            }
         }
 
         std::this_thread::sleep_for(std::chrono::seconds(1000));
     }
+    is_thread_finish_ = true;
 }
 
 void LogCloudHandle::WriteThread()

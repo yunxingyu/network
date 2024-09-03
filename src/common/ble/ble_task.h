@@ -44,6 +44,7 @@ public:
      */
     void RegisterUpdateHeartTimeCallback(BleUpdateHeartTimeCallBack cb);
 
+    void RegisterCtrlResultCallback(std::function<void(uint8_t, int)> cb);
     /**
      * @brief 蓝牙消息处理回调函数
      * @param package_type 
@@ -70,6 +71,7 @@ private:
 
 private:
 
+    std::function<void(uint8_t, int)> ble_ctrl_rst_cb_; //结果回调函数
     BleSendDataCallBack send_data_cb_;  // 发送消息回调函数
     BleUpdateHeartTimeCallBack update_heart_time_cb_;   // 更新蓝牙心跳包时间戳回调函数
     std::shared_ptr<Protocol::ProtocolCovert> protocol_covert_ptr_  {nullptr};  // 协议转换

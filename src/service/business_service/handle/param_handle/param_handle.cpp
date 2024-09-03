@@ -2,9 +2,9 @@
 #include "event_service.h"
 #include "dev_param_info.h"
 #include "dev_shm.h"
-#include "cloud_download_inf.h"
 #include "ld_log.h"
 #include "md5.h"
+#include "status_manager_service.h"
 #include <chrono>
 #include <filesystem>
 
@@ -20,7 +20,6 @@ namespace fs = std::filesystem;
 
 ParamHandle::ParamHandle()
 {
-
 }
 
 ParamHandle::~ParamHandle()
@@ -35,15 +34,11 @@ void ParamHandle::OnInit()
 
 int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
 {
+    LOGD("ParamHandle::exec_handle ParamSet");
     if(data.volume){
         int value = data.volume.value();
-        int ret = EventBusService::Instance()->SendEvent(EV_VOLUME_CTRL, &value, sizeof(value));
-        if(ret == 0)
-        {
-            DevParamInfo::volume = value;
-        }else{
-            LOGE("send volume_ctrl event failed: ret[%d]", ret);
-        }
+        EventBusService::Instance()->SendEvent(EV_VOLUME_CTRL, &value, sizeof(value));
+        DevParamInfo::volume = value;
     }
     if(data.mow_count){
         int value = data.mow_count.value();
@@ -55,13 +50,8 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
     }
     if(data.cutter_height){
         int value = data.cutter_height.value();
-        int ret = EventBusService::Instance()->SendEvent(EV_CUTTER_HIGH_CHANGE, &value, sizeof(value));
-        if(ret == 0)
-        {
-            DevParamInfo::cutter_height = value;
-        }else{
-            LOGE("send cutter_height event failed: ret[%d]", ret);
-        }
+        EventBusService::Instance()->SendEvent(EV_CUTTER_HIGH_CHANGE, &value, sizeof(value));
+        DevParamInfo::cutter_height = value;
     }
     if(data.rain_switch){
         int value = data.rain_switch.value();
@@ -83,6 +73,11 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
         int value = data.indoor_switch.value();
         DevParamInfo::indoor_switch = value;
     }
+    if(data.drc_switch){
+        LOGD("ParamHandle::exec_handle drc_switch");
+        int value = data.drc_switch.value();
+        DevParamInfo::dir_switch = value;
+    }
     return 0;
 }
 
@@ -90,7 +85,14 @@ int ParamHandle::exec_handle(LDCtrlCmd::VoiceSet& data)
 {
     int ret = -1;
 #if IOT_PLATFORM == AWS_IOT
+    if(is_downloading_voice_){
+        LOGE("is downloading voice");
+        return -1;
+    }
+    
+    is_downloading_voice_ = true;
     ret = aws_s3_download_voice(data);
+    is_downloading_voice_ = false;
 #endif
     if(ret == 0){
         // 发送UI “下载完成”屏显
@@ -99,12 +101,19 @@ int ParamHandle::exec_handle(LDCtrlCmd::VoiceSet& data)
     return -1;
 }
 
+int ParamHandle::exec_handle(LDCtrlCmd::GetAllProperty& data)
+{
+    StatusManagerService::Instance()->ReqUpdateAllStatus();
+    return 0;
+}
+
 int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
 {
     int ret = 0;
     LDCtrlCmd::Language language = data.music_package;
     std::string category = data.category;
     std::string music_url = data.music_url;
+    std::cout << "music_url: " << music_url << std::endl;
     std::string music_md5 = data.music_md5;
 
     if((int)language > MAX_VOICE_FILE_NUM){
@@ -115,16 +124,22 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     std::string str_dest_file = VOICE_PACK_DEST_PATH;
     std::string str_dest_temp_file = str_dest_file + "_tmp";
 
+    // 新建临时文件
+    if(fs::exists(str_dest_temp_file)){
+        fs::remove_all(str_dest_temp_file);
+    }
+    std::ofstream os(str_dest_temp_file.c_str(), std::ios::binary);
+    os.close();
+
     CloudDownloadInf cloud_download_inf;
-    cloud_download_inf.RegisterDownloadProgressCallback([this](int progress){
+    cloud_download_inf.StartDownLoad(music_url, str_dest_temp_file,[this](int progress){
         voice_download_progress(progress);
     });
-    cloud_download_inf.StartDownLoad(music_url, str_dest_temp_file);
 
     auto start_clock = std::chrono::steady_clock::now();
     bool is_download_finished = false;
     bool is_download_success = false;
-    while (is_download_finished)
+    while (!is_download_finished)
     {
         is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
         std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
@@ -134,7 +149,7 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
             is_download_success = false;
             ret = -1;
         }
-        std::this_thread::sleep_for(std::chrono::seconds(30));
+        std::this_thread::sleep_for(std::chrono::milliseconds(1000));
     }
     
     // 下载失败，删除临时文件
@@ -155,6 +170,9 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
 
     fs::path dest_path = str_dest_file;
     try {
+        if(fs::exists(dest_path)){
+            fs::remove_all(dest_path);
+        }
         // 下载成功，重命名文件
         fs::copy(dest_temp_path, dest_path, fs::copy_options::update_existing);
         DevParamInfo::music_package = (int)language;

@@ -9,6 +9,7 @@ ParamMonitor<int> wifi_state = 0;
 ParamMonitor<int> net4g_state = 0;
 ParamMonitor<int> bt_state = 0;
 ParamMonitor<int> rtk_state = 0;
+ParamMonitor<int> bt_login_state = 0; //蓝牙登录状态
 
 void get_ipaddr(nlohmann::json& root_json); //获取ip地址
 
@@ -26,6 +27,7 @@ void get_all_status(nlohmann::json& root_json)
         { "wifi_state", wifi_state() },
         { "4g_state",   net4g_state() },
         { "bt_state",   bt_state() },
+        { "bt_login_state",   bt_login_state() },
         { "rtk_state",  rtk_state() },
     });
 }
@@ -56,6 +58,11 @@ void get_changed_status(nlohmann::json& root_json)
     if(bt_state) {
         root_json.merge_patch({{"bt_state", bt_state()}});
         bt_state.reset();
+    }
+
+    if(bt_login_state){
+        root_json.merge_patch({{"bt_login_state", bt_login_state()}});
+        bt_login_state.reset();
     }
 
     if(rtk_state) {

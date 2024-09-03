@@ -42,7 +42,9 @@ EventBusService::EventBusService()
         pos++;
     }
 
-    const EV_ID *sub_event_list = monitor_event_list;
+    for(int i = 0; i < len; i++){
+        LOGD("register EVENT ID:%d", monitor_event_list[i]);
+    }
 
     event_map_handle_ = {
         {EV_GPS_CONNECTED,          std::bind(&EventBusService::ev_rtk_connect_handle, this, std::placeholders::_1)},
@@ -70,7 +72,8 @@ EventBusService::EventBusService()
 
     };
 
-    event_bus_ptr_ = std::make_shared<EventBus>(sub_event_list, len);
+    const EV_ID* event_list = monitor_event_list;
+    event_bus_ptr_ = std::make_shared<EventBus>(event_list, len);
 }
     
 void EventBusService::OnInit()
@@ -86,7 +89,7 @@ void EventBusService::StartMonitor()
 int32_t EventBusService::SendEvent(EV_ID event_id, const void *data, int32_t data_len)
 {
     if(event_bus_ptr_){
-        event_bus_ptr_->SendEvent(event_id, data, data_len);
+        return event_bus_ptr_->SendEvent(event_id, data, data_len);
     }
     return -1;
 }
@@ -94,7 +97,7 @@ int32_t EventBusService::SendEvent(EV_ID event_id, const void *data, int32_t dat
 int32_t EventBusService::SendEvent(EV_ID event_id)
 {
     if(event_bus_ptr_){
-        event_bus_ptr_->SendEvent(event_id);
+        return event_bus_ptr_->SendEvent(event_id);
     }
     return -1;
 }
@@ -104,7 +107,7 @@ void EventBusService::MonitorThread()
     if(event_bus_ptr_ == nullptr){
         return;
     }
-    char event_buffer[128];
+    char event_buffer[2048];
     while(is_monitor_thread_running_){
         int32_t recv_len = event_bus_ptr_->WaitEvent(event_buffer, sizeof(event_buffer), 100);
         if(recv_len <= 0){
@@ -149,6 +152,7 @@ void EventBusService::ev_mow_status_update_handle(EvMsg& msg)
 {
     ModUIBoardStatusFb mow_status;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
+    LOGD("**********mow_status:%d", mow_status.MowerStatus);
     DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
 }
 
@@ -166,6 +170,7 @@ void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg& msg)
 
 void EventBusService::ev_appointment_task_change_handle(EvMsg& msg)
 {
+    LOGD("**********ev_appointment_task_change_handle");
     AppointmentInfo::change_status();
 }
 
@@ -211,7 +216,8 @@ void EventBusService::ev_factory_reset_handle(EvMsg& msg)
 
 void EventBusService::ev_anti_loss_pose_update_handle(EvMsg& msg)
 {
-    DevParamInfo::anti_loss_pose = *((ModAntiLossPose *)msg.data);
+    DevDataStatus::anti_loss_pose = *((ModAntiLossPose *)msg.data);
+    DevDataStatus::change_anti_loss_pose();
 }
 
 void EventBusService::ev_mow_start_handle(EvMsg& msg)

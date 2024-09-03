@@ -2,6 +2,9 @@
 #include "event_service.h"
 #include "ld_log.h"
 #include "dev_data_status.h"
+#include "path_util.h"
+#include "cloud_upload_inf.h"
+#include "s3_protocol_define.h"
 #include <nlohmann/json.hpp>
 
 TaskHandle::TaskHandle()
@@ -11,7 +14,7 @@ TaskHandle::TaskHandle()
 
 TaskHandle::~TaskHandle()
 {
-
+    stop_thread_ = true;
 }
 
 void TaskHandle::OnInit()
@@ -43,7 +46,11 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
         ret = StopCharge();
         break;
     case LDCtrlCmd::TaskCtrlCmd::REQ_ALL_PATH:
-        // DevDataStatus::need_send_his_path = true; // 请求历史路径
+        if(is_path_upload_thread_finish){
+            is_path_upload_thread_finish = false;
+            std::thread(&TaskHandle::ReqAllPath, this).detach();
+        }
+        ret = 0;
         break;
     case LDCtrlCmd::TaskCtrlCmd::START_NAV_TASK:
         if(data.task_data.mow_point){
@@ -65,51 +72,31 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
 
 int TaskHandle::StartCharge()
 {
-    int ret = EventBusService::Instance()->SendEvent(EV_START_FIND_CHARGE_CMD);
-    if(ret != 0){
-        LOGE("send start_charge event failed");
-        return -1;
-    }
+    EventBusService::Instance()->SendEvent(EV_START_FIND_CHARGE_CMD);
     return 0;
 }
 
 int TaskHandle::StopCharge()
 {
-    int ret = EventBusService::Instance()->SendEvent(EV_STOP_FIND_CHARGE_CMD);
-    if(ret != 0){
-        LOGE("send stop_charge event failed");
-        return -1;
-    }
+    EventBusService::Instance()->SendEvent(EV_STOP_FIND_CHARGE_CMD);
     return 0;
 }
 
 int TaskHandle::StartMowTask()
 {
-    int ret = EventBusService::Instance()->SendEvent(EV_START_MOW_CMD);
-    if(ret != 0){
-        LOGE("send start_mow_task event failed");
-        return -1;
-    }
+    EventBusService::Instance()->SendEvent(EV_START_MOW_CMD);
     return 0;
 }
 
 int TaskHandle::StartMowAreaTask()
 {
-    int ret = EventBusService::Instance()->SendEvent(EV_START_CUSTOM_AREA_MOW_CMD);
-    if(ret != 0){
-        LOGE("send start_mow_task event failed");
-        return -1;
-    }
+    EventBusService::Instance()->SendEvent(EV_START_CUSTOM_AREA_MOW_CMD);
     return 0;
 }
 
 int TaskHandle::StopMowTask()
 {
-    int ret = EventBusService::Instance()->SendEvent(EV_PAUSE_MOW_CMD);
-    if(ret != 0){
-        LOGE("send stop_mow_task event failed");
-        return -1;
-    }
+    EventBusService::Instance()->SendEvent(EV_PAUSE_MOW_CMD);
     return 0;
 }
 
@@ -118,11 +105,7 @@ int TaskHandle::StartNavTask(LDCtrlCmd::MowPoint& data)
     try{
         nlohmann::json json_data = data;
         std::string str_json_data = json_data.dump();
-        int ret = EventBusService::Instance()->SendEvent(EV_START_GO_TARGET_POINT_CMD, str_json_data.c_str(), str_json_data.length());
-        if(ret != 0){
-            LOGE("send mow_point event failed");
-            return -1; 
-        }
+        EventBusService::Instance()->SendEvent(EV_START_GO_TARGET_POINT_CMD, str_json_data.c_str(), str_json_data.length());
     }
     catch(const nlohmann::json::parse_error& e){
         LOGE("mow_point json parse error:%s",e.what());
@@ -131,20 +114,65 @@ int TaskHandle::StartNavTask(LDCtrlCmd::MowPoint& data)
     return 0;
 }
 
-int TaskHandle::SendMowRegular(LDCtrlCmd::MowRegular& data)
+int TaskHandle::SendMowRegular(std::string& data)
 {
-    try{
-        nlohmann::json json_data = data;
-        std::string str_json_data = json_data.dump();
-        int ret = EventBusService::Instance()->SendEvent(EV_SET_TIMETACTICS, str_json_data.c_str(), str_json_data.length());
-        if(ret != 0){
-            LOGE("send mow_point event failed");
-            return -1; 
-        }
-    }
-    catch(const nlohmann::json::parse_error& e){
-        LOGE("mow_point json parse error:%s",e.what());
-        return -1;
-    }
+
+    EventBusService::Instance()->SendEvent(EV_SET_TIMETACTICS, data.c_str(), data.length());
     return 0;
+}
+
+void TaskHandle::ReqAllPath()
+{
+    std::shared_ptr<CloudUploadInf> upload_inf_ptr = std::make_shared<CloudUploadInf>();
+    std::string str_path_data;
+    if(!PathUtil::Instance()->GetTaskPathData(0,str_path_data))
+    {
+        LOGE("GetTaskPathData failed");
+    }
+
+    uint64_t now = GetSystemTick();
+    tm *t = GetSystemLocalTime(now);
+    char str_file_name[128] = {0};
+    snprintf(str_file_name, sizeof(str_file_name), "%02d%02d%02d_%02d%02d%02d__path.txt",
+                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    
+    std::string upload_path_param;
+
+#if IOT_PLATFORM == AWS_IOT
+    S3Protocol::UploadFileRequest upload_path_req; // 上传文件请求
+    upload_path_req.category = "device";
+    upload_path_req.sub_category = "path";
+    upload_path_req.file_name = str_file_name;
+    upload_path_param = nlohmann::json(upload_path_req).dump();
+#endif
+
+    //最多尝试3次
+    bool upload_result = false; // 上传结果
+    int try_count = 0;
+    while (try_count < 3)
+    {
+        if(stop_thread_){
+            upload_inf_ptr->StopUpload();
+            break;
+        }
+        /* code */
+        if(upload_inf_ptr->IsUploadFinished(upload_result))
+        {
+            if(upload_result){
+                is_path_upload_thread_finish = true;
+                DevDataStatus::path_time = GetCurrentTickMs();
+                break;
+            }else{
+                try_count ++;
+                if(try_count >=3){
+                    is_path_upload_thread_finish = true;
+                }
+            }
+        }
+        upload_inf_ptr->StartUpload(upload_path_param, str_path_data.c_str(), str_path_data.length());
+        std::this_thread::sleep_for(std::chrono::seconds(200));
+    }
+
+    is_path_upload_thread_finish = true;
+    
 }

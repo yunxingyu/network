@@ -5,6 +5,7 @@
 #include "nlohmann/json.hpp"
 #include "dev_param_info.h"
 #include "http_util.h"
+#include "ld_log.h"
 
 // #define URL_PREFIX  "http://61.144.189.143:21489"
 
@@ -13,7 +14,7 @@ namespace AwsS3
 
 AwsS3Platform::AwsS3Platform()
 {
-
+    s3_http_client_ptr_ = std::make_shared<S3HttpClient>();
 }
 
 AwsS3Platform::~AwsS3Platform()
@@ -110,7 +111,6 @@ int AwsS3Platform::DownLoadFile(const std::string& param)
        std::cout << "parse down param" << e.what() << std::endl;
         return -1;
     }
-    return -1;
 
     std::string response;
     bool bRet = s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path);

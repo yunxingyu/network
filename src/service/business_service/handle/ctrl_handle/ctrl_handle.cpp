@@ -61,10 +61,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
     EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
 
     // 2. 发送OTA升级事件
-    ret = EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
-    if(ret != 0){
-        return -1;
-    }
+    EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
 
     return ret;
 }
@@ -90,11 +87,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime& data)
         nlohmann::json json_data = data;
         std::string time_str = json_data.dump();
         //TODO:设置本地时间
-        int ret = EventBusService::Instance()->SendEvent(EV_APP_SET_SYSTEM_TIME,time_str.c_str(),time_str.size());
-        if(ret != 0){
-            LOGE("exec_handle LocalTime send event error");
-            return -1;
-        }
+        EventBusService::Instance()->SendEvent(EV_APP_SET_SYSTEM_TIME,time_str.c_str(),time_str.size());
     }catch(nlohmann::json::parse_error& e){
         LOGE("exec_handle LocalTime json parse error:%s",e.what());
         return -1;
@@ -104,21 +97,13 @@ int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime& data)
 
 int CtrlHandle::exec_handle(LDCtrlCmd::FactoryReset& data)
 {
-    int ret = EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
-    if(ret != 0){
-        LOGE("exec_handle FactoryReset send event error");
-        return -1;
-    }
+    EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
     return 0;
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::FindDev& data)
 {
-    int ret = EventBusService::Instance()->SendEvent(EV_FIND_ROBOT);
-    if(ret != 0){
-        LOGE("exec_handle FindDev send event error");
-        return -1;
-    }
+    EventBusService::Instance()->SendEvent(EV_FIND_ROBOT);
     return 0;
 }
 
@@ -140,14 +125,16 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     std::string str_dest_temp_file = str_dest_file + "_tmp";
 
     CloudDownloadInf cloud_download_inf;
-    cloud_download_inf.RegisterDownloadProgressCallback([this](int progress){
-        ota_download_progress(progress);
-    });
+    // cloud_download_inf.RegisterDownloadProgressCallback([this](int progress){
+    //     ota_download_progress(progress);
+    // });
 
     // 开始下载
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
     DevModelStatus::change_ota_status();
-    cloud_download_inf.StartDownLoad(url, str_dest_temp_file);
+    cloud_download_inf.StartDownLoad(url, str_dest_temp_file, [this](int progress){
+        ota_download_progress(progress);
+    });
 
     auto start_clock = std::chrono::steady_clock::now();
     bool is_download_finished = false;

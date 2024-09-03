@@ -31,6 +31,8 @@ public:
     void OnInit();
 
     void StartMonitor();
+
+    void ReqUpdateAllStatus();
     
     /**
      * @brief 注册参数更改回调（IOT）

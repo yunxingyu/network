@@ -19,6 +19,8 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"log_switch", Protocol::EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH},
     {"indoor_switch", Protocol::EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH},
     {"voice_set", Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOICE_SET},
+    {"drc_switch", Protocol::EU_IotCmd::IOT_CMD_CONFIG_DRC_SWITCH},
+    {"get_all_props", Protocol::EU_IotCmd::IOT_CMD_CONFIG_REQ_ALL},
 
     {"mow_start", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START},
     {"custom_area_mow_start", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START},
@@ -35,7 +37,7 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
 
     {"ota_start", Protocol::EU_IotCmd::IOT_CMD_CTRL_OTA_START},
     {"factory_reset", Protocol::EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET},
-    {"find_dev", Protocol::EU_IotCmd::IOT_CMD_CTRL_FIND_DEV},
+    {"find_robot", Protocol::EU_IotCmd::IOT_CMD_CTRL_FIND_DEV},
     {"remote_ctl", Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},
 };
 

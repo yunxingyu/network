@@ -10,10 +10,14 @@ namespace DevDataStatus
 ParamMonitor<int> map_time  {0};
 ParamMonitor<int> path_time {0};
 ParamMonitor<int> forbid_time {0};
+ParamMonitor<std::string> record_file_name {};
+
 int elec      {0};
 ParamMonitor<std::string> curpath {""};
 ParamMonitor<int> err_code  {0};
 ParamMonitor<int> event_code {0};
+ModAntiLossPose anti_loss_pose {0, {0, 0}};
+ParamMonitor<bool> anti_loss_pose_change {false};
 
 bool need_send_cur_path {false};
 bool need_send_area {false};
@@ -27,6 +31,17 @@ void UploadCurPath(nlohmann::json& root_json); //更新当前路径
 void UploadBattery(nlohmann::json& root_json); //更新电池数据
 
 void GetCurArea(nlohmann::json& root_json); //更新当前区域
+
+void get_anti_loss_pose(nlohmann::json& root_json); //更新防丢位姿
+
+void change_anti_loss_pose()
+{
+    if(anti_loss_pose_change()){
+        anti_loss_pose_change = false;
+    }else{
+        anti_loss_pose_change = true;
+    }
+}
 
 void on_init()
 {
@@ -42,11 +57,13 @@ void get_all_status(nlohmann::json& root_json)
         {"elec", elec},
         {"curpath", curpath()},
         {"err_code", err_code()},
-        {"event_code", event_code()}
+        {"event_code", event_code()},
+        {"record_file_name", record_file_name()}
     });
 
     GetCurArea(root_json);
     UploadCurPath(root_json);
+    get_anti_loss_pose(root_json);
 }
 
 void get_changed_status(nlohmann::json& root_json) 
@@ -62,6 +79,10 @@ void get_changed_status(nlohmann::json& root_json)
     if(forbid_time){
         forbid_time.reset();
         root_json.merge_patch({ {"forbid_time", forbid_time()}});
+    }
+    if(record_file_name){
+        record_file_name.reset();
+        root_json.merge_patch({ {"record_file_name", record_file_name()}});
     }
     if(curpath){
         curpath.reset();
@@ -83,6 +104,7 @@ void get_changed_status(nlohmann::json& root_json)
 
     UploadBattery(root_json);
     UploadCurPath(root_json);
+    get_anti_loss_pose(root_json);
 }
 
 void UploadCurPath(nlohmann::json& root_json)
@@ -112,5 +134,23 @@ void GetCurArea(nlohmann::json& root_json)
         }
     }
 }
+
+void get_anti_loss_pose(nlohmann::json& root_json)
+{
+    if(anti_loss_pose_change){
+        nlohmann::json anti_loss_pose_json;
+        anti_loss_pose_json["pose_type"] = anti_loss_pose.pose_type;
+        if (anti_loss_pose.pose_type == 1) {
+            anti_loss_pose_json["pose2d"]["x"] = anti_loss_pose.pose[0];
+            anti_loss_pose_json["pose2d"]["y"] = anti_loss_pose.pose[1];
+        } else if (anti_loss_pose.pose_type == 2) {
+            anti_loss_pose_json["posegps"]["lon"] = anti_loss_pose.pose[0];
+            anti_loss_pose_json["posegps"]["lat"] = anti_loss_pose.pose[1];
+        }
+        root_json.merge_patch({ {"anti_loss_pose", anti_loss_pose_json} });
+        anti_loss_pose_change.reset();
+    }
+}
+
 
 }

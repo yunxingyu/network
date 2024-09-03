@@ -20,6 +20,7 @@ extern ParamMonitor<int> wifi_state;    //wifi连接状态，0：未连接，1�
 extern ParamMonitor<int> net4g_state;   //4g连接状态，0：未连接，1：连接
 extern ParamMonitor<int> bt_state;      //bt连接状态，0：未连接，1：连接
 extern ParamMonitor<int> rtk_state;     //rtk信号强度，0：差，1：良好
+extern ParamMonitor<int> bt_login_state; //蓝牙登录状态，0：未登录，1：登录
 
 void on_init();
 

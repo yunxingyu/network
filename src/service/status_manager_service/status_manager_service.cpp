@@ -52,16 +52,32 @@ StatusManagerService::StatusManagerService()
             ConnectedStatus::bt_state.reset();
         }
     });
+
+    ConnectedStatus::bt_login_state.RegisterChangedCallback([this](int status){
+        LOGI("bt_login_state is changed: bt_login_state: %d", status);
+        if(status == 1){
+            nlohmann::json change_status_json;
+            PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
+            ConnectedStatus::bt_state.reset();
+        }
+    });
 }
 
 void StatusManagerService::OnInit() 
 {
-    
+    nlohmann::json change_status_json;
+    PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
+    PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
 }
 
 void StatusManagerService::StartMonitor()
 {
     std::thread(&StatusManagerService::ParamMonitorThread, this).detach();
+}
+
+void StatusManagerService::ReqUpdateAllStatus()
+{
+
 }
 
 void StatusManagerService::ParamMonitorThread()
@@ -194,9 +210,17 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
             all_status_json.merge_patch({{"time_stamp", time_stamp}});
             callback(all_status_json);
             LOGD("pub status: %s", all_status_json.dump(4).c_str());
+
+            if(all_status_json.contains("anti_loss_pose")){
+                EventBusService::Instance()->SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE); // 更新预约
+            }
         }else{
             callback(change_status_json);
             LOGD("pub status: %s", change_status_json.dump(4).c_str());
+
+            if(change_status_json.contains("anti_loss_pose")){
+                EventBusService::Instance()->SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE); // 更新预约
+            }
         }
     }
 }

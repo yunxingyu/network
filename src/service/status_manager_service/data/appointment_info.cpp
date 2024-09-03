@@ -4,6 +4,7 @@ extern "C" {
     #include <stdio.h>
     #include <unistd.h>
 }
+#include "ld_log.h"
 
 #define TIMING_CONFIG      "/tmp/run/config/time_setting.json" //时间设置的文件
 namespace AppointmentInfo
@@ -20,7 +21,7 @@ void on_init()
 
 void change_status()
 {
-    if(appointment_changed){
+    if(appointment_changed()){
         appointment_changed = false;
     }
     else{
@@ -36,6 +37,8 @@ void get_all_status(nlohmann::json& root_json)
 void get_changed_status(nlohmann::json& root_json) 
 {
     if(appointment_changed){
+            LOGD("get changed status");
+
         appointment_changed.reset();
         get_appointment_info(root_json);
     }
@@ -45,6 +48,7 @@ void get_appointment_info(nlohmann::json& root_json)
 {
     std::string appointment_file = TIMING_CONFIG;
     if(access(appointment_file.c_str(), F_OK | R_OK) != 0){
+        LOGE("appointment file not exist");
         return;
     }
 

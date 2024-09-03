@@ -147,9 +147,9 @@ private:
         struct FtpFile *out = (struct FtpFile *)stream;
 
         if(out){
+            std::cout << "writeFileData: " << out->filename <<"data_size: " << nmemb << std::endl;
             out->stream.open(out->filename.c_str(), std::ios::out |std::ios::binary | std::ios::app);
-
-            if(out->stream.is_open()){
+            if(out->stream){
                 out->stream.write((const char*)buffer,nmemb);
                 out->stream.close();
             }else{

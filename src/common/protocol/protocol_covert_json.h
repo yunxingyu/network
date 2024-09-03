@@ -65,6 +65,10 @@ public:
             if(root_json.contains("indoor_switch")){
                 protocol_data.indoor_switch = root_json["indoor_switch"].get<int>();
             }
+            if(root_json.contains("drc_switch")){
+                std::cout << "drc_switch: " << root_json["drc_switch"].get<int>() << std::endl;
+                protocol_data.drc_switch = root_json["drc_switch"].get<int>();
+            }
             return true;
         }
         catch (nlohmann::json::parse_error& e){
@@ -82,6 +86,12 @@ public:
 #else
         return true;
 #endif
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, GetAllProperty& protocol_data)
+    {
+        LOGI("GetAllProperty recv msg: %s", data);
+        return true;
     }
 
     // 任务
@@ -105,7 +115,7 @@ public:
             protocol_data.task_cmd = TaskCtrlCmd::MOW_REGULAR;
             try{
                 nlohmann::json root_json = nlohmann::json::parse(data);
-                protocol_data.task_data.mow_regular = root_json;
+                protocol_data.task_data.mow_regular = root_json.dump();
             }catch (nlohmann::json::parse_error& e){
                 std::cout << "parse service task protocol error: " << e.what() << std::endl;
                 return false;
@@ -188,6 +198,7 @@ public:
     // 其他
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, OtaStart& protocol_data)
     {
+        LOGI("OtaStart recv msg: %s", data);
 #if IOT_PLATFORM == AWS_IOT
         JSON_TO_PROTOCOL(protocol_data, data)
 #else
@@ -228,6 +239,7 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, RemoteControl& protocol_data)
     {
+        LOGI("RemoteControl recv msg: %s", data);
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 

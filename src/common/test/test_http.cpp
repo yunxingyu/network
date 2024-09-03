@@ -245,6 +245,8 @@ void TEST_UPLOAD_LOG_INTERVAL(std::string & param, S3Data s3_data, const std::st
     return;
 }
 
+
+
 int main()
 {
     // TEST_BIND_SERVER();
@@ -254,20 +256,20 @@ int main()
     //     return -1;
     // }
 
-    std::string sts_param;
-    std::string file_name = "test12.log";
-    bool bRet = TEST_GET_STS(sts_param, file_name);
+    // std::string sts_param;
+    // std::string file_name = "test12.log";
+    // bool bRet = TEST_GET_STS(sts_param, file_name);
 
-    if(!bRet){
-        std::cout << "get sts failed" << std::endl;
-        return 0;
-    }
+    // if(!bRet){
+    //     std::cout << "get sts failed" << std::endl;
+    //     return 0;
+    // }
 
-    S3Data s3_data;
-    if(!gen_s3_param(sts_param, s3_data)){
-        std::cout << "gen s3 param failed" << std::endl;
-        return 0;
-    }
+    // S3Data s3_data;
+    // if(!gen_s3_param(sts_param, s3_data)){
+    //     std::cout << "gen s3 param failed" << std::endl;
+    //     return 0;
+    // }
 
     // std::string response;
     // bRet = TEST_UPLOAD_LOG(response, s3_data, file_path);
@@ -278,16 +280,16 @@ int main()
     //     std::cout << "upload log success" << std::endl;
     // }
 
-    std::string response;
-    std::string upload_data = "test data";
-    long len  = upload_data.length();
-    bRet = TEST_UPLOAD_LOG_DATA(response, s3_data, upload_data.c_str(), len);
-    if (!bRet)
-    {
-        std::cout << "upload log failed" << std::endl;
-    }else{
-        std::cout << "upload log success" << std::endl;
-    }
+    // std::string response;
+    // std::string upload_data = "test data";
+    // long len  = upload_data.length();
+    // bRet = TEST_UPLOAD_LOG_DATA(response, s3_data, upload_data.c_str(), len);
+    // if (!bRet)
+    // {
+    //     std::cout << "upload log failed" << std::endl;
+    // }else{
+    //     std::cout << "upload log success" << std::endl;
+    // }
 
     // std::string response;
     // TEST_UPLOAD_LOG_INTERVAL(response, s3_data, file_path);
@@ -299,6 +301,17 @@ int main()
     // }
 
     // TEST_BIND_SERVER();
+
+    auto  http_client_ptr_ = std::make_shared<Net::HttpClient>();
+    std::string url = "https://s3.us-east-1.amazonaws.com/mower-us/voicePack/girl_zh?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAV2C4RVIAKWZIS57Z%2F20240903%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20240903T112801Z&X-Amz-Expires=5400&X-Amz-SignedHeaders=host&X-Amz-Signature=e92ecab89d42642167a8f33bb210203b8fe5ed3ba3c18f4d0362e483a37b8481";
+    std::vector<std::string> headers;
+    std::string file_path = "/oem/mowpack/bin/test.log";
+    http_client_ptr_->DownloadFile(url, headers, file_path, "");
+
+    for(int i = 0; i < 100; i++){
+        std::cout << "======start download log" << std::endl;
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
 
     return 0;
 }

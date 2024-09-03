@@ -43,6 +43,7 @@ struct ParamSet
     std::optional<int> anti_loss_switch; // 防丢开关
     std::optional<int> log_switch; // 日志开关
     std::optional<int> indoor_switch; // 室内开关
+    std::optional<int> drc_switch; // drc上传日志开启
 };
 
 /**
@@ -74,6 +75,12 @@ struct VoiceSet
 {
 }
 #endif
+
+/**
+ * @brief 请求上报所有参数
+ */
+struct GetAllProperty
+{};
 
 }
 

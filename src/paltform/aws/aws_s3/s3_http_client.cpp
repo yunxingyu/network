@@ -1,5 +1,6 @@
 #include "s3_http_client.h"
 #include <iostream>
+#include "ld_log.h"
 
 namespace AwsS3 {
 
@@ -61,14 +62,20 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
 
 bool S3HttpClient::DownloadFile(const std::string & url, const std::string& file_path)
 {
-    int ret = http_client_ptr_->DownloadFile(url, {}, file_path, "");
+    if(http_client_ptr_ == nullptr){
+        LOGE("http client is null");
+        return false;
+    }
+    std::vector<std::string> headers;
+    int ret = http_client_ptr_->DownloadFile(url, headers, file_path, "");
     if(ret == 0){
-        std::cout << "upload log success" << std::endl;
+        std::cout << "down log success" << std::endl;
         return true;
     }else {
         std::cout << "upload log failed" << std::endl;
         return false;
     }
+    return false;
 }
 
 void S3HttpClient::RegisterUploadProgress(std::function<void(int)> call_back)
