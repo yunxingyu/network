@@ -40,6 +40,6 @@ private:
     std::mutex map_data_upload_mutex_;
     std::mutex map_forbid_upload_mutex_;
 
-    std::map<std::tuple<uint64_t, uint64_t>, std::shared_ptr<MapDataUploadThread>> map_data_upload_threads_;
-    std::map<uint64_t, std::shared_ptr<MapForbidUploadThread>> map_forbid_upload_threads_;
+    std::shared_ptr<MapDataUploadThread> map_data_upload_ptr_   {nullptr};
+    std::shared_ptr<MapForbidUploadThread> map_forbid_upload_ptr_ {nullptr};
 };

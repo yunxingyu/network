@@ -10,7 +10,9 @@
 #include <filesystem>
 
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
-#define OTA_DOWNLOAD_TIME_OUT 600
+#define OTA_DIR_PATH "/tmp/mowpack_tmp"
+
+#define OTA_DOWNLOAD_TIME_OUT 1000
 
 namespace fs = std::filesystem;
 
@@ -26,7 +28,7 @@ CtrlHandle::~CtrlHandle()
 
 void CtrlHandle::OnInit()
 {
-
+    
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
@@ -37,8 +39,6 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
         return -1;
     }
     int ret = -1;
-    // 发送语音 “固件开始升级"
-    EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START);
 
     // 1. OTA下载
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::WAIT_DOWNLOAD;
@@ -55,11 +55,11 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         return ret;
     }
-    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
     DevModelStatus::change_ota_status();
     // 发送UI “下载完成”屏显
     EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
 
+    EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START);
     // 2. 发送OTA升级事件
     EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
 
@@ -121,17 +121,35 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     std::string ota_version = data.version;
     std::string ota_md5 = data.md5;
 
+    std::string str_root_dir = OTA_DIR_PATH;
     std::string str_dest_file = OTA_FILE_DEST_PATH;
     std::string str_dest_temp_file = str_dest_file + "_tmp";
 
-    CloudDownloadInf cloud_download_inf;
-    // cloud_download_inf.RegisterDownloadProgressCallback([this](int progress){
-    //     ota_download_progress(progress);
-    // });
+    if(ota_version == DevParamInfo::fw_version.system_version){
+        LOGE("ota_version %s is same as current version, no need to upgrade", ota_version);
+        return -1;
+    }
 
+    if(!fs::exists(str_root_dir)){
+        fs::create_directories(str_root_dir);
+    }
+
+    if(!fs::exists(str_dest_file)){
+        std::ofstream os(str_dest_file.c_str(), std::ios::binary);
+        os.close();
+    }
+
+    if(fs::exists(str_dest_temp_file)){
+        fs::remove(str_dest_temp_file);
+    }
+    std::ofstream os(str_dest_temp_file.c_str(), std::ios::binary);
+    os.close();
+
+    CloudDownloadInf cloud_download_inf;
     // 开始下载
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
     DevModelStatus::change_ota_status();
+
     cloud_download_inf.StartDownLoad(url, str_dest_temp_file, [this](int progress){
         ota_download_progress(progress);
     });
@@ -141,7 +159,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     bool is_download_success = false;
 
     // 监听下载进度
-    while (is_download_finished)
+    while (!is_download_finished)
     {
         is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
         std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
@@ -153,14 +171,17 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
             is_download_success = false;
             ret = -1;
         }
-        std::this_thread::sleep_for(std::chrono::seconds(30));
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
-    
+    DevModelStatus::ota_status.ota_progress = 100;
+    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
+
+    LOGD("ota download finished, is_download_success: %d", is_download_success);
     // 下载失败，删除临时文件
     fs::path dest_temp_path = str_dest_temp_file;
     if(!is_download_success){
         LOGE("ota download failed");
-        ret = -1;
+        return -1;
     }
 
     // MD5校验
@@ -171,7 +192,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
         LOGE("ota download md5 check failed");
         DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR; // MD5校验失败
         DevModelStatus::change_ota_status();
-        ret = -2;
+        return -2;
     }
 
     // 下载成功，重命名文件
@@ -181,7 +202,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     } catch (const fs::filesystem_error& e) {
         std::cerr << e.what() << std::endl;
         LOGE("ota download copy file failed: %s", e.what());
-        ret = -1;
+        return -1;
     }
 
     // 删除临时文件
@@ -198,6 +219,8 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
 
 void CtrlHandle::ota_download_progress(int progress)
 {
-    DevModelStatus::ota_status.ota_progress = progress;
-    DevModelStatus::change_ota_status();
+    if(progress != DevModelStatus::ota_status.ota_progress){
+        DevModelStatus::ota_status.ota_progress = progress;
+        DevModelStatus::change_ota_status();    
+    }
 }

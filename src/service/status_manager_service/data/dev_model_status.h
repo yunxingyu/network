@@ -122,6 +122,9 @@ extern ParamMonitor<bool> ota_status_changed; // ota状态是否变化
  */
 void change_ota_status();
 
+
+void get_upgrading_status(nlohmann::json& root_json); //TODO: 获取固件升级进度
+
 /**
  * @brief 参数初始化
  */

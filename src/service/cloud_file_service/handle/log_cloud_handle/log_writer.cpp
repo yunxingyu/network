@@ -61,6 +61,7 @@ void LogWriter::OnInit()
 
 void LogWriter::WriteLogData()
 {
+    // LOGD("*************************************WriteClosedData");
     std::string log_root_dir = DEVICE_TEXT_LOG_FILE_PATH;
     int current_mow_status = (int)DevModelStatus::dev_model();
     int32_t pop_len = 0;
@@ -73,6 +74,7 @@ void LogWriter::WriteLogData()
         log_frame_.head.frame_type = (int8_t)LogType::STRING_LOG;
         pop_len = log_consumer_ptr_->PopTypeFrame(log_frame_, 5);
         if (pop_len <= 0) {
+            // LOGD("WriteTextLog pop_len:%d, pop_frame_type:%d\n", pop_len, (int8_t)log_frame_.head.frame_type);
             break;
         }
 

@@ -5,34 +5,35 @@
 
 CloudUploadInf::CloudUploadInf()
 {
+    upload_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
 }
 
 bool CloudUploadInf::StartUpload(const std::string& upload_param, const std::string& file_path)
 {
+    LOGD("**********StartUpload file%s", upload_param.c_str());
     std::lock_guard<std::mutex> lock(upload_mutex_);
     if(!is_upload_finish_){
         return false;
     }
 
     is_upload_finish_ = false;
-    upload_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
 
     if(upload_progress_callback_){
         upload_obj_->RegisterUploadProgress(upload_progress_callback_);
     }
-    
-    std::future<void> upload_future = std::async(std::launch::async, [this](const std::string& param, const std::string& file_path){
-        int iRet = upload_obj_->UploadFile(param, file_path);
+
+    std::thread([this, upload_param, file_path](){
+        int iRet = upload_obj_->UploadFile(upload_param, file_path);
         is_upload_success_ = iRet == 0 ? true : false;
         is_upload_finish_ = true;
-
-    }, upload_param, file_path);
+    }).detach();
 
     return true;
 }
 
 bool CloudUploadInf::StartUpload(const std::string& upload_param, const char* file_data, uint64_t len)
-{
+{   
+    LOGD("**********StartUpload data %s", upload_param.c_str());
     std::lock_guard<std::mutex> lock(upload_mutex_);
     if(!is_upload_finish_){
         return false;
@@ -44,13 +45,14 @@ bool CloudUploadInf::StartUpload(const std::string& upload_param, const char* fi
     if(upload_progress_callback_){
         upload_obj_->RegisterUploadProgress(upload_progress_callback_);
     }
-    
-    std::future<void> upload_future = std::async(std::launch::async, [this](const std::string& param, const char* file_data, uint64_t len){
-        int iRet = upload_obj_->UploadFile(param, file_data, len);
+
+    std::thread([this, upload_param, file_data, len](){
+        int iRet = upload_obj_->UploadFile(upload_param, file_data, len);
         is_upload_success_ = iRet == 0 ? true : false;
         is_upload_finish_ = true;
 
-    }, upload_param, file_data, len);
+    }).detach();
+
     return true;
 }
 

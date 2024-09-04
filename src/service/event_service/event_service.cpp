@@ -13,6 +13,7 @@
 #include "business_service.h"
 #include "date_time.h"
 #include "path_util.h"
+#include "status_manager_service.h"
 
 EventBusService::EventBusService()
 {
@@ -158,14 +159,18 @@ void EventBusService::ev_mow_status_update_handle(EvMsg& msg)
 
 void EventBusService::ev_firmware_upgrade_done_handle(EvMsg& msg)
 {
+    LOGD("**********ev_firmware_upgrade_done_handle");
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
     DevModelStatus::change_ota_status();
+    StatusManagerService::Instance()->ReqUpdateOtaRst();
 }
 
 void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg& msg)
 {
+    LOGD("**********ev_firmware_upgrade_fail_handle");
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
     DevModelStatus::change_ota_status();
+    StatusManagerService::Instance()->ReqUpdateOtaRst();
 }
 
 void EventBusService::ev_appointment_task_change_handle(EvMsg& msg)

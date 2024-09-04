@@ -28,6 +28,7 @@ int AwsS3Platform::OnInit()
 
 int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_path)
 {
+    LOGD("AwsS3Platform::UploadFile");
     S3Protocol::UploadFileRequest upload_file_req;
     try
     {
@@ -41,6 +42,7 @@ int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_
     }
 
     //获取预连接参数
+    LOGD("get_sts_param");
     std::string str_s3_param;
     if(get_sts_param(str_s3_param, upload_file_req) == false)
     {
@@ -64,6 +66,7 @@ int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_
 
 int AwsS3Platform::UploadFile(const std::string& param, const char* data, long len)
 {
+    LOGD("AwsS3Platform::UploadFile");
     S3Protocol::UploadFileRequest upload_file_req;
     try
     {
@@ -77,6 +80,7 @@ int AwsS3Platform::UploadFile(const std::string& param, const char* data, long l
     }
 
     //获取预连接参数
+    LOGD("get_sts_param");
     std::string str_s3_param;
     if(get_sts_param(str_s3_param, upload_file_req) == false)
     {
@@ -125,7 +129,7 @@ void AwsS3Platform::RegisterUploadProgress(std::function<void(int)> call_back)
 
 void AwsS3Platform::RegisterDownLoadProgress(std::function<void(int)> call_back)
 {
-    s3_http_client_ptr_->RegisterUploadProgress(call_back);
+    s3_http_client_ptr_->RegisterDownLoadProgress(call_back);
 }
 
 void AwsS3Platform::Stop()
@@ -181,6 +185,17 @@ bool AwsS3Platform::parse_s3_param(const std::string& param, S3Param& s3_data)
     try
     {
         nlohmann::json json_param = nlohmann::json::parse(param);
+
+        if(json_param.contains("code") && json_param["code"] != 0){
+            std::cout << "get sts param failed" << std::endl;
+            return false;
+        } 
+
+        if(json_param.contains("data") == false || json_param["data"].contains("fields") == false)
+        {
+            std::cout << "get_sts_param failed" << std::endl;
+            return false;
+        }
         
         nlohmann::json json_fields = json_param["data"]["fields"];
 

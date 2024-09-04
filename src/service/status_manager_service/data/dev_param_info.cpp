@@ -23,7 +23,7 @@ ParamMonitor<int> music_package {0};
 ParamMonitor<int> rain_continue_time {0};
 ParamMonitor<int> log_switch    {0};
 ParamMonitor<int> indoor_switch  {0};
-ParamMonitor<int> dir_switch {0};
+ParamMonitor<int> drc_switch {0};
 ParamMonitor<int> anti_loss_switch  {0};
 ParamMonitor<int> rain_switch       {0};
 FwVersion fw_version {"", 0, 0, 0};
@@ -116,7 +116,7 @@ void get_all_status(nlohmann::json& root_json)
         {"indoor_switch", indoor_switch()},
         {"anti_loss_switch", anti_loss_switch()},
         {"rain_switch", rain_switch()},
-        {"dir_switch", dir_switch()},
+        {"drc_switch", drc_switch()},
     });
 
     nlohmann::json fw_version_json = fw_version;
@@ -149,6 +149,10 @@ void get_changed_status(nlohmann::json& root_json)
         rain_continue_time.reset();
         root_json.merge_patch({ {"rain_continue_time", rain_continue_time()} });
     }
+    if(rain_switch){
+        rain_switch.reset();
+        root_json.merge_patch({ {"rain_switch", rain_switch()} });
+    }
     if(log_switch){
         log_switch.reset();
         root_json.merge_patch({ {"log_switch", log_switch()} });
@@ -161,9 +165,9 @@ void get_changed_status(nlohmann::json& root_json)
         anti_loss_switch.reset();
         root_json.merge_patch({ {"anti_loss_switch", anti_loss_switch()} });
     }
-    if(dir_switch){
-        dir_switch.reset();
-        root_json.merge_patch({ {"dir_switch", dir_switch()} });
+    if(drc_switch){
+        drc_switch.reset();
+        root_json.merge_patch({ {"drc_switch", drc_switch()} });
     }
 }
 
@@ -293,6 +297,7 @@ void changed_rain_end_continue_mow_time(int value)
 
 void changed_music_package(int value)
 {
+    LOGE("changed_music_package: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("music_package", value);
 }
 

@@ -77,7 +77,21 @@ void StatusManagerService::StartMonitor()
 
 void StatusManagerService::ReqUpdateAllStatus()
 {
+    nlohmann::json change_status_json;
+    PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
+    PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
+}
 
+void StatusManagerService::ReqUpdateOtaRst()
+{
+    nlohmann::json change_status_json = {{"ota_status", DevModelStatus::ota_status}};
+
+
+    auto itor = status_report_callbacks_.find(EU_PlatformType::IOT_PLATFORM);
+    if(itor != status_report_callbacks_.end()){
+        auto callback = itor->second;
+        callback(change_status_json);
+    }
 }
 
 void StatusManagerService::ParamMonitorThread()
@@ -85,6 +99,13 @@ void StatusManagerService::ParamMonitorThread()
     while (is_monitor_thread_running_)
     {
         IsStartUploadLog();
+
+        IsUploadMapData();
+
+        IsUploadForbidData();
+
+        IsUploadMowReport();
+
         // TODO: 该流程放置在结尾，因为上报状态会重置状态更改标志位
         IsReportStatus();
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
@@ -99,9 +120,8 @@ void StatusManagerService::RegisterStatusReportCallback(EU_PlatformType platform
 void StatusManagerService::IsStartUploadLog()
 {   
     bool is_upload = false; // TODO: 获取日志上传状态
-    if(DevParamInfo::log_switch() == 1 && 
-        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::BACK_TO_DOCK &&
-        DevParamInfo::factory_reset() == 0){
+    if(DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::BACK_TO_DOCK 
+        && DevParamInfo::factory_reset() == 0){
         // TODO: 开启日志上传
         is_upload = true;
     }
@@ -148,15 +168,19 @@ void StatusManagerService::IsUploadMapData()
     if(map_cloud_handle_obj == nullptr)
         return;
 
+    // wifi已连接
     if(ConnectedStatus::wifi_state() == 1){
+        // 地图数据无需上传，并终止上传线程
         if(DevParamInfo::cur_map_time().map_data_time == 0){
             map_cloud_handle_obj->StopUploadMapThread();
+            return;
         }
-        // TODO: 上传地图数据
+        // 判断地图数据是否已上传，未上传则开启上传线程
         if(DevParamInfo::cur_map_time() != DevParamInfo::uploaded_map_time()){
             map_cloud_handle_obj->StartUploadMapThread(DevParamInfo::cur_map_time().map_data_time, DevParamInfo::cur_map_time().map_edge_path_time);
         }
     }else{
+        // wifi断开关闭上传线程
          map_cloud_handle_obj->StopUploadMapThread();
     }
 }
@@ -170,6 +194,7 @@ void StatusManagerService::IsUploadForbidData()
     if(ConnectedStatus::wifi_state() == 1){
         if(DevParamInfo::cur_forbidden_time() == 0){
             map_cloud_handle_obj->StopUploadForbidThread();
+            return;
         }
         // TODO: 上传地图数据
         if(DevParamInfo::cur_forbidden_time() != DevParamInfo::uploaded_forbidden_time()){
@@ -209,7 +234,7 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
             GetAllStatus(all_status_json);
             all_status_json.merge_patch({{"time_stamp", time_stamp}});
             callback(all_status_json);
-            LOGD("pub status: %s", all_status_json.dump(4).c_str());
+            // LOGD("pub status: %s", all_status_json.dump(4).c_str());
 
             if(all_status_json.contains("anti_loss_pose")){
                 EventBusService::Instance()->SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE); // 更新预约

@@ -62,6 +62,7 @@ int HttpClient::SendGetRequest(const std::string& url, std::vector<std::string> 
 int HttpClient::SendPostRequest(const std::string& url, std::vector<std::string> header_lst, const std::string& request_str,
                     std::string& response_str, int timeout, const std::string& cert_file)
 {
+    std::cout << "SendPostRequest" << std::endl;
     std::string response;
     if(!curl_){
         std::cout << "curl init fail" << std::endl;
@@ -88,8 +89,18 @@ int HttpClient::SendPostRequest(const std::string& url, std::vector<std::string>
         std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
         return -1;
     }
-    response_str = response;
-    return 0; 
+
+    long responseCode = 0;
+    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+    std::cout << "got CURLINFO_RESPONSE_CODE: " << responseCode << std::endl;
+    if (responseCode >= 200 && responseCode < 300) {
+        response_str = response;
+        return 0;
+    } else {
+        std::cout << "response code not 200 series, download failed" << std::endl;
+        return -1;
+    }
+    return 0;
 }
 
 
@@ -127,13 +138,23 @@ int HttpClient::SendPostFromRequest(const std::string& url, std::vector<std::str
         std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
         return -1;
     }
-    response_str = response;
-    return 0;  
+
+    long responseCode = 0;
+    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+    std::cout << "got CURLINFO_RESPONSE_CODE: " << responseCode << std::endl;
+    if (responseCode >= 200 && responseCode < 300) {
+        response_str = response;
+        return 0;
+    } else {
+        std::cout << "response code not 200 series, download failed" << std::endl;
+        return -1;
+    }
 }
 
 int HttpClient::UploadFromData(const std::string& url, std::vector<std::string> header_lst, const char* data, long len, std::map<std::string, std::string> request_form, 
                         std::string& response_str, const std::string& cert_file)
 {
+    std::cout << "upload url: " << url << std::endl;
     std::string response;
     if(!curl_){
         std::cout << "curl init fail" << std::endl;
@@ -181,13 +202,23 @@ int HttpClient::UploadFromData(const std::string& url, std::vector<std::string> 
         std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
         return -1;
     }
-    response_str = response;
-    return 0;  
+
+    long responseCode = 0;
+    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+    std::cout << "got CURLINFO_RESPONSE_CODE: " << responseCode << std::endl;
+    if (responseCode >= 200 && responseCode < 300) {
+        response_str = response;
+        return 0;
+    } else {
+        std::cout << "response code not 200 series, download failed" << std::endl;
+        return -1;
+    }
 }
 
 int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, std::map<std::string, std::string> request_form, 
                     std::string& response_str, const std::string& cert_file)
 {
+    std::cout << "upload file: " << file_path << std::endl;
     std::string response;
     if(!curl_){
         std::cout << "curl init fail" << std::endl;
@@ -230,8 +261,17 @@ int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> 
         std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
         return -1;
     }
-    response_str = response;
-    return 0;  
+
+    long responseCode = 0;
+    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+    std::cout << "got CURLINFO_RESPONSE_CODE: " << responseCode << std::endl;
+    if (responseCode >= 200 && responseCode < 300) {
+        response_str = response;
+        return 0;
+    } else {
+        std::cout << "response code not 200 series, download failed" << std::endl;
+        return -1;
+    }
 }
 
 

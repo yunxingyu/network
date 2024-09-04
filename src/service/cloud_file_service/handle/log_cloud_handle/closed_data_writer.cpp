@@ -61,16 +61,18 @@ void ClosedDataWriter::OnInit()
 
 void ClosedDataWriter::WriteClosedData()
 {
+    // LOGD("*************************************WriteClosedData");
     std::string cl_root_dir = CLOSED_LOOP_FILE_DIR;
     uint8_t *closed_loop_data_ = new uint8_t[MAX_PERCEPTION_CLOSE_LOOP_SIZE];
 
     if (FileUtils::FileDirExists(CLOSED_LOOP_FILE_DIR) == false) {
+        LOGE("%s mkdir fail\n", CLOSED_LOOP_FILE_DIR);
         return;
     }
     static uint64_t last_time = 0;
 
     if (shm_closed_loop_ptr_->GetDataWriteTime() == last_time || shm_closed_loop_ptr_->GetDataUseLen() == 0) {
-        // LOGD("last_time:%llu, time:%llu, len:%d",last_time, shm_closed_loop_ptr_->GetDataWriteTime(), shm_closed_loop_ptr_->GetDataUseLen());
+        // LOGE("last_time:%llu, time:%llu, len:%d",last_time, shm_closed_loop_ptr_->GetDataWriteTime(), shm_closed_loop_ptr_->GetDataUseLen());
         return;
     }
     int32_t closed_loop_data_len = shm_closed_loop_ptr_->GetDataUseLen();

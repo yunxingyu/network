@@ -26,5 +26,5 @@ private:
 
 private:
     std::vector<std::string> voice_file_list_;
-    std::atomic<bool> is_downloading_voice_ {false};
+    std::mutex voice_mutex_;
 };

@@ -12,6 +12,7 @@
 #include <fstream>
 
 #define  MAP_EDGE_PATH_FILE "/tmp/run/config/map_edge_path.json"
+#define  MAP_FORBID_AREA_FILE "/tmp/run/config/remote_forbid_area.json" // 遥控禁区设置的文件
 
 bool PathUtil::GetTaskPathData(uint32_t increment, std::string& buffer)
 {
@@ -171,7 +172,7 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
     return true;
 }
 
-bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& len)
+bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& buffer_len)
 {
     MapData map_data_; // 获取地图数据
     int32_t ret = SHM_NAVIMAP->getRemoteMapFromShm(map_data_);
@@ -202,15 +203,16 @@ bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& len)
         s3_file_head.start_pos      = 0;
         s3_file_head.path_id        = 0;
 
-        std::vector<char> map_buffer;
+        // std::vector<char> map_buffer;
         LOGI("head_len:%d,info_len:%d,map_len:%u,new_size:%d", head_len, info_len, map_len, new_size);
-        map_buffer.resize(new_size);
-        memcpy(map_buffer.data(), &s3_file_head, head_len);
-        memcpy(map_buffer.data() + head_len, &map_param, info_len);
+        buffer.clear();
+        buffer.resize(new_size);
+        memcpy(buffer.data(), &s3_file_head, head_len);
+        memcpy(buffer.data() + head_len, &map_param, info_len);
 
-        int32_t lz4_out_len = LZ4_compress_default((const char *)map_data_.GetMapDataPtr(), (char *)(map_buffer.data() + head_len + info_len), map_len, new_size);
-        len = lz4_out_len + head_len + info_len;
-        return map_buffer.data();
+        int32_t lz4_out_len = LZ4_compress_default((const char *)map_data_.GetMapDataPtr(), (char *)(buffer.data() + head_len + info_len), map_len, new_size);
+        buffer_len = lz4_out_len + head_len + info_len;
+        return true;
     }
     return false;
 }
@@ -239,16 +241,16 @@ bool PathUtil::LoadRemoteForbidData()
         return false;
     }
 
-    if (FileUtils::FileExist(REMOTE_FORBID_AREA) == false) {
-        FileUtils::CreateEmptyFile(REMOTE_FORBID_AREA);
+    if (FileUtils::FileExist(MAP_FORBID_AREA_FILE) == false) {
+        FileUtils::CreateEmptyFile(MAP_FORBID_AREA_FILE);
         std::string area_info_json = "{\"forbid_areas\":[]}";
         LOGD("Area set:%s", area_info_json.c_str());
-        FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, area_info_json.c_str(), area_info_json.size());
+        FileUtils::WriteBinaryFile(MAP_FORBID_AREA_FILE, area_info_json.c_str(), area_info_json.size());
     }
 
     nlohmann::json root_json;
     try{
-        std::ifstream area_file(REMOTE_FORBID_AREA);
+        std::ifstream area_file(MAP_FORBID_AREA_FILE);
         area_file >> root_json;
         area_file.close();
     }catch (nlohmann::json::parse_error& e){
@@ -288,7 +290,7 @@ bool PathUtil::LoadRemoteForbidData()
 
     std::string buffer = root_json.dump();
     LOGI("%s", buffer.c_str());
-    FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, buffer.c_str(), strlen(buffer.c_str()));
+    FileUtils::WriteBinaryFile(MAP_FORBID_AREA_FILE, buffer.c_str(), strlen(buffer.c_str()));
     return true;
 }
 
@@ -304,7 +306,7 @@ void PathUtil::GetMapEdgePathData(std::string& data)
 void PathUtil::GetRemoteForbidData(nlohmann::json& root_json)
 {
     try{
-        std::ifstream area_file(REMOTE_FORBID_AREA);
+        std::ifstream area_file(MAP_FORBID_AREA_FILE);
         area_file >> root_json;
         area_file.close();
     }catch (nlohmann::json::parse_error& e){

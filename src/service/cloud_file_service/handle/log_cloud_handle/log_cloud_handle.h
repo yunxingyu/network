@@ -16,6 +16,7 @@ class LogCloudHandle
 public:
     LogCloudHandle();
     ~LogCloudHandle(){
+        std::lock_guard<std::mutex> lock(log_mutex_);
         stop_write_thread_ = true;
         stop_thread_ = true;
     }
@@ -52,11 +53,12 @@ private:
     bool GetUploadLogInfo(int file_type, const std::string& root_dir, const std::string& filename, S3Protocol::UploadFileRequest& upload_request, std::string& err_msg);
 
 private:
-    std::atomic<bool> stop_thread_          {false};
+    std::atomic<bool> stop_thread_          {true};
     std::atomic<bool> stop_write_thread_    {false};
-    std::atomic<bool> is_thread_finish_     {false};
+    std::atomic<bool> is_thread_finish_     {true};
 
     std::shared_ptr<CloudUploadInf> upload_inf_ptr_   {nullptr};
     std::shared_ptr<LogWriter> log_writer_ptr_      {nullptr};
     std::shared_ptr<ClosedDataWriter> closed_data_writer_ptr_ {nullptr};
+    std::mutex log_mutex_;
 };

@@ -26,10 +26,10 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const char* data, long len, std::
 
     int ret = http_client_ptr_->UploadFromData(s3_data.url, headers, data, len, form_map, response, "");
     if(ret == 0){
-        std::cout << "upload log success" << std::endl;
+        std::cout << "upload success" << std::endl;
         return true;
     }else {
-        std::cout << "upload log failed" << std::endl;
+        std::cout << "upload failed" << std::endl;
         return false;
     }
 }
@@ -52,10 +52,10 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
 
     int ret = http_client_ptr_->UploadFromFile(s3_data.url, headers, file_path, form_map, response, "");
     if(ret == 0){
-        std::cout << "upload log success" << std::endl;
+        std::cout << "upload success" << std::endl;
         return true;
     }else {
-        std::cout << "upload log failed" << std::endl;
+        std::cout << "upload failed" << std::endl;
         return false;
     }
 }
@@ -69,10 +69,10 @@ bool S3HttpClient::DownloadFile(const std::string & url, const std::string& file
     std::vector<std::string> headers;
     int ret = http_client_ptr_->DownloadFile(url, headers, file_path, "");
     if(ret == 0){
-        std::cout << "down log success" << std::endl;
+        std::cout << "download success" << std::endl;
         return true;
     }else {
-        std::cout << "upload log failed" << std::endl;
+        std::cout << "download failed" << std::endl;
         return false;
     }
     return false;

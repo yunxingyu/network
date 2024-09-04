@@ -62,7 +62,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
     if(str_cmd == "app_state"){
         is_app_online_ = true;
         ConnectedStatus::app_active = 1;
-        common_timer_ptr_->Start(30);
+        common_timer_ptr_->Start(60);
         return;
     }
 
@@ -92,16 +92,23 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
                     working_ctrl_lst_.insert(str_cmd);
 
                     auto protocol_data = arg;
+                    std::thread([this, str_cmd, protocol_data](){
+                        BusinessService::Instance()->exec_handle(protocol_data);
 
-                    std::future<void> fut = std::async(std::launch::async, [this](auto&& data){
-                        BusinessService::Instance()->exec_handle(data);
-                    },protocol_data);
+                        auto itor = working_ctrl_lst_.find(str_cmd);
+                        if(working_ctrl_lst_.find(str_cmd) != working_ctrl_lst_.end()){
+                            working_ctrl_lst_.erase(itor);
+                        }
+                    }).detach();
+                }else{
+                    ret = 100;
                 }
             }else{
                 ret = BusinessService::Instance()->exec_handle(arg);
                 LOGI("exec result: %d", ret);
             }
             std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
+            LOGD("publish response: %s", str_state.c_str());
             mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
         };
 

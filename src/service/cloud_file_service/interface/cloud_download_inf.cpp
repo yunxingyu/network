@@ -10,7 +10,7 @@ CloudDownloadInf::CloudDownloadInf()
 
 bool CloudDownloadInf::StartDownLoad(const std::string& download_url, const std::string& save_path, std::function<void(int)> callback)
 {
-        LOGD("**********StartDownLoad %s", download_url.c_str());
+    LOGD("**********StartDownLoad %s", download_url.c_str());
     std::lock_guard<std::mutex> lock(download_mutex_);
     if(!is_download_finish_){
         return false;
@@ -20,7 +20,6 @@ bool CloudDownloadInf::StartDownLoad(const std::string& download_url, const std:
     if(callback){
         download_obj_->RegisterDownLoadProgress(callback);
     }
-    download_obj_->RegisterDownLoadProgress(callback);
 
     nlohmann::json json_obj = {{"url", download_url}, {"file_path", save_path}};
     std::string param = json_obj.dump();
@@ -31,8 +30,6 @@ bool CloudDownloadInf::StartDownLoad(const std::string& download_url, const std:
         is_download_success_ = iRet == 0 ? true : false;
         is_download_finish_ = true;
     }).detach();
-
-    LOGD("**********StartDownLoad34");
 
     return true;
 }

@@ -19,15 +19,13 @@ void change_ota_status()
     }
 }
 
-void get_upgrading_status(nlohmann::json& root_json); //TODO: 获取固件升级进度
-
 void on_init()
 {
     
 }
 void get_all_status(nlohmann::json& root_json) 
 {
-    root_json.merge_patch({{"dev_model", dev_model()}});
+    root_json.merge_patch({{"mode", dev_model()}});
     get_upgrading_status(root_json);
 
     if(dev_model() == EU_DevModel::MAPPING) {
@@ -45,7 +43,7 @@ void get_changed_status(nlohmann::json& root_json)
 {
     if(dev_model) {
         dev_model.reset();
-        root_json.merge_patch({{"dev_model", dev_model()}});
+        root_json.merge_patch({{"mode", dev_model()}});
     }
     get_upgrading_status(root_json);
 
@@ -66,14 +64,23 @@ void get_upgrading_status(nlohmann::json& root_json)
         if(ota_status.ota_state != EU_OtaState::FAILED ||
         ota_status.ota_state != EU_OtaState::SUCCESS){
 
-            ota_status.ota_state = EU_OtaState::UPGRADING;
-            ModOtaProgressFb ota_upgrade_progress;
-            DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
-            ota_status.ota_progress = ota_upgrade_progress.total_progress;
+            if(ota_status.ota_state != EU_OtaState::SUCCESS ||
+                ota_status.ota_state != EU_OtaState::FAILED){
 
-            root_json.merge_patch({{"ota_status", ota_status}});
+                ota_status.ota_state = EU_OtaState::UPGRADING;
+                ModOtaProgressFb ota_upgrade_progress;
+                DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
+
+                if(ota_status.ota_progress != ota_upgrade_progress.total_progress){
+                    ota_status.ota_progress = ota_upgrade_progress.total_progress;
+                    root_json.merge_patch({{"ota_status", ota_status}});
+                }
+            }else{
+                root_json.merge_patch({{"ota_status", ota_status}});
+            }
         }
     }else if(ota_status_changed){
+        std::cout << "ota_status_changed: " << (int)ota_status.ota_state << std::endl;
         root_json.merge_patch({{"ota_status", ota_status}});
         ota_status_changed.reset();
     }

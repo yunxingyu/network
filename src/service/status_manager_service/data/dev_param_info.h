@@ -60,7 +60,7 @@ extern ParamMonitor<int> music_package;     //语音包语言
 extern ParamMonitor<int> rain_continue_time;    //断点续割时间
 extern ParamMonitor<int> log_switch;        //日志上传
 extern ParamMonitor<int> indoor_switch;     //室内模式
-extern ParamMonitor<int> dir_switch;       //dir文件上传开启
+extern ParamMonitor<int> drc_switch;       //dir文件上传开启
 extern ParamMonitor<int> anti_loss_switch;  //防丢模式
 extern ParamMonitor<int> rain_switch;       //雨水检测
 extern FwVersion fw_version;                //固件版本

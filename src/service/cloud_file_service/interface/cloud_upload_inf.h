@@ -34,7 +34,7 @@ public:
     void RegisterUploadProgressCallback(std::function<void(int)> callback);
 
 private:
-    std::atomic<bool> is_upload_finish_     {false};
+    std::atomic<bool> is_upload_finish_     {true};
     std::atomic<bool> is_upload_success_    {false};
     std::mutex upload_mutex_;
 
