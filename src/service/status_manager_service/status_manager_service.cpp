@@ -82,15 +82,20 @@ void StatusManagerService::ReqUpdateAllStatus()
     PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
 }
 
-void StatusManagerService::ReqUpdateOtaRst()
+void StatusManagerService::ReqUpdateStatus(nlohmann::json root_json)
 {
-    nlohmann::json change_status_json = {{"ota_status", DevModelStatus::ota_status}};
+    nlohmann::json tmp_root_json = root_json;
+    auto now_time = std::chrono::system_clock::now();
+    uint64_t time_stamp = std::chrono::duration_cast<std::chrono::milliseconds>(now_time.time_since_epoch()).count();
+    tmp_root_json.merge_patch({{"time_stamp", time_stamp}});
+    tmp_root_json.merge_patch({{"generation", 2}});
 
+    LOGD("pub status: %s", tmp_root_json.dump(4).c_str());
 
     auto itor = status_report_callbacks_.find(EU_PlatformType::IOT_PLATFORM);
     if(itor != status_report_callbacks_.end()){
         auto callback = itor->second;
-        callback(change_status_json);
+        callback(tmp_root_json);
     }
 }
 
@@ -121,7 +126,7 @@ void StatusManagerService::IsStartUploadLog()
 {   
     bool is_upload = false; // TODO: 获取日志上传状态
     if(DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::BACK_TO_DOCK 
-        && DevParamInfo::factory_reset() == 0){
+        && DevParamInfo::factory_reset() == 1){
         // TODO: 开启日志上传
         is_upload = true;
     }
@@ -191,7 +196,7 @@ void StatusManagerService::IsUploadForbidData()
     if(map_cloud_handle_obj == nullptr)
         return;
 
-    if(ConnectedStatus::wifi_state() == 1){
+    if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1){
         if(DevParamInfo::cur_forbidden_time() == 0){
             map_cloud_handle_obj->StopUploadForbidThread();
             return;
@@ -211,8 +216,11 @@ void StatusManagerService::IsUploadMowReport()
     if(record_cloud_handle_obj == nullptr)
         return;
 
-    if(ConnectedStatus::wifi_state() == 1){
-        if(DevDataStatus::need_send_mow_report && record_cloud_handle_obj->GetFinishReport() != DevDataStatus::mow_report_time){
+    if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1){
+
+        std::set<std::string> file_vec;
+        record_cloud_handle_obj->GetNotUploadFile(file_vec);
+        if(file_vec.size() > 0){
             record_cloud_handle_obj->StartUploadThread();
         }
     }else{
@@ -225,6 +233,7 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
     auto now_time = std::chrono::system_clock::now();
     uint64_t time_stamp = std::chrono::duration_cast<std::chrono::milliseconds>(now_time.time_since_epoch()).count();
     change_status_json.merge_patch({{"time_stamp", time_stamp}});
+    change_status_json.merge_patch({{"generation", 2}});
 
     auto itor = status_report_callbacks_.find(push_platform);
     if(itor != status_report_callbacks_.end()){
@@ -233,6 +242,7 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
             nlohmann::json all_status_json;
             GetAllStatus(all_status_json);
             all_status_json.merge_patch({{"time_stamp", time_stamp}});
+            all_status_json.merge_patch({{"generation", 2}});
             callback(all_status_json);
             // LOGD("pub status: %s", all_status_json.dump(4).c_str());
 

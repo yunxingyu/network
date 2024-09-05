@@ -358,7 +358,7 @@ inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_o
 
         const std::string str_topic = eventData.publishPacket->getTopic().c_str();
         std::string message = std::string((char*)eventData.publishPacket->getPayload().ptr, eventData.publishPacket->getPayload().len);
-        LOGD("Mqtt5 Client publish received with topic: %s and message: %s", str_topic.c_str(), message.c_str());
+        LOGD("Mqtt5 received message: %s", str_topic.c_str(), message.c_str());
         if(message_callback_){
             message_callback_(str_topic, message);
         }

@@ -119,7 +119,7 @@ void MapDataUploadThread::UploadThread()
             // 上传地图数据
             std::string test_data = "12345";
 
-            if(!UploadDataToCloud(map_data_upload_param, map_data_buffer.data(), map_data_len) != 0){
+            if(UploadDataToCloud(map_data_upload_param, map_data_buffer.data(), map_data_len) != 0){
                 LOGE("upload map data is fail");
                 if(stop_thread_){
                     LOGI("upload map data is fail, by other stop thread");
@@ -141,7 +141,7 @@ void MapDataUploadThread::UploadThread()
     if(is_need_upload_his_path_){
         while(!stop_thread_){
             // 上传地图边线数据
-            if(!UploadDataToCloud(map_border_path_upload_param, str_border_data.c_str(), str_border_data.length()) != 0){
+            if(UploadDataToCloud(map_border_path_upload_param, str_border_data.c_str(), str_border_data.length()) != 0){
                 LOGE("upload map border path is fail");
                 if(stop_thread_){
                     LOGE("upload map border path is fail, by other stop thread");

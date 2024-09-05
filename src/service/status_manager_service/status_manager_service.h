@@ -34,7 +34,7 @@ public:
 
     void ReqUpdateAllStatus();
 
-    void ReqUpdateOtaRst();
+    void ReqUpdateStatus(nlohmann::json root_json);
     
     /**
      * @brief 注册参数更改回调（IOT）

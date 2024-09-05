@@ -6,11 +6,15 @@
 #include <file_utils.h>
 #include <data_protocol.h>
 #include <default_config.h>
+#include <filesystem>
 
 #include "dev_shm.h"
 
 #define MACHIN_INFO_FILE "/oem/bin/sys_data/factory/machine_info.json"
+#define MACHIN_FACTORTY_FILE "/oem/bin/sys_data/factory/factory_reset.txt"
 #define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
+
+namespace fs = std::filesystem;
 namespace DevParamInfo
 {
 std::string dev_sn  {""};
@@ -27,7 +31,7 @@ ParamMonitor<int> drc_switch {0};
 ParamMonitor<int> anti_loss_switch  {0};
 ParamMonitor<int> rain_switch       {0};
 FwVersion fw_version {"", 0, 0, 0};
-ParamMonitor<int> factory_reset {1};
+ParamMonitor<int> factory_reset {0};
 
 ParamMonitor<MapTimeInfo> cur_map_time  {{0, 0}};          //当前地图
 ParamMonitor<int> cur_forbidden_time {0};     //地图禁入区域
@@ -117,6 +121,7 @@ void get_all_status(nlohmann::json& root_json)
         {"anti_loss_switch", anti_loss_switch()},
         {"rain_switch", rain_switch()},
         {"drc_switch", drc_switch()},
+        {"factory_reset", factory_reset()},
     });
 
     nlohmann::json fw_version_json = fw_version;
@@ -169,6 +174,10 @@ void get_changed_status(nlohmann::json& root_json)
         drc_switch.reset();
         root_json.merge_patch({ {"drc_switch", drc_switch()} });
     }
+    if(factory_reset){
+        factory_reset.reset();
+        root_json.merge_patch({ {"factory_reset", factory_reset()} });
+    }
 }
 
 void init_fw_version()
@@ -211,7 +220,6 @@ void init_config()
 void init_machin_info()
 {
     std::string machin_file = MACHIN_INFO_FILE;
-    int tmp_factory_reset = 1;
     try{
         nlohmann::json root_json;
         std::ifstream jfile(machin_file.c_str());
@@ -220,9 +228,7 @@ void init_machin_info()
         std::cout << root_json.dump(4) << std::endl;
         std::string str_dev_sn = root_json["sn"].get<std::string>();
         dev_sn = str_dev_sn;
-        if(root_json.contains("factory_reset")){
-            tmp_factory_reset = root_json["factory_reset"].get<int>();
-        }
+
 #if IOT_PLATFORM == AWS_IOT
         std::string str_aws_iot_host = root_json["aws_iot_host"].get<std::string>();
         std::string str_aws_port = root_json["aws_iot_port"].get<std::string>();
@@ -241,7 +247,23 @@ void init_machin_info()
         std::cout << "parse aws param error: " << e.what() << std::endl;
     }
 
-    factory_reset.reset(tmp_factory_reset);
+    std::string factory_reset_file = MACHIN_FACTORTY_FILE;
+    if(fs::exists(machin_file)){
+        std::string str_factory_data;
+        std::ifstream jfile(factory_reset_file.c_str());
+        jfile >> str_factory_data;
+        jfile.close();
+
+        if(str_factory_data.empty()){
+            factory_reset.reset(0);
+        }else{
+            factory_reset.reset(1);
+        }
+    }else{
+        factory_reset.reset(0);
+    }
+
+    std::cout << "======================factory_reset: " << factory_reset() <<std::endl;
 }
 
 void init_map_info()
@@ -303,20 +325,15 @@ void changed_music_package(int value)
 
 void changed_factory_reset(int value)
 {
-    std::string machin_file = MACHIN_INFO_FILE;
-    try{
-        nlohmann::json root_json;
-        std::ifstream jfile(machin_file.c_str());
-        jfile >> root_json;
-        jfile.close();
+    std::cout << "======================factory_reset: " << factory_reset() <<std::endl;
 
-        root_json["factory_reset"] = value;
-        std::ofstream o_file(machin_file.c_str());
-        o_file << root_json.dump(4);
+    std::string factory_reset_file = MACHIN_FACTORTY_FILE;
+    if(value == 0){
+        fs::remove(factory_reset_file);
+    }else{
+        std::ofstream o_file(factory_reset_file.c_str());
+        o_file << "1";
         o_file.close();
-    }
-    catch (nlohmann::json::parse_error& e){
-        std::cout << "parse aws param error: " << e.what() << std::endl;
     }
 }
 

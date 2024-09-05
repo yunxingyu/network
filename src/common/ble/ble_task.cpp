@@ -8,9 +8,7 @@
 BleTask::BleTask() {
     protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
 
-    LOGE("****************************************************");
     StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::BLE_PLATFORM, [this](nlohmann::json& root_json){
-        LOGE("==========BleTask::UpdateStatus=============");
         UpdateStatus(root_json);
     });
 }
@@ -45,13 +43,12 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
         return;
     }
 
-    LOGD("BleTask::RecvMessageProcessor:package_type:%02x, byte_cmd:%02x, buf_len:%d", package_type, byte_cmd, buf_len);
     // // 指令查表，消息处理
     auto itor = ble_protocol_map.find(static_cast<LdBleByteCmd>(byte_cmd));
     if (itor != ble_protocol_map.end()) {
         auto iot_cmd = itor->second;
 
-        LOGI("iot_cmd:%d", (int)iot_cmd);
+        LOGI("BLE::iot_cmd:%d", (int)iot_cmd);
 
         // 数据转换：JSON格式
         LDCtrlCmd::ProtocolAnyType protocol_data;
@@ -78,7 +75,6 @@ void BleTask::ReportCommandResult(uint8_t package_type, uint8_t package_cmd, int
     }
 
     std::string str_state = root_json.dump();
-    LOGI("ble send result: %s", str_state.c_str());
     send_data_cb_(PACKAGE_TYPE_CMD_CTL, package_cmd, (char *)str_state.c_str(), str_state.size());
 }
 
@@ -87,7 +83,7 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
     // std::string str_state = root_json.dump();
     // send_data_cb_(PACKAGE_TYPE_CMD_CTL, LdBleByteCmd::LD_BLE_CMD_UPDATE_STATUS, (char *)str_state.c_str(), str_state.size());
     
-    LOGD("==========BleTask::UpdateStatus=============");
+    LOGD("BleTask::UpdateStatus");
 
     static DevModelStatus::EU_DevModel dev_model;
     static DevModelStatus::EU_MappingStatus mapping_type;

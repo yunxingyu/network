@@ -48,8 +48,6 @@ void BleClient::OnInit() {
 
     uint8_t data[] = {0x55, 0xaa, 0x01, 0x01, 0x01, 0x01, 0x20, 0x0e, 0x00, 0x00, 0xad, 0x29, 0x98, 0xde, 0x2c, 0xa1, 0xd1, 0x7d, 0x87, 0xcc, 0x08, 0x82, 0xf7, 0x60, 0x9d, 0x64, 0x17, 0x98, 0x7b, 0x1e, 0xc9, 0xba, 0x4e, 0x43, 0x0c, 0xf0, 0x4e, 0x76, 0xbb, 0x21, 0x96, 0x08, 0x63, 0x4e};
     RecvData((char*)data, 44);
-
-    LOGD("BleClient::OnInit success");
 }
 
 void BleClient::Start() {
@@ -72,12 +70,15 @@ void BleClient::Stop() {
 
 void BleClient::PubData(uint8_t cmd, const char* data, uint32_t len)
 {
+    for (uint32_t i = 0; i < len; i++)
+    {
+        printf("0x%02x, ", (uint8_t)(*(data + i)));
+    }
+    printf("\n");
     SendData((uint8_t)0x01, cmd, data, len);
 }
 
 void BleClient::WorkThread(void) {
-    LOGD("BleClient::WorkThread success");
-
     uint64_t start_time_ms = 0;
     uint64_t sleep_time_ms = 0;
 
@@ -234,7 +235,6 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
     }
 
     if(LDParseData::IsAckPack(sub_package)){
-        LOGD("recv ack package is ack, ack_package_cmd:%02x", sub_package.pack_header.pack_cmd);
         return;
     }
 

@@ -3,6 +3,7 @@
 #include "ld_ctrl_cmd_define.h"
 #include <atomic>
 #include <thread>
+#include <mutex>
 
 class MapHandle
 {
@@ -39,5 +40,6 @@ private:
 private:
     std::atomic<bool> stop_thread    {true};
     std::atomic<bool> is_thread_finish {true};
-    std::atomic<bool> is_upload_all_path {true};
+    std::atomic<bool> is_upload_all_path {false};
+    std::mutex map_mutex_;
 };

@@ -57,7 +57,6 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
     // 响应
     std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd);
     mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
-    LOGI("publish reply state: %s", str_cmd.c_str());
 
     if(str_cmd == "app_state"){
         is_app_online_ = true;
@@ -83,7 +82,6 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
 
         // 执行
         auto exec_func = [&](auto&& arg) {
-            LOGI("exec service: %s", str_cmd.c_str());
             int ret = 0;
             // 耗时任务
             if(str_cmd == "voice_set" || str_cmd == "ota_start"){
@@ -105,7 +103,6 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
                 }
             }else{
                 ret = BusinessService::Instance()->exec_handle(arg);
-                LOGI("exec result: %d", ret);
             }
             std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
             LOGD("publish response: %s", str_state.c_str());
@@ -126,10 +123,7 @@ void TaskExecute::ConnectedCallBack(bool connected)
         ConnectedStatus::app_active = 0;
     }
     ConnectedStatus::iot_state = connected ? 1 : 0;
-    if(ConnectedStatus::iot_state){
-        LOGI("*********iot_state is changed");
-    }
-    LOGI("cur connected status: %s", connected ? "true" : "false");
+    LOGI("mqtt connected status: %s", connected ? "true" : "false");
 }
 
 
@@ -138,6 +132,7 @@ void TaskExecute::PubStatus(nlohmann::json &root_json)
     if(mqtt_client_ptr_){
         std::string str_state = JsonParse::ParseUpdateStatusMessage(root_json);
 
+        LOGD("publish status: %s", root_json.dump(4).c_str());
         mqtt_client_ptr_->Publish(PLATFORM_PARAM->PropertyTopic(), str_state);
     }
 }

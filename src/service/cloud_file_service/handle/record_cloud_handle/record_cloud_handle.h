@@ -5,6 +5,7 @@
 #include <atomic>
 #include <mutex>
 #include "cloud_upload_inf.h"
+#include <set>
 
 #if IOT_PLATFORM == AWS_IOT
 #include "s3_protocol_define.h"
@@ -14,11 +15,12 @@ class RecordCloudHandle
 public:
     RecordCloudHandle();
     ~RecordCloudHandle(){
-        stop_write_thread_ = true;
         stop_thread_ = true;
     }
 
     void OnInit();
+
+    void GetNotUploadFile(std::set<std::string>& file_vec, bool is_delete = false);
 
     void StartUploadThread();
 
@@ -29,17 +31,13 @@ public:
         return is_thread_finish_;
     }
 
-    std::string GetFinishReport()
-    {
-        return finish_report_time_;
-    }
-
 private:
     /** 
      * @brief: 上传日志线程
     */
     void UploadThread();
 
+    int UploadRecord(std::string record_time);
     /**
      * @brief 上传数据
      * @param upload_param 
@@ -47,18 +45,14 @@ private:
      * @param len 
      * @return int 
      */
-    int UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len);
+    int UploadDataToCloud(const std::string& upload_param, const std::string& file_name);
 
+    bool IsOutTime(std::string time_str);
+    
 private:
-    std::string uploaded_report_name_;
-    std::string uploaded_map_name_;
-    std::string uploaded_path_name_;
+    std::atomic<bool> stop_thread_          {true};
+    std::atomic<bool> is_thread_finish_     {true};
 
-    std::string finish_report_time_;
-
-    std::atomic<bool> stop_thread_          {false};
-    std::atomic<bool> stop_write_thread_    {false};
-    std::atomic<bool> is_thread_finish_     {false};
-
+    std::mutex map_mutex_;
     std::shared_ptr<CloudUploadInf> upload_inf_ptr_   {nullptr};
 };

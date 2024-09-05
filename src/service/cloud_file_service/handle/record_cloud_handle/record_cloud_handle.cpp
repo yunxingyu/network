@@ -2,6 +2,11 @@
 #include "ld_log.h"
 #include "path_util.h"
 #include "dev_data_status.h"
+#include "file_utils.h"
+#include <ctime>
+#include <filesystem>
+
+namespace fs = std::filesystem;
 
 RecordCloudHandle::RecordCloudHandle()
 {
@@ -10,12 +15,60 @@ RecordCloudHandle::RecordCloudHandle()
 
 void RecordCloudHandle::OnInit()
 {
+    // std::string mow_record_dir = "/mnt/UDISK/mow_record";
+    // if(!fs::exists(mow_record_dir)){
+    //     fs::create_directory(mow_record_dir);
+    // }
+    // uint64_t now = GetSystemTick();
+    // tm *t = GetSystemLocalTime(now);
+    // char record_file_name[128] = {0};
+    // snprintf(record_file_name, sizeof(record_file_name), "%02d%02d%02d_%02d%02d%02d",
+    //              t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    
+    // PathUtil::Instance()->LoadMowRecordData(record_file_name);
+    // DevDataStatus::mow_report_time = record_file_name;
+    // LOGD("mow_report_time %s", DevDataStatus::mow_report_time.c_str());
+    // DevDataStatus::need_send_mow_report = true;
 
+    std::set<std::string> file_vec;
+    GetNotUploadFile(file_vec, true);
+}
+
+void RecordCloudHandle::GetNotUploadFile(std::set<std::string>& file_vec, bool is_delete)
+{
+    std::string mow_record_dir = "/mnt/UDISK/mow_record";
+    std::vector<std::string> file_list;
+    FileUtils::GetRegFileListWaitoutDots(mow_record_dir, file_list);
+    for (auto& file : file_list)
+    {
+        std::string record_time; 
+        if (file.find("record_data_") != std::string::npos)
+        {
+            record_time = file.substr(12, file.find(".txt")-7);
+        }
+        else if(file.find("_path.txt") != std::string::npos){
+            record_time = file.substr(0, file.find("_path.txt"));
+        }
+        else if(file.find("_map.txt") != std::string::npos){
+            record_time = file.substr(0, file.find("_map.txt"));
+        }
+
+        if(!record_time.empty()){
+            if(IsOutTime(record_time) && is_delete){
+                std::string file_path = mow_record_dir + "/" + file;
+                FileUtils::RemoveFile(file_path.c_str());
+                LOGE("delete file %s", file_path.c_str());
+            }else{
+                file_vec.insert(record_time);
+            }
+        }
+    }
 }
 
 void RecordCloudHandle::StartUploadThread()
 {
-    if (stop_thread_ && is_thread_finish_)
+    std::lock_guard<std::mutex> lock(map_mutex_);
+    if (is_thread_finish_)
     {
         stop_thread_ = false;
         is_thread_finish_ = false;
@@ -25,6 +78,7 @@ void RecordCloudHandle::StartUploadThread()
 
 void RecordCloudHandle::StopUploadThread()
 {
+    std::lock_guard<std::mutex> lock(map_mutex_);
     if (!stop_thread_)
     {
         stop_thread_ = true;
@@ -34,46 +88,43 @@ void RecordCloudHandle::StopUploadThread()
 void RecordCloudHandle::UploadThread()
 {
     std::string report_time = DevDataStatus::mow_report_time;
-
-    // 上传文件名称
-    std::string cur_upload_report_name = "record_data_" + report_time + ".txt";
-    std::string cur_upload_map_name = report_time + "_map.txt";;
-    std::string cur_upload_path_name = report_time + "_path.txt";;
-
-    std::string str_report_data;
-    std::vector<char> map_buffer; 
-    uint64_t map_len;
-    std::string str_path_data;
-    // 获取数据
-    if(uploaded_report_name_ != cur_upload_report_name){
-        nlohmann::json root_json;
-        if(!PathUtil::Instance()->GetMowRecordData(root_json, report_time))
-        {
-            LOGE("GetMowRecordData failed");
-            return;
-        }
-        if(root_json.is_null() || root_json.empty())
-        {
-            LOGE("GetMowRecordData is null");
-            return;
-        }
-        str_report_data = root_json.dump();
+    LOGD("RecordCloudHandle::UploadThread Start===========%s", report_time.c_str());
+    if(!report_time.empty()){
+        UploadRecord(report_time);
     }
 
-    // 获取地图
-    if(uploaded_map_name_ != cur_upload_map_name){
-        if(!PathUtil::Instance()->GetRemoteMapData(map_buffer, map_len))
+    // 上传文件
+    while (!stop_thread_)
+    {
+        std::set<std::string> file_time_set;
+        GetNotUploadFile(file_time_set);
+        for (auto& file_time : file_time_set)
         {
-            LOGE("GetRemoteMapData failed");
+            UploadRecord(file_time);
         }
     }
 
-    // 获取路径
-    if(uploaded_path_name_ != cur_upload_path_name){
-        if(!PathUtil::Instance()->GetTaskPathData(0,str_path_data))
-        {
-            LOGE("GetTaskPathData failed");
-        }
+    if(stop_thread_){
+        upload_inf_ptr_->StopUpload();
+    }
+
+    is_thread_finish_ = false;
+    LOGD("RecordCloudHandle::UploadThread End===========");
+}
+
+int RecordCloudHandle::UploadRecord(std::string record_time)
+{
+    LOGD("RecordCloudHandle::UploadRecord===========%s", record_time.c_str());
+    //获取上传文件名称
+    std::string mow_record_dir = "/mnt/UDISK/mow_record";
+    std::string mow_record_file = mow_record_dir + "/" + "record_data_" + record_time + ".txt";
+    std::string mow_record_map_file = mow_record_dir + "/" + record_time + "_map.txt";
+    std::string mow_record_path_file = mow_record_dir + "/" + record_time + "_path.txt";
+
+    if(!fs::exists(mow_record_file) && !fs::exists(mow_record_map_file) && !fs::exists(mow_record_path_file)){
+        // 上传文件
+        LOGE("mow_record_file is not exist, file %s", mow_record_file.c_str());
+        return -1;
     }
 
     // 上传文件参数
@@ -85,107 +136,116 @@ void RecordCloudHandle::UploadThread()
     S3Protocol::UploadFileRequest upload_mow_record_req; // 上传文件请求
     upload_mow_record_req.category = "record";
     upload_mow_record_req.sub_category = "record";
-    upload_mow_record_req.file_name = cur_upload_report_name;
+    upload_mow_record_req.file_name = "record_data_" + record_time + ".txt";
 
     upload_mow_record_param = nlohmann::json(upload_mow_record_req).dump();
 
     S3Protocol::UploadFileRequest upload_record_map_req; // 上传文件请求
     upload_record_map_req.category = "device";
     upload_record_map_req.sub_category = "map";
-    upload_record_map_req.file_name = cur_upload_map_name;
+    upload_record_map_req.file_name = record_time + "_map.txt";
 
     upload_record_map_param = nlohmann::json(upload_mow_record_req).dump();
 
     S3Protocol::UploadFileRequest upload_record_path_req; // 上传文件请求
     upload_record_path_req.category = "device";
     upload_record_path_req.sub_category = "path";
-    upload_record_path_req.file_name = cur_upload_path_name;
+    upload_record_path_req.file_name = record_time + "_path.txt";
 
     upload_record_path_param = nlohmann::json(upload_record_path_req).dump();
 #endif
 
-
     while(!stop_thread_)
     {
+        LOGE("upload mow_record is start");
         // 上传report数据
-        if(uploaded_report_name_ != cur_upload_report_name && str_report_data.length() != 0){
-
-            while(!stop_thread_){
-                if(!UploadDataToCloud(upload_mow_record_param, str_report_data.c_str(), str_report_data.length()) != 0){
-                    LOGE("upload mow_record is fail");
-                    if(stop_thread_){
-                        LOGE("upload mow_record is fail, by other stop thread");
-                        return;
-                    }
-                }else{
-                    uploaded_report_name_ = cur_upload_report_name;
-                    DevDataStatus::record_file_name = cur_upload_report_name;
-                    break;
+        while(!stop_thread_){
+            if(!fs::exists(mow_record_file)){
+                break;
+            }
+            if(UploadDataToCloud(upload_mow_record_param, mow_record_file) != 0){
+                LOGE("upload mow_record is fail, file %s", mow_record_file.c_str());
+                if(stop_thread_){
+                    LOGE("upload mow_record is fail, by other stop thread");
+                    return -1;
                 }
-            }  
-        }
+            }else{
+                LOGD("upload mow_record is success, file %s", mow_record_file.c_str());
+                FileUtils::RemoveFile(mow_record_file);
+                break;
+            }
+        }  
 
         // 上传地图数据
-        if(uploaded_map_name_ != cur_upload_map_name && map_buffer.size() != 0){
-            while(!stop_thread_){
-                if(!UploadDataToCloud(upload_record_map_param, map_buffer.data(), map_buffer.size()) != 0){
-                    LOGE("upload record_map is fail");
-                    if(stop_thread_){
-                        LOGE("upload record_map is fail, by other stop thread");
-                        return;
-                    }
-                }else{
-                    uploaded_map_name_ = cur_upload_map_name;
-                    DevDataStatus::map_time = GetCurrentTickMs();
-                    break;
+        while(!stop_thread_){
+            if(!fs::exists(mow_record_map_file)) {
+                break;
+            }
+            if(UploadDataToCloud(upload_record_map_param, mow_record_map_file) != 0){
+                LOGE("upload mow_record is fail, file %s", mow_record_map_file.c_str());
+                if(stop_thread_){
+                    LOGE("upload mow_record is fail, by other stop thread");
+                    return -1;
                 }
-            }  
-        }
+            }else{
+                LOGD("upload mow_record is success, file %s", mow_record_map_file.c_str());
+                FileUtils::RemoveFile(mow_record_map_file);
+                break;
+            }
+        }  
 
         // 上传路径数据
-        if(uploaded_path_name_ != cur_upload_path_name && str_path_data.length() != 0){
-            while(!stop_thread_){
-                if(!UploadDataToCloud(upload_record_path_param, str_path_data.c_str(), str_path_data.length()) != 0){
-                    LOGE("upload record_path is fail");
-                    if(stop_thread_){
-                        LOGE("upload record_path is fail, by other stop thread");
-                        return;
-                    }
-                }else{
-                    uploaded_map_name_ = cur_upload_map_name;
-                    DevDataStatus::path_time = GetCurrentTickMs();
-                    return;
+        while(!stop_thread_){
+            if(!fs::exists(mow_record_path_file)){
+                break;
+            }
+            if(UploadDataToCloud(upload_record_path_param, mow_record_path_file) != 0){
+                LOGE("upload mow_record is fail, file %s", mow_record_path_file.c_str());
+                if(stop_thread_){
+                    LOGE("upload mow_record is fail, by other stop thread");
+                    return -1;
                 }
-            }  
+            }else{
+                LOGD("upload mow_record is success, file %s", mow_record_path_file.c_str());
+                FileUtils::RemoveFile(mow_record_path_file);
+                break;
+            }   
         }
 
-        finish_report_time_ = report_time; // 上传完成时间
-
+        if(record_time == DevDataStatus::mow_report_time){
+            DevDataStatus::record_file_name = mow_record_file;
+        }
         // 获取
-        std::this_thread::sleep_for(std::chrono::seconds(200));
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        return 0;
     }
 
     if(stop_thread_){
         upload_inf_ptr_->StopUpload();
     }
+
+    return 0;
 }
 
-int RecordCloudHandle::UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len)
+int RecordCloudHandle::UploadDataToCloud(const std::string& upload_param,  const std::string& file_name)
 {
     bool upload_result = false; // 上传结果
+    LOGD("RecordCloudHandle::UploadDataToCloud Start %s", upload_param.c_str());
+    upload_inf_ptr_->StartUpload(upload_param, file_name);
     while(!stop_thread_)
     {
         if(upload_inf_ptr_->IsUploadFinished(upload_result))
         {
             if(upload_result){
+                LOGD("RecordCloudHandle::UploadDataToCloud Success");
                 return 0;
             }else{
                 return -1;
+                LOGD("RecordCloudHandle::UploadDataToCloud Success");
             }
         }
 
-        upload_inf_ptr_->StartUpload(upload_param, data, len);
-        std::this_thread::sleep_for(std::chrono::seconds(200));
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
     
     if(stop_thread_){
@@ -194,4 +254,37 @@ int RecordCloudHandle::UploadDataToCloud(const std::string& upload_param, const 
     }
 
     return -1;
+}
+
+bool RecordCloudHandle::IsOutTime(std::string time_str)
+{
+    try{
+        struct tm tmTime;
+        tmTime.tm_year = std::stoi(time_str.substr(0, 4)) -1900;
+        tmTime.tm_mon = std::stoi(time_str.substr(4, 2)) - 1;
+        tmTime.tm_mday = std::stoi(time_str.substr(6, 2));
+        tmTime.tm_hour = std::stoi(time_str.substr(9, 2));
+        tmTime.tm_min = std::stoi(time_str.substr(11, 2));
+        tmTime.tm_sec = std::stoi(time_str.substr(13, 2));
+    
+        time_t file_time = mktime(&tmTime);
+
+        if(file_time == -1){
+            return false;
+        }
+        time_t currentTime = time(NULL);
+
+        if(currentTime - file_time < 0){
+            return true;
+        }
+        if(currentTime - file_time > (60 * 60 * 48)){
+            return true;
+        }
+    }catch(...)
+    {
+        LOGE("time_str is error");
+        return true;
+    }
+
+    return false;
 }

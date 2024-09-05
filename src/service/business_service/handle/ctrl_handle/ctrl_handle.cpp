@@ -6,7 +6,12 @@
 #include "cloud_download_inf.h"
 #include "dev_param_info.h"
 #include "dev_model_status.h"
+#include "connect_status.h"
 #include "md5.h"
+#include "network_config.h"
+#include "status_manager_service.h"
+#include "http_util.h"
+
 #include <filesystem>
 
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
@@ -97,7 +102,47 @@ int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime& data)
 
 int CtrlHandle::exec_handle(LDCtrlCmd::FactoryReset& data)
 {
-    EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
+    /**
+     * @brief 
+     */
+    DevDataStatus::need_send_cur_path = false;
+    // 重置配置文件地图信息
+    DevParamInfo::cur_map_time = DevParamInfo::MapTimeInfo{0,0};
+    DevParamInfo::cur_forbidden_time = 0;
+
+    std::string factory_reset_file = "/oem/bin/sys_data/factory/factory_reset.txt";
+    if(fs::exists(factory_reset_file)){
+        fs::remove(factory_reset_file);
+    }
+
+    DevParamInfo::factory_reset = 0;
+    nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()}};
+
+    std::this_thread::sleep_for(std::chrono::seconds(10));
+    StatusManagerService::Instance()->ReqUpdateStatus(factory_status_json);
+
+    std::thread([this](){
+        std::this_thread::sleep_for(std::chrono::seconds(10));
+        if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
+            std::string cert_file = DevParamInfo::aws_cert_path();
+            HttpUtil::SendClearServer(cert_file);
+        }
+
+        NetworkConfig::Instance()->ResetNetConfig();
+
+        DevDataStatus::map_time = 0;
+        DevDataStatus::path_time = 0;
+        DevDataStatus::forbid_time = 0;
+
+        std::string record_dir = "/mnt/UDISK/mow_record";
+        if(fs::exists(record_dir)){
+            fs::remove_all(record_dir);
+        }
+
+        EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
+
+    }).detach();
+
     return 0;
 }
 
@@ -109,6 +154,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::FindDev& data)
 
 int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl& data)
 {
+    LOGD("LDCtrlCmd::RemoteControl");
     CarrierIo::SetSpeed(data.speed_v, data.speed_w);
     return 0;
 }

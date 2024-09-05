@@ -231,23 +231,23 @@ static bool is_finish_recv_allData(LDBleTotalPackage& ble_total_package, LDBleSu
         ble_total_package.data_map.clear();
         ble_total_package.data_map.emplace(ble_package.pack_header.pack_id, ble_package.pack_data);
 
-        LOGI("start first pack data, pack_cmd = %02x, pack_total = %d", ble_package.pack_header.pack_cmd, ble_package.pack_header.pack_total);
+        LOGD("start first pack data, pack_cmd = %02x, pack_total = %d", ble_package.pack_header.pack_cmd, ble_package.pack_header.pack_total);
     }
     else{
         if(ble_package.pack_header.pack_cmd != ble_total_package.pack_cmd){
-            LOGE("pack_cmd is not same, old_cmd = %02x, new_cmd = %02x", ble_total_package.pack_cmd, ble_package.pack_header.pack_cmd);
+            LOGD("pack_cmd is not same, old_cmd = %02x, new_cmd = %02x", ble_total_package.pack_cmd, ble_package.pack_header.pack_cmd);
             return false;
         }
 
         if(ble_package.pack_header.pack_total != ble_total_package.pack_total){
-            LOGE("pack_total is not same, old_total = %d, new_total = %d", ble_total_package.pack_total, ble_package.pack_header.pack_total);
+            LOGD("pack_total is not same, old_total = %d, new_total = %d", ble_total_package.pack_total, ble_package.pack_header.pack_total);
             return false;
         }
         ble_total_package.data_map.emplace(ble_package.pack_header.pack_id, ble_package.pack_data);
     }
 
     if(ble_total_package.pack_total == ble_total_package.data_map.size()){
-        LOGI("pack data is complete, pack_cmd = %02x, pack_total = %d", ble_total_package.pack_cmd, ble_total_package.pack_total);
+        LOGD("pack data is complete, pack_cmd = %02x, pack_total = %d", ble_total_package.pack_cmd, ble_total_package.pack_total);
         return true;
     }
 
@@ -302,7 +302,7 @@ static void pack_one_data(LDBleHeader& pack_header, const char* src_data, int sr
     uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)(pack_data.data), 2, cur_pack_total_len-4);
     char msg_buff[64];
     sprintf(msg_buff, "data crc is %04x", crc);
-    LOGI("%s", msg_buff);
+    LOGD("%s", msg_buff);
 
     pack_data.data[cur_pack_total_len-2] = (char)((crc >> 8) & 0x00ff);
     pack_data.data[cur_pack_total_len-1] = (char)(crc & 0x00ff);

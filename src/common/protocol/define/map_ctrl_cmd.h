@@ -29,7 +29,7 @@ enum class MappingType
 enum class MappingStopType
 {
     STOP = 0,  // 停止建图
-    SAVE,      // 停止并保存建图
+    STOP_AND_CHARGE,      // 停止并回充
 };
 
 enum class MappingCtrlCmd

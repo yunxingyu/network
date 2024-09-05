@@ -34,6 +34,9 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
 
     {"area_set", Protocol::EU_IotCmd::IOT_CMD_MAP_AREA_SET},
     {"delete_map", Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_MAP},
+    {"req_all_map_path", Protocol::EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH},
+    {"start_mapping", Protocol::EU_IotCmd::IOT_CMD_MAPPING_START},
+    {"stop_mapping", Protocol::EU_IotCmd::IOT_CMD_MAPPING_STOP},
 
     {"ota_start", Protocol::EU_IotCmd::IOT_CMD_CTRL_OTA_START},
     {"factory_reset", Protocol::EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET},

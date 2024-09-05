@@ -10,9 +10,13 @@
 #include "dev_shm.h"
 #include "dev_param_info.h"
 #include <fstream>
+#include <filesystem>
 
-#define  MAP_EDGE_PATH_FILE "/tmp/run/config/map_edge_path.json"
+#define  MAP_EDGE_PATH_FILE "/tmp/run/config/map_edge_path.bin"
 #define  MAP_FORBID_AREA_FILE "/tmp/run/config/remote_forbid_area.json" // 遥控禁区设置的文件
+#define  MOW_RECORD_PATH_DIR "/mnt/UDISK/mow_record"  //割草记录文件存储位置
+
+namespace fs = std::filesystem;
 
 bool PathUtil::GetTaskPathData(uint32_t increment, std::string& buffer)
 {
@@ -65,7 +69,7 @@ bool PathUtil::GetTaskPathData(uint32_t increment, std::string& buffer)
     memcpy(lz4_buffer.data(), &s3_file_head, head_len);
     memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), path_len);
 
-    LOGI("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d", head_len, all_path_len, path_len, total_len);
+    LOGD("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d", head_len, all_path_len, path_len, total_len);
     LOGD("head_len:%d\ndata_len:%d\ntimestamp:%d\nstart_pos:%d\npath_id:%d", s3_file_head.header_len,
          s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos, s3_file_head.path_id);
     
@@ -177,7 +181,6 @@ bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& buffer_len)
     MapData map_data_; // 获取地图数据
     int32_t ret = SHM_NAVIMAP->getRemoteMapFromShm(map_data_);
     LOGD("map data get ret = %d", ret);
-    // LOGI("ret:%d,offset:%d,path_size:%d,path_len:%d", ret, map_data_.GetId, mow_path_.path_points.size(), mow_path_.path_len);
     if (ret) {
         uint32_t map_len = map_data_.MapSize();
         MapParam map_param = map_data_.GetMapParam();
@@ -187,8 +190,8 @@ bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& buffer_len)
                 has_one++;
             }
         }
-        LOGI("one has:%u,map_len:%u,map_id:%lu,width:%u,height:%u,resolution::%f",has_one, map_len, map_data_.GetId(), map_data_.Width(), map_data_.Height(), map_data_.GetMapParam().resolution_);
-        LOGI("id:%d,x_min:%f,y_min:%f", map_param.GetId(), map_param.x_min_, map_param.y_min_);
+        LOGD("one has:%u,map_len:%u,map_id:%lu,width:%u,height:%u,resolution::%f",has_one, map_len, map_data_.GetId(), map_data_.Width(), map_data_.Height(), map_data_.GetMapParam().resolution_);
+        LOGD("id:%d,x_min:%f,y_min:%f", map_param.GetId(), map_param.x_min_, map_param.y_min_);
  
         int32_t head_len = sizeof(file_data_head_t);
         int32_t info_len = sizeof(MapParam);
@@ -204,7 +207,7 @@ bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& buffer_len)
         s3_file_head.path_id        = 0;
 
         // std::vector<char> map_buffer;
-        LOGI("head_len:%d,info_len:%d,map_len:%u,new_size:%d", head_len, info_len, map_len, new_size);
+        LOGD("head_len:%d,info_len:%d,map_len:%u,new_size:%d", head_len, info_len, map_len, new_size);
         buffer.clear();
         buffer.resize(new_size);
         memcpy(buffer.data(), &s3_file_head, head_len);
@@ -215,6 +218,55 @@ bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& buffer_len)
         return true;
     }
     return false;
+}
+bool PathUtil::LoadMowRecordData(std::string mow_report_time)
+{
+    LOGI("PathUtil::LoadMowRecordData====");
+    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
+    if(!fs::exists(mow_record_dir)){
+        fs::create_directory(mow_record_dir);
+    }
+
+    // 写入割草记录数据
+    nlohmann::json mow_record_json;
+    GetMowRecordData(mow_record_json, mow_report_time); // 获取割草记录数据
+    std::string mow_data = mow_record_json.dump();
+    std::string mow_record_file = mow_record_dir + "/" + "record_data_" + mow_report_time + ".txt";
+    if (FileUtils::FileExist(mow_record_file.c_str()) == false) {
+        FileUtils::CreateEmptyFile(mow_record_file.c_str());
+        FileUtils::WriteBinaryFile(mow_record_file.c_str(), mow_data.c_str(), mow_data.length());
+    }else{
+        FileUtils::WriteBinaryFile(mow_record_file.c_str(), mow_data.c_str(), mow_data.length());
+    }
+
+    // 写入割草地图数据
+    std::vector<char> map_buffer;
+    uint64_t map_len;
+    if(GetRemoteMapData(map_buffer, map_len))
+    {
+        std::string mow_record_map_file = mow_record_dir + "/" + mow_report_time + "_map.txt";
+
+        if (FileUtils::FileExist(mow_record_map_file.c_str()) == false) {
+            FileUtils::CreateEmptyFile(mow_record_map_file.c_str());
+            FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_len);
+        }else{
+            FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_len);
+        }
+    }
+
+    // 写入割草路径数据
+    std::string str_path_data;
+    if(GetTaskPathData(0, str_path_data))
+    {
+        std::string mow_record_path_file = mow_record_dir + "/" + mow_report_time + "_path.txt";
+        if (FileUtils::FileExist(mow_record_path_file.c_str()) == false) {
+            FileUtils::CreateEmptyFile(mow_record_path_file.c_str());
+            FileUtils::WriteBinaryFile(mow_record_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+        }else{
+            FileUtils::WriteBinaryFile(mow_record_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+        }
+    }
+    return true;
 }
 
 bool PathUtil::LoadMapEdgePathData()
@@ -254,7 +306,7 @@ bool PathUtil::LoadRemoteForbidData()
         area_file >> root_json;
         area_file.close();
     }catch (nlohmann::json::parse_error& e){
-        LOGE("parse get remote forbid data error: %s", e.what());
+        LOGE("parse get remote forbid data error");
         return false;
     }
 
@@ -305,24 +357,37 @@ void PathUtil::GetMapEdgePathData(std::string& data)
 
 void PathUtil::GetRemoteForbidData(nlohmann::json& root_json)
 {
+    std::string str_data;
     try{
         std::ifstream area_file(MAP_FORBID_AREA_FILE);
-        area_file >> root_json;
+        area_file >> str_data;
         area_file.close();
+
+        if(str_data.empty()){
+            return;
+        }
+        root_json = nlohmann::json::parse(str_data);
+
     }catch (nlohmann::json::parse_error& e){
-        LOGE("parse get remote forbid data error: %s", e.what());
+        LOGE("parse get remote forbid data error");
         return;
     }
 }
 
 bool PathUtil::GetForbidData(nlohmann::json& root_json)
 {
+    std::string str_data;
     try{
         std::ifstream area_file(AREA_SETTING);
-        area_file >> root_json;
+        area_file >> str_data;
         area_file.close();
+
+        if(str_data.empty()){
+            return false;
+        }
+        root_json = nlohmann::json::parse(str_data);
     }catch (nlohmann::json::parse_error& e){
-        LOGE("parse get remote forbid data error: %s", e.what());
+        LOGE("parse get forbid data error: %s", str_data);
         return false;
     }
     return true;

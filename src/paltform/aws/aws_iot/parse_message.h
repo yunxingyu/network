@@ -73,7 +73,6 @@ std::string ParseReplyStateMessage(const std::string& cmd)
 std::string ParseUpdateStatusMessage(nlohmann::json& status_json)
 {
     nlohmann::json root_json;
-    status_json.merge_patch({{"generation", 2}});
     root_json = {{ "state", {{ "reported",  status_json }} }};
     return root_json.dump();
 }

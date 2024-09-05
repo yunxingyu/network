@@ -82,6 +82,13 @@ public:
     bool GetRemoteMapData(std::vector<char>& buffer, uint64_t& len);
 
     /**
+     * @brief 加载割草记录到文件
+     * @return true 
+     * @return false 
+     */
+    bool LoadMowRecordData(std::string mow_report_time);
+
+    /**
      * @brief 加载边缘路径到文件
      */
     bool LoadMapEdgePathData();

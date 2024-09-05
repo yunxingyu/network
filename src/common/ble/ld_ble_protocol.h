@@ -57,6 +57,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_DISTRIBUTION_NETWORK,     Protocol::EU_IotCmd::IOT_CMD_CONFIG_DISTRIBUTE_NET},
     {LdBleByteCmd::LD_BLE_CMD_RESET_PIN,                Protocol::EU_IotCmd::IOT_CMD_CTRL_PIN_RESET},
     {LdBleByteCmd::LD_BLE_CMD_SET_LOCAL_TIME,           Protocol::EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME},
+    {LdBleByteCmd::LD_BLE_CMD_MAPPING_CTRL,             Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},
     {LdBleByteCmd::LD_BLE_CMD_MAPPING_START,            Protocol::EU_IotCmd::IOT_CMD_MAPPING_START},
     {LdBleByteCmd::LD_BLE_CMD_MAPPING_STOP,             Protocol::EU_IotCmd::IOT_CMD_MAPPING_STOP},
     {LdBleByteCmd::LD_BLE_CMD_MAPPING_SWITCH,           Protocol::EU_IotCmd::IOT_CMD_MAPPING_SWITCH},

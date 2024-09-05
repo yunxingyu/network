@@ -10,7 +10,7 @@ CloudUploadInf::CloudUploadInf()
 
 bool CloudUploadInf::StartUpload(const std::string& upload_param, const std::string& file_path)
 {
-    LOGD("**********StartUpload file%s", upload_param.c_str());
+    LOGD("StartUpload file%s", upload_param.c_str());
     std::lock_guard<std::mutex> lock(upload_mutex_);
     if(!is_upload_finish_){
         return false;
@@ -33,7 +33,7 @@ bool CloudUploadInf::StartUpload(const std::string& upload_param, const std::str
 
 bool CloudUploadInf::StartUpload(const std::string& upload_param, const char* file_data, uint64_t len)
 {   
-    LOGD("**********StartUpload data %s", upload_param.c_str());
+    LOGD("StartUpload data %s", upload_param.c_str());
     std::lock_guard<std::mutex> lock(upload_mutex_);
     if(!is_upload_finish_){
         return false;

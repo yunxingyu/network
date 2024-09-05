@@ -14,6 +14,9 @@
 #include "date_time.h"
 #include "path_util.h"
 #include "status_manager_service.h"
+#include <filesystem>
+
+namespace fs = std::filesystem;
 
 EventBusService::EventBusService()
 {
@@ -155,6 +158,17 @@ void EventBusService::ev_mow_status_update_handle(EvMsg& msg)
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
     LOGD("**********mow_status:%d", mow_status.MowerStatus);
     DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
+    if(DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING){
+        auto map_handle = BusinessService::Instance()->GetMapHandle();
+        if(map_handle){
+            map_handle->StartUploadMappingPathThread();
+        }
+    }else{
+        auto map_handle = BusinessService::Instance()->GetMapHandle();
+        if(map_handle){
+            map_handle->StopUploadMappingPathThread();
+        }
+    }
 }
 
 void EventBusService::ev_firmware_upgrade_done_handle(EvMsg& msg)
@@ -162,7 +176,8 @@ void EventBusService::ev_firmware_upgrade_done_handle(EvMsg& msg)
     LOGD("**********ev_firmware_upgrade_done_handle");
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
     DevModelStatus::change_ota_status();
-    StatusManagerService::Instance()->ReqUpdateOtaRst();
+    nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status}};
+    StatusManagerService::Instance()->ReqUpdateStatus(ota_status_json);
 }
 
 void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg& msg)
@@ -170,7 +185,8 @@ void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg& msg)
     LOGD("**********ev_firmware_upgrade_fail_handle");
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
     DevModelStatus::change_ota_status();
-    StatusManagerService::Instance()->ReqUpdateOtaRst();
+    nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status}};
+    StatusManagerService::Instance()->ReqUpdateStatus(ota_status_json);
 }
 
 void EventBusService::ev_appointment_task_change_handle(EvMsg& msg)
@@ -206,17 +222,38 @@ void EventBusService::ev_factory_reset_handle(EvMsg& msg)
     DevParamInfo::cur_map_time = DevParamInfo::MapTimeInfo{0,0};
     DevParamInfo::cur_forbidden_time = 0;
 
-    DevParamInfo::factory_reset = 1;
-    if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
-        std::string cert_file = DevParamInfo::aws_cert_path();
-        HttpUtil::SendClearServer(cert_file);
+    std::string factory_reset_file = "/oem/bin/sys_data/factory/factory_reset.txt";
+    if(fs::exists(factory_reset_file)){
+        fs::remove(factory_reset_file);
     }
-    // 重置网络为AP模式，清空STA配置数据
-    NetworkConfig::Instance()->ResetNetConfig();
 
-    DevDataStatus::map_time = 0;
-    DevDataStatus::path_time = 0;
-    DevDataStatus::forbid_time = 0;
+    DevParamInfo::factory_reset = 0;
+    nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()}};
+
+    std::this_thread::sleep_for(std::chrono::seconds(10));
+    StatusManagerService::Instance()->ReqUpdateStatus(factory_status_json);
+
+    std::thread([this](){
+        std::this_thread::sleep_for(std::chrono::seconds(10));
+        if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
+            std::string cert_file = DevParamInfo::aws_cert_path();
+            HttpUtil::SendClearServer(cert_file);
+        }
+
+        NetworkConfig::Instance()->ResetNetConfig();
+
+        DevDataStatus::map_time = 0;
+        DevDataStatus::path_time = 0;
+        DevDataStatus::forbid_time = 0;
+
+        std::string record_dir = "/mnt/UDISK/mow_record";
+        if(fs::exists(record_dir)){
+            fs::remove_all(record_dir);
+        }
+
+        //EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
+        
+    }).detach();
 }
 
 void EventBusService::ev_anti_loss_pose_update_handle(EvMsg& msg)
@@ -260,7 +297,6 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
 {
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if(map_handle){
-        map_handle->StopUploadMappingPathThread();
         map_handle->SendMappingPathClosed(2);
     }
     PathUtil::Instance()->LoadRemoteForbidData();
@@ -270,10 +306,6 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
 
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg& msg)
 {
-    auto map_handle = BusinessService::Instance()->GetMapHandle();
-    if(map_handle){
-        map_handle->StopUploadMappingPathThread();
-    }
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
@@ -286,7 +318,6 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
 {   
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if(map_handle){
-        map_handle->StopUploadMappingPathThread();
         map_handle->SendMappingPathClosed(1);
     }
     PathUtil::Instance()->LoadMapEdgePathData();
@@ -324,6 +355,7 @@ void EventBusService::ev_req_save_mow_record_handle(EvMsg& msg)
     snprintf(record_file_name, sizeof(record_file_name), "%02d%02d%02d_%02d%02d%02d",
                  t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
     
+    PathUtil::Instance()->LoadMowRecordData(record_file_name);
     DevDataStatus::mow_report_time = record_file_name;
     DevDataStatus::need_send_mow_report = true;
 }

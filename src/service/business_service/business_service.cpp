@@ -75,6 +75,9 @@ int BusinessService::exec_handle(LDCtrlCmd::MappingCtrl data)
 #ifdef TEST
     return -1;
 #endif
+    if(map_handle_ptr_){
+        return map_handle_ptr_->exec_handle(data);
+    }
     return 0;   
 }
 
@@ -83,6 +86,9 @@ int BusinessService::exec_handle(LDCtrlCmd::AreaSetCtrl data)
 #ifdef TEST
     return -1;
 #endif
+    if(map_handle_ptr_){
+        return map_handle_ptr_->exec_handle(data);
+    }
     return 0;
 }
 
@@ -91,6 +97,9 @@ int BusinessService::exec_handle(LDCtrlCmd::DeleteMap data)
 #ifdef TEST
     return -1;
 #endif
+    if(map_handle_ptr_){
+        return map_handle_ptr_->exec_handle(data);
+    }
     return 0;
 }
 

@@ -81,7 +81,7 @@ void MapForbidUploadThread::UploadThread()
     // 上传直到成功，或者被外界中断
     while(!stop_thread_){
         // 上传数据
-        if(!UploadDataToCloud(upload_param, str_upload_data.c_str(), str_upload_data.length()) != 0){
+        if(UploadDataToCloud(upload_param, str_upload_data.c_str(), str_upload_data.length()) != 0){
             LOGE("upload map remote forbid path is fail");
             if(stop_thread_){
                 LOGI("upload map remote forbid path is fail, by other stop thread");

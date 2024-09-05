@@ -35,7 +35,7 @@ void NetworkConfig::OnInit()
 
     // 设备未配网，禁止连接切换网络
     if(net_sta_ssid_.empty()){
-        LOGE("dev is init factory model, no sta ssid info");
+        LOGI("dev is init factory model, no sta ssid info");
     }
 
     if(netWlan0_model_ == 1){
@@ -43,7 +43,7 @@ void NetworkConfig::OnInit()
         std::string net_4g_close_cmd = "ifconfig " + net_4g_name + " down";
 
         // 卸载4G模块
-        LOGE("init***************************close 4g net");
+        LOGD("dev is sta model, close 4g net");
         system(net_4g_close_cmd.c_str());
     }
 }
@@ -51,11 +51,6 @@ void NetworkConfig::OnInit()
 void NetworkConfig::StartMonitor()
 {
     ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_);  
-    // 设备未配网，禁止连接切换网络
-    if(net_sta_ssid_.empty()){
-        LOGE("dev is init factory model, no sta ssid info");
-    }
-
     ReadNetStatus();
     std::thread(&NetworkConfig::NetStatusMonitorThread, this).detach();
 }
@@ -96,10 +91,11 @@ int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& p
         }
 
         ret = SwitchNetModel(1, ssid, pwd);
-        LOGE("SwitchNetModel net success");
     }
 
-    if(DevParamInfo::factory_reset() == 1){
+    LOGD("DevParamInfo::factory_reset() %d", DevParamInfo::factory_reset());
+
+    if(DevParamInfo::factory_reset() == 0){
         
         if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
             std::string cert_file = DevParamInfo::aws_cert_path();
@@ -107,7 +103,8 @@ int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& p
         }
     }
 
-    DevParamInfo::factory_reset = 0;
+    DevParamInfo::factory_reset = 1;
+   
     is_distributing_net_ = false;
     // 读取当前STA 网络配置
     ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_); 
@@ -150,7 +147,6 @@ int NetworkConfig::ResetNetConfig()
         }
 
         ret = SwitchNetModel(1, "", "", true);
-        LOGE("SwitchNetModel net success");
     }
 
     is_distributing_net_ = false;
@@ -195,7 +191,7 @@ void NetworkConfig::NetStatusMonitorThread()
                     iot_model_obj->Start();
                 }
                 cur_used_net_model_ = 1;
-                LOGI("============cur model changed===== %d", cur_used_net_model_.load());
+                LOGD("cur net model has changed: net_model %d", cur_used_net_model_.load());
             }
             else if(net4g_model_ == 1 && !is_switching_net_){
                 auto iot_model_obj = ModelManager::Instance()->IotNetWorkModel();
@@ -203,7 +199,7 @@ void NetworkConfig::NetStatusMonitorThread()
                     iot_model_obj->Start();
                 }
                 cur_used_net_model_ = 2;
-                LOGI("==============cur model changed====== %d", cur_used_net_model_.load());
+                LOGD("cur net model has changed: net_model %d", cur_used_net_model_.load());
             }
             else {
                 // 无任何网络，且已配网，尝试切4G
@@ -233,7 +229,7 @@ void NetworkConfig::NetStatusMonitorThread()
 
 int NetworkConfig::SwitchNetModel(int net_model, const std::string& ssid, const std::string& pwd, bool is_rest_net)
 {
-    LOGE("SwitchNetModel net_model %d", net_model);
+    LOGD("Start SwitchNetModel net_model %d", net_model);
     std::unique_lock<std::mutex> lock(net_config_mutex_, std::defer_lock);
     if(!lock.try_lock()) {
         LOGE("not get net config lock, other thread is config net");
@@ -291,18 +287,18 @@ int NetworkConfig::SwitchNetModel(int net_model, const std::string& ssid, const 
 
 int NetworkConfig::ConnectStaNet(const std::string& ssid, const std::string& pwd)
 {
-    LOGI("*********************switch to sta model**************************");
+    LOGD("*********************switch to sta model**************************");
     std::string net_4g_name =  NET4G_NETWORK_INTERFACE;
     std::string net_4g_close_cmd = "ifconfig " + net_4g_name + " down";
 
     // 卸载4G模块
-    LOGI("*****************close 4g net**********");
+    LOGD("*****************close 4g net**********");
     system(net_4g_close_cmd.c_str());
 
     // 配网参数相同，且为STA模式，不再重复配网
     ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_);
     if(netWlan0_model_ == 1 && net_sta_ssid_ == ssid && net_sta_pwd_ == pwd){
-        LOGI("cur model is sta, and ssid and pwd is same, no need to switch");
+        LOGD("cur model is sta, and ssid and pwd is same, no need to switch");
         
         // 挂载4G
         system(net_4g_close_cmd.c_str());
@@ -312,7 +308,7 @@ int NetworkConfig::ConnectStaNet(const std::string& ssid, const std::string& pwd
             cnt++;
 
             if(is_interrupt_switch_net_){
-                LOGI("interrupt switch sta net");
+                LOGE("interrupt switch sta net");
                 return -1;
             }
 
@@ -353,7 +349,7 @@ int NetworkConfig::ConnectStaNet(const std::string& ssid, const std::string& pwd
     while(true){
         cnt ++;
         if(cnt > NET_CONFIG_TIMEOUT){
-            LOGI("switch to sta model timeout 30s");
+            LOGE("switch to sta model timeout 30s");
             return -1;
         }
 
@@ -365,7 +361,7 @@ int NetworkConfig::ConnectStaNet(const std::string& ssid, const std::string& pwd
         }
 
         if(is_interrupt_switch_net_){
-            LOGI("interrupt switch sta net");
+            LOGE("interrupt switch sta net");
             return -1;
         }
         std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -378,12 +374,12 @@ int NetworkConfig::ConnectStaNet(const std::string& ssid, const std::string& pwd
 
 int NetworkConfig::ConnectApNet(bool is_rest_net)
 {
-    LOGI("**********************switch to ap model*************************");
+    LOGD("**********************switch to ap model*************************");
     std::string net_4g_name =  NET4G_NETWORK_INTERFACE;
     std::string net_4g_close_cmd = "ifconfig " + net_4g_name + " down";
 
     // 卸载4G模块
-    LOGI("**************close 4g net*************");
+    LOGD("**************close 4g net*************");
     system(net_4g_close_cmd.c_str());
 
     // 删除STA模式网络配置 文件
@@ -394,7 +390,6 @@ int NetworkConfig::ConnectApNet(bool is_rest_net)
     }
 
     if(netWlan0_model_ == 0){
-        LOGI("cur model is ap, no need to switch");
         return 0; // 已经是ap模式
     }
 
@@ -415,7 +410,7 @@ int NetworkConfig::ConnectApNet(bool is_rest_net)
     while(true){
         cnt ++;
         if(cnt > NET_CONFIG_TIMEOUT){
-            LOGI("switch to ap model timeout 30s");
+            LOGE("switch to ap model timeout 30s");
             return -1;
         }
         system(net_4g_close_cmd.c_str());
@@ -426,7 +421,7 @@ int NetworkConfig::ConnectApNet(bool is_rest_net)
         }
 
         if(is_interrupt_switch_net_){
-            LOGI("interrupt switch ap net");
+            LOGE("interrupt switch ap net");
             return -1;
         }
         std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -437,7 +432,7 @@ int NetworkConfig::ConnectApNet(bool is_rest_net)
 
 int NetworkConfig::Connect4GNet()
 {
-    LOGI("*******************switch to 4g model*****************");
+    LOGD("*******************switch to 4g model*****************");
     std::string net_4g_name =  NET4G_NETWORK_INTERFACE;
     std::string net_4g_close_cmd = "ifconfig " + net_4g_name +" up";
 
@@ -561,8 +556,6 @@ void NetworkConfig::ReadStaConfigInfo(std::string& sta_net_ssid, std::string& st
         sta_net_ssid = "";
         sta_net_pwd = "";
     }
-
-    LOGI("sta_net_ssid: %s, Sta_net_pwd: %s", sta_net_ssid.c_str(), net_sta_pwd_.c_str());
 }
 
 bool NetworkConfig::IsExist4GNet(const std::string& net_name)
