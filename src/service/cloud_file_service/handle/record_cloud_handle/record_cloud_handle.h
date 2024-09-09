@@ -31,6 +31,10 @@ public:
         return is_thread_finish_;
     }
 
+    void SaveMowRecord();
+
+    void DeleteMowRecord();
+
 private:
     /** 
      * @brief: 上传日志线程

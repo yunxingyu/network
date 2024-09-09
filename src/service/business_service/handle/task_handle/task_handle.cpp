@@ -2,9 +2,11 @@
 #include "event_service.h"
 #include "ld_log.h"
 #include "dev_data_status.h"
+#include "file_param_info.h"
 #include "path_util.h"
 #include "cloud_upload_inf.h"
 #include "s3_protocol_define.h"
+#include "date_time.h"
 #include <nlohmann/json.hpp>
 
 TaskHandle::TaskHandle()
@@ -34,16 +36,16 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
         }
         break;
     case LDCtrlCmd::TaskCtrlCmd::START_GLOBAL_MOW_TASK:
-        ret = StartCharge();
+        ret = StartMowTask();
         break;
     case LDCtrlCmd::TaskCtrlCmd::START_AREA_MOW_TASK:
         ret = StartMowAreaTask();
         break;
     case LDCtrlCmd::TaskCtrlCmd::PAUSE_MOW_TASK:
-        ret = StopCharge();
+        ret = StopMowTask();
         break;
     case LDCtrlCmd::TaskCtrlCmd::CONTINUE_TASK:
-        ret = StopCharge();
+        ret = StopMowTask();
         break;
     case LDCtrlCmd::TaskCtrlCmd::REQ_ALL_PATH:
         if(is_path_upload_thread_finish){
@@ -132,7 +134,9 @@ void TaskHandle::ReqAllPath()
     LOGD("===========ReqAllPath===========");
     std::shared_ptr<CloudUploadInf> upload_inf_ptr = std::make_shared<CloudUploadInf>();
     std::string str_path_data;
-    if(!PathUtil::Instance()->GetTaskPathData(0,str_path_data))
+    uint64_t path_id = 0;
+    uint32_t pos = 0;
+    if(!PathUtil::Instance()->GetTaskPathData(0,str_path_data, pos , path_id))
     {
         LOGE("GetTaskPathData failed");
         is_path_upload_thread_finish = true;
@@ -171,8 +175,16 @@ void TaskHandle::ReqAllPath()
         {
             if(upload_result){
                 is_path_upload_thread_finish = true;
-                DevDataStatus::path_time = GetCurrentTickMs();
-                LOGD("upload success, path_time %d", DevDataStatus::path_time());
+
+                uint64_t now = GetSystemTick();
+                tm *t = GetSystemLocalTime(now);
+                char path_file_name[128] = {0};
+                snprintf(path_file_name, sizeof(path_file_name), "%02d%02d%02d_%02d%02d%02d",
+                            t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    
+
+                FileParamInfo::path_time = path_file_name;
+                LOGD("upload success, path_time %s", FileParamInfo::path_time().c_str());
                 break;
             }else{
                 try_count ++;

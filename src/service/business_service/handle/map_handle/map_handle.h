@@ -19,7 +19,7 @@ public:
 
     int exec_handle(LDCtrlCmd::DeleteMap data);
 
-    void delete_map_info(); 
+    void DeleteMapAreaPath(); 
 
     void StartUploadMappingPathThread();
 

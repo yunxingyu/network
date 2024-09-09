@@ -11,6 +11,7 @@ extern "C" {
 #include "system_utils.h"
 #include "event_service.h"
 #include "dev_param_info.h"
+#include "machine_info.h"
 #include "connect_status.h"
 #include "model_manager.h"
 #include "http_util.h"
@@ -98,7 +99,7 @@ int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& p
     if(DevParamInfo::factory_reset() == 0){
         
         if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
-            std::string cert_file = DevParamInfo::aws_cert_path();
+            std::string cert_file = MachineInfo::aws_cert_path();
             HttpUtil::SendClearServer(cert_file);
         }
     }
@@ -401,7 +402,7 @@ int NetworkConfig::ConnectApNet(bool is_rest_net)
     system(net_4g_close_cmd.c_str());
 
     // 脚本切换AP模式
-    std::string ap_ssid = DevParamInfo::dev_sn;
+    std::string ap_ssid = MachineInfo::dev_sn;
     char cmd[256] = {0};
     snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m ap -s \"%s\" -p \"ldrobot168\" --segment=78", ap_ssid.c_str());
     system(cmd);

@@ -11,6 +11,8 @@
 #include <nlohmann/json.hpp>
 #include "param_monitor.h"
 #include "mower_def.h"
+#include "date_time.h"
+#include "path_util.h"
 
 namespace DevModelStatus {
 
@@ -91,6 +93,14 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(OtaStatus, ota_state, ota_progre
 struct MowingStatus {
     long long mowing_time;  // 累计时间 单位：秒
     long long mowing_area;  // 累计面积 单位：平方厘米
+
+    bool operator==(const MowingStatus& other) const {
+        return mowing_time == other.mowing_time && mowing_area == other.mowing_area;
+    }
+
+    bool operator!=(const MowingStatus& other) const {
+        return mowing_time != other.mowing_time || mowing_area != other.mowing_area;
+    }
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowingStatus, mowing_time, mowing_area)
 
@@ -112,18 +122,19 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_MappingStatus, {
 
 
 extern ParamMonitor<EU_DevModel> dev_model; // 设备模式
+extern ParamMonitor<std::string> curpath;   //当前路径
 extern ParamMonitor<EU_MappingStatus> mapping_status; // 建图状态
 extern OtaStatus ota_status;                // ota状态
-extern MowingStatus mowing_status;          // 割草数据
+extern ParamMonitor<MowingStatus> mowing_status;          // 割草数据
+
+extern bool need_send_cur_path;  //是否需要发送当前路径
+
 extern ParamMonitor<bool> ota_status_changed; // ota状态是否变化
 
 /**
  * OTA状态更新调用
  */
 void change_ota_status();
-
-
-void get_upgrading_status(nlohmann::json& root_json); //TODO: 获取固件升级进度
 
 /**
  * @brief 参数初始化

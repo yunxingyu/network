@@ -14,6 +14,8 @@
 #include "date_time.h"
 #include "path_util.h"
 #include "status_manager_service.h"
+#include "cloud_file_service.h"
+#include "file_param_info.h"
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -163,6 +165,7 @@ void EventBusService::ev_mow_status_update_handle(EvMsg& msg)
         if(map_handle){
             map_handle->StartUploadMappingPathThread();
         }
+        FileParamInfo::is_mapping = true;
     }else{
         auto map_handle = BusinessService::Instance()->GetMapHandle();
         if(map_handle){
@@ -217,43 +220,11 @@ void EventBusService::ev_ui_cutter_done_handle(EvMsg& msg)
 
 void EventBusService::ev_factory_reset_handle(EvMsg& msg)
 {
-    DevDataStatus::need_send_cur_path = false;
-    // 重置配置文件地图信息
-    DevParamInfo::cur_map_time = DevParamInfo::MapTimeInfo{0,0};
-    DevParamInfo::cur_forbidden_time = 0;
-
-    std::string factory_reset_file = "/oem/bin/sys_data/factory/factory_reset.txt";
-    if(fs::exists(factory_reset_file)){
-        fs::remove(factory_reset_file);
+    LOGD("**********ev_factory_reset_handle");
+    auto ctrl_handle = BusinessService::Instance()->GetCtrlHandle();
+    if(ctrl_handle){
+        ctrl_handle->factory_reset();
     }
-
-    DevParamInfo::factory_reset = 0;
-    nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()}};
-
-    std::this_thread::sleep_for(std::chrono::seconds(10));
-    StatusManagerService::Instance()->ReqUpdateStatus(factory_status_json);
-
-    std::thread([this](){
-        std::this_thread::sleep_for(std::chrono::seconds(10));
-        if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
-            std::string cert_file = DevParamInfo::aws_cert_path();
-            HttpUtil::SendClearServer(cert_file);
-        }
-
-        NetworkConfig::Instance()->ResetNetConfig();
-
-        DevDataStatus::map_time = 0;
-        DevDataStatus::path_time = 0;
-        DevDataStatus::forbid_time = 0;
-
-        std::string record_dir = "/mnt/UDISK/mow_record";
-        if(fs::exists(record_dir)){
-            fs::remove_all(record_dir);
-        }
-
-        //EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
-        
-    }).detach();
 }
 
 void EventBusService::ev_anti_loss_pose_update_handle(EvMsg& msg)
@@ -264,76 +235,91 @@ void EventBusService::ev_anti_loss_pose_update_handle(EvMsg& msg)
 
 void EventBusService::ev_mow_start_handle(EvMsg& msg)
 {
-    DevDataStatus::need_send_mow_report = false;
     DevModelStatus::mowing_status = {0, 0};
 }
 
 void EventBusService::ev_clear_navi_map_handle(EvMsg& msg)
 {
+    LOGI("ev_clear_navi_map_handle");
     // 重置配置文件地图信息
-    DevParamInfo::cur_map_time = DevParamInfo::MapTimeInfo{0,0};
-    DevParamInfo::cur_forbidden_time = 0;
-
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if(map_handle){
-        map_handle->delete_map_info();
+        map_handle->DeleteMapAreaPath();
     }
-    DevDataStatus::map_time = 0;
-    DevDataStatus::path_time = 0;
-    DevDataStatus::forbid_time = 0;
+
+    auto map_cloud_obj = CloudFileService::Instance()->GetMapCloudHandle();
+    if(map_cloud_obj){
+        map_cloud_obj->DeleteMap();
+    }
+
+    FileParamInfo::map_time = "";
+    FileParamInfo::path_time = "";
+    FileParamInfo::forbid_time = "";
 }
 
 void EventBusService::ev_changer_location_handle(EvMsg& msg)
 {
-    DevDataStatus::need_send_cur_path = true;
+    DevModelStatus::need_send_cur_path = true;
 }
 
 void EventBusService::ev_start_mapping_forbid_path_handle(EvMsg& msg)
 {
+    LOGI("ev_start_mapping_forbid_path_handle");
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
 }
 
 void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
 {
+    LOGI("ev_mapping_forbid_path_done_handle");
+    //BLE发送路径闭合事件
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if(map_handle){
         map_handle->SendMappingPathClosed(2);
     }
-    PathUtil::Instance()->LoadRemoteForbidData();
-    DevParamInfo::cur_forbidden_time = GetCurrentTickMs();
-    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+    // 加载禁区数据到文件
+    auto map_cloud_obj = CloudFileService::Instance()->GetMapCloudHandle();
+    if(map_cloud_obj){
+        map_cloud_obj->SaveForbidData();
+    }
+
+    FileParamInfo::is_mapping = false;
 }
 
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg& msg)
 {
+    LOGI("ev_mapping_forbid_path_fail_handle");
+    FileParamInfo::is_mapping = false;
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
 void EventBusService::ev_start_mapping_remote_ctrl_path_handle(EvMsg& msg)
 {
+    LOGI("ev_start_mapping_remote_ctrl_path_handle");
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
 }
 
 void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
 {   
+    LOGI("ev_mapping_remote_ctrl_path_done_handle");
+    FileParamInfo::is_mapping = false;
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if(map_handle){
         map_handle->SendMappingPathClosed(1);
     }
-    PathUtil::Instance()->LoadMapEdgePathData();
-    DevParamInfo::MapTimeInfo map_time_info;
-    map_time_info.map_data_time = GetCurrentTickMs();
-    map_time_info.map_edge_path_time = GetCurrentTickMs();
-    DevParamInfo::cur_map_time = map_time_info;
+    // 保存建图边缘路径
+    auto map_cloud_obj = CloudFileService::Instance()->GetMapCloudHandle();
+    if(map_cloud_obj){
+        map_cloud_obj->SaveMapData();
+    }
+
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+    FileParamInfo::is_mapping = false;
 }
 
 void EventBusService::ev_mapping_remote_ctrl_path_fail_handle(EvMsg& msg)
 {
-    auto map_handle = BusinessService::Instance()->GetMapHandle();
-    if(map_handle){
-        map_handle->StopUploadMappingPathThread();
-    }
+    LOGI("ev_mapping_remote_ctrl_path_fail_handle");
+    FileParamInfo::is_mapping = false;
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
@@ -349,13 +335,9 @@ void EventBusService::ev_stop_mapping_acc_handle(EvMsg& msg)
 
 void EventBusService::ev_req_save_mow_record_handle(EvMsg& msg)
 {
-    uint64_t now = GetSystemTick();
-    tm *t = GetSystemLocalTime(now);
-    char record_file_name[128] = {0};
-    snprintf(record_file_name, sizeof(record_file_name), "%02d%02d%02d_%02d%02d%02d",
-                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-    
-    PathUtil::Instance()->LoadMowRecordData(record_file_name);
-    DevDataStatus::mow_report_time = record_file_name;
-    DevDataStatus::need_send_mow_report = true;
+    LOGI("ev_req_save_mow_record_handle");
+    auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
+    if(record_cloud_obj){
+        record_cloud_obj->SaveMowRecord();
+    }
 }

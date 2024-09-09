@@ -19,6 +19,7 @@ void DistributeNet::OnInit()
 int DistributeNet::exec_handle(LDCtrlCmd::DistributionNet& data)
 {
     LOGI("start distribution network");
+    return 0;
     // 发送事件
     EventBusService::Instance()->SendEvent(EV_BT_DISTRIBUTION_NETWORK);
     // 发送语音"开始配对"

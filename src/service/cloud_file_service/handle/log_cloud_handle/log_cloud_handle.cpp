@@ -15,10 +15,6 @@ LogCloudHandle::LogCloudHandle()
     upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
     log_writer_ptr_ = std::make_shared<LogWriter>();
     closed_data_writer_ptr_ = std::make_shared<ClosedDataWriter>();
-
-    // upload_inf_ptr_->RegisterUploadProgressCallback([](int progress){
-    //     LOGE("upload progress callback %d", progress);
-    // });
 }
 
 void LogCloudHandle::OnInit()
@@ -27,8 +23,6 @@ void LogCloudHandle::OnInit()
     closed_data_writer_ptr_->OnInit();
 
     std::thread(&LogCloudHandle::WriteThread, this).detach();
-
-    // StartUploadThread();
 }
 
 void LogCloudHandle::StartUploadThread()
@@ -119,10 +113,10 @@ void LogCloudHandle::SendAllFile(int file_type, const std::string& root_dir)
 {
     std::vector<std::string> file;
     FileUtils::GetRegFileListWaitoutDots(root_dir, file);
-    int lennn = file.size();
-    for( int i = 0; i < lennn; i++){
-       LOGE("LogCloudHandle::SendAllFile file name: %s", file.at(i).c_str());
-    }
+    // int lennn = file.size();
+    // for( int i = 0; i < lennn; i++){
+    // //    LOGE("LogCloudHandle::SendAllFile file name: %s", file.at(i).c_str());
+    // }
 
     int index = 0;
     bool bFirst = true;
@@ -139,7 +133,7 @@ void LogCloudHandle::SendAllFile(int file_type, const std::string& root_dir)
         if(bFirst){
             upload_file_path = root_dir + "/" + file.at(index);
             if(!GetUploadLogInfo(file_type, root_dir, file.at(index), upload_req, err_msg)){
-                LOGE("upload log file %s error: %s", file.at(index).c_str(), err_msg.c_str());
+                //LOGE("upload log file %s error: %s", file.at(index).c_str(), err_msg.c_str());
                 index++;
                 if(index == cnt){
                     break;
@@ -165,9 +159,10 @@ void LogCloudHandle::SendAllFile(int file_type, const std::string& root_dir)
                     break;
                 }
 
+                index++;
                 upload_file_path = root_dir + "/" + file.at(index);
                 if(!GetUploadLogInfo(file_type, root_dir, file.at(index), upload_req, err_msg)){
-                    LOGE("upload log file %s error: %s", file.at(index).c_str(), err_msg.c_str());
+                    //LOGE("upload log file %s error: %s", file.at(index).c_str(), err_msg.c_str());
                     index++;
                     if(index == cnt){
                         break;

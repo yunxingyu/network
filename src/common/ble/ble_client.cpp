@@ -70,11 +70,12 @@ void BleClient::Stop() {
 
 void BleClient::PubData(uint8_t cmd, const char* data, uint32_t len)
 {
-    for (uint32_t i = 0; i < len; i++)
-    {
-        printf("0x%02x, ", (uint8_t)(*(data + i)));
-    }
-    printf("\n");
+    // LOGD("other progress pub ble Data: cmd:%02x, len:%d", cmd, len);
+    // for (uint32_t i = 0; i < len; i++)
+    // {
+    //     printf("0x%02x, ", (uint8_t)(*(data + i)));
+    // }
+    // printf("\n");
     SendData((uint8_t)0x01, cmd, data, len);
 }
 
@@ -208,12 +209,12 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
         char* data = itor.data;
 
         //
-        // LOGI("send decrypt data:==========");
-        // for (int i = 0; i < data_len; i++)
-        // {
-        //     printf("0x%02x, ", (uint8_t)(*(data + i)));
-        // }
-        // printf("\n");
+        LOGI("ble send decrypt data:==========");
+        for (int i = 0; i < data_len; i++)
+        {
+            printf("0x%02x, ", (uint8_t)(*(data + i)));
+        }
+        printf("\n");
 
         int ret = BLE_SERVICE->BtSendNotify(0x0010, data, data_len);
         if (ret != 0) {

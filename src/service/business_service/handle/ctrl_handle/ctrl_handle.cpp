@@ -11,6 +11,9 @@
 #include "network_config.h"
 #include "status_manager_service.h"
 #include "http_util.h"
+#include "file_param_info.h"
+#include "cloud_file_service.h"
+#include "business_service.h"
 
 #include <filesystem>
 
@@ -83,6 +86,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::PinInput& data)
 int CtrlHandle::exec_handle(LDCtrlCmd::PinCodeReset& data)
 {
     DevParamInfo::dev_pin = data.pin_code;
+    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     return 0;
 }
 
@@ -102,47 +106,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime& data)
 
 int CtrlHandle::exec_handle(LDCtrlCmd::FactoryReset& data)
 {
-    /**
-     * @brief 
-     */
-    DevDataStatus::need_send_cur_path = false;
-    // 重置配置文件地图信息
-    DevParamInfo::cur_map_time = DevParamInfo::MapTimeInfo{0,0};
-    DevParamInfo::cur_forbidden_time = 0;
-
-    std::string factory_reset_file = "/oem/bin/sys_data/factory/factory_reset.txt";
-    if(fs::exists(factory_reset_file)){
-        fs::remove(factory_reset_file);
-    }
-
-    DevParamInfo::factory_reset = 0;
-    nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()}};
-
-    std::this_thread::sleep_for(std::chrono::seconds(10));
-    StatusManagerService::Instance()->ReqUpdateStatus(factory_status_json);
-
-    std::thread([this](){
-        std::this_thread::sleep_for(std::chrono::seconds(10));
-        if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
-            std::string cert_file = DevParamInfo::aws_cert_path();
-            HttpUtil::SendClearServer(cert_file);
-        }
-
-        NetworkConfig::Instance()->ResetNetConfig();
-
-        DevDataStatus::map_time = 0;
-        DevDataStatus::path_time = 0;
-        DevDataStatus::forbid_time = 0;
-
-        std::string record_dir = "/mnt/UDISK/mow_record";
-        if(fs::exists(record_dir)){
-            fs::remove_all(record_dir);
-        }
-
-        EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
-
-    }).detach();
-
+    EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
     return 0;
 }
 
@@ -157,6 +121,60 @@ int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl& data)
     LOGD("LDCtrlCmd::RemoteControl");
     CarrierIo::SetSpeed(data.speed_v, data.speed_w);
     return 0;
+}
+
+void CtrlHandle::factory_reset()
+{
+    DevModelStatus::need_send_cur_path = false;
+    DevParamInfo::factory_reset = 0;
+
+    // 重置配置地图信息
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if(map_handle){
+        map_handle->DeleteMapAreaPath();
+    }
+
+    auto map_cloud_obj = CloudFileService::Instance()->GetMapCloudHandle();
+    if(map_cloud_obj){
+        map_cloud_obj->DeleteMap();
+    }
+
+    auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
+    if(record_cloud_obj){
+        record_cloud_obj->SaveMowRecord();
+    }
+
+    // 删除录制路径信息
+
+    FileParamInfo::map_time = "";
+    FileParamInfo::path_time = "";
+    FileParamInfo::forbid_time = "";
+    FileParamInfo::record_file_name = "";
+
+    nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()}};
+
+    std::this_thread::sleep_for(std::chrono::seconds(10));
+    StatusManagerService::Instance()->ReqUpdateStatus(factory_status_json);
+
+    std::thread([this](){
+        std::this_thread::sleep_for(std::chrono::seconds(30));
+        if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
+            std::string cert_file = MachineInfo::aws_cert_path();
+            HttpUtil::SendClearServer(cert_file);
+        }
+
+        NetworkConfig::Instance()->ResetNetConfig();
+
+        std::string record_dir = "/mnt/UDISK/mow_record";
+        if(fs::exists(record_dir)){
+            fs::remove_all(record_dir);
+        }
+
+        EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_SHUTDOWN_CMD);
+
+    }).detach();
+
+    return;
 }
 
 int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)

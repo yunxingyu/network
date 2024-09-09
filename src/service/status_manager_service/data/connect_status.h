@@ -22,6 +22,9 @@ extern ParamMonitor<int> bt_state;      //bt连接状态，0：未连接，1：�
 extern ParamMonitor<int> rtk_state;     //rtk信号强度，0：差，1：良好
 extern ParamMonitor<int> bt_login_state; //蓝牙登录状态，0：未登录，1：登录
 
+extern std::string net_4g_ipaddr;
+extern std::string wifi_sta_ipaddr;
+
 void on_init();
 
 /**

@@ -4,6 +4,7 @@
 #include <md5.h>
 #include "nlohmann/json.hpp"
 #include "dev_param_info.h"
+#include "machine_info.h"
 #include "http_util.h"
 #include "ld_log.h"
 
@@ -147,7 +148,7 @@ bool AwsS3Platform::get_sts_param(std::string & param, const S3Protocol::UploadF
     std::string sub_category = upload_file_req.sub_category;
     std::string file_name = upload_file_req.file_name;
 
-    std::string sn = DevParamInfo::dev_sn;
+    std::string sn = MachineInfo::dev_sn;
     std::string verification_token = HttpUtil::get_ld_token(sn);
 
     nlohmann::json query_param = {{"filename", file_name}, {"sn", sn}, {"category", category}, {"sub_category", sub_category}, {"verification_token", verification_token}};

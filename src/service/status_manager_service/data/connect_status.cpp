@@ -1,5 +1,7 @@
 #include "connect_status.h"
 
+#define Test
+
 namespace ConnectedStatus
 {
 
@@ -11,7 +13,10 @@ ParamMonitor<int> bt_state = 0;
 ParamMonitor<int> rtk_state = 0;
 ParamMonitor<int> bt_login_state = 0; //蓝牙登录状态
 
-void get_ipaddr(nlohmann::json& root_json); //获取ip地址
+std::string net_4g_ipaddr  {""};   //获取4g地址
+std::string wifi_sta_ipaddr {""}; //获取ip地址
+
+void get_ipaddr(std::string& str_net4g_ip_addr, std::string& str_sta_ip_addr); //获取ip地址
 
 void on_init()
 {
@@ -20,8 +25,6 @@ void on_init()
 
 void get_all_status(nlohmann::json& root_json)
 {
-    get_ipaddr(root_json);
-
     root_json.merge_patch({
         { "iot_state",  iot_state() },
         { "wifi_state", wifi_state() },
@@ -30,6 +33,12 @@ void get_all_status(nlohmann::json& root_json)
         { "bt_login_state",   bt_login_state() },
         { "rtk_state",  rtk_state() },
     });
+
+#ifdef Test
+    get_ipaddr(net_4g_ipaddr, wifi_sta_ipaddr);
+    root_json.merge_patch({{"4g_ip_addr", net_4g_ipaddr}});
+    root_json.merge_patch({{"wifi_ip_addr", wifi_sta_ipaddr}});
+#endif
 }
 
 /**
@@ -44,13 +53,11 @@ void get_changed_status(nlohmann::json& root_json)
     }
 
     if(wifi_state) {
-        get_ipaddr(root_json);
         root_json.merge_patch({{"wifi_state", wifi_state()}});
         wifi_state.reset();
     }
 
     if(net4g_state) {
-        get_ipaddr(root_json);
         root_json.merge_patch({{"4g_state", net4g_state()}});
         net4g_state.reset();
     }
@@ -69,21 +76,37 @@ void get_changed_status(nlohmann::json& root_json)
         root_json.merge_patch({{"rtk_state", rtk_state()}});
         rtk_state.reset();
     }
+
+#ifdef Test
+    std::string str_net_4g_ipaddr = "";
+    std::string str_wifi_sta_ipaddr = "";
+    get_ipaddr(str_net_4g_ipaddr, str_wifi_sta_ipaddr);
+    if(str_net_4g_ipaddr != net_4g_ipaddr){
+        root_json.merge_patch({{"4g_ip_addr", str_net_4g_ipaddr}});
+    }
+    if(str_wifi_sta_ipaddr != wifi_sta_ipaddr){
+        root_json.merge_patch({{"wifi_ip_addr", str_wifi_sta_ipaddr}});
+    }
+#endif
 }
 
-void get_ipaddr(nlohmann::json& root_json)
+void get_ipaddr(std::string& str_net4g_ip_addr, std::string& str_sta_ip_addr)
 {
-    // char[16] net4g_ip_addr = {0};
-    // if(SystemUtils::GetIp(net4g_ip_addr, "usb0", sizeof(net4g_ip_addr)) )
-    // {
-    //     root_json.merge_patch({{"4g_ip_addr", net4g_ip_addr}});
-    // }
+    char net4g_ip_addr[16] = {0};
+    if(SystemUtils::GetIp(net4g_ip_addr, "usb0", sizeof(net4g_ip_addr)) )
+    {
+        str_net4g_ip_addr = net4g_ip_addr;
+    }else{
+        str_net4g_ip_addr = "0.0.0.0";
+    }
 
-    // char[16] sta_ip_addr = {0};
-    // if(SystemUtils::GetIp(sta_ip_addr, "wlan0", sizeof(sta_ip_addr)) )
-    // {
-    //     root_json.merge_patch({{"sta_ip_addr", sta_ip_addr}});
-    // }
+    char sta_ip_addr[16] = {0};
+    if(SystemUtils::GetIp(sta_ip_addr, "wlan0", sizeof(sta_ip_addr)) )
+    {
+        str_sta_ip_addr = sta_ip_addr;
+    }else{
+        str_sta_ip_addr = "0.0.0.0";
+    }
 }
 
 }

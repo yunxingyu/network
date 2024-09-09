@@ -24,22 +24,21 @@ public:
      * @param his_path_time  ==0 无需上传地图数据
      * @param forbid_time   ==0 无需上传地图数据
      */
-    void StartUploadMapThread(uint64_t map_time,uint64_t his_path_time);
+    void StartUploadMapThread();
 
-    void StartUploadForbidThread(uint64_t forbid_time);
+    void StartUploadForbidThread();
 
     void StopUploadMapThread();
 
     void StopUploadForbidThread();
 
+    void SaveForbidData();
+
+    void SaveMapData();
+
+    void DeleteMap();//删除地图
+
 private:
-    std::atomic<uint64_t> cur_map_time_;
-    std::atomic<uint64_t> cur_his_path_time_;
-    std::atomic<uint64_t> cur_forbid_time_;
-
-    std::mutex map_data_upload_mutex_;
-    std::mutex map_forbid_upload_mutex_;
-
     std::shared_ptr<MapDataUploadThread> map_data_upload_ptr_   {nullptr};
     std::shared_ptr<MapForbidUploadThread> map_forbid_upload_ptr_ {nullptr};
 };

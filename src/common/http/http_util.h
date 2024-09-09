@@ -5,6 +5,7 @@
 #include "http_client.h"
 #include "file_utils.h"
 #include "md5.h"
+#include "machine_info.h"
 
 #define LD_URL_PREFIX  "http://61.144.189.143:21489"
 
@@ -43,7 +44,7 @@ static int SendClearServer(std::string cert_file)
     std::vector<std::string> headers;
     headers.push_back(header);
 
-    std::string sn = DevParamInfo::dev_sn;
+    std::string sn = MachineInfo::dev_sn;
     std::string verification_token = HttpUtil::get_ld_token(sn);
 
     nlohmann::json query_param = {{"sn", sn}};

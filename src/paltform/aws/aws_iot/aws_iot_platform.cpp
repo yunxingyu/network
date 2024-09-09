@@ -2,6 +2,7 @@
 #include "platform_param.h"
 #include "aws_iot_define.h"
 #include "dev_param_info.h"
+#include "machine_info.h"
 #include "ld_log.h"
 #include <file_utils.h>
 namespace Aws{
@@ -43,7 +44,7 @@ void AwsIotPlatFrom::Stop()
 void AwsIotPlatFrom::Reset()
 {
     if(aws_mqtt_client_ptr_){
-        aws_mqtt_client_ptr_->Reset(DevParamInfo::aws_iot_host());
+        aws_mqtt_client_ptr_->Reset(MachineInfo::aws_iot_host());
     }
 }
 
@@ -51,12 +52,12 @@ void AwsIotPlatFrom::InitMqttClient()
 {
     Net::MqttConfigParam aws_mqtt_param;
 
-    aws_mqtt_param.sn = DevParamInfo::dev_sn + "_test";
-    aws_mqtt_param.host = DevParamInfo::aws_iot_host();
-    aws_mqtt_param.host_port = DevParamInfo::aws_iot_port();
-    aws_mqtt_param.ca_file = DevParamInfo::aws_ca_path();
-    aws_mqtt_param.cert_file = DevParamInfo::aws_cert_path();
-    aws_mqtt_param.key_file = DevParamInfo::aws_key_path();
+    aws_mqtt_param.sn = MachineInfo::dev_sn + "_test";
+    aws_mqtt_param.host = MachineInfo::aws_iot_host();
+    aws_mqtt_param.host_port = MachineInfo::aws_iot_port();
+    aws_mqtt_param.ca_file = MachineInfo::aws_ca_path();
+    aws_mqtt_param.cert_file = MachineInfo::aws_cert_path();
+    aws_mqtt_param.key_file = MachineInfo::aws_key_path();
 
     aws_mqtt_param.will_topic = PLATFORM_PARAM->WillTopic();
     aws_mqtt_param.will_payload = "{\"state\":{\"reported\":{\"generation\": 2, \"iot_state\": 1}}}";

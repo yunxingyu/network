@@ -25,6 +25,11 @@ public:
         return map_handle_ptr_;
     }
 
+    std::shared_ptr<CtrlHandle> GetCtrlHandle()
+    {
+        return ctrl_handle_ptr_;
+    }
+
     void OnInit();
 
     int exec_handle(LDCtrlCmd::DistributionNet data);

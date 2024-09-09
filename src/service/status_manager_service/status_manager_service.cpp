@@ -5,6 +5,8 @@
 #include "dev_data_status.h"
 #include "dev_model_status.h"
 #include "dev_param_info.h"
+#include "file_param_info.h"
+#include "machine_info.h"
 
 #include "cloud_file_service.h"
 #include "model_manager.h"
@@ -20,6 +22,8 @@ StatusManagerService::StatusManagerService()
     DevDataStatus::on_init();
     DevModelStatus::on_init();
     DevParamInfo::on_init();
+    MachineInfo::on_init();
+    FileParamInfo::on_init();
 
     LOGI("===============ConnectedStatus::iot_state %d=======", ConnectedStatus::iot_state());
 
@@ -125,8 +129,10 @@ void StatusManagerService::RegisterStatusReportCallback(EU_PlatformType platform
 void StatusManagerService::IsStartUploadLog()
 {   
     bool is_upload = false; // TODO: 获取日志上传状态
-    if(DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::BACK_TO_DOCK 
-        && DevParamInfo::factory_reset() == 1){
+    // LOGD("DevParamInfo::log_switch() %d, DevModelStatus::dev_model() %d, DevParamInfo::factory_reset() %d,  DevParamInfo::wifi_state() %d", 
+    //     DevParamInfo::log_switch(), DevModelStatus::dev_model(), DevParamInfo::factory_reset(), ConnectedStatus::wifi_state());
+    if(DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE 
+        && DevParamInfo::factory_reset() == 1 && ConnectedStatus::wifi_state() == 1){
         // TODO: 开启日志上传
         is_upload = true;
     }
@@ -152,7 +158,10 @@ void StatusManagerService::IsReportStatus()
 {
     // 重置更改状态
     nlohmann::json change_status_json;
-    ResetChangeStatus(change_status_json);
+
+    if(ConnectedStatus::iot_state() == 1 || ConnectedStatus::bt_state() == 1){
+        ResetChangeStatus(change_status_json);
+    }
 
     if(change_status_json.empty() || change_status_json.is_null()){
         return;
@@ -174,15 +183,18 @@ void StatusManagerService::IsUploadMapData()
         return;
 
     // wifi已连接
-    if(ConnectedStatus::wifi_state() == 1){
+    if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1 &&
+        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING){
+
         // 地图数据无需上传，并终止上传线程
-        if(DevParamInfo::cur_map_time().map_data_time == 0){
+        if(FileParamInfo::cur_used_map_id().empty()){
             map_cloud_handle_obj->StopUploadMapThread();
             return;
         }
         // 判断地图数据是否已上传，未上传则开启上传线程
-        if(DevParamInfo::cur_map_time() != DevParamInfo::uploaded_map_time()){
-            map_cloud_handle_obj->StartUploadMapThread(DevParamInfo::cur_map_time().map_data_time, DevParamInfo::cur_map_time().map_edge_path_time);
+        if(FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() ||
+            FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id()){
+            map_cloud_handle_obj->StartUploadMapThread();
         }
     }else{
         // wifi断开关闭上传线程
@@ -196,14 +208,17 @@ void StatusManagerService::IsUploadForbidData()
     if(map_cloud_handle_obj == nullptr)
         return;
 
-    if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1){
-        if(DevParamInfo::cur_forbidden_time() == 0){
+    // wifi已连接，并且是非出厂状态，并且非建图中
+    if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1 &&
+        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING){
+
+        if(FileParamInfo::cur_used_forbid_id().empty()){
             map_cloud_handle_obj->StopUploadForbidThread();
             return;
         }
         // TODO: 上传地图数据
-        if(DevParamInfo::cur_forbidden_time() != DevParamInfo::uploaded_forbidden_time()){
-            map_cloud_handle_obj->StartUploadForbidThread(DevParamInfo::cur_forbidden_time());
+        if(FileParamInfo::cur_used_forbid_id() != FileParamInfo::has_uploaded_forbid_id()){
+            map_cloud_handle_obj->StartUploadForbidThread();
         }
     }else{
         map_cloud_handle_obj->StopUploadForbidThread();
@@ -251,7 +266,7 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
             }
         }else{
             callback(change_status_json);
-            LOGD("pub status: %s", change_status_json.dump(4).c_str());
+            // LOGD("pub status: %s", change_status_json.dump(4).c_str());
 
             if(change_status_json.contains("anti_loss_pose")){
                 EventBusService::Instance()->SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE); // 更新预约
@@ -267,6 +282,7 @@ void StatusManagerService::ResetChangeStatus(nlohmann::json& status_json)
     DevDataStatus::get_changed_status(status_json);
     DevModelStatus::get_changed_status(status_json);
     DevParamInfo::get_changed_status(status_json);
+    FileParamInfo::get_changed_status(status_json);
 }
 
 void StatusManagerService::GetAllStatus(nlohmann::json& status_json)
@@ -276,4 +292,5 @@ void StatusManagerService::GetAllStatus(nlohmann::json& status_json)
     DevDataStatus::get_all_status(status_json);
     DevModelStatus::get_all_status(status_json);
     DevParamInfo::get_all_status(status_json);
+    FileParamInfo::get_all_status(status_json);
 }

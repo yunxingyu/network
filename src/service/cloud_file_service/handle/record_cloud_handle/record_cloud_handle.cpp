@@ -3,6 +3,7 @@
 #include "path_util.h"
 #include "dev_data_status.h"
 #include "file_utils.h"
+#include "file_param_info.h"
 #include <ctime>
 #include <filesystem>
 
@@ -15,21 +16,6 @@ RecordCloudHandle::RecordCloudHandle()
 
 void RecordCloudHandle::OnInit()
 {
-    // std::string mow_record_dir = "/mnt/UDISK/mow_record";
-    // if(!fs::exists(mow_record_dir)){
-    //     fs::create_directory(mow_record_dir);
-    // }
-    // uint64_t now = GetSystemTick();
-    // tm *t = GetSystemLocalTime(now);
-    // char record_file_name[128] = {0};
-    // snprintf(record_file_name, sizeof(record_file_name), "%02d%02d%02d_%02d%02d%02d",
-    //              t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-    
-    // PathUtil::Instance()->LoadMowRecordData(record_file_name);
-    // DevDataStatus::mow_report_time = record_file_name;
-    // LOGD("mow_report_time %s", DevDataStatus::mow_report_time.c_str());
-    // DevDataStatus::need_send_mow_report = true;
-
     std::set<std::string> file_vec;
     GetNotUploadFile(file_vec, true);
 }
@@ -85,9 +71,31 @@ void RecordCloudHandle::StopUploadThread()
     }
 }
 
+
+void RecordCloudHandle::SaveMowRecord()
+{
+    uint64_t now = GetSystemTick();
+    tm *t = GetSystemLocalTime(now);
+    char record_file_name[128] = {0};
+    snprintf(record_file_name, sizeof(record_file_name), "%02d%02d%02d_%02d%02d%02d",
+                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    
+    PathUtil::Instance()->SaveMowRecordData(record_file_name);
+    FileParamInfo::cur_record_time = record_file_name;
+}
+
+void RecordCloudHandle::DeleteMowRecord()
+{
+    std::lock_guard<std::mutex> lock(map_mutex_);
+    stop_thread_ = true;
+
+    PathUtil::Instance()->DeleteMowRecordData();
+    FileParamInfo::cur_record_time = "";
+}
+
 void RecordCloudHandle::UploadThread()
 {
-    std::string report_time = DevDataStatus::mow_report_time;
+    std::string report_time = FileParamInfo::cur_record_time;
     LOGD("RecordCloudHandle::UploadThread Start===========%s", report_time.c_str());
     if(!report_time.empty()){
         UploadRecord(report_time);
@@ -212,8 +220,8 @@ int RecordCloudHandle::UploadRecord(std::string record_time)
             }   
         }
 
-        if(record_time == DevDataStatus::mow_report_time){
-            DevDataStatus::record_file_name = mow_record_file;
+        if(record_time == FileParamInfo::cur_record_time){
+            FileParamInfo::record_file_name = record_time;
         }
         // 获取
         std::this_thread::sleep_for(std::chrono::milliseconds(500));

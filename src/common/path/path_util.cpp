@@ -9,57 +9,57 @@
 #include "data_common.h"
 #include "dev_shm.h"
 #include "dev_param_info.h"
+#include "machine_info.h"
 #include <fstream>
 #include <filesystem>
 
 #define  MAP_EDGE_PATH_FILE "/tmp/run/config/map_edge_path.bin"
-#define  MAP_FORBID_AREA_FILE "/tmp/run/config/remote_forbid_area.json" // 遥控禁区设置的文件
 #define  MOW_RECORD_PATH_DIR "/mnt/UDISK/mow_record"  //割草记录文件存储位置
+#define  MOW_MAP_PATH_DIR "/mnt/UDISK/mow_map"  //割草记录文件存储位置
 
 namespace fs = std::filesystem;
 
-bool PathUtil::GetTaskPathData(uint32_t increment, std::string& buffer)
+bool PathUtil::GetTaskPathData(uint32_t increment, std::string& buffer, uint32_t& pos, uint64_t& path_id)
 {
-    static uint32_t last_start_pos = 0;
-    static uint32_t last_send_pos = 0;
-
     MowPath mow_path_;
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
         return false;
     }
 
-    uint32_t all_path_len = mow_path_.path_len;
+    uint32_t total_path_len = mow_path_.path_len;
     uint32_t cur_start_pos = 0;
     if(increment > 0){
-        uint32_t total_pos = mow_path_.path_len;
+        
+        if(pos == total_path_len){
+            return false;
+        }
+        if(pos + increment == total_path_len){
+            pos = mow_path_.path_len;
+            return false;
+        }
+
         if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
             return false;
         }
-        all_path_len = mow_path_.path_len;
-        if (last_start_pos + last_send_pos == total_pos) {
-            return false;
-        }
-        cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
-        if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
-            return false;
-        }
-        LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
 
+        LOGD("total_path_len:%d, increment:%d, pos:%d", total_path_len, increment, pos);
+        
+        pos = total_path_len - mow_path_.path_len;
+        cur_start_pos = (total_path_len - mow_path_.path_len) <=0 ? 0 : (total_path_len - mow_path_.path_len) ;
     }
 
     int32_t head_len = sizeof(file_data_head_t);
-    int path_len = all_path_len * sizeof(Point2D);
+    //超限问题？
+    int path_len = mow_path_.path_len * sizeof(Point2D);
     file_data_head_t s3_file_head;
     s3_file_head.header_len     = head_len;
     s3_file_head.pack_index     = 0;
-    s3_file_head.pack_max       = all_path_len; // 有效路径点数
+    s3_file_head.pack_max       = mow_path_.path_len; // 有效路径点数
     s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
     s3_file_head.time_stamp     = NowMs();
     s3_file_head.angle          = 0;
     s3_file_head.start_pos      = cur_start_pos; // 起始点位 0[全部]
     s3_file_head.path_id        = mow_path_.path_id;
-    last_start_pos = s3_file_head.start_pos;
-    last_send_pos = s3_file_head.pack_max;
     // 使用std::vector来存储合并后的数据
     size_t total_len = head_len + path_len;
 
@@ -67,11 +67,7 @@ bool PathUtil::GetTaskPathData(uint32_t increment, std::string& buffer)
     lz4_buffer.resize(total_len);
     
     memcpy(lz4_buffer.data(), &s3_file_head, head_len);
-    memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), path_len);
-
-    LOGD("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d", head_len, all_path_len, path_len, total_len);
-    LOGD("head_len:%d\ndata_len:%d\ntimestamp:%d\nstart_pos:%d\npath_id:%d", s3_file_head.header_len,
-         s3_file_head.data_len, s3_file_head.time_stamp, s3_file_head.start_pos, s3_file_head.path_id);
+    memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), mow_path_.path_len * sizeof(Point2D));
     
     std::vector<char> base64_buffer;
     base64_buffer.resize(total_len * 2);
@@ -81,8 +77,9 @@ bool PathUtil::GetTaskPathData(uint32_t increment, std::string& buffer)
     return true;
 }
 
-bool PathUtil::GetPathData(uint32_t increment, MowPath buffer, uint32_t& pos, bool is_new_path)
+bool PathUtil::GetPathData(uint32_t increment, MowPath& buffer, uint32_t& pos, bool is_new_path)
 {
+    // LOGD("PathUtil::GetPathData: increment:%d pos:%d is_new_path:%d", increment, pos, is_new_path);
     bool bret = true; 
     if(increment == 0){
         return false;
@@ -99,14 +96,18 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath buffer, uint32_t& pos, bo
 
     if(is_new_path){
         if (SHM_PATH->GetPathPoint(increment, buffer) == false) {
-            pos = mow_path_.path_len;
+
             return false;
+        }else{
+            pos = mow_path_.path_len;
         }
     }else{
         std::vector<Point2D>::const_iterator First = mow_path_.path_points.begin() + pos; // 找到第二个迭代器
         std::vector<Point2D>::const_iterator Second;
+
         if(mow_path_.path_len <= (pos + increment)){
             Second = mow_path_.path_points.end(); // 找到第三个迭代器
+            pos = mow_path_.path_len;
             bret = false; // 最后一个包
         }else{
             Second = mow_path_.path_points.begin() + (pos + increment); // 找到第三个迭代器
@@ -116,6 +117,10 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath buffer, uint32_t& pos, bo
         buffer.path_id = mow_path_.path_id;
         buffer.path_len = buffer.path_points.size() * sizeof(Point2D);
     }
+
+    // for(size_t i = 0; i < buffer.path_points.size(); i++){
+    //     LOGD("pos %d, path_len %d, path_points[%d].x:%d, path_points[%d].y:%d , path_points[%d].phi:%d",pos, buffer.path_len, i, buffer.path_points[i].x, i, buffer.path_points[i].y, i, buffer.path_points[i].phi);
+    // }
     return bret;
 }
 
@@ -128,7 +133,7 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
 
     mow_record_data mow_record;
     mow_record.pos              = Pose2D(fusion_pose_fb.trans_x / 1000.0f, fusion_pose_fb.trans_y / 1000.0f, fusion_pose_fb.yaw / 1000.0f);
-    mow_record.sn               = DevParamInfo::dev_sn;
+    mow_record.sn               = MachineInfo::dev_sn;
     mow_record.mow_cnt          = mow_record.mow_cnt + 1;
     mow_record.mowing_progress  = 100;
     mow_record.charge_time      = 0;
@@ -176,7 +181,7 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
     return true;
 }
 
-bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& buffer_len)
+bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& buffer_len, uint64_t path_id)
 {
     MapData map_data_; // 获取地图数据
     int32_t ret = SHM_NAVIMAP->getRemoteMapFromShm(map_data_);
@@ -204,7 +209,7 @@ bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& buffer_len)
         s3_file_head.time_stamp     = NowMs();
         s3_file_head.angle          = 0;
         s3_file_head.start_pos      = 0;
-        s3_file_head.path_id        = 0;
+        s3_file_head.path_id        = path_id;
 
         // std::vector<char> map_buffer;
         LOGD("head_len:%d,info_len:%d,map_len:%u,new_size:%d", head_len, info_len, map_len, new_size);
@@ -219,7 +224,8 @@ bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& buffer_len)
     }
     return false;
 }
-bool PathUtil::LoadMowRecordData(std::string mow_report_time)
+
+bool PathUtil::SaveMowRecordData(std::string mow_report_time)
 {
     LOGI("PathUtil::LoadMowRecordData====");
     std::string mow_record_dir = MOW_RECORD_PATH_DIR;
@@ -239,10 +245,25 @@ bool PathUtil::LoadMowRecordData(std::string mow_report_time)
         FileUtils::WriteBinaryFile(mow_record_file.c_str(), mow_data.c_str(), mow_data.length());
     }
 
+    // 写入割草路径数据
+    std::string str_path_data;
+    uint64_t path_id;
+    uint32_t pos = 0;
+    if(GetTaskPathData(0, str_path_data, pos, path_id))
+    {
+        std::string mow_record_path_file = mow_record_dir + "/" + mow_report_time + "_path.txt";
+        if (FileUtils::FileExist(mow_record_path_file.c_str()) == false) {
+            FileUtils::CreateEmptyFile(mow_record_path_file.c_str());
+            FileUtils::WriteBinaryFile(mow_record_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+        }else{
+            FileUtils::WriteBinaryFile(mow_record_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+        }
+    }
+
     // 写入割草地图数据
     std::vector<char> map_buffer;
     uint64_t map_len;
-    if(GetRemoteMapData(map_buffer, map_len))
+    if(GetRemoteMapData(map_buffer, map_len, path_id))
     {
         std::string mow_record_map_file = mow_record_dir + "/" + mow_report_time + "_map.txt";
 
@@ -253,39 +274,79 @@ bool PathUtil::LoadMowRecordData(std::string mow_report_time)
             FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_len);
         }
     }
+    return true;
+}
 
-    // 写入割草路径数据
+void PathUtil::DeleteMowRecordData()
+{
+    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
+    if(!fs::exists(mow_record_dir)){
+        fs::create_directory(mow_record_dir);
+    }else{
+        fs::remove_all(mow_record_dir);
+    }
+
+    fs::create_directory(mow_record_dir);
+}
+
+bool PathUtil::SaveMapData(uint64_t& path_id)
+{
+    std::string map_path_dir = MOW_MAP_PATH_DIR;
+    if(!fs::exists(map_path_dir)){
+        fs::create_directory(map_path_dir);
+    }
+
+    // 写入割草地图数据
+    uint64_t t_path_id = 0;
+    uint32_t pos = 0;
     std::string str_path_data;
-    if(GetTaskPathData(0, str_path_data))
-    {
-        std::string mow_record_path_file = mow_record_dir + "/" + mow_report_time + "_path.txt";
-        if (FileUtils::FileExist(mow_record_path_file.c_str()) == false) {
-            FileUtils::CreateEmptyFile(mow_record_path_file.c_str());
-            FileUtils::WriteBinaryFile(mow_record_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+    if(GetTaskPathData(0, str_path_data, pos, t_path_id)){
+        std::string map_path_file = map_path_dir + "/path_" + MachineInfo::dev_sn + ".txt";
+        if (FileUtils::FileExist(map_path_file.c_str()) == false) {
+            FileUtils::CreateEmptyFile(map_path_file.c_str());
+            FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
         }else{
-            FileUtils::WriteBinaryFile(mow_record_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+            FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
         }
+    }
+    path_id = t_path_id;
+
+    std::vector<char> map_buffer;
+    uint64_t map_len;
+    if(GetRemoteMapData(map_buffer, map_len, path_id)){
+        std::string map_data_file = map_path_dir + "/map_" + MachineInfo::dev_sn + ".txt";
+        if (FileUtils::FileExist(map_data_file.c_str()) == false) {
+            FileUtils::CreateEmptyFile(map_data_file.c_str());
+            FileUtils::WriteBinaryFile(map_data_file.c_str(), map_buffer.data(), map_len);
+        }else{
+            FileUtils::WriteBinaryFile(map_data_file.c_str(), map_buffer.data(), map_len);
+        }
+    }else{
+        return false;
     }
     return true;
 }
 
-bool PathUtil::LoadMapEdgePathData()
+void PathUtil::DeleteMapData()
 {
-    std::string str_path_data;
-    if(GetTaskPathData(0, str_path_data))
-    {
-        if (FileUtils::FileExist(MAP_EDGE_PATH_FILE) == false) {
-            FileUtils::CreateEmptyFile(MAP_EDGE_PATH_FILE);
-            FileUtils::WriteBinaryFile(MAP_EDGE_PATH_FILE, str_path_data.c_str(), str_path_data.size());
-        }else{
-            FileUtils::WriteBinaryFile(MAP_EDGE_PATH_FILE, str_path_data.c_str(), str_path_data.size());
-        }
-        return true;
+    std::string map_path_dir = MOW_MAP_PATH_DIR;
+    if(!fs::exists(map_path_dir)){
+        fs::create_directory(map_path_dir);
     }
-    return false;
+
+    std::string map_path_file = map_path_dir + "/path_" + MachineInfo::dev_sn + ".txt";
+    std::string map_data_file = map_path_dir + "/map_" + MachineInfo::dev_sn + ".txt";
+
+    if (FileUtils::FileExist(map_path_file.c_str()) == true) {
+        FileUtils::RemoveFile(map_path_file.c_str());
+    }
+
+    if (FileUtils::FileExist(map_data_file.c_str()) == true) {
+        FileUtils::RemoveFile(map_data_file.c_str());
+    }
 }
 
-bool PathUtil::LoadRemoteForbidData()
+bool PathUtil::SaveRemoteForbidData()
 {
     MowPath forbid_path_; // 获取禁止区域
     if (SHM_PATH->GetForbidPathPoint(forbid_path_) == false) {
@@ -293,16 +354,16 @@ bool PathUtil::LoadRemoteForbidData()
         return false;
     }
 
-    if (FileUtils::FileExist(MAP_FORBID_AREA_FILE) == false) {
-        FileUtils::CreateEmptyFile(MAP_FORBID_AREA_FILE);
+    if (FileUtils::FileExist(REMOTE_FORBID_AREA) == false) {
+        FileUtils::CreateEmptyFile(REMOTE_FORBID_AREA);
         std::string area_info_json = "{\"forbid_areas\":[]}";
         LOGD("Area set:%s", area_info_json.c_str());
-        FileUtils::WriteBinaryFile(MAP_FORBID_AREA_FILE, area_info_json.c_str(), area_info_json.size());
+        FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, area_info_json.c_str(), area_info_json.size());
     }
 
     nlohmann::json root_json;
     try{
-        std::ifstream area_file(MAP_FORBID_AREA_FILE);
+        std::ifstream area_file(REMOTE_FORBID_AREA);
         area_file >> root_json;
         area_file.close();
     }catch (nlohmann::json::parse_error& e){
@@ -342,16 +403,17 @@ bool PathUtil::LoadRemoteForbidData()
 
     std::string buffer = root_json.dump();
     LOGI("%s", buffer.c_str());
-    FileUtils::WriteBinaryFile(MAP_FORBID_AREA_FILE, buffer.c_str(), strlen(buffer.c_str()));
+    FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, buffer.c_str(), strlen(buffer.c_str()));
     return true;
 }
 
-void PathUtil::GetMapEdgePathData(std::string& data)
+void PathUtil::ClearRemoteForbidData()
 {
-    std::ifstream file(MAP_EDGE_PATH_FILE);
-    if(file.is_open()){
-        file >> data;
-        file.close();
+    if (FileUtils::FileExist(REMOTE_FORBID_AREA) == false) {
+        FileUtils::CreateEmptyFile(REMOTE_FORBID_AREA);
+        std::string area_info_json = "{\"forbid_areas\":[]}";
+        LOGD("Area set:%s", area_info_json.c_str());
+        FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, area_info_json.c_str(), area_info_json.size());
     }
 }
 
@@ -359,7 +421,7 @@ void PathUtil::GetRemoteForbidData(nlohmann::json& root_json)
 {
     std::string str_data;
     try{
-        std::ifstream area_file(MAP_FORBID_AREA_FILE);
+        std::ifstream area_file(REMOTE_FORBID_AREA);
         area_file >> str_data;
         area_file.close();
 

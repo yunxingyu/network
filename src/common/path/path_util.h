@@ -57,7 +57,7 @@ public:
      * @param len 返回数据长度
      * @return char* 返回数据
      */
-    bool GetTaskPathData(uint32_t increment, std::string& buffer);
+    bool GetTaskPathData(uint32_t increment, std::string& buffer, uint32_t& pos, uint64_t& path_id);
 
    /**
     * @brief Get the Mapping Path Data object
@@ -65,7 +65,7 @@ public:
     * @param len 
     * @return char* 
     */
-    bool GetPathData(uint32_t increment, MowPath buffer, uint32_t& pos, bool is_new_path);
+    bool GetPathData(uint32_t increment, MowPath& buffer, uint32_t& pos, bool is_new_path);
 
     /**
      * @brief Get the Mow Record Data object；json字符串
@@ -79,32 +79,31 @@ public:
      * @param len 
      * @return char* 
      */
-    bool GetRemoteMapData(std::vector<char>& buffer, uint64_t& len);
+    bool GetRemoteMapData(std::vector<char>& buffer, uint64_t& len, uint64_t path_id);
 
     /**
-     * @brief 加载割草记录到文件
+     * @brief 保存割草记录到缓存区，防止上传失败，任务更新导致割草记录丢失
      * @return true 
      * @return false 
      */
-    bool LoadMowRecordData(std::string mow_report_time);
+    bool SaveMowRecordData(std::string mow_report_time);
+
+    void DeleteMowRecordData();
+
+    /** 
+     * 保存当前地图到缓存文件，防止上传地图包失败后，任务更新地图导致，原生地图数据丢失
+    */
+    bool SaveMapData(uint64_t& path_id);
+
+    void DeleteMapData();
 
     /**
-     * @brief 加载边缘路径到文件
-     */
-    bool LoadMapEdgePathData();
-
-    /**
-     * @brief 加载禁区到语义地图中
+     * @brief 判断禁区地图字段非法，重置数据
      * @return char* 
      */
-    bool LoadRemoteForbidData();
+    bool SaveRemoteForbidData();
 
-    /**
-     * @brief Get the Edge Path Data object
-     * @return true 
-     * @return false 
-     */
-    void GetMapEdgePathData(std::string& data);
+    void ClearRemoteForbidData();
 
     /**
      * @brief 获取禁区地图  

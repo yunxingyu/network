@@ -28,29 +28,13 @@ public:
 
     void OnInit();
 
-    /**
-     * @brief 设置上传文件，判断是否需要开启上传进程
-     * @param map_time 
-     * @param his_path_time 
-     * @return true 
-     * @return false 
-     */
-    bool SetUploadInfo(int map_time, int his_path_time);
-
-    /**
-     * @brief 开始上传地图等数据，先stop再start
-     * @param map_time ==0 无需上传地图数据
-     * @param his_path_time  ==0 无需上传地图数据
-     * @param forbid_time   ==0 无需上传地图数据
-     */
     void StartUploadThread();
 
     void StopUploadThread();
 
-    bool IsThreadFinish()
-    {
-        return is_thread_finish_;
-    }
+    void SaveMapData();
+
+    void DeleteMapData();
 
 private:
     /** 
@@ -63,11 +47,12 @@ private:
      */
     int UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len);
 
+    int UploadDataToCloud(const std::string& upload_param, const std::string& file_path);
+
+    bool MapInfoIsChanged();
 private:
-    int map_time_;
-    int his_path_time_;
-    bool is_need_upload_map_        {false};
-    bool is_need_upload_his_path_   {false};
+    std::string has_uploading_path_id_;
+    std::string has_uploading_map_id_;
 
     std::atomic<bool> stop_thread_          {true};
     std::atomic<bool> is_thread_finish_     {true};

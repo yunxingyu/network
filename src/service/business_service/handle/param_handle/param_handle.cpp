@@ -73,6 +73,12 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
     if(data.indoor_switch){
         int value = data.indoor_switch.value();
         DevParamInfo::indoor_switch = value;
+        if(value == 1){
+            EventBusService::Instance()->SendEvent(EV_INDOOR_MODE_ENTER);
+        }else{
+            EventBusService::Instance()->SendEvent(EV_INDOOR_MODE_EXIT);
+        }
+        
     }
     if(data.drc_switch){
         LOGD("ParamHandle::exec_handle drc_switch");

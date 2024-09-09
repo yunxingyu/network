@@ -7,30 +7,17 @@
 namespace DevDataStatus
 {
 
-ParamMonitor<int> map_time  {0};
-ParamMonitor<int> path_time {0};
-ParamMonitor<int> forbid_time {0};
-ParamMonitor<std::string> record_file_name {};
-
 int elec      {0};
-ParamMonitor<std::string> curpath {""};
 ParamMonitor<int> err_code  {0};
 ParamMonitor<int> event_code {0};
 ModAntiLossPose anti_loss_pose {0, {0, 0}};
 ParamMonitor<bool> anti_loss_pose_change {false};
 
-bool need_send_cur_path {false};
 bool need_send_area {false};
-bool need_send_mow_report {false};
-std::string mow_report_time {""};
 
-int32_t last_send_path_time = GetCurrentTickMs();
+void update_battery(nlohmann::json& root_json); //更新电池数据
 
-void UploadCurPath(nlohmann::json& root_json); //更新当前路径
-
-void UploadBattery(nlohmann::json& root_json); //更新电池数据
-
-void GetCurArea(nlohmann::json& root_json); //更新当前区域
+void get_map_area(nlohmann::json& root_json); //更新当前区域
 
 void get_anti_loss_pose(nlohmann::json& root_json); //更新防丢位姿
 
@@ -45,49 +32,25 @@ void change_anti_loss_pose()
 
 void on_init()
 {
-    
+    ModBatteryFb bat;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BATTERY_FB, &bat);
+    elec = bat.real_battery_level;
 }
 
 void get_all_status(nlohmann::json& root_json) 
 {
     root_json.merge_patch({
-        {"map_time", map_time()},
-        {"path_time", path_time()},
-        {"forbid_time", forbid_time()},
         {"elec", elec},
-        {"curpath", curpath()},
         {"err_code", err_code()},
-        {"event_code", event_code()},
-        {"record_file_name", record_file_name()}
+        {"event_code", event_code()}
     });
 
-    GetCurArea(root_json);
-    UploadCurPath(root_json);
+    get_map_area(root_json);
     get_anti_loss_pose(root_json);
 }
 
 void get_changed_status(nlohmann::json& root_json) 
 {
-    if(map_time){
-        map_time.reset();
-        root_json.merge_patch({ {"map_time", map_time()}});
-    }
-    if(path_time){
-        path_time.reset();
-        root_json.merge_patch({ {"path_time", path_time()}});
-    }
-    if(forbid_time){
-        forbid_time.reset();
-        root_json.merge_patch({ {"forbid_time", forbid_time()}});
-    }
-    if(record_file_name){
-        record_file_name.reset();
-        root_json.merge_patch({ {"record_file_name", record_file_name()}});
-    }
-    if(curpath){
-        curpath.reset();
-        root_json.merge_patch({ {"curpath", curpath()}});
-    }
     if(err_code){
         err_code.reset();
         root_json.merge_patch({ {"err_code", err_code()}});
@@ -99,23 +62,15 @@ void get_changed_status(nlohmann::json& root_json)
 
     if(need_send_area){
         need_send_area = false;
-        GetCurArea(root_json);
+        get_map_area(root_json);
     }
 
-    UploadBattery(root_json);
-    UploadCurPath(root_json);
+    update_battery(root_json);
     get_anti_loss_pose(root_json);
 }
 
-void UploadCurPath(nlohmann::json& root_json)
-{
-    if (need_send_cur_path || GetCurrentTickMs() - last_send_path_time > 2000)
-    {
-        need_send_cur_path = false;
-    }
-}
 
-void UploadBattery(nlohmann::json& root_json)
+void update_battery(nlohmann::json& root_json)
 {
     ModBatteryFb bat;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BATTERY_FB, &bat);
@@ -125,7 +80,7 @@ void UploadBattery(nlohmann::json& root_json)
     }
 }
 
-void GetCurArea(nlohmann::json& root_json)
+void get_map_area(nlohmann::json& root_json)
 {
     nlohmann::json area_json;
     if(PATH_UTIL_OBJ->GetForbidData(area_json)){

@@ -15,8 +15,16 @@
 #define REMOTE_FORBID_AREA  "/tmp/run/config/remote_forbid_area.json" // 遥控禁区设置的文件
 
 MapHandle::MapHandle()
-{
+{    
+    // path_len 12, path_points[0].x:-4895, path_points[0].y:446 , path_points[0].phi:-68
+    uint8_t buff[] = {0xe1, 0xec, 0xff, 0xff, 0xbe, 0x01, 0x00, 0x00, 0xbc, 0xff, 0x00};
+    Point2D point2D;
+    memcpy(&point2D, (void*)buff, 11);
+    std::cout<< "===============================&&&&&&&&&&&&&&&&&&&&&***************************" << std::endl;
 
+    std::cout << "point2D.x:" << point2D.x << std::endl;
+    std::cout << "point2D.y:" << point2D.y << std::endl;
+    std::cout << "point2D.phi:" << point2D.phi << std::endl;
 }
 
 MapHandle::~MapHandle()
@@ -35,13 +43,13 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl& data)
     switch (ctrl_cmd)
     {
     case LDCtrlCmd::MappingCtrlCmd::START:
-        StartMapping(data);
+        return StartMapping(data);
         break;
     case LDCtrlCmd::MappingCtrlCmd::SWITCH:
-        SwitchMapping(data);
+        return SwitchMapping(data);
         break;
     case LDCtrlCmd::MappingCtrlCmd::STOP:
-        StopMapping(data);
+        return StopMapping(data);
         break;
     case LDCtrlCmd::MappingCtrlCmd::GET_ALL_PATH:
         return GetAllPath(data);
@@ -95,7 +103,7 @@ int MapHandle::exec_handle(LDCtrlCmd::DeleteMap data)
     return 0;
 }
 
-void MapHandle::delete_map_info()
+void MapHandle::DeleteMapAreaPath()
 {
     std::string area_info_json = "{\"custom_areas\":[],\"forbid_areas\":[]}";
     
@@ -105,15 +113,7 @@ void MapHandle::delete_map_info()
     FileUtils::CreateEmptyFile(AREA_SETTING);
     FileUtils::WriteBinaryFile(AREA_SETTING, area_info_json.c_str(), area_info_json.length());
 
-    if (FileUtils::FileExist(REMOTE_FORBID_AREA) == true) {
-        FileUtils::RemoveFile(REMOTE_FORBID_AREA);
-    }
-    FileUtils::CreateEmptyFile(REMOTE_FORBID_AREA);
-    std::string remote_area_info_json = "{\"forbid_areas\":[]}";
-    FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, remote_area_info_json.c_str(),remote_area_info_json.length());
-
     DevDataStatus::need_send_area = true;
-    DevDataStatus::map_time = 0, DevDataStatus::path_time = 0, DevDataStatus::forbid_time = 0;
 }
 
 void MapHandle::StartUploadMappingPathThread()
@@ -237,7 +237,7 @@ void MapHandle::UploadMappingPath()
         }
 
         uint64_t cur_time = GetCurrentTickMs();
-        if(/*ConnectedStatus::bt_state() == 1 && */cur_time - last_send_path_time >= 100){
+        if(/*ConnectedStatus::bt_state() == 1 && */cur_time - last_send_path_time >= 2000){
             last_send_path_time = cur_time;
 
             MowPath buff = {};
@@ -245,16 +245,24 @@ void MapHandle::UploadMappingPath()
                 std::this_thread::sleep_for(std::chrono::milliseconds(200));
                 continue;
             }
+
+            int buff_size = buff.path_points.size();
+            // LOGD("MapHandle::UploadMappingPath() cur_real_path_pos=%d, buff_size=%d", cur_real_path_pos, buff_size);
             
             //发送
             uint32_t cur_send_pos = cur_real_path_pos-12;
+            if(buff_size < 12){
+                cur_send_pos = cur_real_path_pos - buff_size;
+            }
             std::vector<char> send_buffer;
-            send_buffer.resize(buff.path_len + 4);
+            int send_buffer_len = buff_size * sizeof(Point2D) + 4;
+
+            send_buffer.resize(send_buffer_len);
             memcpy(send_buffer.data(), &cur_send_pos, 4);
-            memcpy(send_buffer.data() + 4, (const char *)buff.path_points.data(), buff.path_len);
+            memcpy(send_buffer.data() + 4, (const char *)buff.path_points.data(), buff_size*sizeof(Point2D));
             auto ble_obj = ModelManager::Instance()->BleModel();
             if(ble_obj){            
-                ble_obj->PubData((uint8_t)0x08, send_buffer.data(), buff.path_len + 4);
+                ble_obj->PubData((uint8_t)0x08, send_buffer.data(), send_buffer_len);
             }
         }
 
