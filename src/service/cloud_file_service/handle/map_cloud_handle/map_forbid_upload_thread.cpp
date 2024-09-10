@@ -38,6 +38,8 @@ void MapForbidUploadThread::SaveForbidData()
     stop_thread_ = true;
 
     PathUtil::Instance()->SaveRemoteForbidData();
+
+    
     char str_time_str[32] = {0};
     uint64_t now = GetSystemTick();
     tm *t = GetSystemLocalTime(now);

@@ -8,11 +8,9 @@
 #include "path_util.h"
 #include "date_time.h"
 #include "model_manager.h"
+#include "default_config.h"
 #include <nlohmann/json.hpp>
 #include <future>
-
-#define AREA_SETTING       "/tmp/run/config/area_setting.json" //区域设置的文件
-#define REMOTE_FORBID_AREA  "/tmp/run/config/remote_forbid_area.json" // 遥控禁区设置的文件
 
 MapHandle::MapHandle()
 {    
@@ -62,10 +60,6 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data)
 {
     LOGD("MapHandle::AreaSetCtrl=========");
     std::string str_area_info;
-    if(data.area_info.forbid_areas.size() == 0){
-        LOGE("area_set data is empty");
-        return -1;
-    }
 
     try{
         nlohmann::json json_data = data.area_info;
@@ -237,7 +231,7 @@ void MapHandle::UploadMappingPath()
         }
 
         uint64_t cur_time = GetCurrentTickMs();
-        if(/*ConnectedStatus::bt_state() == 1 && */cur_time - last_send_path_time >= 2000){
+        if(ConnectedStatus::bt_state() == 1 && cur_time - last_send_path_time >= 2000){
             last_send_path_time = cur_time;
 
             MowPath buff = {};

@@ -11,11 +11,6 @@
 
 void ServiceManager::OnInit()
 {
-    std::string mow_record_dir = "/mnt/UDISK/mow_record";
-    if(!std::filesystem::exists(mow_record_dir)){
-        std::filesystem::create_directory(mow_record_dir);
-    }
-    
     NetworkConfig::Instance()->OnInit();
     EventBusService::Instance()->OnInit();
     StatusManagerService::Instance()->OnInit();

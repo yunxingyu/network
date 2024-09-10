@@ -174,7 +174,7 @@ void NetworkConfig::NetStatusMonitorThread()
         }
 
         // 第一次使用未配网，禁止切换网络
-        if(/**DevParamInfo::factory_reset() == 1 ||**/ net_sta_ssid_.empty()){
+        if(DevParamInfo::factory_reset() == 0 || net_sta_ssid_.empty()){
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
             continue;
         }

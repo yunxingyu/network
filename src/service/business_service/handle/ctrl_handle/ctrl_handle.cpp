@@ -129,11 +129,6 @@ void CtrlHandle::factory_reset()
     DevParamInfo::factory_reset = 0;
 
     // 重置配置地图信息
-    auto map_handle = BusinessService::Instance()->GetMapHandle();
-    if(map_handle){
-        map_handle->DeleteMapAreaPath();
-    }
-
     auto map_cloud_obj = CloudFileService::Instance()->GetMapCloudHandle();
     if(map_cloud_obj){
         map_cloud_obj->DeleteMap();
@@ -141,7 +136,12 @@ void CtrlHandle::factory_reset()
 
     auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
     if(record_cloud_obj){
-        record_cloud_obj->SaveMowRecord();
+        record_cloud_obj->DeleteMowRecord();
+    }
+
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if(map_handle){
+        map_handle->DeleteMapAreaPath();
     }
 
     // 删除录制路径信息
@@ -151,7 +151,12 @@ void CtrlHandle::factory_reset()
     FileParamInfo::forbid_time = "";
     FileParamInfo::record_file_name = "";
 
-    nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()}};
+    nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()},
+                                            {"map_time", ""},
+                                            {"path_time", ""},
+                                            {"forbid_time", ""},
+                                            {"record_file_name",""},
+                                            {"area", "{}"}};   
 
     std::this_thread::sleep_for(std::chrono::seconds(10));
     StatusManagerService::Instance()->ReqUpdateStatus(factory_status_json);

@@ -17,16 +17,29 @@ namespace DevDataStatus {
 struct ForbidArea
 {
     int  id;            // 禁区标识
-    std::string type;   // 禁区名称
-    std::vector<std::array<int, 2>> vertexes;       // 禁区坐标
+    std::vector<std::array<int, 2>> vertexs;       // 禁区坐标
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ForbidArea, id, type, vertexes)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ForbidArea, id, vertexs)
+
+
+struct CustomArea
+{   
+    int  id;            // 禁区标识
+    std::string name;   // 草地名称
+    int cutter_height;   // 切割高度
+    int mow_count;      // 割草次数
+    int mow_mode;       // 割草模式
+    int mow_order;      // 割草顺序
+    std::vector<std::array<int, 2>> vertexs;       // 禁区坐标
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CustomArea, id, name, cutter_height, mow_count, mow_mode, mow_order, vertexs)
 
 struct AreaInfo
 {
+    std::vector<CustomArea> custom_areas;  // 自定义区域信息
     std::vector<ForbidArea> forbid_areas;  // 禁区信息
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AreaInfo, forbid_areas)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AreaInfo, custom_areas, forbid_areas)
 
 extern int elec;          //(0-100)剩余电量%
 extern ParamMonitor<std::string> curpath;   //当前路径

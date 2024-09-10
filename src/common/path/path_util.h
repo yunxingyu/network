@@ -82,22 +82,6 @@ public:
     bool GetRemoteMapData(std::vector<char>& buffer, uint64_t& len, uint64_t path_id);
 
     /**
-     * @brief 保存割草记录到缓存区，防止上传失败，任务更新导致割草记录丢失
-     * @return true 
-     * @return false 
-     */
-    bool SaveMowRecordData(std::string mow_report_time);
-
-    void DeleteMowRecordData();
-
-    /** 
-     * 保存当前地图到缓存文件，防止上传地图包失败后，任务更新地图导致，原生地图数据丢失
-    */
-    bool SaveMapData(uint64_t& path_id);
-
-    void DeleteMapData();
-
-    /**
      * @brief 判断禁区地图字段非法，重置数据
      * @return char* 
      */
@@ -111,14 +95,6 @@ public:
      * @return false 
      */
     void GetRemoteForbidData(nlohmann::json& root_json);
-
-    /**
-     * @brief Get the Forbid Data object
-     * @param buffer 
-     * @return true 
-     * @return false 
-     */
-    bool GetForbidData(nlohmann::json& root_json);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

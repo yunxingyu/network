@@ -13,7 +13,6 @@
 #include <fstream>
 #include <filesystem>
 
-#define  MAP_EDGE_PATH_FILE "/tmp/run/config/map_edge_path.bin"
 #define  MOW_RECORD_PATH_DIR "/mnt/UDISK/mow_record"  //割草记录文件存储位置
 #define  MOW_MAP_PATH_DIR "/mnt/UDISK/mow_map"  //割草记录文件存储位置
 
@@ -225,127 +224,6 @@ bool PathUtil::GetRemoteMapData(std::vector<char>& buffer, uint64_t& buffer_len,
     return false;
 }
 
-bool PathUtil::SaveMowRecordData(std::string mow_report_time)
-{
-    LOGI("PathUtil::LoadMowRecordData====");
-    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
-    if(!fs::exists(mow_record_dir)){
-        fs::create_directory(mow_record_dir);
-    }
-
-    // 写入割草记录数据
-    nlohmann::json mow_record_json;
-    GetMowRecordData(mow_record_json, mow_report_time); // 获取割草记录数据
-    std::string mow_data = mow_record_json.dump();
-    std::string mow_record_file = mow_record_dir + "/" + "record_data_" + mow_report_time + ".txt";
-    if (FileUtils::FileExist(mow_record_file.c_str()) == false) {
-        FileUtils::CreateEmptyFile(mow_record_file.c_str());
-        FileUtils::WriteBinaryFile(mow_record_file.c_str(), mow_data.c_str(), mow_data.length());
-    }else{
-        FileUtils::WriteBinaryFile(mow_record_file.c_str(), mow_data.c_str(), mow_data.length());
-    }
-
-    // 写入割草路径数据
-    std::string str_path_data;
-    uint64_t path_id;
-    uint32_t pos = 0;
-    if(GetTaskPathData(0, str_path_data, pos, path_id))
-    {
-        std::string mow_record_path_file = mow_record_dir + "/" + mow_report_time + "_path.txt";
-        if (FileUtils::FileExist(mow_record_path_file.c_str()) == false) {
-            FileUtils::CreateEmptyFile(mow_record_path_file.c_str());
-            FileUtils::WriteBinaryFile(mow_record_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
-        }else{
-            FileUtils::WriteBinaryFile(mow_record_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
-        }
-    }
-
-    // 写入割草地图数据
-    std::vector<char> map_buffer;
-    uint64_t map_len;
-    if(GetRemoteMapData(map_buffer, map_len, path_id))
-    {
-        std::string mow_record_map_file = mow_record_dir + "/" + mow_report_time + "_map.txt";
-
-        if (FileUtils::FileExist(mow_record_map_file.c_str()) == false) {
-            FileUtils::CreateEmptyFile(mow_record_map_file.c_str());
-            FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_len);
-        }else{
-            FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_len);
-        }
-    }
-    return true;
-}
-
-void PathUtil::DeleteMowRecordData()
-{
-    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
-    if(!fs::exists(mow_record_dir)){
-        fs::create_directory(mow_record_dir);
-    }else{
-        fs::remove_all(mow_record_dir);
-    }
-
-    fs::create_directory(mow_record_dir);
-}
-
-bool PathUtil::SaveMapData(uint64_t& path_id)
-{
-    std::string map_path_dir = MOW_MAP_PATH_DIR;
-    if(!fs::exists(map_path_dir)){
-        fs::create_directory(map_path_dir);
-    }
-
-    // 写入割草地图数据
-    uint64_t t_path_id = 0;
-    uint32_t pos = 0;
-    std::string str_path_data;
-    if(GetTaskPathData(0, str_path_data, pos, t_path_id)){
-        std::string map_path_file = map_path_dir + "/path_" + MachineInfo::dev_sn + ".txt";
-        if (FileUtils::FileExist(map_path_file.c_str()) == false) {
-            FileUtils::CreateEmptyFile(map_path_file.c_str());
-            FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
-        }else{
-            FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
-        }
-    }
-    path_id = t_path_id;
-
-    std::vector<char> map_buffer;
-    uint64_t map_len;
-    if(GetRemoteMapData(map_buffer, map_len, path_id)){
-        std::string map_data_file = map_path_dir + "/map_" + MachineInfo::dev_sn + ".txt";
-        if (FileUtils::FileExist(map_data_file.c_str()) == false) {
-            FileUtils::CreateEmptyFile(map_data_file.c_str());
-            FileUtils::WriteBinaryFile(map_data_file.c_str(), map_buffer.data(), map_len);
-        }else{
-            FileUtils::WriteBinaryFile(map_data_file.c_str(), map_buffer.data(), map_len);
-        }
-    }else{
-        return false;
-    }
-    return true;
-}
-
-void PathUtil::DeleteMapData()
-{
-    std::string map_path_dir = MOW_MAP_PATH_DIR;
-    if(!fs::exists(map_path_dir)){
-        fs::create_directory(map_path_dir);
-    }
-
-    std::string map_path_file = map_path_dir + "/path_" + MachineInfo::dev_sn + ".txt";
-    std::string map_data_file = map_path_dir + "/map_" + MachineInfo::dev_sn + ".txt";
-
-    if (FileUtils::FileExist(map_path_file.c_str()) == true) {
-        FileUtils::RemoveFile(map_path_file.c_str());
-    }
-
-    if (FileUtils::FileExist(map_data_file.c_str()) == true) {
-        FileUtils::RemoveFile(map_data_file.c_str());
-    }
-}
-
 bool PathUtil::SaveRemoteForbidData()
 {
     MowPath forbid_path_; // 获取禁止区域
@@ -434,23 +312,4 @@ void PathUtil::GetRemoteForbidData(nlohmann::json& root_json)
         LOGE("parse get remote forbid data error");
         return;
     }
-}
-
-bool PathUtil::GetForbidData(nlohmann::json& root_json)
-{
-    std::string str_data;
-    try{
-        std::ifstream area_file(AREA_SETTING);
-        area_file >> str_data;
-        area_file.close();
-
-        if(str_data.empty()){
-            return false;
-        }
-        root_json = nlohmann::json::parse(str_data);
-    }catch (nlohmann::json::parse_error& e){
-        LOGE("parse get forbid data error: %s", str_data);
-        return false;
-    }
-    return true;
 }

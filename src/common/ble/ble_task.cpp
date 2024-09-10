@@ -88,12 +88,16 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
     static DevModelStatus::EU_DevModel dev_model;
     static DevModelStatus::EU_MappingStatus mapping_type;
     static uint64_t time_stamp = 0;
+    int factory_reset = 0;
 
     if (root_json.contains("dev_model")) {
         dev_model = root_json["dev_model"];
     }
     if(root_json.contains("mapping_status")){
         mapping_type = root_json["mapping_status"];
+    }
+    if(root_json.contains("factory_reset")){
+        factory_reset = root_json["factory_reset"].get<int>();
     }
     if (root_json.contains("time_stamp")) {
         time_stamp = root_json["time_stamp"].get<uint64_t>();
@@ -102,6 +106,11 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
     char char_status [10] = {0};
     char_status[0] = (char)dev_model;
     char_status[1] = (char)mapping_type;
+    if(factory_reset == 0){
+        char_status[2] = (char)0x00;
+    }else{
+        char_status[2] = (char)0x01;
+    }
     memcpy(char_status + 2, (char *)&time_stamp, sizeof(time_stamp));
 
     send_data_cb_((uint8_t)0x01, (uint8_t)0xff, char_status, 10);

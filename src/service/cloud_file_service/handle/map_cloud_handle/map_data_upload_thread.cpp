@@ -5,6 +5,7 @@
 #include "dev_data_status.h"
 #include "date_time.h"
 #include "file_param_info.h"
+#include "file_utils.h"
 #include <filesystem>
 
 #define  MOW_MAP_PATH_DIR "/mnt/UDISK/mow_map"  //割草记录文件存储位置
@@ -14,6 +15,10 @@ namespace fs = std::filesystem;
 MapDataUploadThread::MapDataUploadThread() 
 {
     upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
+    std::string map_path_dir = MOW_MAP_PATH_DIR;
+    if(!fs::exists(map_path_dir)){
+        fs::create_directory(map_path_dir);
+    }
 }
 
 void MapDataUploadThread::OnInit()
@@ -48,18 +53,49 @@ void MapDataUploadThread::SaveMapData()
     tm *t = GetSystemLocalTime(now);
     snprintf(str_time_str, sizeof(str_time_str), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
     
+    std::string map_path_dir = MOW_MAP_PATH_DIR;
+    if(!fs::exists(map_path_dir)){
+        fs::create_directory(map_path_dir);
+    }
+
+    // 写入割草地图数据
+    std::string str_path_data;
     uint64_t path_id = 0;
-    if(PathUtil::Instance()->SaveMapData(path_id))
-    {
-        FileParamInfo::path_id = path_id;
-        FileParamInfo::cur_used_map_id = str_time_str;
-        FileParamInfo::cur_used_path_id = str_time_str;
+    uint32_t pos = 0;
+    if(PathUtil::Instance()->GetTaskPathData(0, str_path_data, pos, path_id)){
+        std::string map_path_file = map_path_dir + "/path_" + MachineInfo::dev_sn + ".txt";
+        if (FileUtils::FileExist(map_path_file.c_str()) == false) {
+            FileUtils::CreateEmptyFile(map_path_file.c_str());
+            FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+        }else{
+            FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+        }
+    }
+
+    std::vector<char> map_buffer;
+    uint64_t map_len;
+    if(PathUtil::Instance()->GetRemoteMapData(map_buffer, map_len, path_id)){
+        std::string map_data_file = map_path_dir + "/map_" + MachineInfo::dev_sn + ".txt";
+        if (FileUtils::FileExist(map_data_file.c_str()) == false) {
+            FileUtils::CreateEmptyFile(map_data_file.c_str());
+            FileUtils::WriteBinaryFile(map_data_file.c_str(), map_buffer.data(), map_len);
+        }else{
+            FileUtils::WriteBinaryFile(map_data_file.c_str(), map_buffer.data(), map_len);
+        }
     }else{
-        LOGE("SaveMapData failed: map data read fail");
+        LOGE("GetRemoteMapData failed");
         FileParamInfo::path_id = 0;
         FileParamInfo::cur_used_map_id = "";
         FileParamInfo::cur_used_path_id = "";
+
+        FileParamInfo::map_time = "";
+        FileParamInfo::path_time = "";
+        return;
     }
+
+    FileParamInfo::path_id = path_id;
+    FileParamInfo::cur_used_map_id = str_time_str;
+    FileParamInfo::cur_used_path_id = str_time_str;
 }
 
 void MapDataUploadThread::DeleteMapData()
@@ -67,10 +103,28 @@ void MapDataUploadThread::DeleteMapData()
     std::lock_guard<std::mutex> lock(map_mutex_);
     stop_thread_ = true;
 
-    PathUtil::Instance()->DeleteMapData();
+    std::string map_path_dir = MOW_MAP_PATH_DIR;
+    if(!fs::exists(map_path_dir)){
+        fs::create_directory(map_path_dir);
+    }
+
+    std::string map_path_file = map_path_dir + "/path_" + MachineInfo::dev_sn + ".txt";
+    std::string map_data_file = map_path_dir + "/map_" + MachineInfo::dev_sn + ".txt";
+
+    if (FileUtils::FileExist(map_path_file.c_str()) == true) {
+        FileUtils::RemoveFile(map_path_file.c_str());
+    }
+
+    if (FileUtils::FileExist(map_data_file.c_str()) == true) {
+        FileUtils::RemoveFile(map_data_file.c_str());
+    }
+
     FileParamInfo::path_id = 0;
     FileParamInfo::cur_used_map_id = "";
     FileParamInfo::cur_used_path_id = "";
+
+    FileParamInfo::map_time = "";
+    FileParamInfo::path_time = "";
 }
 
 void MapDataUploadThread::UploadThread()

@@ -7,11 +7,17 @@
 #include <ctime>
 #include <filesystem>
 
+#define  MOW_RECORD_PATH_DIR "/mnt/UDISK/mow_record"  //割草记录文件存储位置
+
 namespace fs = std::filesystem;
 
 RecordCloudHandle::RecordCloudHandle()
 {
     upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
+    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
+    if(!fs::exists(mow_record_dir)){
+        fs::create_directory(mow_record_dir);
+    }
 }
 
 void RecordCloudHandle::OnInit()
@@ -22,7 +28,7 @@ void RecordCloudHandle::OnInit()
 
 void RecordCloudHandle::GetNotUploadFile(std::set<std::string>& file_vec, bool is_delete)
 {
-    std::string mow_record_dir = "/mnt/UDISK/mow_record";
+    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
     std::vector<std::string> file_list;
     FileUtils::GetRegFileListWaitoutDots(mow_record_dir, file_list);
     for (auto& file : file_list)
@@ -74,14 +80,61 @@ void RecordCloudHandle::StopUploadThread()
 
 void RecordCloudHandle::SaveMowRecord()
 {
+    LOGD("RecordCloudHandle::SaveMowRecord===");
     uint64_t now = GetSystemTick();
     tm *t = GetSystemLocalTime(now);
-    char record_file_name[128] = {0};
-    snprintf(record_file_name, sizeof(record_file_name), "%02d%02d%02d_%02d%02d%02d",
+    char mow_report_time[128] = {0};
+    snprintf(mow_report_time, sizeof(mow_report_time), "%02d%02d%02d_%02d%02d%02d",
                  t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
     
-    PathUtil::Instance()->SaveMowRecordData(record_file_name);
-    FileParamInfo::cur_record_time = record_file_name;
+    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
+    if(!fs::exists(mow_record_dir)){
+        fs::create_directory(mow_record_dir);
+    }
+
+    // 写入割草记录数据
+    nlohmann::json mow_record_json;
+    PathUtil::Instance()->GetMowRecordData(mow_record_json, mow_report_time); // 获取割草记录数据
+    std::string mow_data = mow_record_json.dump();
+    std::string mow_record_file = mow_record_dir + "/" + "record_data_" + mow_report_time + ".txt";
+    if (FileUtils::FileExist(mow_record_file.c_str()) == false) {
+        FileUtils::CreateEmptyFile(mow_record_file.c_str());
+        FileUtils::WriteBinaryFile(mow_record_file.c_str(), mow_data.c_str(), mow_data.length());
+    }else{
+        FileUtils::WriteBinaryFile(mow_record_file.c_str(), mow_data.c_str(), mow_data.length());
+    }
+
+    // 写入割草路径数据
+    std::string str_path_data;
+    uint64_t path_id;
+    uint32_t pos = 0;
+    if(PathUtil::Instance()->GetTaskPathData(0, str_path_data, pos, path_id))
+    {
+        std::string mow_record_path_file = mow_record_dir + "/" + mow_report_time + "_path.txt";
+        if (FileUtils::FileExist(mow_record_path_file.c_str()) == false) {
+            FileUtils::CreateEmptyFile(mow_record_path_file.c_str());
+            FileUtils::WriteBinaryFile(mow_record_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+        }else{
+            FileUtils::WriteBinaryFile(mow_record_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+        }
+    }
+
+    // 写入割草地图数据
+    std::vector<char> map_buffer;
+    uint64_t map_len;
+    if(PathUtil::Instance()->GetRemoteMapData(map_buffer, map_len, path_id))
+    {
+        std::string mow_record_map_file = mow_record_dir + "/" + mow_report_time + "_map.txt";
+
+        if (FileUtils::FileExist(mow_record_map_file.c_str()) == false) {
+            FileUtils::CreateEmptyFile(mow_record_map_file.c_str());
+            FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_len);
+        }else{
+            FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_len);
+        }
+    }
+
+    FileParamInfo::cur_record_time = mow_report_time;
 }
 
 void RecordCloudHandle::DeleteMowRecord()
@@ -89,8 +142,17 @@ void RecordCloudHandle::DeleteMowRecord()
     std::lock_guard<std::mutex> lock(map_mutex_);
     stop_thread_ = true;
 
-    PathUtil::Instance()->DeleteMowRecordData();
+    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
+    if(!fs::exists(mow_record_dir)){
+        fs::create_directory(mow_record_dir);
+    }else{
+        fs::remove_all(mow_record_dir);
+    }
+
+    fs::create_directory(mow_record_dir);
+
     FileParamInfo::cur_record_time = "";
+    FileParamInfo::record_file_name = "";
 }
 
 void RecordCloudHandle::UploadThread()
@@ -124,7 +186,7 @@ int RecordCloudHandle::UploadRecord(std::string record_time)
 {
     LOGD("RecordCloudHandle::UploadRecord===========%s", record_time.c_str());
     //获取上传文件名称
-    std::string mow_record_dir = "/mnt/UDISK/mow_record";
+    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
     std::string mow_record_file = mow_record_dir + "/" + "record_data_" + record_time + ".txt";
     std::string mow_record_map_file = mow_record_dir + "/" + record_time + "_map.txt";
     std::string mow_record_path_file = mow_record_dir + "/" + record_time + "_path.txt";

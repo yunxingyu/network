@@ -3,6 +3,7 @@
 #include "data_protocol.h"
 #include "dev_shm.h"
 #include "path_util.h"
+#include "default_config.h"
 
 namespace DevDataStatus
 {
@@ -82,12 +83,20 @@ void update_battery(nlohmann::json& root_json)
 
 void get_map_area(nlohmann::json& root_json)
 {
+    std::ifstream file(AREA_SETTING);
+    std::stringstream buffer;
+    buffer << file.rdbuf(); // 读取整个文件内容到buffer
+    std::string contents = buffer.str(); // 将读取的内容转换为字符串
+    file.close();
+
     nlohmann::json area_json;
-    if(PATH_UTIL_OBJ->GetForbidData(area_json)){
-        if(area_json.contains("forbid_areas")){
-            root_json.merge_patch({ {"area", area_json["forbid_areas"]}});
-        }
+    try{
+        area_json = nlohmann::json::parse(contents);
+    }catch (nlohmann::json::parse_error& e){
+        LOGE("parse get forbid data error: %s", contents.c_str());
     }
+
+    root_json.merge_patch({ {"area", area_json} });
 }
 
 void get_anti_loss_pose(nlohmann::json& root_json)
