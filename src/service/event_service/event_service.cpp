@@ -16,6 +16,7 @@
 #include "status_manager_service.h"
 #include "cloud_file_service.h"
 #include "file_param_info.h"
+#include "remote_map_manager.h"
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -46,10 +47,6 @@ EventBusService::EventBusService()
         //注册事件
         monitor_event_list[pos] = key;
         pos++;
-    }
-
-    for(int i = 0; i < len; i++){
-        LOGD("register EVENT ID:%d", monitor_event_list[i]);
     }
 
     event_map_handle_ = {
@@ -134,6 +131,8 @@ void EventBusService::MonitorThread()
                 int err_code = it->second;
                 DevDataStatus::err_code = err_code;
             }
+
+            LOGD("EV_ID:%d(%s)", msg.id, GetEventStr(msg.id));
             auto handle_itor = event_map_handle_.find(msg.id);
             if(handle_itor != event_map_handle_.end()){
                 handle_itor->second(msg);
@@ -171,6 +170,8 @@ void EventBusService::ev_mow_status_update_handle(EvMsg& msg)
         if(map_handle){
             map_handle->StopUploadMappingPathThread();
         }
+        DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+
     }
 }
 
@@ -240,17 +241,14 @@ void EventBusService::ev_mow_start_handle(EvMsg& msg)
 
 void EventBusService::ev_clear_navi_map_handle(EvMsg& msg)
 {
-    LOGI("ev_clear_navi_map_handle");
+    LOGI("***********************ev_clear_navi_map_handle");
     // 重置配置文件地图信息
-    auto map_handle = BusinessService::Instance()->GetMapHandle();
-    if(map_handle){
-        map_handle->DeleteMapAreaPath();
-    }
+    RemoteMapManager::Instance()->DeleteMap();
+    // 删除录制路径信息
 
-    auto map_cloud_obj = CloudFileService::Instance()->GetMapCloudHandle();
-    if(map_cloud_obj){
-        map_cloud_obj->DeleteMap();
-    }
+    FileParamInfo::cur_used_map_id = "";
+    FileParamInfo::cur_used_path_id = "";
+    FileParamInfo::cur_used_forbid_id = "";
 
     FileParamInfo::map_time = "";
     FileParamInfo::path_time = "";
@@ -264,53 +262,47 @@ void EventBusService::ev_changer_location_handle(EvMsg& msg)
 
 void EventBusService::ev_start_mapping_forbid_path_handle(EvMsg& msg)
 {
-    LOGI("ev_start_mapping_forbid_path_handle");
+    LOGI("EventBusService Mapping: ev_start_mapping_forbid_path_handle===========");
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
 }
 
 void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
 {
-    LOGI("ev_mapping_forbid_path_done_handle");
+    LOGI("EventBusService Mapping: ev_mapping_forbid_path_done_handle===========");
     //BLE发送路径闭合事件
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if(map_handle){
         map_handle->SendMappingPathClosed(2);
     }
     // 加载禁区数据到文件
-    auto map_cloud_obj = CloudFileService::Instance()->GetMapCloudHandle();
-    if(map_cloud_obj){
-        map_cloud_obj->SaveForbidData();
-    }
+    RemoteMapManager::Instance()->LoadShmMapForbidToFile();
 
     FileParamInfo::is_mapping = false;
 }
 
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg& msg)
 {
-    LOGI("ev_mapping_forbid_path_fail_handle");
+    LOGI("EventBusService Mapping: ev_mapping_forbid_path_fail_handle=======");
     FileParamInfo::is_mapping = false;
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
 void EventBusService::ev_start_mapping_remote_ctrl_path_handle(EvMsg& msg)
 {
-    LOGI("ev_start_mapping_remote_ctrl_path_handle");
+    LOGI("EventBusService Mapping: ev_start_mapping_remote_ctrl_path_handle=========");
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
 }
 
 void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
 {   
-    LOGI("ev_mapping_remote_ctrl_path_done_handle");
+    LOGI("EventBusService Mapping: ev_mapping_remote_ctrl_path_done_handle=========");
     FileParamInfo::is_mapping = false;
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if(map_handle){
         map_handle->SendMappingPathClosed(1);
     }
     // 保存建图边缘路径
-    auto map_cloud_obj = CloudFileService::Instance()->GetMapCloudHandle();
-    if(map_cloud_obj){
-        map_cloud_obj->SaveMapData();
-    }
+    RemoteMapManager::Instance()->LoadShmMapDataToFile();
 
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
     FileParamInfo::is_mapping = false;
@@ -318,7 +310,7 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
 
 void EventBusService::ev_mapping_remote_ctrl_path_fail_handle(EvMsg& msg)
 {
-    LOGI("ev_mapping_remote_ctrl_path_fail_handle");
+    LOGI("EventBusService Mapping: ev_mapping_remote_ctrl_path_fail_handle===========");
     FileParamInfo::is_mapping = false;
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }

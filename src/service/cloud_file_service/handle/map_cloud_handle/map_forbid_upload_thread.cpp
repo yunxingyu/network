@@ -5,6 +5,10 @@
 #include "machine_info.h"
 #include "dev_data_status.h"
 #include "date_time.h"
+#include "file_utils.h"
+#include "default_config.h"
+#include "shm_path.h"
+#include "remote_map_manager.h"
 
 MapForbidUploadThread::MapForbidUploadThread() 
 {
@@ -32,30 +36,6 @@ void MapForbidUploadThread::StopUploadThread()
     stop_thread_ = true;
 }
 
-void MapForbidUploadThread::SaveForbidData()
-{   
-    std::lock_guard<std::mutex> lock(map_mutex_);
-    stop_thread_ = true;
-
-    PathUtil::Instance()->SaveRemoteForbidData();
-
-    
-    char str_time_str[32] = {0};
-    uint64_t now = GetSystemTick();
-    tm *t = GetSystemLocalTime(now);
-    snprintf(str_time_str, sizeof(str_time_str), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-    
-    FileParamInfo::cur_used_path_id = str_time_str;
-}
-
-void MapForbidUploadThread::DeleteForbidData()
-{
-    std::lock_guard<std::mutex> lock(map_mutex_);
-    stop_thread_ = true;
-
-    PathUtil::Instance()->ClearRemoteForbidData();
-}
-
 void MapForbidUploadThread::UploadThread()
 {
     LOGI("MapForbidUploadThread::UploadThread Start");
@@ -74,20 +54,8 @@ void MapForbidUploadThread::UploadThread()
         return;
     }
 
-    std::string str_upload_data;
-    nlohmann::json root_json;
-    LOGD("read forbid path data");
-    PathUtil::Instance()->GetRemoteForbidData(root_json);
-
-    if(root_json.is_null() || root_json.empty()){
-        LOGE("map remote forbid path is empty, MapForbidUploadThread::UploadThread End");
-        is_thread_finish_ = true;
-        return;
-    }
-
-    str_upload_data = root_json.dump();
-
     std::string upload_param;
+    std::string forbid_file_name = REMOTE_FORBID_AREA;
 
 #if IOT_PLATFORM == AWS_IOT
     S3Protocol::UploadFileRequest upload_req; // 上传文件请求
@@ -97,11 +65,21 @@ void MapForbidUploadThread::UploadThread()
 
     upload_param = nlohmann::json(upload_req).dump();
 #endif
+    // 获取数据
+    std::string str_forbid_info;
+    RemoteMapManager::Instance()->GetForbidInfo(str_forbid_info);
 
+    if(str_forbid_info.empty()){
+        LOGE("MapForbidUploadThread::UploadThread GetForbidInfo fail");
+        is_thread_finish_ = true;
+        FileParamInfo::cur_used_forbid_id = "";
+        FileParamInfo::forbid_time = "";
+        return;
+    }
     // 上传直到成功，或者被外界中断
     while(!stop_thread_){
         // 上传数据
-        if(UploadDataToCloud(upload_param, str_upload_data.c_str(), str_upload_data.length()) == 0){
+        if(UploadDataToCloud(upload_param, str_forbid_info.c_str(), str_forbid_info.length()) == 0){
             FileParamInfo::forbid_time = has_uploading_forbid_time;
             FileParamInfo::has_uploaded_forbid_id = has_uploading_forbid_time;
         }else{
@@ -114,10 +92,10 @@ void MapForbidUploadThread::UploadThread()
 }
 
 
-int MapForbidUploadThread::UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len)
+int MapForbidUploadThread::UploadDataToCloud(const std::string& upload_param, const char* file_data, uint64_t len)
 {
     bool upload_result = false; // 上传结果
-    upload_inf_ptr_->StartUpload(upload_param, data, len);
+    upload_inf_ptr_->StartUpload(upload_param, file_data, len);
     while(!stop_thread_)
     {
         if(upload_inf_ptr_->IsUploadFinished(upload_result))
@@ -148,4 +126,75 @@ int MapForbidUploadThread::UploadDataToCloud(const std::string& upload_param, co
     }
 
     return -1;
+}
+
+bool MapForbidUploadThread::SaveDataToForbidFile()
+{
+    MowPath forbid_path_; // 获取禁止区域
+    if (SHM_PATH->GetForbidPathPoint(forbid_path_) == false) {
+        LOGE("GetForbidPathPoint fail\n");
+        return false;
+    }
+
+    if (FileUtils::FileExist(REMOTE_FORBID_AREA) == false) {
+        FileUtils::CreateEmptyFile(REMOTE_FORBID_AREA);
+        std::string area_info_json = "{\"forbid_areas\":[]}";
+        FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, area_info_json.c_str(), area_info_json.size());
+    }
+
+    nlohmann::json root_json;
+    try{
+        std::ifstream area_file(REMOTE_FORBID_AREA);
+        area_file >> root_json;
+        area_file.close();
+    }catch (nlohmann::json::parse_error& e){
+        LOGE("parse get remote forbid data error");
+        root_json = {{"forbid_areas", nlohmann::json::array()}};
+    }
+
+    //获取id
+    int max_id = 0;
+    if(root_json.contains("forbid_areas")){
+        nlohmann::json remote_forbid_json = root_json["forbid_areas"];
+        if(remote_forbid_json.is_array()){
+            int size = remote_forbid_json.size();
+            if(size > 0){
+                max_id = remote_forbid_json[size - 1]["id"].get<int>();
+            }
+        }
+    }
+
+    //载入禁区数据
+    nlohmann::json vertex_json;
+    for(auto& path_point: forbid_path_.path_points){
+        nlohmann::json vertex_pos;
+        vertex_pos.push_back(path_point.x);
+        vertex_pos.push_back(path_point.y);
+
+        vertex_json.push_back(vertex_pos);
+    }
+
+    nlohmann::json forbid_json;
+    forbid_json["type"] = "remote_forbid";
+    forbid_json["id"] = max_id + 1;
+    forbid_json["vertexs"] = vertex_json;
+
+    root_json["forbid_areas"].push_back(forbid_json);
+
+    std::string buffer = root_json.dump();
+    FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, buffer.c_str(), strlen(buffer.c_str()));
+
+    return true;
+
+}
+
+void MapForbidUploadThread::ClearForbidFile()
+{
+    std::string area_info_json = "{\"forbid_areas\":[]}";
+    if (FileUtils::FileExist(REMOTE_FORBID_AREA) == false) {
+        FileUtils::CreateEmptyFile(REMOTE_FORBID_AREA);
+        FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, area_info_json.c_str(), area_info_json.size());
+    }else{
+        FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, area_info_json.c_str(), area_info_json.size());
+    }
 }

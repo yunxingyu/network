@@ -105,11 +105,14 @@ void RecordCloudHandle::SaveMowRecord()
     }
 
     // 写入割草路径数据
-    std::string str_path_data;
-    uint64_t path_id;
-    uint32_t pos = 0;
-    if(PathUtil::Instance()->GetTaskPathData(0, str_path_data, pos, path_id))
-    {
+    MowPath mow_path;
+    uint64_t path_id = 0;
+    uint32_t start_pos = 0;
+    if(PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
+        path_id = mow_path.path_id;
+        std::string str_path_data;
+        PathUtil::Instance()->ParsePathData(mow_path, 0, str_path_data);
+
         std::string mow_record_path_file = mow_record_dir + "/" + mow_report_time + "_path.txt";
         if (FileUtils::FileExist(mow_record_path_file.c_str()) == false) {
             FileUtils::CreateEmptyFile(mow_record_path_file.c_str());
@@ -120,21 +123,28 @@ void RecordCloudHandle::SaveMowRecord()
     }
 
     // 写入割草地图数据
-    std::vector<char> map_buffer;
-    uint64_t map_len;
-    if(PathUtil::Instance()->GetRemoteMapData(map_buffer, map_len, path_id))
-    {
-        std::string mow_record_map_file = mow_record_dir + "/" + mow_report_time + "_map.txt";
-
-        if (FileUtils::FileExist(mow_record_map_file.c_str()) == false) {
-            FileUtils::CreateEmptyFile(mow_record_map_file.c_str());
-            FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_len);
+    MapData map_data;
+    if(PathUtil::Instance()->GetMapData(map_data)){
+        uint64_t map_id = map_data.GetId();
+        if(map_id == 0){
+            LOGE("shm map id is 0!");
         }else{
-            FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_len);
+            std::vector<char> map_buffer;
+            uint64_t map_buffer_len;
+            PathUtil::Instance()->ParseMapData(map_data, path_id, map_buffer, map_buffer_len);
+
+            std::string mow_record_map_file = mow_record_dir + "/" + mow_report_time + "_map.txt";
+
+            if (FileUtils::FileExist(mow_record_map_file.c_str()) == false) {
+                FileUtils::CreateEmptyFile(mow_record_map_file.c_str());
+                FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_buffer_len);
+            }else{
+                FileUtils::WriteBinaryFile(mow_record_map_file.c_str(), map_buffer.data(), map_buffer_len);
+            }
+
+            FileParamInfo::cur_record_time = mow_report_time;
         }
     }
-
-    FileParamInfo::cur_record_time = mow_report_time;
 }
 
 void RecordCloudHandle::DeleteMowRecord()
@@ -167,7 +177,7 @@ void RecordCloudHandle::UploadThread()
     while (!stop_thread_)
     {
         std::set<std::string> file_time_set;
-        GetNotUploadFile(file_time_set);
+        GetNotUploadFile(file_time_set, true);
         for (auto& file_time : file_time_set)
         {
             UploadRecord(file_time);

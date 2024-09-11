@@ -42,10 +42,11 @@ void get_all_status(nlohmann::json& root_json)
     root_json.merge_patch({{"mode", dev_model()}});
     get_upgrading_status(root_json);
 
-    if(dev_model() == EU_DevModel::MAPPING) {
+    if(mapping_status) {
         root_json.merge_patch({{"mapping_status", mapping_status()}});
     } 
-    else if(dev_model() == EU_DevModel::ZONE_MOWING ||
+
+    if(dev_model() == EU_DevModel::ZONE_MOWING ||
                dev_model() == EU_DevModel::GLOBAL_MOWING ||
                dev_model() == EU_DevModel::POINT_MOWING) {
 
@@ -66,12 +67,12 @@ void get_changed_status(nlohmann::json& root_json)
     }
     get_upgrading_status(root_json);
 
-    if(dev_model() == EU_DevModel::MAPPING) {
-        if(mapping_status){
-            root_json.merge_patch({{"mapping_status", mapping_status()}});
-        }
-    } 
-    else if(dev_model() == EU_DevModel::ZONE_MOWING ||
+    if(mapping_status){
+        mapping_status.reset();
+        root_json.merge_patch({{"mapping_status", mapping_status()}});
+    }
+
+    if(dev_model() == EU_DevModel::ZONE_MOWING ||
                dev_model() == EU_DevModel::GLOBAL_MOWING ||
                dev_model() == EU_DevModel::POINT_MOWING) {
         
@@ -128,15 +129,32 @@ void get_mowing_info()
 void get_curPath(nlohmann::json& root_json)
 {
     static uint32_t pos = 0;
-    if (need_send_cur_path || GetCurrentTickMs() - last_send_path_time > 2000)
+    if (need_send_cur_path || dev_model() ==EU_DevModel::MAPPING ||  
+        dev_model() == EU_DevModel::GLOBAL_MOWING ||
+        dev_model() == EU_DevModel::ZONE_MOWING ||
+        dev_model() == EU_DevModel::POINT_MOWING ||
+        dev_model() == EU_DevModel::BACK_TO_DOCK || 
+        dev_model() == EU_DevModel::RESUME_POINT)
     {
-        need_send_cur_path = false;
-        std::string str_path_data;
-        uint64_t path_id;
-        if(PathUtil::Instance()->GetTaskPathData(32, str_path_data, pos, path_id))
-        {
-            root_json.merge_patch({ {"curpath", str_path_data}});
+        if(GetCurrentTickMs() - last_send_path_time < 2000){
+            return;
         }
+        need_send_cur_path = false;
+
+        MowPath buff = {};
+        if(!PathUtil::Instance()->GetPathData(12, buff, pos, true)){
+            return;
+        }
+        int buff_size = buff.path_points.size();
+        //发送
+        uint32_t cur_send_pos = pos-12;
+        if(buff_size < 12){
+            cur_send_pos = pos - buff_size;
+        }
+
+        std::string str_path_data;
+        PathUtil::Instance()-> ParsePathData(buff, cur_send_pos, str_path_data);
+        root_json.merge_patch({ {"curpath", str_path_data}});
     }
 }
 }

@@ -5,17 +5,19 @@
 #include "event_service.h"
 #include "status_manager_service.h"
 #include "network_config.h"
+#include "remote_map_manager.h"
 
 #include <iostream>
 #include <filesystem>
 
 void ServiceManager::OnInit()
 {
+    RemoteMapManager::Instance()->OnInit();
+    CloudFileService::Instance()->OnInit();
     NetworkConfig::Instance()->OnInit();
     EventBusService::Instance()->OnInit();
     StatusManagerService::Instance()->OnInit();
     BusinessService::Instance()->OnInit();
-    CloudFileService::Instance()->OnInit();
 }
 
 void ServiceManager::Start()

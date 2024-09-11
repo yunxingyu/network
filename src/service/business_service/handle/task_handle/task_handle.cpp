@@ -134,11 +134,13 @@ void TaskHandle::ReqAllPath()
     LOGD("===========ReqAllPath===========");
     std::shared_ptr<CloudUploadInf> upload_inf_ptr = std::make_shared<CloudUploadInf>();
     std::string str_path_data;
-    uint64_t path_id = 0;
-    uint32_t pos = 0;
-    if(!PathUtil::Instance()->GetTaskPathData(0,str_path_data, pos , path_id))
-    {
-        LOGE("GetTaskPathData failed");
+
+    MowPath mow_path;
+    uint32_t start_pos = 0;
+    if(PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
+        PathUtil::Instance()->ParsePathData(mow_path, 0, str_path_data);
+    }else{
+        LOGE("GetPathData failed");
         is_path_upload_thread_finish = true;
         return;
     }

@@ -2,6 +2,12 @@
 #include "dev_param_info.h"
 #include "date_time.h"
 #include "path_util.h"
+#include "file_utils.h"
+#include "shm_navi_map.h"
+#include "file_param_info.h"
+#include "map_data.h"
+#include "dev_shm.h"
+#include "default_config.h"
 
 MapCloudHandle::MapCloudHandle()
 {
@@ -11,7 +17,7 @@ MapCloudHandle::MapCloudHandle()
 
 void MapCloudHandle::OnInit()
 {
-    map_data_upload_ptr_->OnInit();
+
 }
 
 void MapCloudHandle::StartUploadMapThread()
@@ -32,20 +38,4 @@ void MapCloudHandle::StopUploadMapThread()
 void MapCloudHandle::StopUploadForbidThread()
 {
     map_forbid_upload_ptr_->StopUploadThread();
-}
-
-void MapCloudHandle::SaveForbidData()
-{
-    map_forbid_upload_ptr_->SaveForbidData();
-}
-
-void MapCloudHandle::SaveMapData()
-{
-    map_data_upload_ptr_->SaveMapData();
-}
-
-void MapCloudHandle::DeleteMap()
-{
-    map_data_upload_ptr_->DeleteMapData();
-    map_forbid_upload_ptr_->DeleteForbidData();
 }

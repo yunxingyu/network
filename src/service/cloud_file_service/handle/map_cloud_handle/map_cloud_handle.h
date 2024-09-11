@@ -32,12 +32,6 @@ public:
 
     void StopUploadForbidThread();
 
-    void SaveForbidData();
-
-    void SaveMapData();
-
-    void DeleteMap();//删除地图
-
 private:
     std::shared_ptr<MapDataUploadThread> map_data_upload_ptr_   {nullptr};
     std::shared_ptr<MapForbidUploadThread> map_forbid_upload_ptr_ {nullptr};

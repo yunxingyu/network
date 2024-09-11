@@ -31,6 +31,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/common/ble/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/shm/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/path/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/map/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/*.cpp"
@@ -66,6 +67,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/common/ble/
     ${TOP_CMAKE_DIR}/network/src/common/shm/
     ${TOP_CMAKE_DIR}/network/src/common/path/
+    ${TOP_CMAKE_DIR}/network/src/common/map/
     ${TOP_CMAKE_DIR}/network/src/common/protocol/
     ${TOP_CMAKE_DIR}/network/src/common/protocol/define/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/

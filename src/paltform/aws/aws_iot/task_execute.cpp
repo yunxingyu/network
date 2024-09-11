@@ -132,7 +132,7 @@ void TaskExecute::PubStatus(nlohmann::json &root_json)
     if(mqtt_client_ptr_){
         std::string str_state = JsonParse::ParseUpdateStatusMessage(root_json);
 
-        LOGD("publish status: %s", root_json.dump(4).c_str());
+        // LOGD("publish status: %s", root_json.dump(4).c_str());
         mqtt_client_ptr_->Publish(PLATFORM_PARAM->PropertyTopic(), str_state);
     }
 }

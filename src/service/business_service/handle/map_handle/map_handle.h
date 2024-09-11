@@ -19,8 +19,6 @@ public:
 
     int exec_handle(LDCtrlCmd::DeleteMap data);
 
-    void DeleteMapAreaPath(); 
-
     void StartUploadMappingPathThread();
 
     void StopUploadMappingPathThread();
@@ -37,6 +35,8 @@ private:
     int GetAllPath(LDCtrlCmd::MappingCtrl& data); // 获取所有路径
 
     void UploadMappingPath(); // 上传地图路径
+
+    void PackBlePath(MowPath& buff, uint32_t start_pos);
 private:
     std::atomic<bool> stop_thread    {true};
     std::atomic<bool> is_thread_finish {true};

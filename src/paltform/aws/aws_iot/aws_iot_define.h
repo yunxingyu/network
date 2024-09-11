@@ -42,6 +42,7 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"factory_reset", Protocol::EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET},
     {"find_robot", Protocol::EU_IotCmd::IOT_CMD_CTRL_FIND_DEV},
     {"remote_ctl", Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},
+    {"local_time", Protocol::EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME},
 };
 
 }

@@ -3,7 +3,7 @@
 #include "default_config.h"
 #include "date_time.h"
 #include "path_util.h"
-#include "shm_navi_map.h"
+#include "cloud_file_service.h"
 
 namespace fs = std::filesystem;
 
@@ -58,11 +58,11 @@ void on_init()
     has_uploaded_forbid_id.RegisterChangedCallback( [](std::string value) { changed_upload_forbid_id_cb(value); });
 
     // map_time 
-    std::string map_id = std::to_string(SHM_NAVIMAP->GetRemoteMapId());
     if(cur_used_map_id() == has_uploaded_map_id() && (!cur_used_map_id().empty())){
-        map_id = cur_used_map_id();
+        map_time.reset(cur_used_map_id());
+    }else{
+        map_time.reset("");
     }
-    map_time.reset(map_id);
     
     if(cur_used_path_id() == has_uploaded_path_id() && (!cur_used_path_id().empty())){
         path_time.reset(cur_used_path_id());

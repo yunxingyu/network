@@ -16,7 +16,6 @@
 
 StatusManagerService::StatusManagerService()
 {
-    // TODO: Initialize the service manager
     AppointmentInfo::on_init();
     ConnectedStatus::on_init();
     DevDataStatus::on_init();
@@ -24,9 +23,10 @@ StatusManagerService::StatusManagerService()
     DevParamInfo::on_init();
     MachineInfo::on_init();
     FileParamInfo::on_init();
+}
 
-    LOGI("===============ConnectedStatus::iot_state %d=======", ConnectedStatus::iot_state());
-
+void StatusManagerService::OnInit() 
+{
     //注册上报状态回调(原因，采用循环获取会存在临界状态情况，会有异常)
     ConnectedStatus::iot_state.RegisterChangedCallback([this](int status)
     {
@@ -35,7 +35,6 @@ StatusManagerService::StatusManagerService()
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
             PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
-            ConnectedStatus::iot_state.reset();
         }
     });
 
@@ -44,7 +43,6 @@ StatusManagerService::StatusManagerService()
         if(status == 1){
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
-            ConnectedStatus::app_active.reset();
         }
     });
 
@@ -53,7 +51,6 @@ StatusManagerService::StatusManagerService()
         if(status == 1){
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
-            ConnectedStatus::bt_state.reset();
         }
     });
 
@@ -65,10 +62,7 @@ StatusManagerService::StatusManagerService()
             ConnectedStatus::bt_state.reset();
         }
     });
-}
 
-void StatusManagerService::OnInit() 
-{
     nlohmann::json change_status_json;
     PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
     PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);

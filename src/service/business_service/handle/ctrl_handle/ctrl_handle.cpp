@@ -14,6 +14,7 @@
 #include "file_param_info.h"
 #include "cloud_file_service.h"
 #include "business_service.h"
+#include "remote_map_manager.h"
 
 #include <filesystem>
 
@@ -92,9 +93,11 @@ int CtrlHandle::exec_handle(LDCtrlCmd::PinCodeReset& data)
 
 int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime& data)
 {
+    LOGE("LDCtrlCmd::LocalTime");
     try{
         nlohmann::json json_data = data;
         std::string time_str = json_data.dump();
+        LOGE("LDCtrlCmd::LocalTime, %s", time_str.c_str());
         //TODO:设置本地时间
         EventBusService::Instance()->SendEvent(EV_APP_SET_SYSTEM_TIME,time_str.c_str(),time_str.size());
     }catch(nlohmann::json::parse_error& e){
@@ -128,23 +131,16 @@ void CtrlHandle::factory_reset()
     DevModelStatus::need_send_cur_path = false;
     DevParamInfo::factory_reset = 0;
 
-    // 重置配置地图信息
-    auto map_cloud_obj = CloudFileService::Instance()->GetMapCloudHandle();
-    if(map_cloud_obj){
-        map_cloud_obj->DeleteMap();
-    }
-
+    RemoteMapManager::Instance()->DeleteMap();
+    // 删除录制路径信息
     auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
     if(record_cloud_obj){
         record_cloud_obj->DeleteMowRecord();
     }
 
-    auto map_handle = BusinessService::Instance()->GetMapHandle();
-    if(map_handle){
-        map_handle->DeleteMapAreaPath();
-    }
-
-    // 删除录制路径信息
+    FileParamInfo::cur_used_map_id = "";
+    FileParamInfo::cur_used_path_id = "";
+    FileParamInfo::cur_used_forbid_id = "";
 
     FileParamInfo::map_time = "";
     FileParamInfo::path_time = "";

@@ -32,10 +32,6 @@ public:
 
     void StopUploadThread();
 
-    void SaveMapData();
-
-    void DeleteMapData();
-
 private:
     /** 
      * @brief: 上传日志线程
@@ -46,8 +42,6 @@ private:
      * @brief 上传地图数据
      */
     int UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len);
-
-    int UploadDataToCloud(const std::string& upload_param, const std::string& file_path);
 
     bool MapInfoIsChanged();
 private:

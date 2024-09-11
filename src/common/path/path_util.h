@@ -7,14 +7,16 @@
 #include <vector>
 #include <nlohmann/json.hpp>
 #include <navi_stat.h>
+#include "map_data.h"
+
 
 #pragma pack(push, 1)
 typedef struct {           // 为了兼容一代的app尽量不修改一代的结构体，修改变量的含义
-    int32_t header_len;    // sizeof(file_data_head_t)
-    int32_t pack_index;    // 当前路径包
-    int32_t pack_max;      // 单包有效路径点数
-    int32_t data_len;      // 路径数据pathdata总的大小，为pack_max*sizeof(pose2D)
-    int32_t start_pos;     // 本包路径数据起始计数，//全量为0增量为动态变化的第n个路径点
+    uint64_t header_len;    // sizeof(file_data_head_t)
+    uint64_t pack_index;    // 当前路径包
+    uint64_t pack_max;      // 单包有效路径点数
+    uint64_t data_len;      // 路径数据pathdata总的大小，为pack_max*sizeof(pose2D)
+    uint64_t start_pos;     // 本包路径数据起始计数，//全量为0增量为动态变化的第n个路径点
     int32_t angle;         // 位姿角度
     uint32_t time_stamp;   // 发送时候的时间戳
     uint64_t path_id;      // 与一次清扫id绑定
@@ -67,6 +69,8 @@ public:
     */
     bool GetPathData(uint32_t increment, MowPath& buffer, uint32_t& pos, bool is_new_path);
 
+
+    void ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string& str_path);
     /**
      * @brief Get the Mow Record Data object；json字符串
      * @param len 
@@ -74,27 +78,10 @@ public:
      */
     bool GetMowRecordData(nlohmann::json& root_json, std::string str_time);
 
-    /**
-     * @brief Get the Remote Map Data object；zip压缩
-     * @param len 
-     * @return char* 
-     */
-    bool GetRemoteMapData(std::vector<char>& buffer, uint64_t& len, uint64_t path_id);
 
-    /**
-     * @brief 判断禁区地图字段非法，重置数据
-     * @return char* 
-     */
-    bool SaveRemoteForbidData();
-
-    void ClearRemoteForbidData();
-
-    /**
-     * @brief 获取禁区地图  
-     * @return true 
-     * @return false 
-     */
-    void GetRemoteForbidData(nlohmann::json& root_json);
+    bool GetMapData(MapData& map_data);
+    
+    void ParseMapData(MapData& map_data, uint64_t path_id, std::vector<char>& buffer, uint64_t& buffer_len);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

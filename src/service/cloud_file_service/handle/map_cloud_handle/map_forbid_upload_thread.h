@@ -4,6 +4,7 @@
 #include <thread>
 #include <atomic>
 #include <mutex>
+#include <nlohmann/json.hpp>
 #include "cloud_upload_inf.h"
 
 #if IOT_PLATFORM == AWS_IOT
@@ -23,10 +24,6 @@ public:
     void StartUploadThread();
 
     void StopUploadThread();
-
-    void SaveForbidData();
-
-    void DeleteForbidData();
     
 private:
     /** 
@@ -37,7 +34,19 @@ private:
     /**
      * @brief 上传地图数据
      */
-    int UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len);
+    int UploadDataToCloud(const std::string& upload_param, const char* file_data,  uint64_t len);
+
+    /**
+     * @brief 载入禁区数据到文件
+     * @return true 
+     * @return false 
+     */
+    bool SaveDataToForbidFile();
+
+    /**
+     * @brief 清空所有数据
+     */
+    void ClearForbidFile();
     
 private:
     std::string has_uploading_forbid_time_;
