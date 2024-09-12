@@ -2,6 +2,7 @@
 #include "dev_shm.h"
 #include "data_protocol.h"
 #include "data_common.h"
+#include "base64_encode.h"
 
 namespace DevModelStatus
 {
@@ -129,7 +130,7 @@ void get_mowing_info()
 void get_curPath(nlohmann::json& root_json)
 {
     static uint32_t pos = 0;
-    if (need_send_cur_path || dev_model() ==EU_DevModel::MAPPING ||  
+    if (need_send_cur_path ||
         dev_model() == EU_DevModel::GLOBAL_MOWING ||
         dev_model() == EU_DevModel::ZONE_MOWING ||
         dev_model() == EU_DevModel::POINT_MOWING ||
@@ -155,6 +156,33 @@ void get_curPath(nlohmann::json& root_json)
         std::string str_path_data;
         PathUtil::Instance()-> ParsePathData(buff, cur_send_pos, str_path_data);
         root_json.merge_patch({ {"curpath", str_path_data}});
+    }
+
+    if(dev_model() ==EU_DevModel::MAPPING){
+        MowPath buff = {};
+        if(!PathUtil::Instance()->GetPathData(12, buff, pos, true)){
+            return;
+        }
+
+        std::vector<char> send_buffer;
+        int buff_size = buff.path_points.size();
+
+        uint32_t cur_send_pos = pos-12;
+        if(buff_size < 12){
+            cur_send_pos = pos - buff_size;
+        }
+
+        int send_buffer_len = buff_size * sizeof(Point2D) + 4;
+
+        send_buffer.resize(send_buffer_len);
+        memcpy(send_buffer.data(), &cur_send_pos, 4);
+        memcpy(send_buffer.data() + 4, (const char *)buff.path_points.data(), buff_size*sizeof(Point2D));
+
+        std::vector<char> base64_buffer;
+        base64_buffer.resize(send_buffer_len * 2);
+        base64_encode((const uint8_t *)send_buffer.data(), send_buffer_len, base64_buffer.data());
+
+        root_json.merge_patch({ {"mapping", base64_buffer.data()}});
     }
 }
 }

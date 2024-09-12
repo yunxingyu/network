@@ -17,6 +17,7 @@
 #include "cloud_file_service.h"
 #include "file_param_info.h"
 #include "remote_map_manager.h"
+#include "time_uuid.h"
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -283,6 +284,7 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg& msg)
 {
     LOGI("EventBusService Mapping: ev_mapping_forbid_path_fail_handle=======");
+    FileParamInfo::cur_used_forbid_id = TimeUUID::generateUUID();
     FileParamInfo::is_mapping = false;
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
@@ -303,6 +305,8 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
     }
     // 保存建图边缘路径
     RemoteMapManager::Instance()->LoadShmMapDataToFile();
+    FileParamInfo::cur_used_map_id = TimeUUID::generateUUID();
+    FileParamInfo::cur_used_path_id = TimeUUID::generateUUID();
 
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
     FileParamInfo::is_mapping = false;

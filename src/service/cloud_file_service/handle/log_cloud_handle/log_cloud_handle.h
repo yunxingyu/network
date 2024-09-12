@@ -50,6 +50,8 @@ private:
      */
     void SendOneFile(const std::string& root_dir);
 
+    int UploadDataToCloud(const std::string& upload_param, const std::string& file_path);
+
     bool GetUploadLogInfo(int file_type, const std::string& root_dir, const std::string& filename, S3Protocol::UploadFileRequest& upload_request, std::string& err_msg);
 
 private:

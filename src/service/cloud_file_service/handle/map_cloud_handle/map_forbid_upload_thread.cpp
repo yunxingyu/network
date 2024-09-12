@@ -9,15 +9,16 @@
 #include "default_config.h"
 #include "shm_path.h"
 #include "remote_map_manager.h"
+#include "time_uuid.h"
 
 MapForbidUploadThread::MapForbidUploadThread() 
 {
-    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
+    // upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
 void MapForbidUploadThread::OnInit()
 {
-
+    
 }
 
 void MapForbidUploadThread::StartUploadThread()
@@ -46,13 +47,6 @@ void MapForbidUploadThread::UploadThread()
     }
 
     std::string has_uploading_forbid_time = FileParamInfo::cur_used_forbid_id();
-
-    if(upload_inf_ptr_ == nullptr){
-        is_thread_finish_ = true;
-        stop_thread_ = true;
-        LOGI("MapForbidUploadThread::UploadThread End");
-        return;
-    }
 
     std::string upload_param;
     std::string forbid_file_name = REMOTE_FORBID_AREA;
@@ -95,10 +89,14 @@ void MapForbidUploadThread::UploadThread()
 int MapForbidUploadThread::UploadDataToCloud(const std::string& upload_param, const char* file_data, uint64_t len)
 {
     bool upload_result = false; // 上传结果
-    upload_inf_ptr_->StartUpload(upload_param, file_data, len);
+    // upload_inf_ptr_->StartUpload(upload_param, file_data, len);
+
+    CloudUploadInf cloud_upload_inf_obj;
+    cloud_upload_inf_obj.StartUpload(upload_param, file_data, len);
+
     while(!stop_thread_)
     {
-        if(upload_inf_ptr_->IsUploadFinished(upload_result))
+        if(cloud_upload_inf_obj.IsUploadFinished(upload_result))
         {
             if(upload_result){
                 LOGD("MapForbidUploadThread::UploadDataToCloud Success");
@@ -112,7 +110,7 @@ int MapForbidUploadThread::UploadDataToCloud(const std::string& upload_param, co
         // 上传文件已更改，结束上传，重新上传
         if(FileParamInfo::cur_used_forbid_id()!= has_uploading_forbid_time_){
             LOGD("MapForbidUploadThread::UploadDataToCloud has change, stop upload");
-            upload_inf_ptr_->StopUpload();
+            cloud_upload_inf_obj.StopUpload();
             return -1;
         }
 
@@ -120,7 +118,7 @@ int MapForbidUploadThread::UploadDataToCloud(const std::string& upload_param, co
     }
     
     if(stop_thread_){
-        upload_inf_ptr_->StopUpload();
+        cloud_upload_inf_obj.StopUpload();
         LOGI("upload map remote forbid path is fail, by other stop thread");
         return -1;
     }

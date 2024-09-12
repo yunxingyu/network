@@ -56,10 +56,6 @@ void LogCloudHandle::UploadThread()
 
     while (!stop_thread_)
     {
-        if(upload_inf_ptr_ == nullptr){
-            is_thread_finish_ = true;
-            return;
-        }
         
         SendAllFile(0, log_root_dir);
         if(stop_thread_){
@@ -113,15 +109,7 @@ void LogCloudHandle::SendAllFile(int file_type, const std::string& root_dir)
 {
     std::vector<std::string> file;
     FileUtils::GetRegFileListWaitoutDots(root_dir, file);
-    // int lennn = file.size();
-    // for( int i = 0; i < lennn; i++){
-    // //    LOGE("LogCloudHandle::SendAllFile file name: %s", file.at(i).c_str());
-    // }
 
-    int index = 0;
-    bool bFirst = true;
-    int cnt = file.size();
-    std::string err_msg;
     std::string upload_file_path;
 
 #if IOT_PLATFORM == AWS_IOT
@@ -130,59 +118,24 @@ void LogCloudHandle::SendAllFile(int file_type, const std::string& root_dir)
 
     while (!stop_thread_)
     {
-        if(bFirst){
-            upload_file_path = root_dir + "/" + file.at(index);
-            if(!GetUploadLogInfo(file_type, root_dir, file.at(index), upload_req, err_msg)){
-                //LOGE("upload log file %s error: %s", file.at(index).c_str(), err_msg.c_str());
-                index++;
-                if(index == cnt){
-                    break;
-                }
-                continue;
-            }else{
-                bFirst = false;
-            }
-        }
-        else{
-            bool upload_result = false; // 上传结果
-            if(upload_inf_ptr_->IsUploadFinished(upload_result)){
-                std::string str_result  = upload_result ? "true" : "false";
-
-                if(upload_result){
-                    FileUtils::RemoveFile(upload_file_path);
-                    LOGD("upload log file %s success", upload_req.file_name.c_str());
-                }else{
-                    LOGD("upload log file %s fail", upload_req.file_name.c_str());
-                }
-
-                if(index == cnt){
-                    break;
-                }
-
-                index++;
-                upload_file_path = root_dir + "/" + file.at(index);
-                if(!GetUploadLogInfo(file_type, root_dir, file.at(index), upload_req, err_msg)){
-                    //LOGE("upload log file %s error: %s", file.at(index).c_str(), err_msg.c_str());
-                    index++;
-                    if(index == cnt){
-                        break;
-                    }
-                    continue;
-                }
-            }else{
-                std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        int cnt = file.size();
+        for(int i =0; i < cnt; i++){
+            upload_file_path = root_dir + "/" + file.at(i);
+            std::string err_msg;
+            if(!GetUploadLogInfo(file_type, root_dir, file.at(i), upload_req, err_msg)){
                 continue;
             }
+
+            std::string upload_param = nlohmann::json(upload_req).dump();
+            if(UploadDataToCloud(upload_param, upload_file_path) == 0){
+                FileUtils::RemoveFile(upload_file_path);
+                LOGD("upload log file %s success", upload_req.file_name.c_str());
+            }else{
+                LOGD("upload log file %s fail", upload_req.file_name.c_str());
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
         }
-
-        std::string upload_param = nlohmann::json(upload_req).dump();
-        upload_inf_ptr_->StartUpload(upload_param, upload_file_path);
-
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    }
-
-    if(stop_thread_){
-        upload_inf_ptr_->StopUpload();
     }
 }
 
@@ -215,33 +168,48 @@ void LogCloudHandle::SendOneFile(const std::string& root_dir)
         }
 
         std::string upload_param = nlohmann::json(upload_req).dump();
-        upload_inf_ptr_->StartUpload(upload_param, upload_file_path);
-
-        bool upload_result = false; // 上传结果
-        while (!stop_thread_)
-        {
-            if(upload_inf_ptr_->IsUploadFinished(upload_result)){
-                std::string str_result  = upload_result ? "true" : "false";
-                LOGI("upload log file %s result: %s", upload_req.file_name.c_str(), str_result.c_str());
-
-                if(upload_result){
-                    FileUtils::RemoveFile(upload_file_path);
-                    LOGD("upload log file %s success", upload_req.file_name.c_str());
-                }else{
-                    LOGD("upload log file %s fail", upload_req.file_name.c_str());
-                }
-                break;
-            }
-
-            if(stop_thread_){
-                upload_inf_ptr_->StopUpload();
-            }
-
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        if(UploadDataToCloud(upload_param, upload_file_path) == 0){
+            FileUtils::RemoveFile(upload_file_path);
+            LOGD("upload log file %s success", upload_req.file_name.c_str());
+        }else{
+            LOGD("upload log file %s fail", upload_req.file_name.c_str());
         }
     }else{
         LOGE("drc file count is %d", cnt);
     }
+}
+
+int LogCloudHandle::UploadDataToCloud(const std::string& upload_param, const std::string& file_path)
+{
+    bool upload_result = false; // 上传结果
+    // upload_inf_ptr_->StartUpload(upload_param, file_data, len);
+
+    CloudUploadInf cloud_upload_inf_obj;
+    cloud_upload_inf_obj.StartUpload(upload_param, file_path);
+
+    while(!stop_thread_)
+    {
+        if(cloud_upload_inf_obj.IsUploadFinished(upload_result))
+        {
+            if(upload_result){
+                LOGD("MapForbidUploadThread::UploadDataToCloud Success");
+                return 0;
+            }else{
+                LOGD("MapForbidUploadThread::UploadDataToCloud Fail");
+                return -1;
+            }
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
+    
+    if(stop_thread_){
+        cloud_upload_inf_obj.StopUpload();
+        LOGI("upload map remote forbid path is fail, by other stop thread");
+        return -1;
+    }
+
+    return -1;
 }
 
 bool LogCloudHandle::GetUploadLogInfo(int file_type, const std::string& root_dir, const std::string& filename, S3Protocol::UploadFileRequest& upload_request, std::string& err_msg)

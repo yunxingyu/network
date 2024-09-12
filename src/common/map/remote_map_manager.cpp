@@ -255,7 +255,7 @@ bool RemoteMapManager::GetPathAndMapInfo(std::string& str_path_data, std::vector
         {
             if (ite.status().type() == std::filesystem::file_type::regular) //is file
             {
-                std::string file_name = ite.path().filename().stem().string();
+                std::string file_name = ite.path().extension().string();
                 
                 if(file_name.find("path_") == 0){
                     std::string str_path_id = file_name.substr(5, file_name.length() - 5);

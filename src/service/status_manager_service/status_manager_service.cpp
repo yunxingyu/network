@@ -228,8 +228,7 @@ void StatusManagerService::IsUploadMowReport()
     if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1){
 
         std::set<std::string> file_vec;
-        record_cloud_handle_obj->GetNotUploadFile(file_vec);
-        if(file_vec.size() > 0){
+        if(record_cloud_handle_obj->IsNeedUpload()){
             record_cloud_handle_obj->StartUploadThread();
         }
     }else{

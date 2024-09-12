@@ -15,7 +15,6 @@ ParamMonitor<std::string> path_time     {""};
 ParamMonitor<std::string> forbid_time   {""};
 ParamMonitor<std::string> record_file_name  {""};
 
-std::string cur_record_time {""};
 bool is_mapping     {false};
 uint64_t path_id {0};
 

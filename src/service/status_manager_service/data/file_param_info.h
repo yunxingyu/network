@@ -20,7 +20,6 @@ extern ParamMonitor<std::string> forbid_time;   //时间戳：app根据时间戳
 extern ParamMonitor<std::string> record_file_name;  //上报割草报告文件名
 
 extern bool is_mapping;     //是否正在建图
-extern std::string cur_record_time;     //当前上报割草报告时间
 
 extern ParamMonitor<std::string> cur_used_map_id;     //当前使用的地图id
 extern ParamMonitor<std::string> has_uploaded_map_id; //已经上传的地图id

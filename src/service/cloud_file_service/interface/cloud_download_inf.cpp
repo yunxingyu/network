@@ -2,6 +2,7 @@
 #include <future>
 #include <nlohmann/json.hpp>
 #include "model_manager.h"
+#include "time_uuid.h"
 
 CloudDownloadInf::CloudDownloadInf()
 {

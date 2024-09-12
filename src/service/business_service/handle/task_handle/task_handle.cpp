@@ -7,6 +7,7 @@
 #include "cloud_upload_inf.h"
 #include "s3_protocol_define.h"
 #include "date_time.h"
+#include "time_uuid.h"
 #include <nlohmann/json.hpp>
 
 TaskHandle::TaskHandle()
@@ -145,13 +146,8 @@ void TaskHandle::ReqAllPath()
         return;
     }
 
-    uint64_t now = GetSystemTick();
-    tm *t = GetSystemLocalTime(now);
-    char str_file_name[128] = {0};
-    snprintf(str_file_name, sizeof(str_file_name), "%02d%02d%02d_%02d%02d%02d_path.txt",
-                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-    
-    LOGD("has get all path data:%s", str_file_name);
+    std::string str_file_name = TimeUUID::generateUUID();
+    LOGD("has get all path data:%s", str_file_name.c_str());
 
     std::string upload_path_param;
 
@@ -159,7 +155,7 @@ void TaskHandle::ReqAllPath()
     S3Protocol::UploadFileRequest upload_path_req; // 上传文件请求
     upload_path_req.category = "device";
     upload_path_req.sub_category = "path";
-    upload_path_req.file_name = str_file_name;
+    upload_path_req.file_name = TimeUUID::generateUUID();
     upload_path_param = nlohmann::json(upload_path_req).dump();
 #endif
 
@@ -177,13 +173,9 @@ void TaskHandle::ReqAllPath()
         {
             if(upload_result){
                 is_path_upload_thread_finish = true;
-
-                uint64_t now = GetSystemTick();
-                tm *t = GetSystemLocalTime(now);
-                char path_file_name[128] = {0};
-                snprintf(path_file_name, sizeof(path_file_name), "%02d%02d%02d%02d%02d%02d",
-                            t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-    
+                
+                std::string path_file_name = TimeUUID::generateUUID();
+                LOGD("has get all path data:%s", str_file_name.c_str());
 
                 FileParamInfo::path_time = path_file_name;
                 LOGD("upload success, path_time %s", FileParamInfo::path_time().c_str());

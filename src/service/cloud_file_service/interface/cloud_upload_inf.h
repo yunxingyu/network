@@ -14,6 +14,7 @@
 #include <mutex>
 #include <stdint.h>
 #include <functional>
+#include <map>
 #include "model_cloud_storage.h"
 
 class CloudUploadInf

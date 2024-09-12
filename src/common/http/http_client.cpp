@@ -13,6 +13,7 @@ HttpClient::HttpClient()
 
 HttpClient::~HttpClient()
 {
+    std::cout << "HttpClient::~HttpClient()" << std::endl;
     if(curl_ != nullptr){
         curl_easy_cleanup(curl_);
     }

@@ -280,25 +280,34 @@ int main()
     //     std::cout << "upload log success" << std::endl;
     // }
 
+    // std::string response;
+    // std::string upload_data = "test data";
+    // long len  = upload_data.length();
+    // bRet = TEST_UPLOAD_LOG_DATA(response, s3_data, upload_data.c_str(), len);
+    // if (!bRet)
+    // {
+    //     std::cout << "upload log failed" << std::endl;
+    // }else{
+    //     std::cout << "upload log success" << std::endl;
+    // }
+
     std::string response;
-    std::string upload_data = "test data";
-    long len  = upload_data.length();
-    bRet = TEST_UPLOAD_LOG_DATA(response, s3_data, upload_data.c_str(), len);
-    if (!bRet)
+    std::string file_path = "/oem/mowpack/bin/test.log";
+    TEST_UPLOAD_LOG_INTERVAL(response, s3_data, file_path);
+    
+    for (int i = 0; i < 3; i++)
     {
-        std::cout << "upload log failed" << std::endl;
-    }else{
-        std::cout << "upload log success" << std::endl;
+    std::cout << "======stop upload log" << std::endl;
+    std::this_thread::sleep_for(std::chrono::seconds(1));
     }
 
-    // std::string response;
-    // TEST_UPLOAD_LOG_INTERVAL(response, s3_data, file_path);
-    
-    // for (int i = 0; i < 3; i++)
-    // {
-    // std::cout << "======stop upload log" << std::endl;
-    // std::this_thread::sleep_for(std::chrono::seconds(1));
-    // }
+    TEST_UPLOAD_LOG_INTERVAL(response, s3_data, file_path);
+
+    for (int i = 0; i < 3; i++)
+    {
+    std::cout << "======stop upload log" << std::endl;
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
 
     // TEST_BIND_SERVER();
 

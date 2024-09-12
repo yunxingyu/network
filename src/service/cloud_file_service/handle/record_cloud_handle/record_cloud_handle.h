@@ -5,6 +5,7 @@
 #include <atomic>
 #include <mutex>
 #include "cloud_upload_inf.h"
+#include "record_file_manager.h"
 #include <set>
 
 #if IOT_PLATFORM == AWS_IOT
@@ -20,7 +21,7 @@ public:
 
     void OnInit();
 
-    void GetNotUploadFile(std::set<std::string>& file_vec, bool is_delete = false);
+    bool IsNeedUpload();
 
     void StartUploadThread();
 
@@ -41,7 +42,7 @@ private:
     */
     void UploadThread();
 
-    int UploadRecord(std::string record_time);
+    int UploadRecord(std::string file_path);
     /**
      * @brief 上传数据
      * @param upload_param 
@@ -58,5 +59,7 @@ private:
     std::atomic<bool> is_thread_finish_     {true};
 
     std::mutex map_mutex_;
+    std::shared_ptr<RecordFileManager>  record_file_manager_ptr_ {nullptr};
+
     std::shared_ptr<CloudUploadInf> upload_inf_ptr_   {nullptr};
 };
