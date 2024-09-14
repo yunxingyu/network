@@ -30,7 +30,7 @@ void StatusManagerService::OnInit()
     //注册上报状态回调(原因，采用循环获取会存在临界状态情况，会有异常)
     ConnectedStatus::iot_state.RegisterChangedCallback([this](int status)
     {
-        LOGI("iot_state is changed: bt_state: %d", status);
+        LOGI("iot_state is changed: iot_state: %d", status);
         if(status == 1){
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
@@ -191,8 +191,9 @@ void StatusManagerService::IsUploadMapData()
             map_cloud_handle_obj->StartUploadMapThread();
         }
     }else{
-        // wifi断开关闭上传线程
-         map_cloud_handle_obj->StopUploadMapThread();
+        if(!FileParamInfo::is_mapping){
+            map_cloud_handle_obj->StopUploadMapThread();
+        }         
     }
 }
 

@@ -13,6 +13,10 @@
 #include <nlohmann/json.hpp>
 #include <future>
 
+#if IOT_PLATFORM == AWS_IOT
+#include "ld_aws_push_data_define.h"
+#endif
+
 MapHandle::MapHandle()
 {    
 
@@ -104,9 +108,25 @@ void MapHandle::SendMappingPathClosed(uint8_t data)
 {
     LOGD("MapHandle::SendMappingPathClosed=========");
     auto ble_obj = ModelManager::Instance()->BleModel();
-    if(ble_obj){            
-        ble_obj->PubData((uint8_t)0x12, (char*)(&data), 1);
+    if(ble_obj){
+        nlohmann::json root_json = {{"mapping_type", (int)data}}; 
+        std::string str_data =  root_json.dump();     
+        ble_obj->PubData((uint8_t)0x12, str_data.c_str(), str_data.length());
     }
+#if IOT_PLATFORM == AWS_IOT
+    auto iot_obj = ModelManager::Instance()->IotNetWorkModel();
+    if(iot_obj){
+        LdAwsPushData::DataInfo ld_aws_data_info;
+        ld_aws_data_info.cmd = LdAwsPushData::EU_CtrlCmd::MAPPING_CLOSED;
+        ld_aws_data_info.code = 0;
+        ld_aws_data_info.data = {{"mapping_type", (int)data}};
+
+        nlohmann::json root_json = ld_aws_data_info;
+        std::string str_data =  root_json.dump();
+
+        iot_obj->PushData(str_data.c_str(), str_data.length());
+    }
+#endif
 }
 
 int MapHandle::StartMapping(LDCtrlCmd::MappingCtrl& data)

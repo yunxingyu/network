@@ -25,6 +25,8 @@ void RemoteMapManager::OnInit()
     }
 
     uint64_t map_id = map_data.GetId();
+    uint64_t map_size = map_data.MapSize();
+    LOGD("RemoteMapManager::OnInit(): map id is %llu, path_size id is %llu", map_id, map_size);
     if(map_id == 0){
         LOGE("shm map id is 0!");
         cur_map_id_ = 0;
@@ -37,11 +39,12 @@ void RemoteMapManager::OnInit()
         DeleteMap();
     }
 
-    LOGD("RemoteMapManager::OnInit(): map id is %llu, path_size id is %lu", map_id, map_data.DataSize());
     if(FileParamInfo::cur_used_map_id().empty()){
         std::string str_map_id = std::to_string(map_id);
         FileParamInfo::cur_used_map_id = str_map_id;
     }
+
+    PathUtil::Instance()->ParseMapData();
 }
 
 uint64_t RemoteMapManager::GetMapId()
@@ -87,7 +90,7 @@ void RemoteMapManager::DeleteMap()
     FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, forbid_area_info_json.c_str(), forbid_area_info_json.size());
 }
 
-bool RemoteMapManager::LoadShmMapDataToFile()
+bool RemoteMapManager::LoadShmMapDataToFile(std::string& str_map_id)
 {
     std::lock_guard<std::mutex> lock(map_mutex_);
     // 获取地图map信息
@@ -106,6 +109,8 @@ bool RemoteMapManager::LoadShmMapDataToFile()
         cur_map_path_id_ = 0;
         return false;
     }
+
+    str_map_id = std::to_string(map_id);
 
     // 清空缓存区文件
     std::string map_data_dir = MOW_MAP_PATH_DIR;

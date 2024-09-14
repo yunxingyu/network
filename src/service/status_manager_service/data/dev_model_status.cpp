@@ -56,7 +56,7 @@ void get_all_status(nlohmann::json& root_json)
         root_json.merge_patch({{"mode", dev_model()}});
     }
 
-    get_curPath(root_json);
+    // get_curPath(root_json);
 }
 
 
@@ -182,7 +182,7 @@ void get_curPath(nlohmann::json& root_json)
         base64_buffer.resize(send_buffer_len * 2);
         base64_encode((const uint8_t *)send_buffer.data(), send_buffer_len, base64_buffer.data());
 
-        root_json.merge_patch({ {"mapping", base64_buffer.data()}});
+        root_json.merge_patch({ {"mapping_path", base64_buffer.data()}});
     }
 }
 }

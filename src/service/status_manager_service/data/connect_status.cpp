@@ -1,4 +1,5 @@
 #include "connect_status.h"
+#include "date_time.h"
 
 #define Test
 
@@ -17,6 +18,8 @@ std::string net_4g_ipaddr  {""};   //获取4g地址
 std::string wifi_sta_ipaddr {""}; //获取ip地址
 
 void get_ipaddr(std::string& str_net4g_ip_addr, std::string& str_sta_ip_addr); //获取ip地址
+
+void send_4g_heartbeat(nlohmann::json& root_json);
 
 void on_init()
 {
@@ -39,6 +42,7 @@ void get_all_status(nlohmann::json& root_json)
     root_json.merge_patch({{"4g_ip_addr", net_4g_ipaddr}});
     root_json.merge_patch({{"wifi_ip_addr", wifi_sta_ipaddr}});
 #endif
+    send_4g_heartbeat(root_json);
 }
 
 /**
@@ -88,6 +92,7 @@ void get_changed_status(nlohmann::json& root_json)
         root_json.merge_patch({{"wifi_ip_addr", str_wifi_sta_ipaddr}});
     }
 #endif
+    send_4g_heartbeat(root_json);
 }
 
 void get_ipaddr(std::string& str_net4g_ip_addr, std::string& str_sta_ip_addr)
@@ -106,6 +111,22 @@ void get_ipaddr(std::string& str_net4g_ip_addr, std::string& str_sta_ip_addr)
         str_sta_ip_addr = sta_ip_addr;
     }else{
         str_sta_ip_addr = "0.0.0.0";
+    }
+}
+
+void send_4g_heartbeat(nlohmann::json& root_json)
+{
+    static uint64_t last_time =0;
+
+    uint64_t now_time = GetCurrentTickMs();
+    if(now_time - last_time > 5000){
+        last_time = now_time;
+
+        if(net4g_state() == 1){
+            root_json.merge_patch({{"4g_heartbeat", now_time}});
+        }else{
+            root_json.merge_patch({{"4g_heartbeat", now_time}});
+        }
     }
 }
 

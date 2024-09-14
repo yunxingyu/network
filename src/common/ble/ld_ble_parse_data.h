@@ -271,7 +271,7 @@ static void pack_one_data(LDBleHeader& pack_header, const char* src_data, int sr
         data_len = src_len + 16 - re_len;
     }
     uint8_t data_len2 = src_len;
-    std::cout << "data_len = " << (uint32_t)data_len << ", data_len2 = " << (uint32_t)data_len2 << std::endl;
+    // std::cout << "data_len = " << (uint32_t)data_len << ", data_len2 = " << (uint32_t)data_len2 << std::endl;
 
     uint8_t cur_pack_total_len = MIN_PACK_LEN + data_len;
 
@@ -300,9 +300,9 @@ static void pack_one_data(LDBleHeader& pack_header, const char* src_data, int sr
 
     //校验和
     uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)(pack_data.data), 2, cur_pack_total_len-4);
-    char msg_buff[64];
-    sprintf(msg_buff, "data crc is %04x", crc);
-    LOGD("%s", msg_buff);
+    // char msg_buff[64];
+    // sprintf(msg_buff, "data crc is %04x", crc);
+    // LOGD("%s", msg_buff);
 
     pack_data.data[cur_pack_total_len-2] = (char)((crc >> 8) & 0x00ff);
     pack_data.data[cur_pack_total_len-1] = (char)(crc & 0x00ff);
@@ -331,7 +331,7 @@ static bool pack_total_data(const char* data, int len,uint8_t pack_type, uint8_t
         if(i == total_cnt-1){
             data_len = len - (total_cnt-1)*MAX_PACK_DATA_LEN;
         }
-        std::cout << "data_len = " << (uint32_t)data_len << std::endl;
+        // std::cout << "data_len = " << (uint32_t)data_len << std::endl;
 
         LDBleSendPackage pack_data;
         pack_one_data(pack_header, data, i*MAX_PACK_DATA_LEN , data_len, pack_data);

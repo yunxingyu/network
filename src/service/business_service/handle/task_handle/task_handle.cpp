@@ -49,10 +49,10 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
         ret = StopMowTask();
         break;
     case LDCtrlCmd::TaskCtrlCmd::REQ_ALL_PATH:
-        if(is_path_upload_thread_finish){
-            is_path_upload_thread_finish = false;
-            std::thread(&TaskHandle::ReqAllPath, this).detach();
-        }
+        // if(is_path_upload_thread_finish){
+        //     is_path_upload_thread_finish = false;
+        //     std::thread(&TaskHandle::ReqAllPath, this).detach();
+        // }
         ret = 0;
         break;
     case LDCtrlCmd::TaskCtrlCmd::START_NAV_TASK:
@@ -133,7 +133,6 @@ int TaskHandle::SendMowRegular(std::string& data)
 void TaskHandle::ReqAllPath()
 {
     LOGD("===========ReqAllPath===========");
-    std::shared_ptr<CloudUploadInf> upload_inf_ptr = std::make_shared<CloudUploadInf>();
     std::string str_path_data;
 
     MowPath mow_path;
@@ -160,39 +159,59 @@ void TaskHandle::ReqAllPath()
 #endif
 
     //最多尝试3次
-    bool upload_result = false; // 上传结果
     int try_count = 0;
     while (try_count < 3)
     {
         if(stop_thread_){
-            upload_inf_ptr->StopUpload();
             break;
         }
-        /* code */
-        if(upload_inf_ptr->IsUploadFinished(upload_result))
+        if(UploadDataToCloud(upload_path_param, str_path_data.c_str(), str_path_data.length()) != 0){
+            try_count ++;
+        }else{
+             uint64_t now = GetSystemTick();
+            tm *t = GetSystemLocalTime(now);
+            char buffer[32] = {0};
+            snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d",
+                t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+
+            FileParamInfo::path_time = buffer;
+            break;
+        }
+
+        if(stop_thread_){
+            break;
+        }
+    }
+    is_path_upload_thread_finish = true;
+}
+
+int TaskHandle::UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len)
+{
+    bool upload_result = false; // 上传结果
+    LOGD("TaskHandle::UploadDataToCloud Start %s", upload_param.c_str());
+
+    CloudUploadInf cloud_upload_inf_obj;
+    cloud_upload_inf_obj.StartUpload(upload_param, data, len);
+    while(!stop_thread_)
+    {
+        if(cloud_upload_inf_obj.IsUploadFinished(upload_result))
         {
             if(upload_result){
-                is_path_upload_thread_finish = true;
-                
-                std::string path_file_name = TimeUUID::generateUUID();
-                LOGD("has get all path data:%s", str_file_name.c_str());
-
-                FileParamInfo::path_time = path_file_name;
-                LOGD("upload success, path_time %s", FileParamInfo::path_time().c_str());
-                break;
+                LOGD("TaskHandle::UploadDataToCloud Success");
+                return 0;
             }else{
-                try_count ++;
-                if(try_count >=3){
-                    is_path_upload_thread_finish = true;
-                    LOGD("upload path failed, try_count: %d", try_count);
-                }
+                LOGE("TaskHandle::UploadDataToCloud Fail");
+                return -1;
             }
         }
-        
-        LOGD("start upload path");
-        upload_inf_ptr->StartUpload(upload_path_param, str_path_data.c_str(), str_path_data.length());
+
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
+    
+    if(stop_thread_){
+        cloud_upload_inf_obj.StopUpload();
+        return -1;
+    }
 
-    is_path_upload_thread_finish = true;
+    return -1;
 }

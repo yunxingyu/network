@@ -5,15 +5,12 @@
 #include "path_util.h"
 #include "cloud_file_service.h"
 
-namespace fs = std::filesystem;
-
 namespace FileParamInfo
 {
 
 ParamMonitor<std::string> map_time      {""};
 ParamMonitor<std::string> path_time     {""};
 ParamMonitor<std::string> forbid_time   {""};
-ParamMonitor<std::string> record_file_name  {""};
 
 bool is_mapping     {false};
 uint64_t path_id {0};
@@ -40,6 +37,8 @@ void on_init()
 {
     cur_used_map_id.reset(      DevShmObj::dev_cfg_shm.GetString("used_map_id", ""));
     has_uploaded_map_id.reset(  DevShmObj::dev_cfg_shm.GetString("uploaded_map_id", ""));
+
+    LOGD("cur_used_map_id: %s, has_uploaded_map_id: %s", cur_used_map_id().c_str(), has_uploaded_map_id().c_str());
 
     cur_used_path_id .reset(    DevShmObj::dev_cfg_shm.GetString("used_path_id", ""));
     has_uploaded_path_id.reset( DevShmObj::dev_cfg_shm.GetString("uploaded_path_id", ""));
@@ -82,7 +81,6 @@ void get_all_status(nlohmann::json& root_json)
         {"map_time", map_time()},
         {"path_time", path_time()},
         {"forbid_time", forbid_time()},
-        {"record_file_name", record_file_name()},
     });
 }
 
@@ -102,11 +100,6 @@ void get_changed_status(nlohmann::json& root_json)
         forbid_time.reset();
         root_json.merge_patch({ {"forbid_time", forbid_time()} });
     }
-
-    if(record_file_name){
-        record_file_name.reset();
-        root_json.merge_patch({ {"record_file_name", record_file_name()} });
-    }
 }
 
 void changed_used_map_id_cb(std::string value)
@@ -116,6 +109,7 @@ void changed_used_map_id_cb(std::string value)
 
 void changed_upload_map_id_cb(std::string value)
 {
+    LOGD("set uploaded_map_id = %s", value.c_str());
     DevShmObj::dev_cfg_shm.SetString("uploaded_map_id", value.c_str());
 }
 

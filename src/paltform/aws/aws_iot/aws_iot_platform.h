@@ -33,6 +33,8 @@ public:
 
     virtual void Reset() override;
 
+    virtual void PushData(const char *data, int len) override;
+
     virtual bool IsConnected() override
     {
         if (aws_mqtt_client_ptr_ != nullptr) {

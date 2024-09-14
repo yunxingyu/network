@@ -20,14 +20,6 @@
 #include <thread>
 #include <map>
 
-enum class BleStatus {
-    BS_UNCONNECT,           // 蓝牙未连接
-    BS_PIN_CHECKING,        // 蓝牙pin码认证中
-    BS_CONNECTED            // 蓝牙已连接
-};
-
-typedef std::function<BleStatus()> BleStatusProcssFunction;
-
 class BleClient : public ModelBle {
 public:
 
@@ -73,13 +65,8 @@ public:
     void RecvData(char* p_data, int p_data_len);
 
     bool IsConnected();
-
-    void UpdateConnected(bool connect_flag);
     
 private:
-    BleStatus BsUnconnect();
-    BleStatus BsPinChecking();
-    BleStatus BsConnected();
     void WorkThread(void);
 
     void GatConnectCb(char *addr, gatts_connection_event_t event, int err);
@@ -95,12 +82,7 @@ private:
     // EventBus  evb;
     std::shared_ptr<BleTask> ble_task_ptr_  {nullptr};
 
-    BleStatus ble_status_       = BleStatus::BS_UNCONNECT;
-    BleStatus ble_new_status_   = BleStatus::BS_UNCONNECT;
-    bool ble_status_changed_    = false;
-    uint8_t loop_interval_      = 50;
-    std::map<BleStatus, BleStatusProcssFunction> ble_process_map_;
-
+    bool broadcast_success_     = false;            // 广播成功标志位
     bool connect_flag_          = false;        // 连接蓝牙标志位
     bool pin_check_flag_        = false;        // pin码校验标志位
     uint64_t last_heart_ms_     = 0;            // 蓝牙心跳包时间

@@ -25,7 +25,7 @@ public:
 
     void DeleteMap();
 
-    bool LoadShmMapDataToFile();
+    bool LoadShmMapDataToFile(std::string& str_map_id);
 
     bool LoadShmMapForbidToFile();
 

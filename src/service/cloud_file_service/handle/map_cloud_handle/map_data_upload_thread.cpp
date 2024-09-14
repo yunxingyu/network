@@ -87,6 +87,8 @@ void MapDataUploadThread::UploadThread()
         FileParamInfo::path_time = "";
         return;
     }
+
+    PathUtil::Instance()->ParseMapData();
     // 上传地图
     if(is_need_upload_map){
 
@@ -94,7 +96,14 @@ void MapDataUploadThread::UploadThread()
             if(UploadDataToCloud(map_data_upload_param, map_buffer.data(), map_buffer_len) != 0){
                 LOGE("upload map data is fail");
             }else{
-                FileParamInfo::map_time = has_uploading_map_id_;
+                uint64_t now = GetSystemTick();
+                tm *t = GetSystemLocalTime(now);
+                char buffer[32] = {0};
+                snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d",
+                    t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+
+                FileParamInfo::map_time = buffer;
+                LOGD("MapDataUploadThread::UploadThread End, upload map data is success, %s", has_uploading_map_id_.c_str());
                 FileParamInfo::has_uploaded_map_id = has_uploading_map_id_;
                 break;
             }
@@ -117,7 +126,13 @@ void MapDataUploadThread::UploadThread()
             if(UploadDataToCloud(map_border_path_upload_param, str_path_data.c_str(), str_path_data.length()) != 0){
                 LOGE("upload map data is fail");
             }else{
-                FileParamInfo::path_time = has_uploading_path_id_;
+                uint64_t now = GetSystemTick();
+                tm *t = GetSystemLocalTime(now);
+                char buffer[32] = {0};
+                snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d",
+                    t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+
+                FileParamInfo::path_time = buffer;
                 FileParamInfo::has_uploaded_path_id = has_uploading_path_id_;
                 break;
             }

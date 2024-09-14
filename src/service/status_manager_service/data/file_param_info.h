@@ -17,7 +17,6 @@ namespace FileParamInfo
 extern ParamMonitor<std::string> map_time;      //时间戳：app根据时间戳从S3拉取地图
 extern ParamMonitor<std::string> path_time;     //时间戳：app根据时间戳从S3拉取历史路径
 extern ParamMonitor<std::string> forbid_time;   //时间戳：app根据时间戳从S3拉取禁区信息
-extern ParamMonitor<std::string> record_file_name;  //上报割草报告文件名
 
 extern bool is_mapping;     //是否正在建图
 

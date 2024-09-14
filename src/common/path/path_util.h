@@ -12,11 +12,11 @@
 
 #pragma pack(push, 1)
 typedef struct {           // 为了兼容一代的app尽量不修改一代的结构体，修改变量的含义
-    uint64_t header_len;    // sizeof(file_data_head_t)
-    uint64_t pack_index;    // 当前路径包
-    uint64_t pack_max;      // 单包有效路径点数
-    uint64_t data_len;      // 路径数据pathdata总的大小，为pack_max*sizeof(pose2D)
-    uint64_t start_pos;     // 本包路径数据起始计数，//全量为0增量为动态变化的第n个路径点
+    int32_t header_len;    // sizeof(file_data_head_t)
+    int32_t pack_index;    // 当前路径包
+    int32_t pack_max;      // 单包有效路径点数
+    int32_t data_len;      // 路径数据pathdata总的大小，为pack_max*sizeof(pose2D)
+    int32_t start_pos;     // 本包路径数据起始计数，//全量为0增量为动态变化的第n个路径点
     int32_t angle;         // 位姿角度
     uint32_t time_stamp;   // 发送时候的时间戳
     uint64_t path_id;      // 与一次清扫id绑定
@@ -82,6 +82,9 @@ public:
     bool GetMapData(MapData& map_data);
     
     void ParseMapData(MapData& map_data, uint64_t path_id, std::vector<char>& buffer, uint64_t& buffer_len);
+
+    // 测试使用
+    void ParseMapData();
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

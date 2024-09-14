@@ -10,23 +10,13 @@ extern "C" {
 namespace AppointmentInfo
 {
 
-ParamMonitor<bool> appointment_changed  {true};
+bool need_send_appointment  {false};
 
 void get_appointment_info(nlohmann::json& root_json);
 
 void on_init()
 {
     
-}
-
-void change_status()
-{
-    if(appointment_changed()){
-        appointment_changed = false;
-    }
-    else{
-        appointment_changed = true;
-    }
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -36,10 +26,9 @@ void get_all_status(nlohmann::json& root_json)
 
 void get_changed_status(nlohmann::json& root_json) 
 {
-    if(appointment_changed){
-            LOGD("get changed status");
-
-        appointment_changed.reset();
+    if(need_send_appointment){
+        LOGD("get changed status");
+        need_send_appointment = false;
         get_appointment_info(root_json);
     }
 }

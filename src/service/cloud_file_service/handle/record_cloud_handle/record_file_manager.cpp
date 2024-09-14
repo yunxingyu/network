@@ -74,7 +74,7 @@ void RecordFileManager::SaveRecordFile(const std::string& mow_report_time)
 
     char command[612] = {0};
     std::string zip_name = "record_data_" + mow_report_time;
-    snprintf(command, sizeof(command), "cd %s && tar -zcvf %s.zip %s", mow_record_dir.c_str(), zip_name.c_str(), zip_name.c_str());
+    snprintf(command, sizeof(command), "cd %s && tar -zcvf %s.tar.gz %s", mow_record_dir.c_str(), zip_name.c_str(), zip_name.c_str());
     system(command);
     memset(command, 0, sizeof(command));
     snprintf(command, sizeof(command), "cd %s && rm %s", mow_record_dir.c_str(), zip_name.c_str());
@@ -90,8 +90,8 @@ void RecordFileManager::EntryRecordFile(std::set<std::string>& file_list)
         {
             if(dir_entry.status().type() == std::filesystem::file_type::regular){
                 std::string extension = dir_entry.path().extension().string();
-
-                if(extension == ".zip"){
+                LOGD("========extension====%s", extension.c_str());
+                if(extension == ".gz"){
                     file_list.insert(dir_entry.path().string());
                 }
 

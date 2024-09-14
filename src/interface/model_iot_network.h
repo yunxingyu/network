@@ -37,6 +37,13 @@ public:
     virtual void Reset() = 0;
 
     /**
+     * @brief 推送数据
+     * @param data 
+     * @param len 
+     */
+    virtual void PushData(const char *data, int len) = 0;
+
+    /**
      * @brief 是否连接
      * @return true 
      * @return false 

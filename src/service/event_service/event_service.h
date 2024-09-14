@@ -9,6 +9,7 @@
 
 #include "event_bus.h"
 #include "event_def.h"
+
 class EventBusService
 {
 private:

@@ -255,3 +255,52 @@ void PathUtil::ParseMapData(MapData& map_data, uint64_t path_id, std::vector<cha
     int32_t lz4_out_len = LZ4_compress_default((const char *)map_data.GetMapDataPtr(), (char *)(buffer.data() + head_len + info_len), map_len, new_size);
     buffer_len = lz4_out_len + head_len + info_len;
 }
+
+void PathUtil::ParseMapData()
+{
+    std::string map_file = "/oem/mowpack_2/bin/map_24217HGE001A0020.txt";
+
+    int data_len = FileUtils::GetFileSize(map_file.c_str());
+    if (data_len <= 0) {
+        LOGD("file size is 0");
+        return;
+    }
+
+    std::vector<char> buffer;
+    buffer.resize(data_len);
+    FileUtils::ReadBinaryFile(map_file.c_str(), buffer.data(), data_len);
+
+    int head_len = sizeof(file_data_head_t);
+    int info_len = sizeof(MapParam);
+
+    int lz4_out_len = data_len-head_len-info_len;
+    int new_size = 19804;
+
+    file_data_head_t s3_file_head_1;
+    memcpy(&s3_file_head_1, buffer.data(), head_len);
+
+    // s3_file_head.header_len     = head_len + info_len;
+    //     s3_file_head.pack_index     = head_len;
+    //     s3_file_head.pack_max       = info_len;
+    //     s3_file_head.data_len       = map_len;
+    //     s3_file_head.time_stamp     = NowMs();
+    //     s3_file_head.angle          = 0;
+    //     s3_file_head.start_pos      = 0;
+    //     s3_file_head.path_id        = path_id;
+    LOGD("head_len:%d,info_len:%d,map_len:%u,new_size:%d", s3_file_head_1.pack_index, s3_file_head_1.pack_max, s3_file_head_1.data_len, s3_file_head_1.header_len);
+
+    MapParam map_param_1;
+    memcpy((void*)(&map_param_1), buffer.data() + head_len, info_len);
+
+    uint8_t map_data_1[new_size] = {0};
+    int32_t map_len_1 = LZ4_decompress_safe((const char *)(buffer.data() + head_len + info_len), (char *)map_data_1, lz4_out_len, new_size);
+
+    LOGD("%d, %d", map_len_1, new_size);
+    //     int width_;
+    // int height_;
+    // float resolution_;
+    // float x_min_;
+    // float y_min_;
+    LOGD("id:%llu, width: %d, height: %d, x_min:%f, y_min:%f", map_param_1.GetId(), map_param_1.width_, map_param_1.height_, map_param_1.x_min_, map_param_1.y_min_);
+        
+}

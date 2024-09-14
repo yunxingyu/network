@@ -1,4 +1,4 @@
-project(iot_test CXX)
+project(iot CXX)
 
 SET(IOT_PLATFORM "AWS_IOT")
 

@@ -135,8 +135,6 @@ int RecordCloudHandle::UploadRecord(std::string file_path)
         snprintf(mow_report_time, sizeof(mow_report_time), "%02d%02d%02d_%02d%02d%02d",
                     t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
 
-        FileParamInfo::record_file_name = mow_report_time;
-
         // 获取
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
         return 0;

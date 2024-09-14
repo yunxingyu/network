@@ -28,7 +28,13 @@ const int16_t iot_events_list[] = {
     EV_RECORD_REMOTE_CONTROL_PATH_FAIL,     // 远程遥控路径失败
     EV_START_ACC_MAPPING,                   // 开始自动ACC建图
     EV_STOP_ACC_MAPPING,                    // 停止ACC建图 
-    EV_REQ_SAVE_CLEAN_RECORD                // 请求保存清扫记录
+    EV_REQ_SAVE_CLEAN_RECORD,               // 请求保存清扫记录
+
+    EV_MOW_END,
+    EV_MOW_FINISH,
+    EV_TOO_LOW_BATTERY_TO_MOW,
+    EV_MOW_CANNOT_ARRIVE,
+    EV_START_WITHOUTGUIDE,
 };
 
 const std::map<EV_ID, int> event_map {

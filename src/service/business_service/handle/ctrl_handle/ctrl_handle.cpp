@@ -121,7 +121,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::FindDev& data)
 
 int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl& data)
 {
-    LOGD("LDCtrlCmd::RemoteControl");
+    LOGD("LDCtrlCmd::RemoteControl, %d,  %d", data.speed_v, data.speed_w);
     CarrierIo::SetSpeed(data.speed_v, data.speed_w);
     return 0;
 }
@@ -145,13 +145,11 @@ void CtrlHandle::factory_reset()
     FileParamInfo::map_time = "";
     FileParamInfo::path_time = "";
     FileParamInfo::forbid_time = "";
-    FileParamInfo::record_file_name = "";
 
     nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()},
                                             {"map_time", ""},
                                             {"path_time", ""},
                                             {"forbid_time", ""},
-                                            {"record_file_name",""},
                                             {"area", "{}"}};   
 
     std::this_thread::sleep_for(std::chrono::seconds(10));

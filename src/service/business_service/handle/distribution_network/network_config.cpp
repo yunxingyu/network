@@ -96,14 +96,6 @@ int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& p
 
     LOGD("DevParamInfo::factory_reset() %d", DevParamInfo::factory_reset());
 
-    if(DevParamInfo::factory_reset() == 0){
-        
-        if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
-            std::string cert_file = MachineInfo::aws_cert_path();
-            HttpUtil::SendClearServer(cert_file);
-        }
-    }
-
     DevParamInfo::factory_reset = 1;
    
     is_distributing_net_ = false;

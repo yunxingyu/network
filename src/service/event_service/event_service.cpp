@@ -197,7 +197,7 @@ void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg& msg)
 void EventBusService::ev_appointment_task_change_handle(EvMsg& msg)
 {
     LOGD("**********ev_appointment_task_change_handle");
-    AppointmentInfo::change_status();
+    AppointmentInfo::need_send_appointment = true;
 }
 
 void EventBusService::ev_ui_start_handle(EvMsg& msg)
@@ -304,9 +304,16 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
         map_handle->SendMappingPathClosed(1);
     }
     // 保存建图边缘路径
-    RemoteMapManager::Instance()->LoadShmMapDataToFile();
-    FileParamInfo::cur_used_map_id = TimeUUID::generateUUID();
-    FileParamInfo::cur_used_path_id = TimeUUID::generateUUID();
+    std::string map_id;
+    if(RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id))
+    {
+        FileParamInfo::cur_used_map_id = map_id;
+        FileParamInfo::cur_used_path_id = map_id;
+    }else{
+        FileParamInfo::cur_used_map_id = "";
+        FileParamInfo::cur_used_path_id = "";
+        FileParamInfo::map_time = "";
+    }
 
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
     FileParamInfo::is_mapping = false;

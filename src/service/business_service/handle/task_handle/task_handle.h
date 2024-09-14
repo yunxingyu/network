@@ -28,6 +28,9 @@ private:
     int SendMowRegular(std::string& data);
 
     void ReqAllPath(); // 请求所有路径
+
+    int UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len);
+    
 private:
     bool stop_thread_   {false};
     bool is_path_upload_thread_finish {true};

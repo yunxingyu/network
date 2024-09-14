@@ -83,7 +83,7 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
     // std::string str_state = root_json.dump();
     // send_data_cb_(PACKAGE_TYPE_CMD_CTL, LdBleByteCmd::LD_BLE_CMD_UPDATE_STATUS, (char *)str_state.c_str(), str_state.size());
     
-    LOGD("BleTask::UpdateStatus");
+    // LOGD("BleTask::UpdateStatus");
 
     static DevModelStatus::EU_DevModel dev_model;
     static DevModelStatus::EU_MappingStatus mapping_type;

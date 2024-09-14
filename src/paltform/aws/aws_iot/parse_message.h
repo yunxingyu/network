@@ -58,6 +58,13 @@ std::string ParseReplyCodeMessage(const std::string& cmd, int code)
     return root_json.dump();
 }
 
+std::string ParseReplyCodeMessage(const std::string& cmd, int code, const std::string& data)
+{
+    nlohmann::json root_json;
+    root_json = {{ "state", {{ "reported", {{ "cmd", cmd}, {"code",code }, {"data", data} } }} }};
+    return root_json.dump();
+}
+
 /**
  * @brief 回复内容封装
  * @param cmd 

@@ -4,6 +4,7 @@
 #include "dev_param_info.h"
 #include "machine_info.h"
 #include "ld_log.h"
+#include "ld_aws_push_data_define.h"
 #include <file_utils.h>
 namespace Aws{
 
@@ -69,6 +70,24 @@ void AwsIotPlatFrom::InitMqttClient()
     if(!aws_mqtt_client_ptr_->OnInit(aws_mqtt_param))
     {
         LOGE("aws mqtt init failed");
+    }
+}
+
+void AwsIotPlatFrom::PushData(const char *data, int len)
+{
+    try{
+        std::string str_data = data;
+        nlohmann::json root_json = nlohmann::json::parse(str_data);
+        nlohmann::json send_json;
+        send_json["state"]["reported"] = root_json;
+
+        if(aws_mqtt_client_ptr_){
+            if(aws_mqtt_client_ptr_->IsConnected()){
+                aws_mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), send_json.dump());
+            }
+        }
+    }catch(nlohmann::json::parse_error& e){
+        LOGE("parse service protocol error: %s", e.what());
     }
 }
 
