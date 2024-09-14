@@ -3,6 +3,10 @@
 #include "ld_ctrl_cmd_define.h"
 #include <mutex>
 
+#if IOT_PLATFORM == AWS_IOT
+#include "s3_protocol_define.h"
+#endif
+
 class CtrlHandle
 {
 public:
@@ -33,4 +37,5 @@ private:
 
 private:
     std::mutex ota_mutex_;
+    int ota_upgrade_type_;
 };

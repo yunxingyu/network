@@ -49,14 +49,17 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
     }
     int ret = -1;
 
-    // 1. OTA下载
-    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::WAIT_DOWNLOAD;
-    DevModelStatus::change_ota_status();
 #if IOT_PLATFORM == AWS_IOT
     ret = aws_s3_download_ota(data);
+    ota_upgrade_type_ = data.silent_upgrade;
 #endif
+
+    if(ota_upgrade_type_ != 1){
+        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::WAIT_DOWNLOAD;
+        DevModelStatus::change_ota_status();
+    }
     if(ret != 0){
-        if(ret != -2){
+        if(ret != -2 && ota_upgrade_type_ != 1){
             DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
             DevModelStatus::change_ota_status();
         }
@@ -69,8 +72,12 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
     EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
 
     EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START);
-    // 2. 发送OTA升级事件
-    EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
+
+    if (ota_upgrade_type_ == 1) {   // 静默升级
+        EventBusService::Instance()->SendEvent(EV_START_SILENT_UPGRADE_CMD);
+    }else{
+        EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
+    }
 
     return ret;
 }
@@ -180,7 +187,6 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
 {
     int ret = 0;
     std::string url = data.url;
-    std::string category = data.category;
     std::string ota_version = data.version;
     std::string ota_md5 = data.md5;
 
@@ -209,11 +215,29 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     os.close();
 
     CloudDownloadInf cloud_download_inf;
-    // 开始下载
-    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
-    DevModelStatus::change_ota_status();
+    std::string download_param;
 
-    cloud_download_inf.StartDownLoad(url, str_dest_temp_file, [this](int progress){
+    S3Protocol::DownLoadFileRequest s3_download_file_request;
+    s3_download_file_request.url = url;
+    s3_download_file_request.file_path = str_dest_temp_file;
+    s3_download_file_request.is_silent = data.silent_upgrade;
+    // 静默升级， 获取欲连接
+    if(data.silent_upgrade == 1){
+        s3_download_file_request.category = "firmware";
+        s3_download_file_request.sub_category = "firmware";
+        s3_download_file_request.file_name = url;
+    }
+
+    download_param = nlohmann::json(s3_download_file_request).dump();
+
+    if(data.silent_upgrade != 1){
+        // 开始下载
+        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
+        DevModelStatus::change_ota_status();
+    }
+    
+
+    cloud_download_inf.StartDownLoad(download_param, [this](int progress){
         ota_download_progress(progress);
     });
 
@@ -236,8 +260,11 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
-    DevModelStatus::ota_status.ota_progress = 100;
-    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
+
+    if(data.silent_upgrade != 1){
+        DevModelStatus::ota_status.ota_progress = 100;
+        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
+    }
 
     LOGD("ota download finished, is_download_success: %d", is_download_success);
     // 下载失败，删除临时文件
@@ -253,8 +280,10 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
 
     if(strcmp(md5out, ota_md5.c_str()) != 0){
         LOGE("ota download md5 check failed");
-        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR; // MD5校验失败
-        DevModelStatus::change_ota_status();
+        if(data.silent_upgrade != 1){
+            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR; // MD5校验失败
+            DevModelStatus::change_ota_status();
+        }
         return -2;
     }
 
@@ -282,6 +311,9 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
 
 void CtrlHandle::ota_download_progress(int progress)
 {
+    if(ota_upgrade_type_ == 1){
+        return;
+    }
     if(progress != DevModelStatus::ota_status.ota_progress){
         DevModelStatus::ota_status.ota_progress = progress;
         DevModelStatus::change_ota_status();    

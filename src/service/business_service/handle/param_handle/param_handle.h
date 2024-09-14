@@ -4,6 +4,10 @@
 #include "cloud_download_inf.h"
 #include <array>
 
+#if IOT_PLATFORM == AWS_IOT
+#include "s3_protocol_define.h"
+#endif
+
 class ParamHandle
 {
 public:

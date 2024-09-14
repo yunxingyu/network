@@ -7,6 +7,7 @@
 #include "status_manager_service.h"
 #include <chrono>
 #include <filesystem>
+#include <nlohmann/json.hpp>
 
 #define MUSIC_PATH  "/userdata/user_cfg/music"
 #define MUSIC_DEFAULT_PATH "/userdata/user_cfg/music/default"
@@ -139,7 +140,19 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     os.close();
 
     CloudDownloadInf cloud_download_inf;
-    cloud_download_inf.StartDownLoad(music_url, str_dest_temp_file,[this](int progress){
+    std::string download_param = "";
+
+#if IOT_PLATFORM == AWS_IOT
+    S3Protocol::DownLoadFileRequest s3_download_file_request;
+    s3_download_file_request.url = music_url;
+    s3_download_file_request.file_path = str_dest_temp_file;
+    s3_download_file_request.is_silent = 0;
+
+    download_param = nlohmann::json(s3_download_file_request).dump();
+
+#endif
+
+    cloud_download_inf.StartDownLoad(download_param, [this](int progress){
         voice_download_progress(progress);
     });
 

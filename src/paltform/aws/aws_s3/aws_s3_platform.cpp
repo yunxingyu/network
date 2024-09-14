@@ -45,7 +45,13 @@ int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_
     //获取预连接参数
     LOGD("get_sts_param");
     std::string str_s3_param;
-    if(get_sts_param(str_s3_param, upload_file_req) == false)
+
+    AwsS3::S3StsParam stru_sts_param;
+    stru_sts_param.category     = upload_file_req.category;
+    stru_sts_param.sub_category = upload_file_req.sub_category;
+    stru_sts_param.file_name    = upload_file_req.file_name;
+
+    if(get_sts_param(str_s3_param, stru_sts_param) == false)
     {
         std::cout << "get_sts_param failed" << std::endl;
         return -1;
@@ -83,7 +89,13 @@ int AwsS3Platform::UploadFile(const std::string& param, const char* data, long l
     //获取预连接参数
     LOGD("get_sts_param");
     std::string str_s3_param;
-    if(get_sts_param(str_s3_param, upload_file_req) == false)
+
+    AwsS3::S3StsParam stru_sts_param;
+    stru_sts_param.category     = upload_file_req.category;
+    stru_sts_param.sub_category = upload_file_req.sub_category;
+    stru_sts_param.file_name    = upload_file_req.file_name;
+
+    if(get_sts_param(str_s3_param, stru_sts_param) == false)
     {
         std::cout << "get_sts_param failed" << std::endl;
         return -1;
@@ -117,6 +129,35 @@ int AwsS3Platform::DownLoadFile(const std::string& param)
         return -1;
     }
 
+    //获取与连接
+    if(download_file_req.is_silent == 1){
+        //获取预连接参数
+        LOGD("get_sts_param");
+        std::string str_s3_param;
+
+        AwsS3::S3StsParam stru_sts_param;
+        stru_sts_param.category     = download_file_req.category;
+        stru_sts_param.sub_category = download_file_req.sub_category;
+        stru_sts_param.file_name    = download_file_req.file_name;
+
+        if(get_sts_param(str_s3_param, stru_sts_param) == false)
+        {
+            std::cout << "get_sts_param failed" << std::endl;
+            return -1;
+        }
+
+        S3Param s3_data;
+        if(parse_s3_param(str_s3_param, s3_data) == false)
+        {
+            std::cout << "parse_s3_param failed" << std::endl;
+            return -1;
+        }
+
+        download_file_req.url = s3_data.url;
+    }
+
+    //下载文件
+    LOGD("download file %s, file %s", download_file_req.url.c_str(), download_file_req.file_path.c_str());
     std::string response;
     bool bRet = s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path);
 
@@ -139,7 +180,7 @@ void AwsS3Platform::Stop()
 }
 
 // 获取与连接参数
-bool AwsS3Platform::get_sts_param(std::string & param, const S3Protocol::UploadFileRequest& upload_file_req)
+bool AwsS3Platform::get_sts_param(std::string & param, const AwsS3::S3StsParam& upload_file_req)
 {
     Net::HttpClient client;
     std::string url_prefix = LD_URL_PREFIX;

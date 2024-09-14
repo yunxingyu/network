@@ -67,7 +67,7 @@ public:
     virtual void Stop() override;
 private:
     // 获取与连接参数
-    bool get_sts_param(std::string & param, const S3Protocol::UploadFileRequest& upload_file_req);
+    bool get_sts_param(std::string & param, const AwsS3::S3StsParam& upload_file_req);
     // 获取token
     std::string get_token(std::string &sn);
     // 解析sts参数

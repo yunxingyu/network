@@ -27,8 +27,9 @@ struct OtaStart
     std::string category; // S3桶名称
     std::string version; // 版本号
     std::string md5; // MD5
+    int silent_upgrade;
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(OtaStart, url, category, version, md5)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(OtaStart, url, category, version, md5, silent_upgrade)
 #else
 struct OtaStart
 {

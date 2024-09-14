@@ -9,9 +9,9 @@ CloudDownloadInf::CloudDownloadInf()
     download_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
 }
 
-bool CloudDownloadInf::StartDownLoad(const std::string& download_url, const std::string& save_path, std::function<void(int)> callback)
+bool CloudDownloadInf::StartDownLoad(const std::string& param, std::function<void(int)> callback)
 {
-    LOGD("StartDownLoad %s", download_url.c_str());
+    LOGD("StartDownLoad %s", param.c_str());
     std::lock_guard<std::mutex> lock(download_mutex_);
     if(!is_download_finish_){
         return false;
@@ -22,10 +22,6 @@ bool CloudDownloadInf::StartDownLoad(const std::string& download_url, const std:
         download_obj_->RegisterDownLoadProgress(callback);
     }
 
-    nlohmann::json json_obj = {{"url", download_url}, {"file_path", save_path}};
-    std::string param = json_obj.dump();
-
-
     std::thread([this, param](){
         int iRet = download_obj_->DownLoadFile(param);
         is_download_success_ = iRet == 0 ? true : false;
@@ -35,9 +31,9 @@ bool CloudDownloadInf::StartDownLoad(const std::string& download_url, const std:
     return true;
 }
 
-bool CloudDownloadInf::StartDownLoad(const std::string& download_url, const std::string& save_path)
+bool CloudDownloadInf::StartDownLoad(const std::string& param)
 {
-    LOGD("StartDownLoad %s", download_url.c_str());
+    LOGD("StartDownLoad %s", param.c_str());
     std::lock_guard<std::mutex> lock(download_mutex_);
     if(!is_download_finish_){
         return false;
@@ -48,9 +44,8 @@ bool CloudDownloadInf::StartDownLoad(const std::string& download_url, const std:
     if(download_progress_callback_){
         download_obj_->RegisterDownLoadProgress(download_progress_callback_);
     }
-    nlohmann::json json_obj = {{"url", download_url}, {"file_path", save_path}};
-    std::string param = json_obj.dump();
-
+    // nlohmann::json json_obj = {{"url", download_url}, {"file_path", save_path}};
+    // std::string param = json_obj.dump();
 
     std::thread([this, param](){
         int iRet = download_obj_->DownLoadFile(param);

@@ -22,9 +22,9 @@ public:
 
     virtual ~CloudDownloadInf() {}
 
-    bool StartDownLoad(const std::string& download_url, const std::string& save_path, std::function<void(int)> callback);
+    bool StartDownLoad(const std::string& param, std::function<void(int)> callback);
 
-    bool StartDownLoad(const std::string& download_url, const std::string& save_path);
+    bool StartDownLoad(const std::string& param);
 
     void StopDownload();
 
