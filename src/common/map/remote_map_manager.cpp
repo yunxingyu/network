@@ -44,7 +44,6 @@ void RemoteMapManager::OnInit()
         FileParamInfo::cur_used_map_id = str_map_id;
     }
 
-    PathUtil::Instance()->ParseMapData();
 }
 
 uint64_t RemoteMapManager::GetMapId()
@@ -61,7 +60,7 @@ uint64_t RemoteMapManager::GetMapId()
 
 void RemoteMapManager::DeleteMap()
 {
-    std::scoped_lock lock(map_mutex_, forbid_mutex_, area_mutex_);
+    std::scoped_lock lock(map_mutex_, area_mutex_);
     LOGD("RemoteMapManager::DeleteMap()");
 
     cur_map_id_ = 0;
@@ -155,86 +154,123 @@ bool RemoteMapManager::LoadShmMapDataToFile(std::string& str_map_id)
 
 bool RemoteMapManager::LoadShmMapForbidToFile()
 {
-    std::lock_guard<std::mutex> lock(forbid_mutex_);
-
+    std::lock_guard<std::mutex> lock(area_mutex_);
+    MapAreaJson::MapAreaInfo map_area_info;
+    
     MowPath forbid_path_; // 获取禁止区域
     if (SHM_PATH->GetForbidPathPoint(forbid_path_) == false) {
         LOGE("GetForbidPathPoint fail\n");
         return false;
     }
 
-    if (FileUtils::FileExist(REMOTE_FORBID_AREA) == false) {
-        FileUtils::CreateEmptyFile(REMOTE_FORBID_AREA);
-        std::string area_info_json = "{\"forbid_areas\":[]}";
-        FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, area_info_json.c_str(), area_info_json.size());
+    GetMapAreaInfo(map_area_info);
+
+    int max_id = 300;
+    for(auto &itor : map_area_info.remote_forbid_areas){
+        int id = itor.id;
+        max_id = std::max(max_id, id);
     }
 
-    nlohmann::json root_json;
-    try{
-        std::ifstream area_file(REMOTE_FORBID_AREA);
-        area_file >> root_json;
-        area_file.close();
-    }catch (nlohmann::json::parse_error& e){
-        LOGE("parse get remote forbid data error");
-        root_json = {{"forbid_areas", nlohmann::json::array()}};
+    MapAreaJson::RemoteForbidArea remote_forbid_area;
+    //载入禁区数据
+    for(auto& path_point: forbid_path_.path_points){
+        remote_forbid_area.vertexs.push_back({path_point.x, path_point.y});
     }
+    remote_forbid_area.id = max_id + 1;
 
-    //获取id
-    int max_id = 0;
-    if(root_json.contains("forbid_areas")){
-        nlohmann::json remote_forbid_json = root_json["forbid_areas"];
-        if(remote_forbid_json.is_array()){
-            int size = remote_forbid_json.size();
-            if(size > 0){
-                max_id = remote_forbid_json[size - 1]["id"].get<int>();
+    map_area_info.remote_forbid_areas.push_back(remote_forbid_area);
+
+    SaveMapAreaInfo(map_area_info);
+
+    return true;
+}
+
+void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
+        std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, std::vector<int>& delate_remote_forbid_areas)
+{
+    std::lock_guard<std::mutex> lock(area_mutex_);
+
+    MapAreaJson::MapAreaInfo map_area_info;
+    GetMapAreaInfo(map_area_info);
+
+    // 删除相关ID
+    for(auto itor : delete_custom_areas){
+        int delete_id = itor;
+        for(auto target_element = map_area_info.custom_areas.begin(); target_element != map_area_info.custom_areas.end();){
+            auto target_id = target_element->id;
+            if(target_id == delete_id){
+                target_element = map_area_info.custom_areas.erase(target_element);
+            }else{
+                ++target_element;
             }
         }
     }
 
-    //载入禁区数据
-    nlohmann::json vertex_json;
-    for(auto& path_point: forbid_path_.path_points){
-        nlohmann::json vertex_pos;
-        vertex_pos.push_back(path_point.x);
-        vertex_pos.push_back(path_point.y);
-
-        vertex_json.push_back(vertex_pos);
-    }
-
-    nlohmann::json forbid_json;
-    forbid_json["type"] = "remote_forbid";
-    forbid_json["id"] = max_id + 1;
-    forbid_json["vertexs"] = vertex_json;
-
-    root_json["forbid_areas"].push_back(forbid_json);
-
-    std::string buffer = root_json.dump();
-    FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, buffer.c_str(), strlen(buffer.c_str()));
-
-    return true;
-}
-
-bool RemoteMapManager::SaveMapAreaToFile(std::string str_area_info)
-{
-    std::lock_guard<std::mutex> lock(area_mutex_);
-
-    if (FileUtils::FileExist(AREA_SETTING) == true) {
-        if (FileUtils::RemoveFile(AREA_SETTING) == false) {
-            LOGE("remove %s fail", AREA_SETTING);
-            return false;
+    for(auto itor : delate_forbid_areas){
+        int delete_id = itor;
+        for(auto target_element = map_area_info.forbid_areas.begin(); target_element != map_area_info.forbid_areas.end();){
+            auto target_id = target_element->id;
+            if(target_id == delete_id){
+                target_element = map_area_info.forbid_areas.erase(target_element);
+            }else{
+                ++target_element;
+            }   
         }
     }
-    if (FileUtils::CreateEmptyFile(AREA_SETTING) == false) {
-        LOGE("create %s fail", AREA_SETTING);
-        return false;
+
+    for(auto itor : delate_remote_forbid_areas){
+        int delete_id = itor;
+        for(auto target_element = map_area_info.remote_forbid_areas.begin(); target_element != map_area_info.remote_forbid_areas.end();){
+            auto target_id = target_element->id;
+            if(target_id == delete_id){
+                target_element = map_area_info.remote_forbid_areas.erase(target_element);
+            }
+            else{
+                ++target_element;
+            }
+        }
     }
 
-    int len = str_area_info.length();
-    if(FileUtils::WriteBinaryFile(AREA_SETTING, str_area_info.c_str(), len) != len){
-        return false;
+    //添加数据
+    for(auto area : forbid_areas){
+        int id = area.id;
+        bool is_find_id = false;
+
+        for(auto target_element : map_area_info.forbid_areas){
+            if(target_element.id == id){
+                is_find_id = true;
+                break;
+            }
+        }
+
+        if(!is_find_id){
+            map_area_info.forbid_areas.push_back(area);
+        }else{
+            LOGE("forbid_areas id is exist, id = %d", id);
+        }
     }
-    return true;
+
+    for(auto area : custom_areas){
+        int id = area.id;
+        bool is_find_id = false;
+
+        for(auto target_element : map_area_info.custom_areas){
+            if(target_element.id == id){
+                is_find_id = true;
+                break;
+            }
+        }
+
+        if(!is_find_id){
+            map_area_info.custom_areas.push_back(area);
+        }else{
+            LOGE("custom_areas id is exist, id = %d", id);
+        }
+    }
+
+    SaveMapAreaInfo(map_area_info);
 }
+
 
 bool RemoteMapManager::GetPathAndMapInfo(std::string& str_path_data, std::vector<char>& map_buffer, uint64_t& map_buffer_len)
 {
@@ -280,24 +316,43 @@ bool RemoteMapManager::GetPathAndMapInfo(std::string& str_path_data, std::vector
     return true;
 }
 
-void RemoteMapManager::GetForbidInfo(std::string& str_forbid_info)
-{
-    std::lock_guard<std::mutex> lock(forbid_mutex_);
-
-    std::ifstream file(REMOTE_FORBID_AREA);
-    std::stringstream buffer;
-    buffer << file.rdbuf(); // 读取整个文件内容到buffer
-    str_forbid_info = buffer.str(); // 将读取的内容转换为字符串
-    file.close();
-}
-
-void RemoteMapManager::GetAreaInfo(std::string& str_area_info)
+void RemoteMapManager::GetMapAllAreaInfo(std::string& str_map_area_info)
 {
     std::lock_guard<std::mutex> lock(area_mutex_);
 
-    std::ifstream file(AREA_SETTING);
-    std::stringstream buffer;
-    buffer << file.rdbuf(); // 读取整个文件内容到buffer
-    str_area_info = buffer.str(); // 将读取的内容转换为字符串
-    file.close();
+    MapAreaJson::MapAreaInfo map_area_info;
+    GetMapAreaInfo(map_area_info);
+
+    nlohmann::json root_json = map_area_info;
+    str_map_area_info = root_json.dump();
+}
+
+
+void RemoteMapManager::GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
+{    
+    if (FileUtils::FileExist(AREA_SETTING) == false) {
+        FileUtils::CreateEmptyFile(AREA_SETTING);
+        nlohmann::json root_json = {{"remote_forbid_areas", nlohmann::json::array()}, {"forbid_areas", nlohmann::json::array()}, {"custom_areas", nlohmann::json::array()}};
+        std::string area_info_json = root_json.dump();
+        FileUtils::WriteBinaryFile(AREA_SETTING, area_info_json.c_str(), area_info_json.size());
+    }
+
+    nlohmann::json root_json;
+    try{
+        std::ifstream area_file(AREA_SETTING);
+        area_file >> root_json;
+        area_file.close();
+    }catch (nlohmann::json::parse_error& e){
+        LOGE("parse get remote forbid data error");
+        root_json = {{"remote_forbid_areas", nlohmann::json::array()}, {"forbid_areas", nlohmann::json::array()}, {"custom_areas", nlohmann::json::array()}};
+    }
+
+    map_area_info = root_json;
+}
+
+void RemoteMapManager::SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
+{
+    nlohmann::json root_json = map_area_info;
+    std::string buffer = root_json.dump();
+    FileUtils::WriteBinaryFile(AREA_SETTING, buffer.c_str(), strlen(buffer.c_str()));
 }

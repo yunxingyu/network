@@ -178,7 +178,8 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
     mow_record.mow_mode         = mow_record_fb.mow_type;
     mow_record.map_name         = str_time + "map.txt";
     mow_record.path_name        = str_time + "path.txt";
-    
+    mow_record.area_name        = str_time + "area.txt";
+
     nlohmann::json pos;
     pos["x"]        = mow_record.pos.x;
     pos["y"]        = mow_record.pos.y;
@@ -206,6 +207,7 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
     mow_record_data["sn"]               = mow_record.sn.c_str();
     mow_record_data["map_name"]         = mow_record.map_name.c_str();
     mow_record_data["path_name"]        = mow_record.path_name.c_str();
+    mow_record_data["area_name"]        = mow_record.area_name.c_str();
     mow_record_data["pos"]              = pos;
     mow_record_data["tm"]               = rtc;
 

@@ -16,7 +16,7 @@ namespace FileParamInfo
 
 extern ParamMonitor<std::string> map_time;      //时间戳：app根据时间戳从S3拉取地图
 extern ParamMonitor<std::string> path_time;     //时间戳：app根据时间戳从S3拉取历史路径
-extern ParamMonitor<std::string> forbid_time;   //时间戳：app根据时间戳从S3拉取禁区信息
+extern ParamMonitor<std::string> area_time;   //时间戳：app根据时间戳从S3拉取禁区信息
 
 extern bool is_mapping;     //是否正在建图
 
@@ -27,8 +27,8 @@ extern uint64_t path_id;     //当前路径id
 extern ParamMonitor<std::string> cur_used_path_id;    //当前使用的建图路径id
 extern ParamMonitor<std::string> has_uploaded_path_id; //已经上传的建图路径id
 
-extern ParamMonitor<std::string> cur_used_forbid_id;        //当前使用的禁区id
-extern ParamMonitor<std::string> has_uploaded_forbid_id;    //经上传的禁区id
+extern ParamMonitor<std::string> cur_used_area_id;        //当前使用的禁区id
+extern ParamMonitor<std::string> has_uploaded_area_id;    //经上传的禁区id
 
 void on_init();
 

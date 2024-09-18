@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 #include <variant>
 #include "dev_data_status.h"
+#include "map_area_json.h"
 
 #pragma pack(push, 1)  // 1字节对齐
 
@@ -48,8 +49,13 @@ struct MappingCtrl
 
 struct AreaSetCtrl
 {
-    DevDataStatus::AreaInfo area_info;  // 禁区信息
+    std::vector<MapAreaJson::CustomArea> custom_areas;  // 自定义区域信息
+    std::vector<MapAreaJson::ForbidArea> forbid_areas;  // 禁区信息
+    std::vector<int> delete_custom_areas;
+    std::vector<int> delate_forbid_areas;
+    std::vector<int> delate_remote_forbid_areas;
 };
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AreaSetCtrl, custom_areas, forbid_areas, delete_custom_areas, delate_forbid_areas, delate_remote_forbid_areas)
 
 struct DeleteMap
 {};

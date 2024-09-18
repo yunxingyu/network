@@ -36,6 +36,7 @@ enum class TaskCtrlCmd
     MOW_REGULAR,            // 预约割草
     START_GLOBAL_MOW_TASK,  // 开始全局割草
     START_AREA_MOW_TASK,    // 开始区域割草
+    STOP_AREA_MOW_TASK,     // 停止区域割草
     PAUSE_MOW_TASK,         // 暂停割草
     CONTINUE_TASK,          // 继续割草
     REQ_ALL_PATH,           // 请求全量路径

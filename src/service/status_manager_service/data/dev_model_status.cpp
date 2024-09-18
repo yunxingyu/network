@@ -11,8 +11,10 @@ ParamMonitor<std::string> curpath {""};
 ParamMonitor<EU_MappingStatus> mapping_status   {EU_MappingStatus::IDLE};
 OtaStatus ota_status                        {EU_OtaState::WAIT_DOWNLOAD, 0};
 ParamMonitor<MowingStatus> mowing_status    {{0, 0}};  
+ParamMonitor<int> mow_zone                  {-1};
 
 ParamMonitor<bool> ota_status_changed       {false};
+int ota_upgrade_type {0};
 
 bool need_send_cur_path {false};
 int32_t last_send_path_time = GetCurrentTickMs();
@@ -20,6 +22,7 @@ int32_t last_send_path_time = GetCurrentTickMs();
 void get_upgrading_status(nlohmann::json& root_json); //TODO: 获取固件升级进度
 void get_mowing_info(); //TODO: 获取割草机信息
 void get_curPath(nlohmann::json& root_json); //更新当前路径
+void get_mow_zone_status(nlohmann::json& root_json); //更新割草划区任务状态
 
 void change_ota_status()
 {
@@ -55,8 +58,6 @@ void get_all_status(nlohmann::json& root_json)
         root_json.merge_patch({{"mowing_status", mowing_status()}});
         root_json.merge_patch({{"mode", dev_model()}});
     }
-
-    // get_curPath(root_json);
 }
 
 
@@ -88,6 +89,10 @@ void get_changed_status(nlohmann::json& root_json)
 
 void get_upgrading_status(nlohmann::json& root_json)
 {
+    // 静默升级不上保状态
+    if(ota_upgrade_type == 1){
+        return;
+    }
     if(dev_model() == EU_DevModel::OTA){
         // 固件升级中，获取进度
         if(ota_status.ota_state != EU_OtaState::FAILED ||
@@ -185,4 +190,14 @@ void get_curPath(nlohmann::json& root_json)
         root_json.merge_patch({ {"mapping_path", base64_buffer.data()}});
     }
 }
+
+void get_mow_zone_status(nlohmann::json& root_json){
+    ModZoneMowStatusFb zone_mow_st;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &zone_mow_st);
+    mow_zone = (int)zone_mow_st.zone_mow_status;
+    if(mow_zone){
+        root_json.merge_patch({ {"mow_zone", mow_zone()}});
+    }
+}
+
 }

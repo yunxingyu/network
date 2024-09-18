@@ -192,10 +192,10 @@ int LogCloudHandle::UploadDataToCloud(const std::string& upload_param, const std
         if(cloud_upload_inf_obj.IsUploadFinished(upload_result))
         {
             if(upload_result){
-                LOGD("MapForbidUploadThread::UploadDataToCloud Success");
+                LOGD("LogCloudHandle::UploadDataToCloud Success");
                 return 0;
             }else{
-                LOGD("MapForbidUploadThread::UploadDataToCloud Fail");
+                LOGD("LogCloudHandle::UploadDataToCloud Fail");
                 return -1;
             }
         }

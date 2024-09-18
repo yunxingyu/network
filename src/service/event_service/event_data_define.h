@@ -66,6 +66,9 @@ const std::map<EV_ID, int> event_map {
     {EV_FACTORY_RESET_START,                    1024},      // 开始恢复出厂设置
     {EV_FIRMWARE_UPGRADE_DONE,                  1025},      // 升级完成
     {EV_OTA_FIRMWARE_START,                     1026},      // 开始升级
+    {EV_RAINING_GO_BACK_CHARGE,                 1036},      // 下雨触发雨水回充
+    {EV_RAIN_END_RESUME_MOW,                    1037},      // 雨停触发断点续割
+    {EV_ERRO_RAIN_CAN_NOT_DO_TASK,              1038}       // 下雨不能启动任务
 };
 
 /**

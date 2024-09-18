@@ -24,6 +24,7 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
 
     {"mow_start", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START},
     {"custom_area_mow_start", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START},
+    {"custom_area_mow_stop", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_AREA_STOP},
     {"mow_pause", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE},
     {"mow_continue", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE},
     {"mow_regular", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR},

@@ -1,4 +1,4 @@
-#include "map_forbid_upload_thread.h"
+#include "map_area_upload_thread.h"
 #include "path_util.h"
 #include "dev_param_info.h"
 #include "file_param_info.h"
@@ -11,42 +11,42 @@
 #include "remote_map_manager.h"
 #include "time_uuid.h"
 
-MapForbidUploadThread::MapForbidUploadThread() 
+MapAreaUploadThread::MapAreaUploadThread() 
 {
     // upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
-void MapForbidUploadThread::OnInit()
+void MapAreaUploadThread::OnInit()
 {
     
 }
 
-void MapForbidUploadThread::StartUploadThread()
+void MapAreaUploadThread::StartUploadThread()
 {
     std::lock_guard<std::mutex> lock(map_mutex_);
     if(is_thread_finish_){
         is_thread_finish_ = false;
         stop_thread_ = false;
-        std::thread(&MapForbidUploadThread::UploadThread, this).detach();
+        std::thread(&MapAreaUploadThread::UploadThread, this).detach();
     }
 }
 
-void MapForbidUploadThread::StopUploadThread()
+void MapAreaUploadThread::StopUploadThread()
 {
     std::lock_guard<std::mutex> lock(map_mutex_);
     stop_thread_ = true;
 }
 
-void MapForbidUploadThread::UploadThread()
+void MapAreaUploadThread::UploadThread()
 {
-    LOGI("MapForbidUploadThread::UploadThread Start");
-    if(FileParamInfo::cur_used_forbid_id() == FileParamInfo::has_uploaded_forbid_id()){
-        LOGD("cur forbid id %s is same as has uploaded forbid id %s, no need to upload, MapForbidUploadThread::UploadThread End", 
-            FileParamInfo::cur_used_forbid_id().c_str(), FileParamInfo::has_uploaded_forbid_id().c_str());
+    LOGI("MapAreaUploadThread::UploadThread Start");
+    if(FileParamInfo::cur_used_area_id() == FileParamInfo::has_uploaded_area_id()){
+        LOGD("cur forbid id %s is same as has uploaded forbid id %s, no need to upload, MapAreaUploadThread::UploadThread End", 
+            FileParamInfo::cur_used_area_id().c_str(), FileParamInfo::has_uploaded_area_id().c_str());
         return;
     }
 
-    std::string has_uploading_forbid_time = FileParamInfo::cur_used_forbid_id();
+    std::string has_uploading_area_time = FileParamInfo::cur_used_area_id();
 
     std::string upload_param;
     std::string forbid_file_name = REMOTE_FORBID_AREA;
@@ -61,32 +61,32 @@ void MapForbidUploadThread::UploadThread()
 #endif
     // 获取数据
     std::string str_forbid_info;
-    RemoteMapManager::Instance()->GetForbidInfo(str_forbid_info);
+    RemoteMapManager::Instance()->GetMapAllAreaInfo(str_forbid_info);
 
     if(str_forbid_info.empty()){
-        LOGE("MapForbidUploadThread::UploadThread GetForbidInfo fail");
+        LOGE("MapAreaUploadThread::UploadThread GetForbidInfo fail");
         is_thread_finish_ = true;
-        FileParamInfo::cur_used_forbid_id = "";
-        FileParamInfo::forbid_time = "";
+        FileParamInfo::cur_used_area_id = "";
+        FileParamInfo::area_time = "";
         return;
     }
     // 上传直到成功，或者被外界中断
     while(!stop_thread_){
         // 上传数据
         if(UploadDataToCloud(upload_param, str_forbid_info.c_str(), str_forbid_info.length()) == 0){
-            FileParamInfo::forbid_time = has_uploading_forbid_time;
-            FileParamInfo::has_uploaded_forbid_id = has_uploading_forbid_time;
+            FileParamInfo::area_time = has_uploading_area_time;
+            FileParamInfo::has_uploaded_area_id = has_uploading_area_time;
         }else{
-            LOGE("MapForbidUploadThread::UploadThread upload fail");
+            LOGE("MapAreaUploadThread::UploadThread upload fail");
         }
     }   
 
     is_thread_finish_ = true;
-    LOGI("MapForbidUploadThread::UploadThread End"); 
+    LOGI("MapAreaUploadThread::UploadThread End"); 
 }
 
 
-int MapForbidUploadThread::UploadDataToCloud(const std::string& upload_param, const char* file_data, uint64_t len)
+int MapAreaUploadThread::UploadDataToCloud(const std::string& upload_param, const char* file_data, uint64_t len)
 {
     bool upload_result = false; // 上传结果
     // upload_inf_ptr_->StartUpload(upload_param, file_data, len);
@@ -99,17 +99,17 @@ int MapForbidUploadThread::UploadDataToCloud(const std::string& upload_param, co
         if(cloud_upload_inf_obj.IsUploadFinished(upload_result))
         {
             if(upload_result){
-                LOGD("MapForbidUploadThread::UploadDataToCloud Success");
+                LOGD("MapAreaUploadThread::UploadDataToCloud Success");
                 return 0;
             }else{
-                LOGD("MapForbidUploadThread::UploadDataToCloud Fail");
+                LOGD("MapAreaUploadThread::UploadDataToCloud Fail");
                 return -1;
             }
         }
 
         // 上传文件已更改，结束上传，重新上传
-        if(FileParamInfo::cur_used_forbid_id()!= has_uploading_forbid_time_){
-            LOGD("MapForbidUploadThread::UploadDataToCloud has change, stop upload");
+        if(FileParamInfo::cur_used_area_id()!= has_uploading_area_time_){
+            LOGD("MapAreaUploadThread::UploadDataToCloud has change, stop upload");
             cloud_upload_inf_obj.StopUpload();
             return -1;
         }
@@ -126,7 +126,7 @@ int MapForbidUploadThread::UploadDataToCloud(const std::string& upload_param, co
     return -1;
 }
 
-bool MapForbidUploadThread::SaveDataToForbidFile()
+bool MapAreaUploadThread::SaveDataToForbidFile()
 {
     MowPath forbid_path_; // 获取禁止区域
     if (SHM_PATH->GetForbidPathPoint(forbid_path_) == false) {
@@ -186,7 +186,7 @@ bool MapForbidUploadThread::SaveDataToForbidFile()
 
 }
 
-void MapForbidUploadThread::ClearForbidFile()
+void MapAreaUploadThread::ClearForbidFile()
 {
     std::string area_info_json = "{\"forbid_areas\":[]}";
     if (FileUtils::FileExist(REMOTE_FORBID_AREA) == false) {

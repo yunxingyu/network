@@ -14,11 +14,7 @@ ParamMonitor<int> event_code {0};
 ModAntiLossPose anti_loss_pose {0, {0, 0}};
 ParamMonitor<bool> anti_loss_pose_change {false};
 
-bool need_send_area {false};
-
 void update_battery(nlohmann::json& root_json); //更新电池数据
-
-void get_map_area(nlohmann::json& root_json); //更新当前区域
 
 void get_anti_loss_pose(nlohmann::json& root_json); //更新防丢位姿
 
@@ -43,10 +39,10 @@ void get_all_status(nlohmann::json& root_json)
     root_json.merge_patch({
         {"elec", elec},
         {"err_code", err_code()},
-        {"event_code", event_code()}
+        {"event_code", event_code()},
+        {"elec", elec}
     });
 
-    get_map_area(root_json);
     get_anti_loss_pose(root_json);
 }
 
@@ -59,11 +55,6 @@ void get_changed_status(nlohmann::json& root_json)
     if(event_code){
         event_code.reset();
         root_json.merge_patch({ {"event_code", event_code()}});
-    }
-
-    if(need_send_area){
-        need_send_area = false;
-        get_map_area(root_json);
     }
 
     update_battery(root_json);
@@ -79,24 +70,6 @@ void update_battery(nlohmann::json& root_json)
         elec = bat.real_battery_level;
         root_json.merge_patch({ {"elec", elec}});
     }
-}
-
-void get_map_area(nlohmann::json& root_json)
-{
-    std::ifstream file(AREA_SETTING);
-    std::stringstream buffer;
-    buffer << file.rdbuf(); // 读取整个文件内容到buffer
-    std::string contents = buffer.str(); // 将读取的内容转换为字符串
-    file.close();
-
-    nlohmann::json area_json;
-    try{
-        area_json = nlohmann::json::parse(contents);
-    }catch (nlohmann::json::parse_error& e){
-        LOGE("parse get forbid data error: %s", contents.c_str());
-    }
-
-    root_json.merge_patch({ {"area", area_json} });
 }
 
 void get_anti_loss_pose(nlohmann::json& root_json)

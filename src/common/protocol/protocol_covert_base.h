@@ -22,6 +22,7 @@ enum class EU_IotCmd: std::uint8_t
 
     IOT_CMD_TASK_MOW_GLOBAL_START,    // 开始全局割草任务
     IOT_CMD_TASK_MOW_AREA_START,      // 开始区域割草任务
+    IOT_CMD_TASK_MOW_AREA_STOP,       // 停止区域割草任务
     IOT_CMD_TASK_MOW_PAUSE,      // 暂停割草任务
     IOT_CMD_TASK_MOW_CONTINUE,   // 继续割草任务
     IOT_CMD_TASK_MOW_REGULAR,    // 发布预约割草任务

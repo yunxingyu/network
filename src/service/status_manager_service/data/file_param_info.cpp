@@ -10,7 +10,7 @@ namespace FileParamInfo
 
 ParamMonitor<std::string> map_time      {""};
 ParamMonitor<std::string> path_time     {""};
-ParamMonitor<std::string> forbid_time   {""};
+ParamMonitor<std::string> area_time   {""};
 
 bool is_mapping     {false};
 uint64_t path_id {0};
@@ -21,8 +21,8 @@ ParamMonitor<std::string> has_uploaded_map_id {""};
 ParamMonitor<std::string> cur_used_path_id        {""};
 ParamMonitor<std::string> has_uploaded_path_id    {""};
 
-ParamMonitor<std::string> cur_used_forbid_id       {""};    
-ParamMonitor<std::string> has_uploaded_forbid_id    {""};
+ParamMonitor<std::string> cur_used_area_id       {""};    
+ParamMonitor<std::string> has_uploaded_area_id    {""};
 
 void changed_used_map_id_cb(std::string value);
 void changed_upload_map_id_cb(std::string value);
@@ -43,8 +43,8 @@ void on_init()
     cur_used_path_id .reset(    DevShmObj::dev_cfg_shm.GetString("used_path_id", ""));
     has_uploaded_path_id.reset( DevShmObj::dev_cfg_shm.GetString("uploaded_path_id", ""));
 
-    cur_used_forbid_id.reset(    DevShmObj::dev_cfg_shm.GetString("used_forbid_id", ""));
-    has_uploaded_forbid_id.reset( DevShmObj::dev_cfg_shm.GetString("uploaded_forbid_id", ""));
+    cur_used_area_id.reset(    DevShmObj::dev_cfg_shm.GetString("used_area_id", ""));
+    has_uploaded_area_id.reset( DevShmObj::dev_cfg_shm.GetString("uploaded_area_id", ""));
 
     cur_used_map_id.RegisterChangedCallback( [](std::string value) { changed_used_map_id_cb(value); });
     has_uploaded_map_id.RegisterChangedCallback( [](std::string value) { changed_upload_map_id_cb(value); });
@@ -52,8 +52,8 @@ void on_init()
     cur_used_path_id.RegisterChangedCallback( [](std::string value) { changed_used_path_id_cb(value); });
     has_uploaded_path_id.RegisterChangedCallback( [](std::string value) { changed_upload_path_id_cb(value); });
 
-    cur_used_forbid_id.RegisterChangedCallback( [](std::string value) { changed_used_forbid_id_cb(value); });
-    has_uploaded_forbid_id.RegisterChangedCallback( [](std::string value) { changed_upload_forbid_id_cb(value); });
+    cur_used_area_id.RegisterChangedCallback( [](std::string value) { changed_used_forbid_id_cb(value); });
+    has_uploaded_area_id.RegisterChangedCallback( [](std::string value) { changed_upload_forbid_id_cb(value); });
 
     // map_time 
     if(cur_used_map_id() == has_uploaded_map_id() && (!cur_used_map_id().empty())){
@@ -68,10 +68,10 @@ void on_init()
         path_time.reset("");
     }
 
-    if(cur_used_forbid_id() == has_uploaded_forbid_id() && (!cur_used_forbid_id().empty())){
-        forbid_time.reset(cur_used_forbid_id());
+    if(cur_used_area_id() == has_uploaded_area_id() && (!cur_used_area_id().empty())){
+        area_time.reset(cur_used_area_id());
     }else{
-        forbid_time.reset("");
+        area_time.reset("");
     }
 }
 
@@ -80,7 +80,7 @@ void get_all_status(nlohmann::json& root_json)
     root_json.merge_patch({
         {"map_time", map_time()},
         {"path_time", path_time()},
-        {"forbid_time", forbid_time()},
+        {"area_time", area_time()},
     });
 }
 
@@ -96,9 +96,9 @@ void get_changed_status(nlohmann::json& root_json)
         root_json.merge_patch({ {"path_time", path_time()} });
     }
 
-    if(forbid_time){
-        forbid_time.reset();
-        root_json.merge_patch({ {"forbid_time", forbid_time()} });
+    if(area_time){
+        area_time.reset();
+        root_json.merge_patch({ {"area_time", area_time()} });
     }
 }
 
@@ -125,12 +125,12 @@ void changed_upload_path_id_cb(std::string value)
 
 void changed_used_forbid_id_cb(std::string value)
 {
-    DevShmObj::dev_cfg_shm.SetString("used_forbid_id", value.c_str());
+    DevShmObj::dev_cfg_shm.SetString("used_area_id", value.c_str());
 }
 
 void changed_upload_forbid_id_cb(std::string value)
 {
-    DevShmObj::dev_cfg_shm.SetString("uploaded_forbid_id", value.c_str());
+    DevShmObj::dev_cfg_shm.SetString("uploaded_area_id", value.c_str());
 }
 
 }

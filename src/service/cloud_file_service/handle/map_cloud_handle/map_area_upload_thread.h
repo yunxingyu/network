@@ -11,11 +11,11 @@
 #include "s3_protocol_define.h"
 #endif
 
-class MapForbidUploadThread
+class MapAreaUploadThread
 {
 public:
-    MapForbidUploadThread();
-    ~MapForbidUploadThread(){
+    MapAreaUploadThread();
+    ~MapAreaUploadThread(){
         stop_thread_ = true;
     }
 
@@ -49,7 +49,7 @@ private:
     void ClearForbidFile();
     
 private:
-    std::string has_uploading_forbid_time_;
+    std::string has_uploading_area_time_;
 
     std::atomic<bool> stop_thread_          {true};
     std::atomic<bool> is_thread_finish_     {true};

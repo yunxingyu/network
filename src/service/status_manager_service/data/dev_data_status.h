@@ -46,8 +46,6 @@ extern ParamMonitor<int> err_code;      //错误码
 extern ParamMonitor<int> event_code;    //事件码
 extern ModAntiLossPose anti_loss_pose;  //防丢位置信息
 
-extern bool need_send_area;      //是否需要发送禁区信息
-
 void change_anti_loss_pose();
 
 void on_init();

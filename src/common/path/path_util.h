@@ -38,6 +38,7 @@ typedef struct {
     uint16_t mow_mode;        // 割草类型:全局割草，划区割草，预约割草
     std::string map_name;     // 地图名字
     std::string path_name;    // 路径名字
+    std::string area_name;    // 区域名字
 } mow_record_data;
 
 class PathUtil

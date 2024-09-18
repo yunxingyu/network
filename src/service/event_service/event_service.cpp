@@ -249,11 +249,11 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg& msg)
 
     FileParamInfo::cur_used_map_id = "";
     FileParamInfo::cur_used_path_id = "";
-    FileParamInfo::cur_used_forbid_id = "";
+    FileParamInfo::cur_used_area_id = "";
 
     FileParamInfo::map_time = "";
     FileParamInfo::path_time = "";
-    FileParamInfo::forbid_time = "";
+    FileParamInfo::area_time = "";
 }
 
 void EventBusService::ev_changer_location_handle(EvMsg& msg)
@@ -284,7 +284,7 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg& msg)
 {
     LOGI("EventBusService Mapping: ev_mapping_forbid_path_fail_handle=======");
-    FileParamInfo::cur_used_forbid_id = TimeUUID::generateUUID();
+    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
     FileParamInfo::is_mapping = false;
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }

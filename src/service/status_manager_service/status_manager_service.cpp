@@ -207,16 +207,16 @@ void StatusManagerService::IsUploadForbidData()
     if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1 &&
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING){
 
-        if(FileParamInfo::cur_used_forbid_id().empty()){
-            map_cloud_handle_obj->StopUploadForbidThread();
+        if(FileParamInfo::cur_used_area_id().empty()){
+            map_cloud_handle_obj->StopUploadMapAreaThread();
             return;
         }
         // TODO: 上传地图数据
-        if(FileParamInfo::cur_used_forbid_id() != FileParamInfo::has_uploaded_forbid_id()){
-            map_cloud_handle_obj->StartUploadForbidThread();
+        if(FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()){
+            map_cloud_handle_obj->StartUploadMapAreaThread();
         }
     }else{
-        map_cloud_handle_obj->StopUploadForbidThread();
+        map_cloud_handle_obj->StopUploadMapAreaThread();
     }
 }
 

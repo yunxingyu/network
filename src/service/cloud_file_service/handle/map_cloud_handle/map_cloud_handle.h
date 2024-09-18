@@ -6,7 +6,7 @@
 #include <mutex>
 
 #include "map_data_upload_thread.h"
-#include "map_forbid_upload_thread.h"
+#include "map_area_upload_thread.h"
 #include <tuple>
 
 class MapCloudHandle
@@ -22,17 +22,17 @@ public:
      * @brief 开始上传地图等数据，先stop再start
      * @param map_time ==0 无需上传地图数据
      * @param his_path_time  ==0 无需上传地图数据
-     * @param forbid_time   ==0 无需上传地图数据
+     * @param area_time   ==0 无需上传地图数据
      */
     void StartUploadMapThread();
 
-    void StartUploadForbidThread();
+    void StartUploadMapAreaThread();
 
     void StopUploadMapThread();
 
-    void StopUploadForbidThread();
+    void StopUploadMapAreaThread();
 
 private:
     std::shared_ptr<MapDataUploadThread> map_data_upload_ptr_   {nullptr};
-    std::shared_ptr<MapForbidUploadThread> map_forbid_upload_ptr_ {nullptr};
+    std::shared_ptr<MapAreaUploadThread> map_forbid_upload_ptr_ {nullptr};
 };

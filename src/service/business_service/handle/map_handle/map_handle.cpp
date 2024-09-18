@@ -56,23 +56,11 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl& data)
 int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data)
 {
     LOGD("MapHandle::AreaSetCtrl=========");
-    std::string str_area_info;
 
-    try{
-        nlohmann::json json_data = data.area_info;
-        str_area_info = json_data.dump();
-    }
-    catch(const nlohmann::json::parse_error& e){
-        LOGE("area_set json parse error:%s",e.what());
-        return -1;
-    }
 
-     if(!RemoteMapManager::Instance()->SaveMapAreaToFile(str_area_info)){
-        LOGE("save map area to file failed");
-        return -1;
-    }
+    RemoteMapManager::Instance()->LoadMapAreaToFile(data.forbid_areas, data.custom_areas, 
+            data.delete_custom_areas, data.delate_forbid_areas, data.delate_remote_forbid_areas);
 
-    DevDataStatus::need_send_area = true;
     EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
     return 0;
 }

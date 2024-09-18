@@ -12,7 +12,7 @@
 MapCloudHandle::MapCloudHandle()
 {
     map_data_upload_ptr_ = std::make_shared<MapDataUploadThread>();
-    map_forbid_upload_ptr_ = std::make_shared<MapForbidUploadThread>();
+    map_forbid_upload_ptr_ = std::make_shared<MapAreaUploadThread>();
 }
 
 void MapCloudHandle::OnInit()
@@ -25,7 +25,7 @@ void MapCloudHandle::StartUploadMapThread()
     map_data_upload_ptr_->StartUploadThread();
 }
 
-void MapCloudHandle::StartUploadForbidThread()
+void MapCloudHandle::StartUploadMapAreaThread()
 {
     map_forbid_upload_ptr_->StartUploadThread();
 }
@@ -35,7 +35,7 @@ void MapCloudHandle::StopUploadMapThread()
     map_data_upload_ptr_->StopUploadThread();
 }
 
-void MapCloudHandle::StopUploadForbidThread()
+void MapCloudHandle::StopUploadMapAreaThread()
 {
     map_forbid_upload_ptr_->StopUploadThread();
 }

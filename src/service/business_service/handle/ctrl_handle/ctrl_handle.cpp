@@ -52,9 +52,17 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
 #if IOT_PLATFORM == AWS_IOT
     ret = aws_s3_download_ota(data);
     ota_upgrade_type_ = data.silent_upgrade;
+    DevModelStatus::ota_upgrade_type = ota_upgrade_type_;
 #endif
 
+    // 非静默升级
     if(ota_upgrade_type_ != 1){
+
+        if(DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::IDLE &&
+            DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::CHARGE){
+            LOGE("not allow to ota when device is busy");
+            return -1;
+        }
         DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::WAIT_DOWNLOAD;
         DevModelStatus::change_ota_status();
     }
@@ -147,16 +155,16 @@ void CtrlHandle::factory_reset()
 
     FileParamInfo::cur_used_map_id = "";
     FileParamInfo::cur_used_path_id = "";
-    FileParamInfo::cur_used_forbid_id = "";
+    FileParamInfo::cur_used_area_id = "";
 
     FileParamInfo::map_time = "";
     FileParamInfo::path_time = "";
-    FileParamInfo::forbid_time = "";
+    FileParamInfo::area_time = "";
 
     nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()},
                                             {"map_time", ""},
                                             {"path_time", ""},
-                                            {"forbid_time", ""},
+                                            {"area_time", ""},
                                             {"area", "{}"}};   
 
     std::this_thread::sleep_for(std::chrono::seconds(10));
@@ -230,12 +238,9 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
 
     download_param = nlohmann::json(s3_download_file_request).dump();
 
-    if(data.silent_upgrade != 1){
-        // 开始下载
-        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
-        DevModelStatus::change_ota_status();
-    }
-    
+    // 开始下载
+    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
+    DevModelStatus::change_ota_status();
 
     cloud_download_inf.StartDownLoad(download_param, [this](int progress){
         ota_download_progress(progress);
@@ -261,10 +266,8 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
 
-    if(data.silent_upgrade != 1){
-        DevModelStatus::ota_status.ota_progress = 100;
-        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
-    }
+    DevModelStatus::ota_status.ota_progress = 100;
+    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
 
     LOGD("ota download finished, is_download_success: %d", is_download_success);
     // 下载失败，删除临时文件
@@ -280,10 +283,8 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
 
     if(strcmp(md5out, ota_md5.c_str()) != 0){
         LOGE("ota download md5 check failed");
-        if(data.silent_upgrade != 1){
-            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR; // MD5校验失败
-            DevModelStatus::change_ota_status();
-        }
+        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR; // MD5校验失败
+        DevModelStatus::change_ota_status();
         return -2;
     }
 
@@ -311,9 +312,6 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
 
 void CtrlHandle::ota_download_progress(int progress)
 {
-    if(ota_upgrade_type_ == 1){
-        return;
-    }
     if(progress != DevModelStatus::ota_status.ota_progress){
         DevModelStatus::ota_status.ota_progress = progress;
         DevModelStatus::change_ota_status();    
