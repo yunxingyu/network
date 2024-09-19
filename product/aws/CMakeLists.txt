@@ -4,7 +4,7 @@ SET(CMAKE_BUILD_TYPE "Release")
 SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack")
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -march=native")
 # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -march=native")
-SET(BUILD_TEST ON)
+SET(BUILD_TEST OFF)
 
 
 
