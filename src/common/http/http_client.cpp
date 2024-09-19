@@ -53,7 +53,7 @@ int HttpClient::SendGetRequest(const std::string& url, std::vector<std::string> 
     
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){
-        std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
+        // std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
         return -1;
     }
     response_str = response;
@@ -87,7 +87,7 @@ int HttpClient::SendPostRequest(const std::string& url, std::vector<std::string>
 
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){
-        std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
+        // std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
         return -1;
     }
 
@@ -136,7 +136,7 @@ int HttpClient::SendPostFromRequest(const std::string& url, std::vector<std::str
 
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){
-        std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
+        // std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
         return -1;
     }
 
@@ -210,7 +210,7 @@ int HttpClient::UploadFromData(const std::string& url, std::vector<std::string> 
 
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){
-        std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
+        // std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
         return -1;
     }
 
@@ -279,7 +279,7 @@ int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> 
 
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){
-        std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
+        // std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
         return -1;
     }
 
@@ -338,7 +338,7 @@ int HttpClient::DownloadFile(const std::string& url, std::vector<std::string> he
     std::cout << "curl_easy_perform: " << file_path << std::endl;
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){
-        std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
+        // std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
         ftp_file_stu_.stream.close();
         return -1;
     }
