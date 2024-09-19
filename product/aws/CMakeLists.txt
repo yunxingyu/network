@@ -97,7 +97,7 @@ SET(BTMG_LIB_A libshared-mainloop.a bluetooth-internal.a)
 
 set(LIB_SOURCES ${BTMG_LIB} ${BTMG_LIB_A})
 
-TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS} )
+TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS} )
 
 if(BUILD_TEST)
 #################################################
