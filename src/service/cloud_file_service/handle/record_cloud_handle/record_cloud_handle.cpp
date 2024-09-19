@@ -148,11 +148,12 @@ int RecordCloudHandle::UploadDataToCloud(const std::string& upload_param,  const
     bool upload_result = false; // 上传结果
     LOGD("RecordCloudHandle::UploadDataToCloud Start %s", upload_param.c_str());
 
-    CloudUploadInf cloud_upload_inf_obj;
-    cloud_upload_inf_obj.StartUpload(upload_param, file_name);
+    if(!upload_inf_ptr_->StartUpload(upload_param, file_name)){
+        LOGE("RecordCloudHandle::UploadDataToCloud start FAIL");
+    }
     while(!stop_thread_)
     {
-        if(cloud_upload_inf_obj.IsUploadFinished(upload_result))
+        if(upload_inf_ptr_->IsUploadFinished(upload_result))
         {
             if(upload_result){
                 LOGD("RecordCloudHandle::UploadDataToCloud Success");
@@ -167,7 +168,7 @@ int RecordCloudHandle::UploadDataToCloud(const std::string& upload_param,  const
     }
     
     if(stop_thread_){
-        cloud_upload_inf_obj.StopUpload();
+        upload_inf_ptr_->StopUpload();
         return -1;
     }
 

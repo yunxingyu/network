@@ -13,7 +13,7 @@
 
 MapDataUploadThread::MapDataUploadThread() 
 {
-    //upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
+    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
 void MapDataUploadThread::OnInit()
@@ -154,11 +154,12 @@ int MapDataUploadThread::UploadDataToCloud(const std::string& upload_param, cons
     bool upload_result = false; // 上传结果
     LOGD("MapDataUploadThread::UploadDataToCloud Start %s", upload_param.c_str());
 
-    CloudUploadInf cloud_upload_inf_obj;
-    cloud_upload_inf_obj.StartUpload(upload_param, data, len);
+    if(!upload_inf_ptr_->StartUpload(upload_param, data, len)){
+        LOGD("MapDataUploadThread::UploadDataToCloud StartUpload Fail");
+    }
     while(!stop_thread_)
     {
-        if(cloud_upload_inf_obj.IsUploadFinished(upload_result))
+        if(upload_inf_ptr_->IsUploadFinished(upload_result))
         {
             if(upload_result){
                 LOGD("MapDataUploadThread::UploadDataToCloud Success");
@@ -171,7 +172,7 @@ int MapDataUploadThread::UploadDataToCloud(const std::string& upload_param, cons
 
         if(MapInfoIsChanged()){
             LOGD("MapDataUploadThread::UploadDataToCloud has change, stop upload");
-            cloud_upload_inf_obj.StopUpload();
+            upload_inf_ptr_->StopUpload();
             return -1;
         }
 
@@ -179,7 +180,7 @@ int MapDataUploadThread::UploadDataToCloud(const std::string& upload_param, cons
     }
     
     if(stop_thread_){
-        cloud_upload_inf_obj.StopUpload();
+        upload_inf_ptr_->StopUpload();
         return -1;
     }
 

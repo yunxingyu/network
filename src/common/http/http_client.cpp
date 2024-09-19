@@ -50,7 +50,7 @@ int HttpClient::SendGetRequest(const std::string& url, std::vector<std::string> 
     curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, (timeout*1000)); // 设置超时时间
     curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &WriteCallback);
     curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &response);
-
+    
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){
         std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
@@ -155,6 +155,11 @@ int HttpClient::SendPostFromRequest(const std::string& url, std::vector<std::str
 int HttpClient::UploadFromData(const std::string& url, std::vector<std::string> header_lst, const char* data, long len, std::map<std::string, std::string> request_form, 
                         std::string& response_str, const std::string& cert_file)
 {
+    if(is_stop_){
+        std::cout << "is_stop_ is true" << std::endl;
+        return -1;
+    }
+
     std::cout << "upload url: " << url << std::endl;
     std::string response;
     if(!curl_){
@@ -198,6 +203,11 @@ int HttpClient::UploadFromData(const std::string& url, std::vector<std::string> 
     curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);
     curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &response);
 
+    if(is_stop_){
+        std::cout << "is_stop_ is true" << std::endl;
+        return -1;
+    }
+
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){
         std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
@@ -219,6 +229,11 @@ int HttpClient::UploadFromData(const std::string& url, std::vector<std::string> 
 int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, std::map<std::string, std::string> request_form, 
                     std::string& response_str, const std::string& cert_file)
 {
+    if(is_stop_){
+        std::cout << "is_stop_ is true" << std::endl;
+        return -1;
+    }
+
     std::cout << "upload file: " << file_path << std::endl;
     std::string response;
     if(!curl_){
@@ -257,6 +272,11 @@ int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> 
     curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);
     curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &response);
 
+    if(is_stop_){
+        std::cout << "is_stop_ is true" << std::endl;
+        return -1;
+    }
+
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){
         std::cout << "curl_easy_perform() failed: " << curl_easy_strerror(res) << std::endl;
@@ -279,6 +299,11 @@ int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> 
 int HttpClient::DownloadFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, 
                     const std::string& cert_file)
 {
+    if(is_stop_){
+        std::cout << "is_stop_ is true" << std::endl;
+        return -1;
+    }
+
     std::cout << "download file: " << file_path << std::endl;
     if(!curl_){
         std::cout << "curl init fail" << std::endl;
@@ -305,6 +330,11 @@ int HttpClient::DownloadFile(const std::string& url, std::vector<std::string> he
     curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);
     curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &ftp_file_stu_);
 
+    if(is_stop_){
+        std::cout << "is_stop_ is true" << std::endl;
+        return -1;
+    }
+    
     std::cout << "curl_easy_perform: " << file_path << std::endl;
     CURLcode res = curl_easy_perform(curl_);  //同步阻塞
     if(res != CURLE_OK){

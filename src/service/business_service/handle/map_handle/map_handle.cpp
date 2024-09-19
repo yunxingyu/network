@@ -5,11 +5,13 @@
 #include "file_utils.h"
 #include "dev_data_status.h"
 #include "connect_status.h"
+#include "file_param_info.h"
 #include "path_util.h"
 #include "date_time.h"
 #include "model_manager.h"
 #include "default_config.h"
 #include "remote_map_manager.h"
+#include "time_uuid.h"
 #include <nlohmann/json.hpp>
 #include <future>
 
@@ -57,9 +59,10 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data)
 {
     LOGD("MapHandle::AreaSetCtrl=========");
 
-
     RemoteMapManager::Instance()->LoadMapAreaToFile(data.forbid_areas, data.custom_areas, 
-            data.delete_custom_areas, data.delate_forbid_areas, data.delate_remote_forbid_areas);
+            data.delete_custom_areas, data.delete_forbid_areas, data.delete_remote_forbid_areas);
+
+    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
 
     EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
     return 0;

@@ -34,6 +34,8 @@ public:
    
     void RegisterUploadProgressCallback(std::function<void(int)> callback);
 
+    void RegisterFinishCallBack(std::function<void()> callback); // 上传完成
+
 private:
     std::atomic<bool> is_upload_finish_     {true};
     std::atomic<bool> is_upload_success_    {false};
@@ -41,4 +43,5 @@ private:
 
     std::shared_ptr<ModelCloudStorage> upload_obj_     {nullptr};
     std::function<void(int)> upload_progress_callback_;
+    std::function<void()> finish_callback_;
 };

@@ -4,6 +4,7 @@
 #include <thread>
 #include <atomic>
 #include <mutex>
+#include <map>
 #include <nlohmann/json.hpp>
 #include "cloud_upload_inf.h"
 

@@ -4,7 +4,6 @@
 #include "dev_data_status.h"
 #include "file_param_info.h"
 #include "path_util.h"
-#include "cloud_upload_inf.h"
 #include "s3_protocol_define.h"
 #include "date_time.h"
 #include "time_uuid.h"
@@ -12,7 +11,7 @@
 
 TaskHandle::TaskHandle()
 {
-
+    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
 TaskHandle::~TaskHandle()
@@ -190,11 +189,13 @@ int TaskHandle::UploadDataToCloud(const std::string& upload_param, const char* d
     bool upload_result = false; // 上传结果
     LOGD("TaskHandle::UploadDataToCloud Start %s", upload_param.c_str());
 
-    CloudUploadInf cloud_upload_inf_obj;
-    cloud_upload_inf_obj.StartUpload(upload_param, data, len);
+    if(!upload_inf_ptr_->StartUpload(upload_param, data, len)){
+        LOGE("TaskHandle::UploadDataToCloud Start Fail");
+        return -1;
+    }
     while(!stop_thread_)
     {
-        if(cloud_upload_inf_obj.IsUploadFinished(upload_result))
+        if(upload_inf_ptr_->IsUploadFinished(upload_result))
         {
             if(upload_result){
                 LOGD("TaskHandle::UploadDataToCloud Success");
@@ -209,7 +210,8 @@ int TaskHandle::UploadDataToCloud(const std::string& upload_param, const char* d
     }
     
     if(stop_thread_){
-        cloud_upload_inf_obj.StopUpload();
+        upload_inf_ptr_->StopUpload();
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
         return -1;
     }
 

@@ -127,7 +127,7 @@ extern ParamMonitor<std::string> mapping_path;   //当前路径
 extern ParamMonitor<EU_MappingStatus> mapping_status; // 建图状态
 extern OtaStatus ota_status;                // ota状态
 extern ParamMonitor<MowingStatus> mowing_status;          // 割草数据
-extern ParamMonitor<int> mow_zone;           // 割草划区任务状态
+extern int mow_zone;           // 割草划区任务状态
 
 extern bool need_send_cur_path;  //是否需要发送当前路径
 

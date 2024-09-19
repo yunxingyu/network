@@ -13,7 +13,7 @@
 
 MapAreaUploadThread::MapAreaUploadThread() 
 {
-    // upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
+    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
 void MapAreaUploadThread::OnInit()
@@ -40,13 +40,14 @@ void MapAreaUploadThread::StopUploadThread()
 void MapAreaUploadThread::UploadThread()
 {
     LOGI("MapAreaUploadThread::UploadThread Start");
+
     if(FileParamInfo::cur_used_area_id() == FileParamInfo::has_uploaded_area_id()){
         LOGD("cur forbid id %s is same as has uploaded forbid id %s, no need to upload, MapAreaUploadThread::UploadThread End", 
             FileParamInfo::cur_used_area_id().c_str(), FileParamInfo::has_uploaded_area_id().c_str());
         return;
     }
 
-    std::string has_uploading_area_time = FileParamInfo::cur_used_area_id();
+    has_uploading_area_time_ = FileParamInfo::cur_used_area_id();
 
     std::string upload_param;
     std::string forbid_file_name = REMOTE_FORBID_AREA;
@@ -54,8 +55,8 @@ void MapAreaUploadThread::UploadThread()
 #if IOT_PLATFORM == AWS_IOT
     S3Protocol::UploadFileRequest upload_req; // 上传文件请求
     upload_req.category = "device";
-    upload_req.sub_category = "path";
-    upload_req.file_name = "forbid_" + MachineInfo::dev_sn+".txt";
+    upload_req.sub_category = "area";
+    upload_req.file_name = "area_" + MachineInfo::dev_sn+".txt";
 
     upload_param = nlohmann::json(upload_req).dump();
 #endif
@@ -74,8 +75,9 @@ void MapAreaUploadThread::UploadThread()
     while(!stop_thread_){
         // 上传数据
         if(UploadDataToCloud(upload_param, str_forbid_info.c_str(), str_forbid_info.length()) == 0){
-            FileParamInfo::area_time = has_uploading_area_time;
-            FileParamInfo::has_uploaded_area_id = has_uploading_area_time;
+            FileParamInfo::area_time = has_uploading_area_time_;
+            FileParamInfo::has_uploaded_area_id = has_uploading_area_time_;
+            break;
         }else{
             LOGE("MapAreaUploadThread::UploadThread upload fail");
         }
@@ -89,14 +91,15 @@ void MapAreaUploadThread::UploadThread()
 int MapAreaUploadThread::UploadDataToCloud(const std::string& upload_param, const char* file_data, uint64_t len)
 {
     bool upload_result = false; // 上传结果
-    // upload_inf_ptr_->StartUpload(upload_param, file_data, len);
-
-    CloudUploadInf cloud_upload_inf_obj;
-    cloud_upload_inf_obj.StartUpload(upload_param, file_data, len);
+    
+    if(!upload_inf_ptr_->StartUpload(upload_param, file_data, len)){
+        LOGD("MapAreaUploadThread::UploadDataToCloud StartUpload Fail");
+        return -1;
+    }
 
     while(!stop_thread_)
     {
-        if(cloud_upload_inf_obj.IsUploadFinished(upload_result))
+        if(upload_inf_ptr_->IsUploadFinished(upload_result))
         {
             if(upload_result){
                 LOGD("MapAreaUploadThread::UploadDataToCloud Success");
@@ -110,15 +113,14 @@ int MapAreaUploadThread::UploadDataToCloud(const std::string& upload_param, cons
         // 上传文件已更改，结束上传，重新上传
         if(FileParamInfo::cur_used_area_id()!= has_uploading_area_time_){
             LOGD("MapAreaUploadThread::UploadDataToCloud has change, stop upload");
-            cloud_upload_inf_obj.StopUpload();
-            return -1;
+            upload_inf_ptr_->StopUpload();
         }
 
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
     
     if(stop_thread_){
-        cloud_upload_inf_obj.StopUpload();
+        upload_inf_ptr_->StopUpload();
         LOGI("upload map remote forbid path is fail, by other stop thread");
         return -1;
     }

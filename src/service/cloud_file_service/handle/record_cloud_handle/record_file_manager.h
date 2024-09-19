@@ -22,6 +22,8 @@ private:
     void SaveMowRecordFile(const std::string& file_path, const std::string& mow_report_time);
 
     void SaveMapDataFile(const std::string& map_data_file, const std::string& map_path_file);
+
+    void SaveMapAreaFile(const std::string& map_area_file);
 private:
     std::mutex m_mutex;
 };

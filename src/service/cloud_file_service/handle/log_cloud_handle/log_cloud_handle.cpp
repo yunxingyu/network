@@ -182,14 +182,14 @@ void LogCloudHandle::SendOneFile(const std::string& root_dir)
 int LogCloudHandle::UploadDataToCloud(const std::string& upload_param, const std::string& file_path)
 {
     bool upload_result = false; // 上传结果
-    // upload_inf_ptr_->StartUpload(upload_param, file_data, len);
 
-    CloudUploadInf cloud_upload_inf_obj;
-    cloud_upload_inf_obj.StartUpload(upload_param, file_path);
+    if(!upload_inf_ptr_->StartUpload(upload_param, file_path)){
+        LOGE("LogCloudHandle::UploadDataToCloud start fail");
+    }
 
     while(!stop_thread_)
     {
-        if(cloud_upload_inf_obj.IsUploadFinished(upload_result))
+        if(upload_inf_ptr_->IsUploadFinished(upload_result))
         {
             if(upload_result){
                 LOGD("LogCloudHandle::UploadDataToCloud Success");
@@ -204,7 +204,7 @@ int LogCloudHandle::UploadDataToCloud(const std::string& upload_param, const std
     }
     
     if(stop_thread_){
-        cloud_upload_inf_obj.StopUpload();
+        upload_inf_ptr_->StopUpload();
         LOGI("upload map remote forbid path is fail, by other stop thread");
         return -1;
     }

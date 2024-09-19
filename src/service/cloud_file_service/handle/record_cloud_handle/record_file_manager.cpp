@@ -3,6 +3,7 @@
 #include "path_util.h"
 #include "map_data.h"
 #include "file_utils.h"
+#include "remote_map_manager.h"
 
 #define  MOW_RECORD_PATH_DIR "/mnt/UDISK/mow_record"  //割草记录文件存储位置
 
@@ -68,9 +69,11 @@ void RecordFileManager::SaveRecordFile(const std::string& mow_report_time)
     std::string mow_record_file = mow_record_root_dir + "/" + "record_data_" + mow_report_time + ".txt";
     std::string mow_record_path_file = mow_record_root_dir + "/" + mow_report_time + "_path.txt";
     std::string mow_record_map_file = mow_record_root_dir + "/" + mow_report_time + "_map.txt";
+    std::string mow_record_map_area_file = mow_record_root_dir + "/" + mow_report_time + "_area.txt";
 
     SaveMowRecordFile(mow_record_file, mow_report_time);
     SaveMapDataFile(mow_record_map_file, mow_record_path_file);
+    SaveMapAreaFile(mow_record_map_area_file);
 
     char command[612] = {0};
     std::string zip_name = "record_data_" + mow_report_time;
@@ -162,5 +165,18 @@ void RecordFileManager::SaveMapDataFile(const std::string& map_data_file, const 
                 FileUtils::WriteBinaryFile(map_data_file.c_str(), map_buffer.data(), map_buffer_len);
             }
         }
+    }
+}
+
+void RecordFileManager::SaveMapAreaFile(const std::string& map_area_file)
+{
+    std::string str_map_area_data;
+    RemoteMapManager::Instance()->GetMapAllAreaInfo(str_map_area_data);
+
+    if (FileUtils::FileExist(map_area_file.c_str()) == false) {
+        FileUtils::CreateEmptyFile(map_area_file.c_str());
+        FileUtils::WriteBinaryFile(map_area_file.c_str(), str_map_area_data.c_str(), str_map_area_data.length());
+    }else{
+        FileUtils::WriteBinaryFile(map_area_file.c_str(), str_map_area_data.c_str(), str_map_area_data.length());
     }
 }

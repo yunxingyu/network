@@ -52,7 +52,6 @@ bool CloudUploadInf::StartUpload(const std::string& upload_param, const char* fi
         int iRet = upload_obj_->UploadFile(upload_param, file_data, len);
         is_upload_success_ = iRet == 0 ? true : false;
         is_upload_finish_ = true;
-
     }).detach();
 
     return true;
@@ -79,4 +78,9 @@ bool CloudUploadInf::IsUploadFinished(bool& is_success)
 void CloudUploadInf::RegisterUploadProgressCallback(std::function<void(int)> callback)
 {
     upload_progress_callback_ = std::move(callback);
+}
+
+void CloudUploadInf::RegisterFinishCallBack(std::function<void()> callback)
+{
+    finish_callback_ = std::move(callback);
 }

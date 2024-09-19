@@ -16,8 +16,7 @@
 #include <functional>
 #include <fstream>
 #include <iostream>
-
-
+#include <mutex>
 namespace Net
 {
 
@@ -140,6 +139,7 @@ private:
         size_t real_size = size * nmemb;
         std::string* str = static_cast<std::string*>(userp);
         str->append(static_cast<char*>(contents), real_size);
+
         return real_size;
     }
 
@@ -198,6 +198,7 @@ private:
     CURL* curl_                         {nullptr};
     struct curl_slist* header_list_     {nullptr};
     struct curl_httppost* post_         {nullptr};
+    std::mutex mutex_;
 
     bool is_stop_       {false};
     FtpFile ftp_file_stu_;

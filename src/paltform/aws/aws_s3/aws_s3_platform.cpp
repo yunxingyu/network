@@ -66,7 +66,10 @@ int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_
     
     //上传文件
     std::string response;
-    bool bRet = s3_http_client_ptr_->UploadFile(s3_data, file_path, response);
+    bool bRet = false;
+    if(s3_http_client_ptr_){
+        bRet = s3_http_client_ptr_->UploadFile(s3_data, file_path, response);
+    }
 
     return bRet? 0 : -1;
 }
@@ -110,7 +113,10 @@ int AwsS3Platform::UploadFile(const std::string& param, const char* data, long l
     
     //上传文件
     std::string response;
-    bool bRet = s3_http_client_ptr_->UploadFile(s3_data, data, len, response);
+    bool bRet = false;
+    if(s3_http_client_ptr_){
+        bRet = s3_http_client_ptr_->UploadFile(s3_data, data, len, response);
+    }
 
     return bRet? 0 : -1;
 }
@@ -159,24 +165,34 @@ int AwsS3Platform::DownLoadFile(const std::string& param)
     //下载文件
     LOGD("download file %s, file %s", download_file_req.url.c_str(), download_file_req.file_path.c_str());
     std::string response;
-    bool bRet = s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path);
+
+    bool bRet = false;
+    if(s3_http_client_ptr_){
+        bRet = s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path);
+    }
 
     return bRet? 0 : -1;
 }
 
 void AwsS3Platform::RegisterUploadProgress(std::function<void(int)> call_back)
 {
-    s3_http_client_ptr_->RegisterUploadProgress(call_back);
+    if(s3_http_client_ptr_){
+        s3_http_client_ptr_->RegisterUploadProgress(call_back);
+    }
 }
 
 void AwsS3Platform::RegisterDownLoadProgress(std::function<void(int)> call_back)
 {
-    s3_http_client_ptr_->RegisterDownLoadProgress(call_back);
+    if(s3_http_client_ptr_){
+        s3_http_client_ptr_->RegisterDownLoadProgress(call_back);
+    }
 }
 
 void AwsS3Platform::Stop()
 {
-    s3_http_client_ptr_->Stop();
+    if(s3_http_client_ptr_){
+        s3_http_client_ptr_->Stop();
+    }
 }
 
 // 获取与连接参数

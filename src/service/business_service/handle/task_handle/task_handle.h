@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ld_ctrl_cmd_define.h"
+#include "cloud_upload_inf.h"
 
 class TaskHandle
 {
@@ -34,4 +35,6 @@ private:
 private:
     bool stop_thread_   {false};
     bool is_path_upload_thread_finish {true};
+
+    std::shared_ptr<CloudUploadInf> upload_inf_ptr_   {nullptr};
 };

@@ -11,7 +11,7 @@ ParamMonitor<std::string> curpath {""};
 ParamMonitor<EU_MappingStatus> mapping_status   {EU_MappingStatus::IDLE};
 OtaStatus ota_status                        {EU_OtaState::WAIT_DOWNLOAD, 0};
 ParamMonitor<MowingStatus> mowing_status    {{0, 0}};  
-ParamMonitor<int> mow_zone                  {-1};
+int mow_zone;           // 割草划区任务状态
 
 ParamMonitor<bool> ota_status_changed       {false};
 int ota_upgrade_type {0};
@@ -58,6 +58,11 @@ void get_all_status(nlohmann::json& root_json)
         root_json.merge_patch({{"mowing_status", mowing_status()}});
         root_json.merge_patch({{"mode", dev_model()}});
     }
+
+    ModZoneMowStatusFb zone_mow_st;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &zone_mow_st);
+    mow_zone = (int)zone_mow_st.zone_mow_status;
+    root_json.merge_patch({ {"mow_zone", mow_zone}});
 }
 
 
@@ -194,9 +199,10 @@ void get_curPath(nlohmann::json& root_json)
 void get_mow_zone_status(nlohmann::json& root_json){
     ModZoneMowStatusFb zone_mow_st;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &zone_mow_st);
-    mow_zone = (int)zone_mow_st.zone_mow_status;
-    if(mow_zone){
-        root_json.merge_patch({ {"mow_zone", mow_zone()}});
+    int cur_mow_zone = (int)zone_mow_st.zone_mow_status;
+    if(mow_zone != cur_mow_zone){
+        mow_zone = cur_mow_zone;
+        root_json.merge_patch({ {"mow_zone", mow_zone}});
     }
 }
 
