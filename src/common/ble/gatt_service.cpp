@@ -176,7 +176,7 @@ void GattServer::BtWriteRequestCb(gatts_char_write_req_t *char_write) {
     }
 
     {
-        BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", char_write->trans_id,char_write->attr_handle,char_write->value_len,char_write->need_rsp);
+        BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", char_write->trans_id,char_write->attr_handle,char_write->value_len);
         bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
     }
 
@@ -391,7 +391,7 @@ void GattServer::DefaultBtWriteRequestCb(gatts_char_write_req_t *char_write) {
     }
 
     {
-        BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", char_write->trans_id,char_write->attr_handle,char_write->value_len,char_write->need_rsp);
+        BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", char_write->trans_id,char_write->attr_handle,char_write->value_len);
         bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
     }
 
