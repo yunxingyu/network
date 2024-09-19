@@ -425,7 +425,7 @@ void GattServer::DefaultBtDescReadReqCb(gatts_desc_read_req_t *desc_read) {
 }
  
 void GattServer::DefaultBtDescWriteReqCb(gatts_desc_write_req_t *desc_write) {
-    BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", desc_write->trans_id,desc_write->attr_handle,desc_write->value_len,desc_write->need_rsp);
+    BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", desc_write->trans_id,desc_write->attr_handle,desc_write->value_len);
 
     if (desc_write->need_rsp) {
         gatts_write_rsp_t data;
