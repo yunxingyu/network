@@ -155,8 +155,11 @@ void CtrlHandle::factory_reset()
     }
 
     FileParamInfo::cur_used_map_id = "";
+    FileParamInfo::has_uploaded_map_id = "";
     FileParamInfo::cur_used_path_id = "";
+    FileParamInfo::has_uploaded_path_id = "";
     FileParamInfo::cur_used_area_id = "";
+    FileParamInfo::has_uploaded_area_id = "";
 
     FileParamInfo::map_time = "";
     FileParamInfo::path_time = "";

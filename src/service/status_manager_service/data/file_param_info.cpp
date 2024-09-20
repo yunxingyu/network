@@ -104,6 +104,7 @@ void get_changed_status(nlohmann::json& root_json)
 
 void changed_used_map_id_cb(std::string value)
 {
+    LOGD("set used_map_id = %s", value.c_str());
     DevShmObj::dev_cfg_shm.SetString("used_map_id", value.c_str());
 }
 

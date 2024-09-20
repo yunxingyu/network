@@ -68,6 +68,7 @@ void MapAreaUploadThread::UploadThread()
         LOGE("MapAreaUploadThread::UploadThread GetForbidInfo fail");
         is_thread_finish_ = true;
         FileParamInfo::cur_used_area_id = "";
+        FileParamInfo::has_uploaded_area_id = "";
         FileParamInfo::area_time = "";
         return;
     }

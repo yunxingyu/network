@@ -82,7 +82,9 @@ void MapDataUploadThread::UploadThread()
         LOGE("MapDataUploadThread::UploadThread End, get map data is fail");
         is_thread_finish_ = true;
         FileParamInfo::cur_used_map_id = "";
+        FileParamInfo::has_uploaded_map_id = "";
         FileParamInfo::cur_used_path_id = "";
+        FileParamInfo::has_uploaded_path_id = "";
         FileParamInfo::map_time = "";
         FileParamInfo::path_time = "";
         return;

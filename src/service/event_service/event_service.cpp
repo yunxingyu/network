@@ -257,8 +257,11 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg& msg)
     // 删除录制路径信息
 
     FileParamInfo::cur_used_map_id = "";
+    FileParamInfo::has_uploaded_map_id = "";
     FileParamInfo::cur_used_path_id = "";
+    FileParamInfo::has_uploaded_path_id = "";
     FileParamInfo::cur_used_area_id = "";
+    FileParamInfo::has_uploaded_area_id = "";
 
     FileParamInfo::map_time = "";
     FileParamInfo::path_time = "";
@@ -321,8 +324,15 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
         FileParamInfo::cur_used_path_id = map_id;
     }else{
         FileParamInfo::cur_used_map_id = "";
+        FileParamInfo::has_uploaded_map_id = "";
         FileParamInfo::cur_used_path_id = "";
+        FileParamInfo::has_uploaded_path_id = "";
+        FileParamInfo::cur_used_area_id = "";
+        FileParamInfo::has_uploaded_area_id = "";
+
         FileParamInfo::map_time = "";
+        FileParamInfo::path_time = "";
+        FileParamInfo::area_time = "";
     }
 
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;

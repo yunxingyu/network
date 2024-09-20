@@ -15,35 +15,44 @@ namespace fs = std::filesystem;
 void RemoteMapManager::OnInit()
 {
     bool is_map_null = false;
+    uint64_t map_id = 0;
     MapData map_data;
     if(PathUtil::Instance()->GetMapData(map_data) == false){
         LOGE("form shm get map data failed!");
         cur_map_id_ = 0;
         cur_map_path_id_ = 0;
         is_map_null = true;
-        return;
+    }else{
+        map_id = map_data.GetId();
+        uint64_t map_size = map_data.MapSize();
+        LOGD("RemoteMapManager::OnInit(): map id is %llu, path_size id is %llu", map_id, map_size);
+        if(map_id == 0){
+            LOGE("shm map id is 0!");
+            cur_map_id_ = 0;
+            cur_map_path_id_ = 0;
+            is_map_null = true;
+        }
     }
 
-    uint64_t map_id = map_data.GetId();
-    uint64_t map_size = map_data.MapSize();
-    LOGD("RemoteMapManager::OnInit(): map id is %llu, path_size id is %llu", map_id, map_size);
-    if(map_id == 0){
-        LOGE("shm map id is 0!");
-        cur_map_id_ = 0;
-        cur_map_path_id_ = 0;
-        is_map_null = true;
-        return;
-    }
 
     if(is_map_null == true){
         DeleteMap();
-    }
+        FileParamInfo::cur_used_map_id = "";
+        FileParamInfo::has_uploaded_map_id = "";
+        FileParamInfo::cur_used_path_id = "";
+        FileParamInfo::has_uploaded_path_id = "";
+        FileParamInfo::cur_used_area_id = "";
+        FileParamInfo::has_uploaded_area_id = "";
 
-    if(FileParamInfo::cur_used_map_id().empty()){
+        FileParamInfo::map_time = "";
+        FileParamInfo::path_time = "";
+        FileParamInfo::area_time = "";
+    }else{
         std::string str_map_id = std::to_string(map_id);
         FileParamInfo::cur_used_map_id = str_map_id;
     }
 
+    LOGD("RemoteMapManager::OnInit() end, cur_map_id_ is %s", FileParamInfo::cur_used_map_id().c_str());
 }
 
 uint64_t RemoteMapManager::GetMapId()
