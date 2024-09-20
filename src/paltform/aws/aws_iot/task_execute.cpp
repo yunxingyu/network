@@ -50,7 +50,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
     auto [bRet, error_msg] = JsonParse::ParseServiceMessageToJson(msg, str_cmd, json_data);
     if (!bRet)
     {
-        LOGE("parse service message failed, error msg: %s", error_msg.c_str());
+        LOGE("parse service message failed, msg: %s", msg.c_str());
         return;
     }
 

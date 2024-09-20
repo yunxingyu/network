@@ -116,26 +116,23 @@ void LogCloudHandle::SendAllFile(int file_type, const std::string& root_dir)
     S3Protocol::UploadFileRequest upload_req; // 上传文件请求
 #endif
 
-    while (!stop_thread_)
-    {
-        int cnt = file.size();
-        for(int i =0; i < cnt; i++){
-            upload_file_path = root_dir + "/" + file.at(i);
-            std::string err_msg;
-            if(!GetUploadLogInfo(file_type, root_dir, file.at(i), upload_req, err_msg)){
-                continue;
-            }
-
-            std::string upload_param = nlohmann::json(upload_req).dump();
-            if(UploadDataToCloud(upload_param, upload_file_path) == 0){
-                FileUtils::RemoveFile(upload_file_path);
-                LOGD("upload log file %s success", upload_req.file_name.c_str());
-            }else{
-                LOGD("upload log file %s fail", upload_req.file_name.c_str());
-            }
-
-            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    int cnt = file.size();
+    for(int i =0; i < cnt; i++){
+        upload_file_path = root_dir + "/" + file.at(i);
+        std::string err_msg;
+        if(!GetUploadLogInfo(file_type, root_dir, file.at(i), upload_req, err_msg)){
+            continue;
         }
+
+        std::string upload_param = nlohmann::json(upload_req).dump();
+        if(UploadDataToCloud(upload_param, upload_file_path) == 0){
+            FileUtils::RemoveFile(upload_file_path);
+            LOGD("upload log file %s success", upload_req.file_name.c_str());
+        }else{
+            LOGD("upload log file %s fail", upload_req.file_name.c_str());
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
     }
 }
 

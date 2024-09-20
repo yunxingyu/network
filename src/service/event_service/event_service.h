@@ -48,6 +48,8 @@ public:
      */
     int32_t SendEvent(EV_ID event_id);
 
+    void SendTest();
+
 private:
     void MonitorThread();
 

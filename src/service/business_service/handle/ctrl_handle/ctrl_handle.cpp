@@ -21,7 +21,7 @@
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
 #define OTA_DIR_PATH "/tmp/mowpack_tmp"
 
-#define OTA_DOWNLOAD_TIME_OUT 1000
+#define OTA_DOWNLOAD_TIME_OUT 3600
 
 namespace fs = std::filesystem;
 
@@ -124,6 +124,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime& data)
 
 int CtrlHandle::exec_handle(LDCtrlCmd::FactoryReset& data)
 {
+    LOGD("CtrlHandle LDCtrlCmd::FactoryReset");
     EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
     return 0;
 }
@@ -314,6 +315,7 @@ void CtrlHandle::ota_download_progress(int progress)
 {
     if(progress != DevModelStatus::ota_status.ota_progress){
         DevModelStatus::ota_status.ota_progress = progress;
-        DevModelStatus::change_ota_status();    
+        DevModelStatus::change_ota_status();
+        LOGD("ota download progress: %d", progress);    
     }
 }

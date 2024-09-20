@@ -24,11 +24,12 @@ public:
 private:
     int aws_s3_download_voice(LDCtrlCmd::VoiceSet& data);
 
-    int voice_file_config(int music_package);
+    int voice_file_config(int music_package, const std::string& download_file_path);
 
     void voice_download_progress(int progress);
 
 private:
+    int cur_download_voice_progress_    {0};
     std::vector<std::string> voice_file_list_;
     std::mutex voice_mutex_;
 };

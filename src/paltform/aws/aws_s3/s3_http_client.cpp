@@ -93,4 +93,9 @@ void S3HttpClient::Stop()
     http_client_ptr_->StopRequest();
 }
 
+void S3HttpClient::RsetStop()
+{
+    http_client_ptr_->RsetStop();
+}
+
 }

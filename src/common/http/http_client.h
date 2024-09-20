@@ -116,6 +116,10 @@ public:
         is_stop_ = true;
     }
 
+    void RsetStop(){
+        is_stop_ = false;
+    }
+
     /**
      * @brief 注册下载进度回调函数
      * @param callback 

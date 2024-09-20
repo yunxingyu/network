@@ -30,6 +30,9 @@ int AwsS3Platform::OnInit()
 int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_path)
 {
     LOGD("AwsS3Platform::UploadFile");
+    if(s3_http_client_ptr_){
+        s3_http_client_ptr_->RsetStop();
+    }
     S3Protocol::UploadFileRequest upload_file_req;
     try
     {
@@ -77,6 +80,9 @@ int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_
 int AwsS3Platform::UploadFile(const std::string& param, const char* data, long len)
 {
     LOGD("AwsS3Platform::UploadFile");
+    if(s3_http_client_ptr_){
+        s3_http_client_ptr_->RsetStop();
+    }
     S3Protocol::UploadFileRequest upload_file_req;
     try
     {
@@ -124,6 +130,9 @@ int AwsS3Platform::UploadFile(const std::string& param, const char* data, long l
 int AwsS3Platform::DownLoadFile(const std::string& param)
 {
     S3Protocol::DownLoadFileRequest download_file_req;
+    if(s3_http_client_ptr_){
+        s3_http_client_ptr_->RsetStop();
+    }
     try
     {
         nlohmann::json json_param = nlohmann::json::parse(param);

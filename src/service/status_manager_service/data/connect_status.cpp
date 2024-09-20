@@ -40,7 +40,7 @@ void get_all_status(nlohmann::json& root_json)
 #ifdef Test
     get_ipaddr(net_4g_ipaddr, wifi_sta_ipaddr);
     root_json.merge_patch({{"4g_ip_addr", net_4g_ipaddr}});
-    root_json.merge_patch({{"wifi_ip_addr", wifi_sta_ipaddr}});
+    root_json.merge_patch({{"sta_ip_addr", wifi_sta_ipaddr}});
 #endif
     send_4g_heartbeat(root_json);
 }
@@ -89,7 +89,7 @@ void get_changed_status(nlohmann::json& root_json)
         root_json.merge_patch({{"4g_ip_addr", str_net_4g_ipaddr}});
     }
     if(str_wifi_sta_ipaddr != wifi_sta_ipaddr){
-        root_json.merge_patch({{"wifi_ip_addr", str_wifi_sta_ipaddr}});
+        root_json.merge_patch({{"sta_ip_addr", str_wifi_sta_ipaddr}});
     }
 #endif
     send_4g_heartbeat(root_json);
@@ -123,9 +123,9 @@ void send_4g_heartbeat(nlohmann::json& root_json)
         last_time = now_time;
 
         if(net4g_state() == 1){
-            root_json.merge_patch({{"4g_heartbeat", now_time}});
+            root_json.merge_patch({{"heart_4g", now_time}});
         }else{
-            root_json.merge_patch({{"4g_heartbeat", now_time}});
+            root_json.merge_patch({{"heart_4g", now_time}});
         }
     }
 }

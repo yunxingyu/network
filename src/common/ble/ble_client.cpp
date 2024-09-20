@@ -94,7 +94,7 @@ void BleClient::WorkThread() {
                 LOGE("Pin check timeout, disconnect device");
                 bt_manager_le_disconnect();
             }
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            std::this_thread::sleep_for(std::chrono::milliseconds(1000));
             continue;
         }
 

@@ -40,6 +40,8 @@ public:
     void RegisterDownLoadProgress(std::function<void(int)> call_back);
 
     void Stop();
+
+    void RsetStop();
 private:
     std::shared_ptr<Net::HttpClient> http_client_ptr_    {nullptr};
 };

@@ -124,7 +124,6 @@ int TaskHandle::StartNavTask(LDCtrlCmd::MowPoint& data)
 
 int TaskHandle::SendMowRegular(std::string& data)
 {
-    LOGD("===========SendMowRegular===========");
     EventBusService::Instance()->SendEvent(EV_SET_TIMETACTICS, data.c_str(), data.length());
     return 0;
 }

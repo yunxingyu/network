@@ -247,7 +247,6 @@ static bool is_finish_recv_allData(LDBleTotalPackage& ble_total_package, LDBleSu
     }
 
     if(ble_total_package.pack_total == ble_total_package.data_map.size()){
-        LOGD("pack data is complete, pack_cmd = %02x, pack_total = %d", ble_total_package.pack_cmd, ble_total_package.pack_total);
         return true;
     }
 

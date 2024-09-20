@@ -11,10 +11,12 @@ const int16_t iot_events_list[] = {
     EV_GPS_CONNECTED,               // GPS 连接成功
     EV_GPS_DISCONNECTED,            // GPS 断开连接
     EV_MS_UPDATA,                   // mow_model 状态更新
+    EV_CAN_NOT_DO_TIME_WORK_IN_SLIENT_MODE,    // 勿扰模式不能执行预约
+    EV_SET_TIMETACTICS_DONE,
     EV_SET_TIMETACTICS_CHANGE,      // 定时任务更新
     EV_UI_START,                    // UI 启动
     EV_UI_CUTTER_DONE,              // UI 刀盘高度调整
-    EV_FACTORY_RESET_SUCCESS,       // 工厂重置成功
+    EV_FACTORY_RESET_START,         // 工厂重置
     EV_ANTI_LOSS_POSE_UPDATE,       // 位置反丢失更新
     EV_MOW_START,                   // 任务开始
     EV_CLEAN_NAVIMAP_DONE,          // 导航地图清理完成

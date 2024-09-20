@@ -4,6 +4,7 @@
 #include "dev_shm.h"
 #include "ld_log.h"
 #include "md5.h"
+#include "file_utils.h"
 #include "status_manager_service.h"
 #include <chrono>
 #include <filesystem>
@@ -12,7 +13,7 @@
 #define MUSIC_PATH  "/userdata/user_cfg/music"
 #define MUSIC_DEFAULT_PATH "/userdata/user_cfg/music/default"
 #define TMP_MUSIC_PATH "/tmp/music"
-#define VOICE_PACK_DEST_PATH "/tmp/mowpack_tmp/voice_pack.bin"
+#define VOICE_PACK_DEST_PATH "/tmp/mowpack_tmp"
 
 #define MAX_VOICE_FILE_NUM 7
 const std::array<std::string, MAX_VOICE_FILE_NUM> music_name = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au"};
@@ -121,7 +122,6 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     LDCtrlCmd::Language language = data.music_package;
     std::string category = data.category;
     std::string music_url = data.music_url;
-    std::cout << "language: " << (int)language << std::endl;
     std::string music_md5 = data.music_md5;
 
     if((int)language > MAX_VOICE_FILE_NUM){
@@ -129,15 +129,15 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
         return -1;
     }
 
-    std::string str_dest_file = VOICE_PACK_DEST_PATH;
-    std::string str_dest_temp_file = str_dest_file + "_tmp";
-
-    // 新建临时文件
-    if(fs::exists(str_dest_temp_file)){
-        fs::remove_all(str_dest_temp_file);
+    std::string str_voice_root_dir = VOICE_PACK_DEST_PATH;
+    if(fs::exists(str_voice_root_dir)){
+        fs::remove_all(str_voice_root_dir);
     }
-    std::ofstream os(str_dest_temp_file.c_str(), std::ios::binary);
-    os.close();
+    fs::create_directories(str_voice_root_dir);
+
+    std::string str_voice_down_file = str_voice_root_dir + "/voice_pack.bin";
+    LOGD("str_voice_down_file: %s", str_voice_down_file.c_str());
+    FileUtils::CreateEmptyFile(str_voice_down_file.c_str());
 
     CloudDownloadInf cloud_download_inf;
     std::string download_param = "";
@@ -145,7 +145,7 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
 #if IOT_PLATFORM == AWS_IOT
     S3Protocol::DownLoadFileRequest s3_download_file_request;
     s3_download_file_request.url = music_url;
-    s3_download_file_request.file_path = str_dest_temp_file;
+    s3_download_file_request.file_path = str_voice_down_file;
     s3_download_file_request.is_silent = 0;
 
     download_param = nlohmann::json(s3_download_file_request).dump();
@@ -171,109 +171,57 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
     }
-    LOGD("voice download success");
+    LOGD("voice download end");
     
-    // 下载失败，删除临时文件
-    fs::path dest_temp_path = str_dest_temp_file;
-    if(!is_download_success){
-        LOGE("voice download failed");
-        return -1;
-    }
-
     // MD5校验
     MD5 md5_t;
-    char *md5out = md5_t.digestFile(str_dest_temp_file.c_str());
+    char *md5out = md5_t.digestFile(str_voice_down_file.c_str());
 
     if(strcmp(md5out, music_md5.c_str()) != 0){
         LOGE("voice download md5 check failed");
         return -1;
     }
 
-    fs::path dest_path = str_dest_file;
-    try {
-        if(fs::exists(dest_path)){
-            fs::remove_all(dest_path);
-        }
-        // 下载成功，重命名文件
-        fs::copy(dest_temp_path, dest_path, fs::copy_options::update_existing);
-        LOGD("voice language %d", (int)language);
-        DevParamInfo::music_package = (int)language;
-
-        // 删除临时文件
-        if(fs::exists(dest_temp_path)){
-            fs::remove(dest_temp_path);
-        }
-    } catch (const fs::filesystem_error& e) {
-        std::cerr << e.what() << std::endl;
-        LOGE("voice download copy file failed: %s", e.what());
-        ret = -1;
-    }
-
-    if(ret == 0){
-        ret = voice_file_config((int)language);
-    }
+    ret = voice_file_config((int)language, str_voice_down_file);
 
     return ret;
 }
 
-int ParamHandle::voice_file_config(int music_package)
+int ParamHandle::voice_file_config(int music_package, const std::string& download_file_path)
 {
     try{
         std::string music_path = MUSIC_PATH;
         std::string temp_music_path = TMP_MUSIC_PATH;
         std::string music_default_path = MUSIC_DEFAULT_PATH;
 
-        // 1. 删除旧缓冲文件
         for(auto& p: fs::directory_iterator(music_path))
         {
             fs::path p_path = p.path();
             std::string file_name = p_path.filename().string();
 
+            // 删除girl和boy开头文件
             if(strncmp(file_name.c_str(), "girl", 4) == 0 || strncmp(file_name.c_str(), "boy", 3) == 0){
                 fs::remove(p_path);
             }
         }
+        FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
+        FileUtils::RemoveAllFile(MUSIC_DEFAULT_PATH);
 
-        fs::remove_all(temp_music_path);
-        fs::remove_all(music_default_path);
-
-        if(!fs::exists(music_path)){
-            fs::create_directories(music_path);
-        }
-
-        if(!fs::exists(music_default_path)){
-            fs::create_directories(music_default_path);
-        }
-
-        if(!fs::exists(temp_music_path)){
-            fs::create_directories(temp_music_path);
-        }
-
-        // 更新语音包
-        // std::string download_path = VOICE_PACK_DEST_PATH;
-        // std::string copy_path = temp_music_path + "/" + music_name.at(music_package);
-        // std::string copy_default_path = music_default_path + "/" + music_name.at(music_package);
-
-        // fs::copy(download_path, copy_path, fs::copy_options::update_existing);
-        // fs::copy(download_path, copy_default_path, fs::copy_options::update_existing);
-
-        // std::string tar_shell = "tar -zxf " + download_path + " -C " +temp_music_path;
-        // system(tar_shell.c_str());
-
+        // 2. 更新语音包
         char command[512] = {0};
-        snprintf(command, sizeof(command), "chmod -R 777 %s", VOICE_PACK_DEST_PATH);
+        snprintf(command, sizeof(command), "chmod -R 777 %s", download_file_path.c_str());
         LOGD("%s", command);
         system(command);
         memset(command, 0, sizeof(command));
-        snprintf(command, sizeof(command), "cp -r %s %s/%s", VOICE_PACK_DEST_PATH, MUSIC_PATH, music_name[music_package].c_str());
+        snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_PATH, music_name[music_package].c_str());
         LOGD("%s", command);
         system(command);
         memset(command, 0, sizeof(command));
-        snprintf(command, sizeof(command), "cp -r %s %s/%s", VOICE_PACK_DEST_PATH, MUSIC_DEFAULT_PATH, music_name[music_package].c_str());
+        snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_DEFAULT_PATH, music_name[music_package].c_str());
         LOGD("%s", command);
         system(command);
         memset(command, 0, sizeof(command));
-        snprintf(command, sizeof(command), "tar -zxf %s -C %s", VOICE_PACK_DEST_PATH, TMP_MUSIC_PATH);
+        snprintf(command, sizeof(command), "tar -zxf %s -C %s", download_file_path.c_str(), TMP_MUSIC_PATH);
         LOGD("%s", command);
         system(command);
     }
@@ -282,12 +230,17 @@ int ParamHandle::voice_file_config(int music_package)
        LOGE("voice file config file failed: %s", e.what());
        return -1;
     }
+
+    DevParamInfo::music_package = music_package;
     return 0;
 }
 
 void ParamHandle::voice_download_progress(int progress)
 {
-    LOGI("voice download progress[%d]", progress);
+    if(cur_download_voice_progress_ != progress){
+        cur_download_voice_progress_ = progress;
+        LOGD("voice download progress[%d]", progress);
+    }
 }
 
 

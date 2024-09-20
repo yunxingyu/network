@@ -100,26 +100,23 @@ void get_upgrading_status(nlohmann::json& root_json)
     }
     if(dev_model() == EU_DevModel::OTA){
         // 固件升级中，获取进度
-        if(ota_status.ota_state != EU_OtaState::FAILED ||
+        if(ota_status.ota_state != EU_OtaState::FAILED &&
         ota_status.ota_state != EU_OtaState::SUCCESS){
 
-            if(ota_status.ota_state != EU_OtaState::SUCCESS ||
-                ota_status.ota_state != EU_OtaState::FAILED){
+            ota_status.ota_state = EU_OtaState::UPGRADING;
+            ModOtaProgressFb ota_upgrade_progress;
+            DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
 
-                ota_status.ota_state = EU_OtaState::UPGRADING;
-                ModOtaProgressFb ota_upgrade_progress;
-                DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
-
-                if(ota_status.ota_progress != ota_upgrade_progress.total_progress){
-                    ota_status.ota_progress = ota_upgrade_progress.total_progress;
-                    root_json.merge_patch({{"ota_status", ota_status}});
-                }
-            }else{
+            if(ota_status.ota_progress != ota_upgrade_progress.total_progress){
+                ota_status.ota_progress = ota_upgrade_progress.total_progress;
+                LOGD("ota upgrade progress: %d", ota_upgrade_progress.total_progress);
                 root_json.merge_patch({{"ota_status", ota_status}});
             }
+        }else{
+            root_json.merge_patch({{"ota_status", ota_status}});
         }
-    }else if(ota_status_changed){
-        std::cout << "ota_status_changed: " << (int)ota_status.ota_state << std::endl;
+    } 
+    else if(ota_status_changed){
         root_json.merge_patch({{"ota_status", ota_status}});
         ota_status_changed.reset();
     }

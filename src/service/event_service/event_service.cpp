@@ -59,7 +59,7 @@ EventBusService::EventBusService()
         {EV_SET_TIMETACTICS_CHANGE, std::bind(&EventBusService::ev_appointment_task_change_handle, this, std::placeholders::_1)},
         {EV_UI_START,               std::bind(&EventBusService::ev_ui_start_handle, this, std::placeholders::_1)},
         {EV_UI_CUTTER_DONE,         std::bind(&EventBusService::ev_ui_cutter_done_handle, this, std::placeholders::_1)},
-        {EV_FACTORY_RESET_SUCCESS,  std::bind(&EventBusService::ev_factory_reset_handle, this, std::placeholders::_1)},
+        {EV_FACTORY_RESET_START,  std::bind(&EventBusService::ev_factory_reset_handle, this, std::placeholders::_1)},
         {EV_ANTI_LOSS_POSE_UPDATE,  std::bind(&EventBusService::ev_anti_loss_pose_update_handle, this, std::placeholders::_1)},
         {EV_MOW_START,              std::bind(&EventBusService::ev_mow_start_handle, this, std::placeholders::_1)},
         {EV_CLEAN_NAVIMAP_DONE,     std::bind(&EventBusService::ev_clear_navi_map_handle, this, std::placeholders::_1)},
@@ -79,10 +79,19 @@ EventBusService::EventBusService()
     const EV_ID* event_list = monitor_event_list;
     event_bus_ptr_ = std::make_shared<EventBus>(event_list, len);
 }
+
+void EventBusService::SendTest()
+{
+    // while (true)
+    // {
+    //     event_bus_ptr_->SendEvent(EV_FACTORY_RESET_START);
+    //     std::this_thread::sleep_for(std::chrono::seconds(1));
+    // }
+}
     
 void EventBusService::OnInit()
 {
-
+    std::thread(&EventBusService::SendTest, this).detach();
 }
 
 void EventBusService::StartMonitor()
@@ -178,7 +187,7 @@ void EventBusService::ev_mow_status_update_handle(EvMsg& msg)
 
 void EventBusService::ev_firmware_upgrade_done_handle(EvMsg& msg)
 {
-    LOGD("**********ev_firmware_upgrade_done_handle");
+    LOGI("**********ota upgrade done handle");
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
     DevModelStatus::change_ota_status();
     nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status}};
@@ -187,7 +196,7 @@ void EventBusService::ev_firmware_upgrade_done_handle(EvMsg& msg)
 
 void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg& msg)
 {
-    LOGD("**********ev_firmware_upgrade_fail_handle");
+    LOGI("**********ota upgrade_fail handle");
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
     DevModelStatus::change_ota_status();
     nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status}};
