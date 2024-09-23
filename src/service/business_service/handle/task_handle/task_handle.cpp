@@ -7,6 +7,7 @@
 #include "s3_protocol_define.h"
 #include "date_time.h"
 #include "time_uuid.h"
+#include "connect_status.h"
 #include <nlohmann/json.hpp>
 
 TaskHandle::TaskHandle()
@@ -48,11 +49,14 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
         ret = StopMowTask();
         break;
     case LDCtrlCmd::TaskCtrlCmd::REQ_ALL_PATH:
-        // if(is_path_upload_thread_finish){
-        //     is_path_upload_thread_finish = false;
-        //     std::thread(&TaskHandle::ReqAllPath, this).detach();
-        // }
-        ret = 0;
+        // wifi模式下上传文件
+        if(ConnectedStatus::wifi_state() != 1){
+            return -1;
+        }
+        if(is_path_upload_thread_finish){
+            is_path_upload_thread_finish = false;
+            std::thread(&TaskHandle::ReqAllPath, this).detach();
+        }
         break;
     case LDCtrlCmd::TaskCtrlCmd::START_NAV_TASK:
         if(data.task_data.mow_point){
