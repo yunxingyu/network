@@ -81,11 +81,11 @@ void RecordFileManager::SaveRecordFile(const std::string& mow_report_time)
     system(command);
     memset(command, 0, sizeof(command));
     snprintf(command, sizeof(command), "cd %s && rm %s", mow_record_dir.c_str(), zip_name.c_str());
+    system(command);
 }
 
 void RecordFileManager::EntryRecordFile(std::set<std::string>& file_list)
 {
-    std::lock_guard<std::mutex> lock(m_mutex);
     std::string mow_record_dir = MOW_RECORD_PATH_DIR;
     
     try{

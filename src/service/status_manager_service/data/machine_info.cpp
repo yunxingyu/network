@@ -37,9 +37,9 @@ void on_init()
 #if IOT_PLATFORM == AWS_IOT
         std::string str_aws_iot_host = root_json["aws_iot_host"].get<std::string>();
         std::string str_aws_port = root_json["aws_iot_port"].get<std::string>();
-        std::string str_aws_cert_path = "/oem/bin/sys_data/factory/" + root_json["aws_iot_cert_file"].get<std::string>();
-        std::string str_aws_key_path = "/oem/bin/sys_data/factory/" + root_json["aws_iot_key_file"].get<std::string>();
-        std::string str_aws_ca_path = "/oem/bin/sys_data/factory/" + root_json["aws_iot_ca_file"].get<std::string>();
+        std::string str_aws_cert_path = root_json["aws_iot_cert_file"].get<std::string>();
+        std::string str_aws_key_path = root_json["aws_iot_key_file"].get<std::string>();
+        std::string str_aws_ca_path = root_json["aws_iot_ca_file"].get<std::string>();
 
         aws_iot_host.reset(str_aws_iot_host);
         aws_iot_port.reset(std::stoi(str_aws_port));
