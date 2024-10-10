@@ -12,6 +12,7 @@ ParamMonitor<EU_MappingStatus> mapping_status   {EU_MappingStatus::IDLE};
 OtaStatus ota_status                        {EU_OtaState::WAIT_DOWNLOAD, 0};
 ParamMonitor<MowingStatus> mowing_status    {{0, 0}};  
 int mow_zone;           // 割草划区任务状态
+int mow_full;           // 割草全图任务状态
 
 ParamMonitor<bool> ota_status_changed       {false};
 int ota_upgrade_type {0};
@@ -23,6 +24,7 @@ void get_upgrading_status(nlohmann::json& root_json); //TODO: 获取固件升级
 void get_mowing_info(); //TODO: 获取割草机信息
 void get_curPath(nlohmann::json& root_json); //更新当前路径
 void get_mow_zone_status(nlohmann::json& root_json); //更新割草划区任务状态
+void get_mow_full_status(nlohmann::json& root_json); //更新割草划区任务状态
 
 void change_ota_status()
 {
@@ -55,14 +57,27 @@ void get_all_status(nlohmann::json& root_json)
                dev_model() == EU_DevModel::POINT_MOWING) {
 
         get_mowing_info(); //TODO: 获取割草机信息
-        root_json.merge_patch({{"mowing_status", mowing_status()}});
-        root_json.merge_patch({{"mode", dev_model()}});
+        int32_t sec = GetSystemTickSec();
+        nlohmann::json mowing_time_new_josn;
+        mowing_time_new_josn["value"] = mowing_status().mowing_time;
+        mowing_time_new_josn["time"] = sec;
+        nlohmann::json mowing_area_new_json;
+        mowing_area_new_json["value"] = mowing_status().mowing_area;
+        mowing_area_new_json["time"] = sec;
+
+        root_json.merge_patch({{"mowing_time_new", mowing_time_new_josn}});
+        root_json.merge_patch({{"mowing_area_new", mowing_area_new_json}});
     }
 
-    ModZoneMowStatusFb zone_mow_st;
+    ModMowStatusFb zone_mow_st;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &zone_mow_st);
-    mow_zone = (int)zone_mow_st.zone_mow_status;
+    mow_zone = (int)zone_mow_st.mow_status;
     root_json.merge_patch({ {"mow_zone", mow_zone}});
+
+    ModMowStatusFb full_mow_st;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_GLOBAL_MOW_STATUS_FB, &full_mow_st);
+    mow_full = (int)full_mow_st.mow_status;
+    root_json.merge_patch({ {"mow_full", mow_zone}});
 }
 
 
@@ -85,11 +100,22 @@ void get_changed_status(nlohmann::json& root_json)
         
         get_mowing_info(); //TODO: 获取割草机信息
         if(mowing_status){
-            root_json.merge_patch({{"mowing_status", mowing_status()}});
+            int32_t sec = GetSystemTickSec();
+            nlohmann::json mowing_time_new_josn;
+            mowing_time_new_josn["value"] = mowing_status().mowing_time;
+            mowing_time_new_josn["time"] = sec;
+            nlohmann::json mowing_area_new_json;
+            mowing_area_new_json["value"] = mowing_status().mowing_area;
+            mowing_area_new_json["time"] = sec;
+
+            root_json.merge_patch({{"mowing_time_new", mowing_time_new_josn}});
+            root_json.merge_patch({{"mowing_area_new", mowing_area_new_json}});
         }
     }
 
     get_curPath(root_json);
+    get_mow_zone_status(root_json);
+    get_mow_full_status(root_json);
 }  
 
 void get_upgrading_status(nlohmann::json& root_json)
@@ -150,10 +176,14 @@ void get_curPath(nlohmann::json& root_json)
         need_send_cur_path = false;
 
         MowPath buff = {};
+        LOGD("get_curPath");
         if(!PathUtil::Instance()->GetPathData(12, buff, pos, true)){
             return;
         }
         int buff_size = buff.path_points.size();
+        if(buff_size <= 0){
+            return;
+        }
         //发送
         uint32_t cur_send_pos = pos-12;
         if(buff_size < 12){
@@ -171,8 +201,10 @@ void get_curPath(nlohmann::json& root_json)
             return;
         }
 
-        std::vector<char> send_buffer;
         int buff_size = buff.path_points.size();
+        if(buff.path_points.size() <= 0){
+            return;
+        }
 
         uint32_t cur_send_pos = pos-12;
         if(buff_size < 12){
@@ -181,6 +213,7 @@ void get_curPath(nlohmann::json& root_json)
 
         int send_buffer_len = buff_size * sizeof(Point2D) + 4;
 
+        std::vector<char> send_buffer;
         send_buffer.resize(send_buffer_len);
         memcpy(send_buffer.data(), &cur_send_pos, 4);
         memcpy(send_buffer.data() + 4, (const char *)buff.path_points.data(), buff_size*sizeof(Point2D));
@@ -194,12 +227,23 @@ void get_curPath(nlohmann::json& root_json)
 }
 
 void get_mow_zone_status(nlohmann::json& root_json){
-    ModZoneMowStatusFb zone_mow_st;
+    ModMowStatusFb zone_mow_st;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &zone_mow_st);
-    int cur_mow_zone = (int)zone_mow_st.zone_mow_status;
+    int cur_mow_zone = (int)zone_mow_st.mow_status;
     if(mow_zone != cur_mow_zone){
         mow_zone = cur_mow_zone;
         root_json.merge_patch({ {"mow_zone", mow_zone}});
+    }
+}
+
+void get_mow_full_status(nlohmann::json& root_json){
+    ModMowStatusFb full_mow_st;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_GLOBAL_MOW_STATUS_FB, &full_mow_st);
+
+    int cur_mow_full = (int)full_mow_st.mow_status;
+    if(mow_full != cur_mow_full){
+        mow_full = cur_mow_full;
+        root_json.merge_patch({ {"mow_full", mow_zone}});
     }
 }
 

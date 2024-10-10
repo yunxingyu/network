@@ -8,6 +8,7 @@
 #include "date_time.h"
 #include "time_uuid.h"
 #include "connect_status.h"
+#include "machine_info.h"
 #include <nlohmann/json.hpp>
 
 TaskHandle::TaskHandle()
@@ -57,6 +58,7 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
             is_path_upload_thread_finish = false;
             std::thread(&TaskHandle::ReqAllPath, this).detach();
         }
+        ret = 0;
         break;
     case LDCtrlCmd::TaskCtrlCmd::START_NAV_TASK:
         if(data.task_data.mow_point){
@@ -139,8 +141,10 @@ void TaskHandle::ReqAllPath()
 
     MowPath mow_path;
     uint32_t start_pos = 0;
+    std::vector<char> buffer;
+    uint64_t buffer_len = 0;
     if(PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
-        PathUtil::Instance()->ParsePathData(mow_path, 0, str_path_data);
+        PathUtil::Instance()->ParseHistoryPath(mow_path, 0, buffer, buffer_len);
     }else{
         LOGE("GetPathData failed");
         is_path_upload_thread_finish = true;
@@ -156,7 +160,7 @@ void TaskHandle::ReqAllPath()
     S3Protocol::UploadFileRequest upload_path_req; // 上传文件请求
     upload_path_req.category = "device";
     upload_path_req.sub_category = "path";
-    upload_path_req.file_name = TimeUUID::generateUUID();
+    upload_path_req.file_name = "path_" + MachineInfo::dev_sn + ".txt";
     upload_path_param = nlohmann::json(upload_path_req).dump();
 #endif
 
@@ -167,7 +171,7 @@ void TaskHandle::ReqAllPath()
         if(stop_thread_){
             break;
         }
-        if(UploadDataToCloud(upload_path_param, str_path_data.c_str(), str_path_data.length()) != 0){
+        if(UploadDataToCloud(upload_path_param, buffer.data(), buffer_len) != 0){
             try_count ++;
         }else{
              uint64_t now = GetSystemTick();

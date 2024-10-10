@@ -18,67 +18,9 @@
 
 namespace fs = std::filesystem;
 
-bool PathUtil::GetTaskPathData(uint32_t increment, std::string& buffer, uint32_t& pos, uint64_t& path_id)
-{
-    MowPath mow_path_;
-    if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
-        return false;
-    }
-
-    uint32_t total_path_len = mow_path_.path_len;
-    uint32_t cur_start_pos = 0;
-    if(increment > 0){
-        
-        if(pos == total_path_len){
-            return false;
-        }
-        if(pos + increment == total_path_len){
-            pos = mow_path_.path_len;
-            return false;
-        }
-
-        if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
-            return false;
-        }
-
-        LOGD("total_path_len:%d, increment:%d, pos:%d, path_len:%d", total_path_len, increment, pos, mow_path_.path_len);
-        
-        pos = total_path_len - mow_path_.path_len;
-        cur_start_pos = (total_path_len - mow_path_.path_len) < 0 ? 0 : (total_path_len - mow_path_.path_len) ;
-    }
-
-    int32_t head_len = sizeof(file_data_head_t);
-    //超限问题？
-    int path_len = mow_path_.path_len * sizeof(Point2D);
-    file_data_head_t s3_file_head;
-    s3_file_head.header_len     = head_len;
-    s3_file_head.pack_index     = 0;
-    s3_file_head.pack_max       = mow_path_.path_len; // 有效路径点数
-    s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
-    s3_file_head.time_stamp     = NowMs();
-    s3_file_head.angle          = 0;
-    s3_file_head.start_pos      = cur_start_pos; // 起始点位 0[全部]
-    s3_file_head.path_id        = mow_path_.path_id;
-    // 使用std::vector来存储合并后的数据
-    size_t total_len = head_len + path_len;
-
-    std::vector<char> lz4_buffer;
-    lz4_buffer.resize(total_len);
-    
-    memcpy(lz4_buffer.data(), &s3_file_head, head_len);
-    memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), mow_path_.path_len * sizeof(Point2D));
-    
-    std::vector<char> base64_buffer;
-    base64_buffer.resize(total_len * 2);
-    base64_encode((const uint8_t *)lz4_buffer.data(), total_len, base64_buffer.data());
-
-    buffer = base64_buffer.data(); // 返回base64编码后的数据
-    return true;
-}
-
 bool PathUtil::GetPathData(uint32_t increment, MowPath& buffer, uint32_t& pos, bool is_new_path)
 {
-    // LOGD("PathUtil::GetPathData: increment:%d pos:%d is_new_path:%d", increment, pos, is_new_path);
+
     bool bret = true; 
     // 获取全量路径点
     if(increment <= 0){
@@ -121,7 +63,7 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath& buffer, uint32_t& pos, b
         }
         buffer.path_points.assign(First,Second);
         buffer.path_id = mow_path_.path_id;
-        buffer.path_len = buffer.path_points.size() * sizeof(Point2D);
+        buffer.path_len = buffer.path_points.size();
     }
 
     return bret;
@@ -131,6 +73,8 @@ void PathUtil::ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string&
 {
     int32_t head_len = sizeof(file_data_head_t);
     int path_len = mow_path.path_len * sizeof(Point2D);
+
+    LOGD("ParsePathData path_len:%d", mow_path.path_len);
 
     file_data_head_t s3_file_head;
     s3_file_head.header_len     = head_len;
@@ -157,6 +101,32 @@ void PathUtil::ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string&
     str_path = base64_buffer.data(); // 返回base64编码后的数据
 }
 
+void PathUtil::ParseHistoryPath(MowPath& mow_path, uint32_t start_pos, std::vector<char>& buffer, uint64_t& buffer_len)
+{
+    int32_t head_len = sizeof(file_data_head_t);
+    int path_len = mow_path.path_len * sizeof(Point2D);
+
+    file_data_head_t s3_file_head;
+    s3_file_head.header_len     = head_len;
+    s3_file_head.pack_index     = 0;
+    s3_file_head.pack_max       = mow_path.path_len; // 有效路径点数
+    s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
+    s3_file_head.time_stamp     = NowMs();
+    s3_file_head.angle          = 0;
+    s3_file_head.start_pos      = start_pos; // 起始点位 0[全部]
+    s3_file_head.path_id        = mow_path.path_id;
+    // 使用std::vector来存储合并后的数据
+    size_t total_len = head_len + path_len;
+
+    buffer.clear();
+    buffer.resize(total_len);
+    
+    memcpy(buffer.data(), &s3_file_head, head_len);
+    memcpy(buffer.data() + head_len, (const char *)mow_path.path_points.data(), mow_path.path_len * sizeof(Point2D));
+
+    buffer_len = total_len;
+}
+
 bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
 {
     ModMowRecordFb mow_record_fb;
@@ -179,6 +149,16 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
     mow_record.map_name         = str_time + "map.txt";
     mow_record.path_name        = str_time + "path.txt";
     mow_record.area_name        = str_time + "area.txt";
+
+    uint64_t start_time     = mow_record_fb.start_time;
+    tm *utc_tm              = gmtime((const time_t *)&start_time); 
+
+    mow_record.rtc.Year     = utc_tm->tm_year + 1900 - 2000;
+    mow_record.rtc.Month    = utc_tm->tm_mon + 1;
+    mow_record.rtc.Date     = utc_tm->tm_mday;
+    mow_record.rtc.Hours    = utc_tm->tm_hour;
+    mow_record.rtc.Minutes  = utc_tm->tm_min;
+    mow_record.rtc.Seconds  = utc_tm->tm_sec;
 
     nlohmann::json pos;
     pos["x"]        = mow_record.pos.x;

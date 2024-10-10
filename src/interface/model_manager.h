@@ -56,10 +56,13 @@ public:
     void OnInit();
 
     void Start();
-
+    
+    // 获取Iot平台接口
     std::shared_ptr<ModelIotNetwork> IotNetWorkModel();
 
+    // 获取云存储接口
     std::shared_ptr<ModelCloudStorage> CreateCloudStorageModel();
 
+    // 获取蓝牙接口
     std::shared_ptr<ModelBle> BleModel();
 };

@@ -24,6 +24,7 @@ extern ParamMonitor<int> bt_login_state; //蓝牙登录状态，0：未登录，
 
 extern std::string net_4g_ipaddr;
 extern std::string wifi_sta_ipaddr;
+extern ParamMonitor<std::string> wifi_sta_ssid;
 
 void on_init();
 

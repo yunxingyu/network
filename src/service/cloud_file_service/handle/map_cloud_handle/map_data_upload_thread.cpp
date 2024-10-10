@@ -43,21 +43,20 @@ void MapDataUploadThread::UploadThread()
     LOGI("MapDataUploadThread::UploadThread Start");
 
     bool is_need_upload_map =  false;
-    bool is_need_upload_path = false;
+    // bool is_need_upload_path = false;
 
-    LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s, cur_used_path_id:%s, has_uploaded_path_id:%s",   
-         FileParamInfo::cur_used_map_id().c_str(), FileParamInfo::has_uploaded_map_id().c_str(),
-        FileParamInfo::cur_used_path_id().c_str(), FileParamInfo::has_uploaded_path_id().c_str());
+    LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s",   
+         FileParamInfo::cur_used_map_id().c_str(), FileParamInfo::has_uploaded_map_id().c_str());
 
     if(FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() && (!FileParamInfo::cur_used_map_id().empty())){
         is_need_upload_map = true;
         has_uploading_map_id_ = FileParamInfo::cur_used_map_id();
     }
 
-    if(FileParamInfo::cur_used_path_id() != FileParamInfo::has_uploaded_path_id() && (!FileParamInfo::cur_used_path_id().empty())){
-        is_need_upload_path = true;
-        has_uploading_path_id_ = FileParamInfo::cur_used_path_id();
-    }
+    // if(FileParamInfo::cur_used_path_id() != FileParamInfo::has_uploaded_path_id() && (!FileParamInfo::cur_used_path_id().empty())){
+    //     is_need_upload_path = true;
+    //     has_uploading_path_id_ = FileParamInfo::cur_used_path_id();
+    // }
     
     std::string map_data_upload_param;
     std::string map_border_path_upload_param;
@@ -122,29 +121,29 @@ void MapDataUploadThread::UploadThread()
         return;
     }
 
-    //上传路径
-    if(is_need_upload_path && !str_path_data.empty()){
-        while(!stop_thread_){
-            if(UploadDataToCloud(map_border_path_upload_param, str_path_data.c_str(), str_path_data.length()) != 0){
-                LOGE("upload map data is fail");
-            }else{
-                uint64_t now = GetSystemTick();
-                tm *t = GetSystemLocalTime(now);
-                char buffer[32] = {0};
-                snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d",
-                    t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    // //上传路径
+    // if(is_need_upload_path && !str_path_data.empty()){
+    //     while(!stop_thread_){
+    //         if(UploadDataToCloud(map_border_path_upload_param, str_path_data.c_str(), str_path_data.length()) != 0){
+    //             LOGE("upload map data is fail");
+    //         }else{
+    //             uint64_t now = GetSystemTick();
+    //             tm *t = GetSystemLocalTime(now);
+    //             char buffer[32] = {0};
+    //             snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d",
+    //                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
 
-                FileParamInfo::path_time = buffer;
-                FileParamInfo::has_uploaded_path_id = has_uploading_path_id_;
-                break;
-            }
-            if(stop_thread_){
-                LOGI("MapDataUploadThread::UploadThread End, upload map path is fail, by other stop thread");
-                is_thread_finish_ = true;
-                return;
-            }
-        }
-    }
+    //             FileParamInfo::path_time = buffer;
+    //             FileParamInfo::has_uploaded_path_id = has_uploading_path_id_;
+    //             break;
+    //         }
+    //         if(stop_thread_){
+    //             LOGI("MapDataUploadThread::UploadThread End, upload map path is fail, by other stop thread");
+    //             is_thread_finish_ = true;
+    //             return;
+    //         }
+    //     }
+    // }
     
     is_thread_finish_ = true;
     LOGI("MapDataUploadThread::UploadThread End");
@@ -195,8 +194,8 @@ bool MapDataUploadThread::MapInfoIsChanged()
         return true;
     }
 
-    if(FileParamInfo::cur_used_path_id() != has_uploading_path_id_){
-        return true;
-    }
+    // if(FileParamInfo::cur_used_path_id() != has_uploading_path_id_){
+    //     return true;
+    // }
     return false;
 }

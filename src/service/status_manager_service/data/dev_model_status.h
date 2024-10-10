@@ -102,7 +102,6 @@ struct MowingStatus {
         return mowing_time != other.mowing_time || mowing_area != other.mowing_area;
     }
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowingStatus, mowing_time, mowing_area)
 
 /**
  * @brief 建图状态
@@ -128,6 +127,7 @@ extern ParamMonitor<EU_MappingStatus> mapping_status; // 建图状态
 extern OtaStatus ota_status;                // ota状态
 extern ParamMonitor<MowingStatus> mowing_status;          // 割草数据
 extern int mow_zone;           // 割草划区任务状态
+extern int mow_full;           // 割草区域任务状态
 
 extern bool need_send_cur_path;  //是否需要发送当前路径
 

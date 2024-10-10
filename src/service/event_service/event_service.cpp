@@ -276,7 +276,7 @@ void EventBusService::ev_changer_location_handle(EvMsg& msg)
 void EventBusService::ev_start_mapping_forbid_path_handle(EvMsg& msg)
 {
     LOGI("EventBusService Mapping: ev_start_mapping_forbid_path_handle===========");
-    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
+    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::AREA_MAPPING;
 }
 
 void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)

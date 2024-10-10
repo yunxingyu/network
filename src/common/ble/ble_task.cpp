@@ -79,19 +79,16 @@ void BleTask::ReportCommandResult(uint8_t package_type, uint8_t package_cmd, int
 }
 
 void BleTask::UpdateStatus(nlohmann::json& root_json) {
-    // TODO:需要做数据筛选
-    // std::string str_state = root_json.dump();
-    // send_data_cb_(PACKAGE_TYPE_CMD_CTL, LdBleByteCmd::LD_BLE_CMD_UPDATE_STATUS, (char *)str_state.c_str(), str_state.size());
-    
-    // LOGD("BleTask::UpdateStatus");
+    // TODO:需要做数据筛选    
+    // LOGD("BleTask::UpdateStatus===%s", root_json.dump().c_str());
 
     static DevModelStatus::EU_DevModel dev_model;
     static DevModelStatus::EU_MappingStatus mapping_type;
     static uint64_t time_stamp = 0;
     static int factory_reset = 0;
 
-    if (root_json.contains("dev_model")) {
-        dev_model = root_json["dev_model"];
+    if (root_json.contains("mode")) {
+        dev_model = root_json["mode"];
     }
     if(root_json.contains("mapping_status")){
         mapping_type = root_json["mapping_status"];

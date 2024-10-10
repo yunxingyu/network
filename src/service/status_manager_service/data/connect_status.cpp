@@ -16,6 +16,7 @@ ParamMonitor<int> bt_login_state = 0; //蓝牙登录状态
 
 std::string net_4g_ipaddr  {""};   //获取4g地址
 std::string wifi_sta_ipaddr {""}; //获取ip地址
+ParamMonitor<std::string> wifi_sta_ssid {""};   //获取wifi名称
 
 void get_ipaddr(std::string& str_net4g_ip_addr, std::string& str_sta_ip_addr); //获取ip地址
 
@@ -41,6 +42,7 @@ void get_all_status(nlohmann::json& root_json)
     get_ipaddr(net_4g_ipaddr, wifi_sta_ipaddr);
     root_json.merge_patch({{"4g_ip_addr", net_4g_ipaddr}});
     root_json.merge_patch({{"sta_ip_addr", wifi_sta_ipaddr}});
+    root_json.merge_patch({{"sta_ssid", wifi_sta_ssid()}});
 #endif
     send_4g_heartbeat(root_json);
 }
@@ -90,6 +92,10 @@ void get_changed_status(nlohmann::json& root_json)
     }
     if(str_wifi_sta_ipaddr != wifi_sta_ipaddr){
         root_json.merge_patch({{"sta_ip_addr", str_wifi_sta_ipaddr}});
+    }
+
+    if(wifi_sta_ssid){
+        root_json.merge_patch({{"sta_ssid", wifi_sta_ssid()}});
     }
 #endif
     send_4g_heartbeat(root_json);

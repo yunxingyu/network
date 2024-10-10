@@ -118,45 +118,45 @@ bool RemoteMapManager::LoadShmMapDataToFile(std::string& str_map_id)
         return false;
     }
 
-    str_map_id = std::to_string(map_id);
+    // str_map_id = std::to_string(map_id);
 
-    // 清空缓存区文件
-    std::string map_data_dir = MOW_MAP_PATH_DIR;
-    if(fs::exists(map_data_dir)){
-        fs::remove_all(map_data_dir);
-    }
+    // // 清空缓存区文件
+    // std::string map_data_dir = MOW_MAP_PATH_DIR;
+    // if(fs::exists(map_data_dir)){
+    //     fs::remove_all(map_data_dir);
+    // }
 
-    fs::create_directory(map_data_dir);
-    std::string map_path = map_data_dir + "/" + std::to_string(map_id);
+    // fs::create_directory(map_data_dir);
+    // std::string map_path = map_data_dir + "/" + std::to_string(map_id);
 
-    fs::create_directory(map_path);
+    // fs::create_directory(map_path);
 
-    // 获取路径数据
-    MowPath mow_path;
-    uint32_t start_pos = 0;
-    if(!PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
-        cur_map_path_id_ = 0;
-        LOGE("form shm get path data failed!");
-        return true;
-    }
+    // // 获取路径数据
+    // MowPath mow_path;
+    // uint32_t start_pos = 0;
+    // if(!PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
+    //     cur_map_path_id_ = 0;
+    //     LOGE("form shm get path data failed!");
+    //     return true;
+    // }
 
-    if(mow_path.path_len == 0){
-        cur_map_path_id_ = 0;
-        LOGE("path len is 0!");
-        return true;
-    }
+    // if(mow_path.path_len == 0){
+    //     cur_map_path_id_ = 0;
+    //     LOGE("path len is 0!");
+    //     return true;
+    // }
 
-    cur_map_path_id_ = mow_path.path_id;
-    std::string str_path_data;
-    PathUtil::Instance()->ParsePathData(mow_path, 0, str_path_data);
-    // 写入到缓存区
-    std::string map_path_file = map_path + "/path_" + std::to_string(map_id) + ".txt";
-    if (FileUtils::FileExist(map_path_file.c_str()) == false) {
-        FileUtils::CreateEmptyFile(map_path_file.c_str());
-        FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
-    }else{
-        FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
-    }
+    // cur_map_path_id_ = mow_path.path_id;
+    // std::string str_path_data;
+    // PathUtil::Instance()->ParsePathData(mow_path, 0, str_path_data);
+    // // 写入到缓存区
+    // std::string map_path_file = map_path + "/path_" + std::to_string(map_id) + ".txt";
+    // if (FileUtils::FileExist(map_path_file.c_str()) == false) {
+    //     FileUtils::CreateEmptyFile(map_path_file.c_str());
+    //     FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+    // }else{
+    //     FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+    // }
 
     return true;
 }
@@ -296,30 +296,30 @@ bool RemoteMapManager::GetPathAndMapInfo(std::string& str_path_data, std::vector
         return false;
     }
 
-    std::string root_dir = MOW_MAP_PATH_DIR;
-    std::string map_path = root_dir + "/" + std::to_string(map_id);
-    if(fs::exists(map_path)){
+    // std::string root_dir = MOW_MAP_PATH_DIR;
+    // std::string map_path = root_dir + "/" + std::to_string(map_id);
+    // if(fs::exists(map_path)){
 
-        std::filesystem::directory_iterator dir_itor(map_path);
-        for (auto& ite : dir_itor)
-        {
-            if (ite.status().type() == std::filesystem::file_type::regular) //is file
-            {
-                std::string file_name = ite.path().extension().string();
+    //     std::filesystem::directory_iterator dir_itor(map_path);
+    //     for (auto& ite : dir_itor)
+    //     {
+    //         if (ite.status().type() == std::filesystem::file_type::regular) //is file
+    //         {
+    //             std::string file_name = ite.path().extension().string();
                 
-                if(file_name.find("path_") == 0){
-                    std::string str_path_id = file_name.substr(5, file_name.length() - 5);
-                    path_id = std::stoull(str_path_id);
+    //             if(file_name.find("path_") == 0){
+    //                 std::string str_path_id = file_name.substr(5, file_name.length() - 5);
+    //                 path_id = std::stoull(str_path_id);
 
-                    std::ifstream file(ite.path().string().c_str());
-                    std::stringstream buffer;
-                    buffer << file.rdbuf(); // 读取整个文件内容到buffer
-                    str_path_data = buffer.str(); // 将读取的内容转换为字符串
-                    file.close();
-                }
-            }
-        }
-    }
+    //                 std::ifstream file(ite.path().string().c_str());
+    //                 std::stringstream buffer;
+    //                 buffer << file.rdbuf(); // 读取整个文件内容到buffer
+    //                 str_path_data = buffer.str(); // 将读取的内容转换为字符串
+    //                 file.close();
+    //             }
+    //         }
+    //     }
+    // }
 
     PathUtil::Instance()->ParseMapData(map_data, path_id, map_buffer, map_buffer_len);
     return true;

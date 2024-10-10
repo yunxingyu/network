@@ -31,7 +31,7 @@ public:
     virtual void Stop() = 0;
 
     /**
-     * @brief 发布建图实时路径
+     * @brief 发送消息
      * @param path 
      * @param len 
      */

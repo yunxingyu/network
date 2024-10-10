@@ -54,14 +54,6 @@ public:
         return &instance;
     }
 
-    /**
-     * @brief Get the Path Data object; base64编码
-     * @param increment 路径点个数， increment=0，获取全部路径点
-     * @param len 返回数据长度
-     * @return char* 返回数据
-     */
-    bool GetTaskPathData(uint32_t increment, std::string& buffer, uint32_t& pos, uint64_t& path_id);
-
    /**
     * @brief Get the Mapping Path Data object
     * @param increment 
@@ -70,8 +62,21 @@ public:
     */
     bool GetPathData(uint32_t increment, MowPath& buffer, uint32_t& pos, bool is_new_path);
 
-
+    /**
+     * @brief 封装路径数据
+     * @param mow_path 
+     * @param start_pos 
+     * @param str_path 
+     */
     void ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string& str_path);
+    
+    /**
+     * @brief 封装历史路径
+     * @param mow_path 
+     * @param start_pos 
+     */
+    void ParseHistoryPath(MowPath& mow_path, uint32_t start_pos, std::vector<char>& buffer, uint64_t& buffer_len);
+
     /**
      * @brief Get the Mow Record Data object；json字符串
      * @param len 
@@ -82,6 +87,13 @@ public:
 
     bool GetMapData(MapData& map_data);
     
+    /**
+     * @brief 测试使用，解压S3上面的MAP地图
+     * @param map_data 
+     * @param path_id 
+     * @param buffer 
+     * @param buffer_len 
+     */
     void ParseMapData(MapData& map_data, uint64_t path_id, std::vector<char>& buffer, uint64_t& buffer_len);
 
     // 测试使用
