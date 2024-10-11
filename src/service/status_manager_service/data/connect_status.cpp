@@ -92,6 +92,7 @@ void get_changed_status(nlohmann::json& root_json)
     }
     if(str_wifi_sta_ipaddr != wifi_sta_ipaddr){
         root_json.merge_patch({{"sta_ip_addr", str_wifi_sta_ipaddr}});
+        root_json.merge_patch({{"sta_ssid", wifi_sta_ssid()}});
     }
 
     if(wifi_sta_ssid){

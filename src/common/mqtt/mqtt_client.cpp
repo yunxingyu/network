@@ -310,9 +310,11 @@ inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_o
 {
     client_options.WithHostName(Aws::Crt::String(aws_mqtt_config_param_.host));
     client_options.WithPort(aws_mqtt_config_param_.host_port);
+    client_options.WithPingTimeoutMs(60);
     
     std::shared_ptr<Mqtt5::ConnectPacket> connectOptions_ptr = std::make_shared<Mqtt5::ConnectPacket>();
     connectOptions_ptr->WithClientId(Aws::Crt::String(aws_mqtt_config_param_.sn));
+    connectOptions_ptr->WithKeepAliveIntervalSec(90);
 
     const Aws::Crt::String topic = Aws::Crt::String(aws_mqtt_config_param_.will_topic);
     ByteBuf will_payload = Aws::Crt::ByteBufFromCString(aws_mqtt_config_param_.will_payload.c_str());

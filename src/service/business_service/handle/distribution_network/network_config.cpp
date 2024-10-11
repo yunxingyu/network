@@ -38,7 +38,6 @@ void NetworkConfig::OnInit()
     if(net_sta_ssid_.empty()){
         LOGI("dev is init factory model, no sta ssid info");
     }
-    ConnectedStatus::wifi_sta_ssid = net_sta_ssid_;
 
     if(netWlan0_model_ == 1){
         std::string net_4g_name =  NET4G_NETWORK_INTERFACE;
@@ -53,6 +52,7 @@ void NetworkConfig::OnInit()
 void NetworkConfig::StartMonitor()
 {
     ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_);  
+    ConnectedStatus::wifi_sta_ssid = net_sta_ssid_;
     ReadNetStatus();
     std::thread(&NetworkConfig::NetStatusMonitorThread, this).detach();
 }
@@ -102,7 +102,9 @@ int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& p
     is_distributing_net_ = false;
     // 读取当前STA 网络配置
     ReadStaConfigInfo(net_sta_ssid_, net_sta_pwd_); 
-    ConnectedStatus::wifi_sta_ssid = net_sta_ssid_;
+    if(ret == 0){
+        ConnectedStatus::wifi_sta_ssid = ssid;
+    }
     return ret;
 }
 
@@ -362,6 +364,7 @@ int NetworkConfig::ConnectStaNet(const std::string& ssid, const std::string& pwd
         std::this_thread::sleep_for(std::chrono::seconds(1));
     }
     net_sta_ssid_ = ssid;
+    ConnectedStatus::wifi_sta_ssid = ssid;
     net_sta_pwd_ = pwd;
     return 0;
 }
@@ -381,6 +384,7 @@ int NetworkConfig::ConnectApNet(bool is_rest_net)
     if(is_rest_net){
         system("rm -f /data/cfg/wifi/wpa_supplicant.conf");
         net_sta_ssid_ = "";
+        ConnectedStatus::wifi_sta_ssid = "";
         net_sta_pwd_ = "";
     }
 
