@@ -41,7 +41,9 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
         ret = StartMowTask();
         break;
     case LDCtrlCmd::TaskCtrlCmd::START_AREA_MOW_TASK:
-        ret = StartMowAreaTask();
+        if(data.task_data.mow_area_ids){
+            ret = StartMowAreaTask(data.task_data.mow_area_ids.value());
+        }
         break;
     case LDCtrlCmd::TaskCtrlCmd::PAUSE_MOW_TASK:
         ret = StopMowTask();
@@ -99,10 +101,11 @@ int TaskHandle::StartMowTask()
     return 0;
 }
 
-int TaskHandle::StartMowAreaTask()
+int TaskHandle::StartMowAreaTask(std::string& data)
 {
     LOGD("===========StartMowAreaTask===========");
-    EventBusService::Instance()->SendEvent(EV_START_CUSTOM_AREA_MOW_CMD);
+    DevDataStatus::active_area = data;
+    EventBusService::Instance()->SendEvent(EV_START_CUSTOM_AREA_MOW_CMD, data.c_str(), data.length());
     return 0;
 }
 

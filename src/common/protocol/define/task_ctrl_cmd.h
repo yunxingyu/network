@@ -51,6 +51,7 @@ enum class TaskCtrlCmd
 struct TaskData{
     std::optional<std::string> mow_regular;
     std::optional<MowPoint> mow_point;
+    std::optional<std::string> mow_area_ids;
 };
 
 /*

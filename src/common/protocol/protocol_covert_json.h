@@ -104,6 +104,14 @@ public:
             break;
         case EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START:
             protocol_data.task_cmd = TaskCtrlCmd::START_AREA_MOW_TASK;
+            try{
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                protocol_data.task_data.mow_area_ids = root_json.dump();
+                LOGD("mow_area_ids: %s", root_json.dump().c_str());
+            }catch (nlohmann::json::parse_error& e){
+                std::cout << "parse service task protocol error: " << e.what() << std::endl;
+                return false;
+            }
             break;
         case EU_IotCmd::IOT_CMD_TASK_MOW_AREA_STOP:
             protocol_data.task_cmd = TaskCtrlCmd::STOP_AREA_MOW_TASK;

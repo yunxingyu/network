@@ -45,6 +45,7 @@ extern int elec;          //(0-100)剩余电量%
 extern ParamMonitor<int> err_code;      //错误码
 extern ParamMonitor<int> event_code;    //事件码
 extern ModAntiLossPose anti_loss_pose;  //防丢位置信息
+extern ParamMonitor<std::string> active_area;         //当前任务活动区域
 
 void change_anti_loss_pose();
 

@@ -13,6 +13,7 @@ ParamMonitor<int> err_code  {0};
 ParamMonitor<int> event_code {0};
 ModAntiLossPose anti_loss_pose {0, {0, 0}};
 ParamMonitor<bool> anti_loss_pose_change {false};
+ParamMonitor<std::string> active_area {""};
 
 void update_battery(nlohmann::json& root_json); //更新电池数据
 
@@ -43,6 +44,12 @@ void get_all_status(nlohmann::json& root_json)
         {"elec", elec}
     });
 
+    try{
+        nlohmann::json active_area_json = nlohmann::json::parse(active_area());
+        root_json.merge_patch({ {"active_area", active_area_json} });
+    }catch(nlohmann::json::exception& e){
+        root_json.merge_patch({ {"active_area", ""} });
+    }
     get_anti_loss_pose(root_json);
 }
 
@@ -57,6 +64,14 @@ void get_changed_status(nlohmann::json& root_json)
         root_json.merge_patch({ {"event_code", event_code()}});
     }
 
+    if(active_area){
+        try{
+            nlohmann::json active_area_json = nlohmann::json::parse(active_area());
+            root_json.merge_patch({ {"active_area", active_area_json} });
+        }catch(nlohmann::json::exception& e){
+            root_json.merge_patch({ {"active_area", ""} });
+        }
+    }
     update_battery(root_json);
     get_anti_loss_pose(root_json);
 }

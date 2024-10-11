@@ -20,7 +20,7 @@ private:
 
     int StartMowTask();
 
-    int StartMowAreaTask();
+    int StartMowAreaTask(std::string& data);
 
     int StopMowTask();
 
