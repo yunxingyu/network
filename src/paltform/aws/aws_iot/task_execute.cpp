@@ -105,7 +105,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string& topic, const std::string&
                 ret = BusinessService::Instance()->exec_handle(arg);
             }
             std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
-            LOGD("publish response: %s", str_state.c_str());
+            // LOGD("publish response: %s", str_state.c_str());
             mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
         };
 

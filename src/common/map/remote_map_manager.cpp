@@ -118,7 +118,7 @@ bool RemoteMapManager::LoadShmMapDataToFile(std::string& str_map_id)
         return false;
     }
 
-    // str_map_id = std::to_string(map_id);
+    str_map_id = std::to_string(map_id);
 
     // // 清空缓存区文件
     // std::string map_data_dir = MOW_MAP_PATH_DIR;

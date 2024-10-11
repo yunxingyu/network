@@ -137,7 +137,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::FindDev& data)
 
 int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl& data)
 {
-    LOGD("LDCtrlCmd::RemoteControl, %d,  %d", data.speed_v, data.speed_w);
+    // LOGD("LDCtrlCmd::RemoteControl, %d,  %d", data.speed_v, data.speed_w);
     CarrierIo::SetSpeed(data.speed_v, data.speed_w);
     return 0;
 }

@@ -242,7 +242,7 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, RemoteControl& protocol_data)
     {
-        LOGD("RemoteControl recv msg: %s", data);
+        // LOGD("RemoteControl recv msg: %s", data);
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 

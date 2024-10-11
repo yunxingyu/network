@@ -179,19 +179,18 @@ void StatusManagerService::IsUploadMapData()
     // wifi已连接
     if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1 &&
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING){
-
+        
         // 地图数据无需上传，并终止上传线程
         if(FileParamInfo::cur_used_map_id().empty()){
             map_cloud_handle_obj->StopUploadMapThread();
             return;
         }
         // 判断地图数据是否已上传，未上传则开启上传线程
-        if(FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() ||
-            FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id()){
+        if(FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id()){
             map_cloud_handle_obj->StartUploadMapThread();
         }
     }else{
-        if(!FileParamInfo::is_mapping){
+        if(FileParamInfo::is_mapping){
             map_cloud_handle_obj->StopUploadMapThread();
         }         
     }

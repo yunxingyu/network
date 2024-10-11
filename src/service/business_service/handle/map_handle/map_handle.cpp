@@ -65,6 +65,7 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data)
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
 
     EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
+    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     return 0;
 }
 

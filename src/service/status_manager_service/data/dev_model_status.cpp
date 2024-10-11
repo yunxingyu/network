@@ -77,7 +77,7 @@ void get_all_status(nlohmann::json& root_json)
     ModMowStatusFb full_mow_st;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_GLOBAL_MOW_STATUS_FB, &full_mow_st);
     mow_full = (int)full_mow_st.mow_status;
-    root_json.merge_patch({ {"mow_full", mow_zone}});
+    root_json.merge_patch({ {"mow_full", mow_full}});
 }
 
 
@@ -176,7 +176,7 @@ void get_curPath(nlohmann::json& root_json)
         need_send_cur_path = false;
 
         MowPath buff = {};
-        LOGD("get_curPath");
+        // LOGD("get_curPath");
         if(!PathUtil::Instance()->GetPathData(12, buff, pos, true)){
             return;
         }
@@ -184,6 +184,7 @@ void get_curPath(nlohmann::json& root_json)
         if(buff_size <= 0){
             return;
         }
+        // LOGD("get_curPath 12");
         //发送
         uint32_t cur_send_pos = pos-12;
         if(buff_size < 12){
@@ -191,8 +192,10 @@ void get_curPath(nlohmann::json& root_json)
         }
 
         std::string str_path_data;
+        // LOGD("get_curPath 13");
         PathUtil::Instance()-> ParsePathData(buff, cur_send_pos, str_path_data);
         root_json.merge_patch({ {"curpath", str_path_data}});
+        // LOGD("get_curPath 14");
     }
 
     if(dev_model() ==EU_DevModel::MAPPING){
@@ -210,6 +213,9 @@ void get_curPath(nlohmann::json& root_json)
         if(buff_size < 12){
             cur_send_pos = pos - buff_size;
         }
+
+        // int end_id = buff_size - 1;
+        // LOGD("ParsePathData point_x:%d, point_y:%d", buff.path_points[end_id].x, buff.path_points[end_id].y);
 
         int send_buffer_len = buff_size * sizeof(Point2D) + 4;
 
@@ -243,7 +249,7 @@ void get_mow_full_status(nlohmann::json& root_json){
     int cur_mow_full = (int)full_mow_st.mow_status;
     if(mow_full != cur_mow_full){
         mow_full = cur_mow_full;
-        root_json.merge_patch({ {"mow_full", mow_zone}});
+        root_json.merge_patch({ {"mow_full", mow_full}});
     }
 }
 

@@ -35,9 +35,16 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath& buffer, uint32_t& pos, b
     if(mow_path_.path_len == pos){
         return false;
     }
+    if(mow_path_.path_len <= 0){
+        return false;
+    }
 
     // 新路径
     if(mow_path_.path_len < increment){
+        pos = 0;
+    }
+
+    if(mow_path_.path_len < pos){
         pos = 0;
     }
 
@@ -74,7 +81,9 @@ void PathUtil::ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string&
     int32_t head_len = sizeof(file_data_head_t);
     int path_len = mow_path.path_len * sizeof(Point2D);
 
-    LOGD("ParsePathData path_len:%d", mow_path.path_len);
+    // LOGD("ParsePathData path_len:%d", mow_path.path_len);
+    // int end_id = mow_path.path_len - 1;
+    // LOGD("ParsePathData point_x:%d, point_y:%d", mow_path.path_points[end_id].x, mow_path.path_points[end_id].y);
 
     file_data_head_t s3_file_head;
     s3_file_head.header_len     = head_len;
