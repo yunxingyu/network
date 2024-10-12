@@ -87,17 +87,24 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
     static uint64_t time_stamp = 0;
     static int factory_reset = 0;
 
+    bool bPrint = false;
     if (root_json.contains("mode")) {
         dev_model = root_json["mode"];
+        bPrint = true;
     }
     if(root_json.contains("mapping_status")){
         mapping_type = root_json["mapping_status"];
+        bPrint = true;
     }
     if(root_json.contains("factory_reset")){
         factory_reset = root_json["factory_reset"].get<int>();
     }
     if (root_json.contains("time_stamp")) {
         time_stamp = root_json["time_stamp"].get<uint64_t>();
+    }
+
+    if(bPrint){
+        LOGD("BleTask::UpdateStatus=== mode:%d, mapping_status:%d, factory_reset:%d, time_stamp:%lu", (int)dev_model, (int)mapping_type, factory_reset, time_stamp);
     }
 
     char char_status [11] = {0};
