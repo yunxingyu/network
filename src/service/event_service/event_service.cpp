@@ -189,6 +189,7 @@ void EventBusService::ev_firmware_upgrade_done_handle(EvMsg& msg)
 {
     LOGI("**********ota upgrade done handle");
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
+    DevModelStatus::ota_status.ota_progress = 100;
     DevModelStatus::change_ota_status();
     nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status}};
     StatusManagerService::Instance()->ReqUpdateStatus(ota_status_json);
