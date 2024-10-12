@@ -192,7 +192,7 @@ int ParamHandle::voice_file_config(int music_package, const std::string& downloa
     try{
         std::string music_path = MUSIC_PATH;
         std::string temp_music_path = TMP_MUSIC_PATH;
-        std::string music_default_path = MUSIC_DEFAULT_PATH;
+        // std::string music_default_path = MUSIC_DEFAULT_PATH;
 
         for(auto& p: fs::directory_iterator(music_path))
         {
@@ -205,7 +205,7 @@ int ParamHandle::voice_file_config(int music_package, const std::string& downloa
             }
         }
         FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
-        FileUtils::RemoveAllFile(MUSIC_DEFAULT_PATH);
+        // FileUtils::RemoveAllFile(MUSIC_DEFAULT_PATH);
 
         // 2. 更新语音包
         char command[512] = {0};
@@ -216,10 +216,10 @@ int ParamHandle::voice_file_config(int music_package, const std::string& downloa
         snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_PATH, music_name[music_package].c_str());
         LOGD("%s", command);
         system(command);
-        memset(command, 0, sizeof(command));
-        snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_DEFAULT_PATH, music_name[music_package].c_str());
-        LOGD("%s", command);
-        system(command);
+        // memset(command, 0, sizeof(command));
+        // snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_DEFAULT_PATH, music_name[music_package].c_str());
+        // LOGD("%s", command);
+        // system(command);
         memset(command, 0, sizeof(command));
         snprintf(command, sizeof(command), "tar -zxf %s -C %s", download_file_path.c_str(), TMP_MUSIC_PATH);
         LOGD("%s", command);
