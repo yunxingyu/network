@@ -91,7 +91,7 @@ void EventBusService::SendTest()
     
 void EventBusService::OnInit()
 {
-    std::thread(&EventBusService::SendTest, this).detach();
+    //std::thread(&EventBusService::SendTest, this).detach();
 }
 
 void EventBusService::StartMonitor()

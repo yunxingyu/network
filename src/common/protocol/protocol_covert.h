@@ -70,7 +70,16 @@ public:
     }
 
 
-
+    /**
+     * @brief 协议转换接口
+     * @param iot_cmd 指令类型
+     * @param covert_type 指令数据格式（json,byte）
+     * @param data 数据
+     * @param len 数据长度
+     * @param protocol_data ProtocolAnyType(std::variant 聚合体) 协议转换后数据
+     * @return true 
+     * @return false 
+     */
     bool CovertToProtocolData(const EU_IotCmd& iot_cmd, const EU_ProtocolCovertType& covert_type, const char* data, std::uint32_t len, ProtocolAnyType& protocol_data)
     {
         std::shared_ptr<ProtocolCovertBase> covert_base_ptr = CreateCovertObj(covert_type);
@@ -87,6 +96,7 @@ public:
         return false;
     }
 
+private:
     std::shared_ptr<ProtocolCovertBase> CreateCovertObj(const EU_ProtocolCovertType& covert_type)
     {
         if(covert_type == EU_ProtocolCovertType::COVERT_TYPE_JSON) {

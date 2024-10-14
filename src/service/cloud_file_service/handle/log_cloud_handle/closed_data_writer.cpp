@@ -67,12 +67,14 @@ void ClosedDataWriter::WriteClosedData()
 
     if (FileUtils::FileDirExists(CLOSED_LOOP_FILE_DIR) == false) {
         LOGE("%s mkdir fail\n", CLOSED_LOOP_FILE_DIR);
+        delete [] closed_loop_data_;
         return;
     }
     static uint64_t last_time = 0;
 
     if (shm_closed_loop_ptr_->GetDataWriteTime() == last_time || shm_closed_loop_ptr_->GetDataUseLen() == 0) {
         // LOGE("last_time:%llu, time:%llu, len:%d",last_time, shm_closed_loop_ptr_->GetDataWriteTime(), shm_closed_loop_ptr_->GetDataUseLen());
+        delete [] closed_loop_data_;
         return;
     }
     int32_t closed_loop_data_len = shm_closed_loop_ptr_->GetDataUseLen();
@@ -120,4 +122,5 @@ void ClosedDataWriter::WriteClosedData()
         LOGE("Error writting to %s file %d\n", cl_drc_path_.c_str(), closed_loop_data_len);
     }
     cl_cur_size -= ret;
+    delete [] closed_loop_data_;
 }
