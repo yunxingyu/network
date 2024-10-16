@@ -137,14 +137,15 @@ void RecordFileManager::SaveMapDataFile(const std::string& map_data_file, const 
     uint32_t start_pos = 0;
     if(PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
         path_id = mow_path.path_id;
-        std::string str_path_data;
-        PathUtil::Instance()->ParsePathData(mow_path, 0, str_path_data);
+        std::vector<char> buffer;
+        uint64_t buffer_len = 0;
+        PathUtil::Instance()->ParseHistoryPath(mow_path, 0, buffer, buffer_len);
 
         if (FileUtils::FileExist(map_path_file.c_str()) == false) {
             FileUtils::CreateEmptyFile(map_path_file.c_str());
-            FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+            FileUtils::WriteBinaryFile(map_path_file.c_str(), buffer.data(), buffer_len);
         }else{
-            FileUtils::WriteBinaryFile(map_path_file.c_str(), str_path_data.c_str(), str_path_data.size());
+            FileUtils::WriteBinaryFile(map_path_file.c_str(), buffer.data(), buffer_len);
         }
     }
 

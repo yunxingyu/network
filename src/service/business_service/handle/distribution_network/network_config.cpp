@@ -84,6 +84,7 @@ int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& p
             if(cnt > 7){
                 LOGE("interrupt switch net timeout");
                 is_distributing_net_ = false;
+                is_interrupt_switch_net_ = false;
                 return -1;
             }
             if(cnt > 2 && !is_switching_net_){
@@ -92,6 +93,7 @@ int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& p
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
 
+        is_interrupt_switch_net_ = false;
         ret = SwitchNetModel(1, ssid, pwd);
     }
 
@@ -135,6 +137,7 @@ int NetworkConfig::ResetNetConfig()
             if(cnt > 7){
                 LOGE("interrupt switch net timeout");
                 is_distributing_net_ = false;
+                is_interrupt_switch_net_ = false;
                 return -1;
             }
             if(cnt > 2 && !is_switching_net_){
@@ -143,6 +146,7 @@ int NetworkConfig::ResetNetConfig()
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
 
+        is_interrupt_switch_net_ = false;
         ret = SwitchNetModel(1, "", "", true);
     }
 

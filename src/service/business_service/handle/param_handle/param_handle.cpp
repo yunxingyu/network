@@ -173,6 +173,10 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     }
     LOGD("voice download end");
     
+    if(!is_download_success){
+        LOGE("voice download failed");
+        return -1;
+    }
     // MD5校验
     MD5 md5_t;
     char *md5out = md5_t.digestFile(str_voice_down_file.c_str());

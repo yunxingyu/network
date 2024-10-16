@@ -48,7 +48,8 @@ public:
      * @param len 
      */
     virtual void PubData(uint8_t cmd, const char* data, uint32_t len) override;
-
+    
+private:
     /**
      * @brief 发送数据 蓝牙协议封装 数据加密
      * @param p_data 

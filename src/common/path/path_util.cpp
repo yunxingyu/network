@@ -155,9 +155,9 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
     mow_record.charge_cnt       = mow_record_fb.recharge_times;
     mow_record.start_cause      = mow_record_fb.start_reason;
     mow_record.mow_mode         = mow_record_fb.mow_type;
-    mow_record.map_name         = str_time + "map.txt";
-    mow_record.path_name        = str_time + "path.txt";
-    mow_record.area_name        = str_time + "area.txt";
+    mow_record.map_name         = str_time + "_map.txt";
+    mow_record.path_name        = str_time + "_path.txt";
+    mow_record.area_name        = str_time + "_area.txt";
 
     uint64_t start_time     = mow_record_fb.start_time;
     tm *utc_tm              = gmtime((const time_t *)&start_time); 

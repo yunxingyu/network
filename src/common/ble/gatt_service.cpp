@@ -132,6 +132,7 @@ void GattServer::RegisterBTSendIndicationCallback(BTSendIndicationCallback callb
     bt_gatts_send_indication_callback_ = callback;
 }
 
+//TODO: 调用该接口会崩溃
 void GattServer::Stop() {
     bt_manager_gatt_server_deinit();
     system(BLE_STOP_CMD);
