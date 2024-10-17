@@ -27,10 +27,7 @@ public:
 
     void StopUploadThread();
 
-    bool IsThreadFinish()
-    {
-        return is_thread_finish_;
-    }
+    bool IsThreadStop() { return stop_thread_; }
 
 private:
     /** 
@@ -41,7 +38,9 @@ private:
     void WriteThread();
 
     /**
-     * @brief : 上传日志,算法闭合数据，单次调用所有文件
+     * @brief 日志上传
+     * @param file_type 日志类型 0[文本] 1[图像] 2[drc]
+     * @param root_dir 
      */
     void SendAllFile(int file_type, const std::string& root_dir);
 
@@ -57,7 +56,6 @@ private:
 private:
     std::atomic<bool> stop_thread_          {true};
     std::atomic<bool> stop_write_thread_    {false};
-    std::atomic<bool> is_thread_finish_     {true};
 
     std::shared_ptr<CloudUploadInf> upload_inf_ptr_   {nullptr};
     std::shared_ptr<LogWriter> log_writer_ptr_      {nullptr};

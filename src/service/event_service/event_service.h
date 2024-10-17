@@ -16,7 +16,7 @@ private:
     EventBusService();
 public:
     ~EventBusService() {
-        is_monitor_thread_running_ = true;
+        is_monitor_thread_running_ = false;
     }
 
     static EventBusService* Instance()

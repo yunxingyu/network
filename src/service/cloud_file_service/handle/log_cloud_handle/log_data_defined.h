@@ -10,3 +10,7 @@
 #define CLOSED_LOOP_FILE_NUM    50
 
 #define DRC_FILE_DIR "/mnt/UDISK/mp_data/drcs"
+
+#define TXT_LOG_TYPE            0
+#define IMAGE_LOG_TYPE          1
+#define DRC_LOG_TYPE            2

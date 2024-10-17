@@ -99,6 +99,7 @@ void StatusManagerService::ReqUpdateStatus(nlohmann::json root_json)
 
 void StatusManagerService::ParamMonitorThread()
 {
+    LOGD("log_switch():%d, dev_model():%d, wifi_state():%d", DevParamInfo::log_switch(), DevModelStatus::dev_model(), ConnectedStatus::wifi_state());
     while (is_monitor_thread_running_)
     {
         IsStartUploadLog();
@@ -123,27 +124,19 @@ void StatusManagerService::RegisterStatusReportCallback(EU_PlatformType platform
 void StatusManagerService::IsStartUploadLog()
 {   
     bool is_upload = false; // TODO: 获取日志上传状态
-    // LOGD("DevParamInfo::log_switch() %d, DevModelStatus::dev_model() %d, DevParamInfo::factory_reset() %d,  DevParamInfo::wifi_state() %d", 
-    //     DevParamInfo::log_switch(), DevModelStatus::dev_model(), DevParamInfo::factory_reset(), ConnectedStatus::wifi_state());
-    if(DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE 
-        && DevParamInfo::factory_reset() == 1 && ConnectedStatus::wifi_state() == 1){
+    if (DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE && ConnectedStatus::wifi_state() == 1) {
         // TODO: 开启日志上传
         is_upload = true;
     }
 
     auto log_cloud_handle_obj = CloudFileService::Instance()->GetLogCloudHandle();
-    if(log_cloud_handle_obj == nullptr)
+    if (log_cloud_handle_obj == nullptr)
         return;
 
-    if(is_upload){
-        if(log_cloud_handle_obj->IsThreadFinish()){
-            log_cloud_handle_obj->StartUploadThread();
-        }
-    }
-    else{
-        if(!log_cloud_handle_obj->IsThreadFinish()){
-            log_cloud_handle_obj->StopUploadThread();
-        }
+    if (is_upload == true && log_cloud_handle_obj->IsThreadStop() == true) {
+        log_cloud_handle_obj->StartUploadThread();
+    } else if (is_upload == false && log_cloud_handle_obj->IsThreadStop() == false) {
+        log_cloud_handle_obj->StopUploadThread();
     }
 }
 
@@ -170,68 +163,59 @@ void StatusManagerService::IsReportStatus()
     }
 }
 
-void StatusManagerService::IsUploadMapData()
-{
+void StatusManagerService::IsUploadMapData() {
     auto map_cloud_handle_obj = CloudFileService::Instance()->GetMapCloudHandle();
     if(map_cloud_handle_obj == nullptr)
         return;
 
-    // wifi已连接
-    if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1 &&
-        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING){
-        
+    // wifi已连接/4G
+    if ((ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) && DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         // 地图数据无需上传，并终止上传线程
-        if(FileParamInfo::cur_used_map_id().empty()){
+        if (FileParamInfo::cur_used_map_id().empty()) {
             map_cloud_handle_obj->StopUploadMapThread();
             return;
         }
         // 判断地图数据是否已上传，未上传则开启上传线程
-        if(FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id()){
+        if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id()) {
             map_cloud_handle_obj->StartUploadMapThread();
         }
-    }else{
-        if(FileParamInfo::is_mapping){
+    } else {
+        if (FileParamInfo::is_mapping) {
             map_cloud_handle_obj->StopUploadMapThread();
-        }         
+        }
     }
 }
 
-void StatusManagerService::IsUploadForbidData()
-{
+void StatusManagerService::IsUploadForbidData() {
     auto map_cloud_handle_obj = CloudFileService::Instance()->GetMapCloudHandle();
-    if(map_cloud_handle_obj == nullptr)
+    if (map_cloud_handle_obj == nullptr)
         return;
 
-    // wifi已连接，并且是非出厂状态，并且非建图中
-    if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1 &&
-        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING){
-
-        if(FileParamInfo::cur_used_area_id().empty()){
+    if ((ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) && DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
+        if (FileParamInfo::cur_used_area_id().empty()) {
             map_cloud_handle_obj->StopUploadMapAreaThread();
             return;
         }
         // TODO: 上传地图数据
-        if(FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()){
+        if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {
             map_cloud_handle_obj->StartUploadMapAreaThread();
         }
-    }else{
+    } else {
         map_cloud_handle_obj->StopUploadMapAreaThread();
     }
 }
 
-void StatusManagerService::IsUploadMowReport()
-{
+void StatusManagerService::IsUploadMowReport() {
     auto record_cloud_handle_obj = CloudFileService::Instance()->GetRecordCloudHandle();
-    if(record_cloud_handle_obj == nullptr)
+    if (record_cloud_handle_obj == nullptr)
         return;
 
-    if(ConnectedStatus::wifi_state() == 1 && DevParamInfo::factory_reset() == 1){
-
+    if (ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) {
         std::set<std::string> file_vec;
-        if(record_cloud_handle_obj->IsNeedUpload()){
+        if (record_cloud_handle_obj->IsNeedUpload()) {
             record_cloud_handle_obj->StartUploadThread();
         }
-    }else{
+    } else {
         record_cloud_handle_obj->StopUploadThread();
     }
 }

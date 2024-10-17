@@ -4,6 +4,7 @@
 #include <nlohmann/json.hpp>
 #include <filesystem>
 #include <file_utils.h>
+#include "ld_log.h"
 
 #define MACHIN_INFO_FILE "/oem/bin/sys_data/factory/machine_info.json"
 
@@ -30,7 +31,7 @@ void on_init()
         std::ifstream jfile(machin_file.c_str());
         jfile >> root_json;
         jfile.close();
-        std::cout << root_json.dump(4) << std::endl;
+        LOGI("%s", root_json.dump().c_str());
         std::string str_dev_sn = root_json["sn"].get<std::string>();
         dev_sn = str_dev_sn;
 
