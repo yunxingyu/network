@@ -191,8 +191,24 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
     return 0;
 }
 
-void BleClient::RecvData(char* p_data, int p_data_len) {
+void BleClient::SendAckData(uint8_t package_type, uint8_t package_cmd, uint8_t package_index, uint8_t package_total)
+{
+    LDBleHeader pack_header;
+    pack_header.pack_type = package_type;
+    pack_header.pack_cmd = package_cmd;
+    pack_header.pack_id = package_index;
+    pack_header.pack_total = package_total;
 
+    LDBleSendPackage pack_data;
+    LDParseData::pack_one_data(pack_header, nullptr, 0, 0, pack_data);
+    int ret = BLE_SERVICE->BtSendNotify(0x0010, pack_data.data, pack_data.data_len);
+    if (ret != 0) {
+        LOGE("send cmd %02x ERROR! cur_package_len:%d, error_ret:%d", package_cmd, pack_data.data_len, ret);
+    }
+}
+
+void BleClient::RecvData(char* p_data, int p_data_len) {
+    // return;
     LDBleSubPackage sub_package;
     std::string err_msg;
     if(!LDParseData::parse_ble_data((uint8_t *)p_data, p_data_len, sub_package, err_msg)){
@@ -203,6 +219,9 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
     if(LDParseData::IsAckPack(sub_package)){
         return;
     }
+
+    // 发送ACK包
+    SendAckData(sub_package.pack_header.pack_type, sub_package.pack_header.pack_cmd, sub_package.pack_header.pack_id, sub_package.pack_header.pack_total);
 
     LDBleTotalPackage recv_total_package;
     auto itor = recv_pack_map_.find(sub_package.pack_header.pack_cmd);
@@ -239,6 +258,15 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
     std::string str = std::string(recv_data.data(), buff_len);
     LOGD("recv package: str %s", str.c_str());
 
+    /*** TEST 0X01 0Xfe***/
+    // if(recv_total_package.pack_cmd == (uint8_t)0xFE){
+    //     LOGD("recv package");
+    //     std::string str_test = "{\"test\":\"12111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111145\"}";
+
+    //     SendData((uint8_t)0x01, (uint8_t)0xFE, str_test.c_str(), str_test.length());
+    //     return;
+    // }
+    
     ble_task_ptr_->RecvMessageProcessor(recv_total_package.pack_type, recv_total_package.pack_cmd, (uint8_t *)recv_data.data(), buff_len);
     return;
 }

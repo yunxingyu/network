@@ -58,18 +58,41 @@ bool MqttClient::Publish(const std::string& topic, const std::string& payload)
     std::shared_ptr<Mqtt5::PublishPacket> publish = std::make_shared<Mqtt5::PublishPacket>(
         topic_crt, payload_crt, Mqtt5::QOS::AWS_MQTT5_QOS_AT_LEAST_ONCE);
     
-    auto onPublishComplete = [](int, std::shared_ptr<Aws::Crt::Mqtt5::PublishResult> result) {
+    auto onPublishComplete = [this](int, std::shared_ptr<Aws::Crt::Mqtt5::PublishResult> result) {
+        std::string err_msg;
+        bool is_pub_fail = false;
         if (!result->wasSuccessful()) {
-            LOGE("Publish failed with error_code: %d", result->getErrorCode());
+            is_pub_fail = true;
+            err_msg = "Publish failed with error_code: " + std::to_string(result->getErrorCode());
         }
         else if (result != nullptr)  {
             std::shared_ptr<Mqtt5::PubAckPacket> pubAck = std::dynamic_pointer_cast<Mqtt5::PubAckPacket>(result->getAck());
             if (pubAck->getReasonCode() != 0) {
-                LOGE("Publish failed with PubACK reason code:  %d : %s", result->getErrorCode(), pubAck->getReasonString()->c_str());
+                is_pub_fail = true;
+                err_msg = "Publish failed with PubACK reason code: " + std::to_string(pubAck->getReasonCode()) + ": " + pubAck->getReasonString()->c_str();
+                //LOGE("Publish failed with PubACK reason code:  %d : %s", result->getErrorCode(), pubAck->getReasonString()->c_str());
             }else{
                 // LOGI("******************MQtt Publish success");
             }
-        };
+        }else{
+            is_pub_fail = true;
+            err_msg = "get result is null";
+        }
+
+        if(is_pub_fail){
+            is_pub_fail_cnt_ += 1;
+            if (is_pub_fail_cnt_ > 10) {
+                is_pub_fail_cnt_ = 0;
+            }
+            if(is_pub_fail_cnt_ == 0){
+                LOGE("Publish failed: %s", err_msg.c_str());
+            }
+        }else{
+            if (is_pub_fail_cnt_ > 0) {
+                LOGD("Publish success, Resolve Error");
+            }
+            is_pub_fail_cnt_ = 0;
+        }
     };
 
     {

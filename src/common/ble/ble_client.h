@@ -65,6 +65,15 @@ private:
      */
     void RecvData(char* p_data, int p_data_len);
 
+    /**
+     * @brief 发送ACK包
+     * @param package_type 
+     * @param package_cmd 
+     * @param package_index 
+     * @param package_total 
+     */
+    void SendAckData(uint8_t package_type, uint8_t package_cmd, uint8_t package_index, uint8_t package_total);
+
     bool IsConnected();
     
 private:

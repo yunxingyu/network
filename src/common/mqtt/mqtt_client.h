@@ -136,6 +136,8 @@ private:
     std::atomic<bool> stop_reconnect_thread_        {false};
     std::atomic<bool> is_reconnect_thread_running_  {false};
 
+    std::atomic<int> is_pub_fail_cnt_ {0}; //可用来控制打印
+
     MqttConnectCallBack           connection_callback_;
     MqttMessageCallBack           message_callback_;
 

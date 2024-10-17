@@ -33,9 +33,9 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
         return;
     }
 
-    if(send_data_cb_){
-        send_data_cb_(PACKAGE_TYPE_ACK_CTL, byte_cmd, nullptr, 0);
-    }
+    // if(send_data_cb_){
+    //     send_data_cb_(PACKAGE_TYPE_ACK_CTL, byte_cmd, nullptr, 0);
+    // }
 
     // 心跳包处理
     if (byte_cmd == LdBleByteCmd::LD_BLE_CMD_CHECK_ONLINE_HEARTBEAT) {
