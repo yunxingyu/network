@@ -153,7 +153,7 @@ int HttpClient::SendPostFromRequest(const std::string& url, std::vector<std::str
 }
 
 int HttpClient::UploadFromData(const std::string& url, std::vector<std::string> header_lst, const char* data, long len, std::map<std::string, std::string> request_form, 
-                        std::string& response_str, const std::string& cert_file)
+                        std::string& response_str, int timeout, const std::string& cert_file)
 {
     if(is_stop_){
         std::cout << "is_stop_ is true" << std::endl;
@@ -197,9 +197,17 @@ int HttpClient::UploadFromData(const std::string& url, std::vector<std::string> 
     // // 设置最大上传速度
     // curl_easy_setopt(curl_, CURLOPT_MAX_SEND_SPEED_LARGE, 1024L); // 限制为每秒1KB
     curl_easy_setopt(curl_, CURLOPT_HTTPPOST, post);
+    curl_easy_setopt(curl_, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
     curl_easy_setopt(curl_, CURLOPT_NOPROGRESS, 0L);
+    if(timeout > 0){
+        curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, (timeout*1000)); // 设置超时时间
+    }
+    // 60s内每一秒传输数据都不超过10字节，则断开连接
+    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_LIMIT, 10);
+    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_TIME, 60);
     curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &WriteCallback);
-    curl_easy_setopt(curl_, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper);
+    curl_easy_setopt(curl_, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper); //无数据传输时，间隔1s调用一次，在回调中设置返回1，中止上传
     curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);
     curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &response);
 
@@ -227,7 +235,7 @@ int HttpClient::UploadFromData(const std::string& url, std::vector<std::string> 
 }
 
 int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, std::map<std::string, std::string> request_form, 
-                    std::string& response_str, const std::string& cert_file)
+                    std::string& response_str, int timeout, const std::string& cert_file)
 {
     if(is_stop_){
         std::cout << "is_stop_ is true" << std::endl;
@@ -266,7 +274,15 @@ int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> 
     // // 设置最大上传速度
     // curl_easy_setopt(curl_, CURLOPT_MAX_SEND_SPEED_LARGE, 1024L); // 限制为每秒1KB
     curl_easy_setopt(curl_, CURLOPT_HTTPPOST, post);
+    curl_easy_setopt(curl_, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
     curl_easy_setopt(curl_, CURLOPT_NOPROGRESS, 0L);
+    if(timeout > 0){
+        curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, (timeout*1000)); // 设置超时时间
+    }
+    // 60s内每一秒传输数据都不超过10字节，则断开连接
+    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_LIMIT, 10);
+    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_TIME, 60);
     curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &WriteCallback);
     curl_easy_setopt(curl_, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper);
     curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);
@@ -296,7 +312,7 @@ int HttpClient::UploadFromFile(const std::string& url, std::vector<std::string> 
 }
 
 
-int HttpClient::DownloadFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, 
+int HttpClient::DownloadFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, int timeout,
                     const std::string& cert_file)
 {
     if(is_stop_){
@@ -324,7 +340,15 @@ int HttpClient::DownloadFile(const std::string& url, std::vector<std::string> he
 
     curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_list_);
     curl_easy_setopt(curl_, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl_, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
     curl_easy_setopt(curl_, CURLOPT_NOPROGRESS, 0L);
+    if(timeout > 0){
+        curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, (timeout*1000)); // 设置超时时间
+    }
+    // 60s内每一秒传输数据都不超过10字节，则断开连接
+    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_LIMIT, 10);
+    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_TIME, 60);
     curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &writeFileData);
     curl_easy_setopt(curl_, CURLOPT_XFERINFOFUNCTION, &downloadProgressCallbackWrapper);
     curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);

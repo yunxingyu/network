@@ -151,10 +151,10 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     download_param = nlohmann::json(s3_download_file_request).dump();
 
 #endif
-
+    int down_load_timeout = 600;
     cloud_download_inf.StartDownLoad(download_param, [this](int progress){
         voice_download_progress(progress);
-    });
+    }, down_load_timeout);
 
     auto start_clock = std::chrono::steady_clock::now();
     bool is_download_finished = false;
@@ -163,7 +163,7 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     {
         is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
         std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
-        if(diff.count() > 600){
+        if(diff.count() > down_load_timeout){
             cloud_download_inf.StopDownload();
             LOGE("voice download timeout %2f> 600", diff.count());
             is_download_success = false;

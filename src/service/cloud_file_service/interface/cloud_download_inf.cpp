@@ -9,7 +9,7 @@ CloudDownloadInf::CloudDownloadInf()
     download_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
 }
 
-bool CloudDownloadInf::StartDownLoad(const std::string& param, std::function<void(int)> callback)
+bool CloudDownloadInf::StartDownLoad(const std::string& param, std::function<void(int)> callback, int timeout)
 {
     LOGD("StartDownLoad %s", param.c_str());
     std::lock_guard<std::mutex> lock(download_mutex_);
@@ -22,8 +22,8 @@ bool CloudDownloadInf::StartDownLoad(const std::string& param, std::function<voi
         download_obj_->RegisterDownLoadProgress(callback);
     }
 
-    std::thread([this, param](){
-        int iRet = download_obj_->DownLoadFile(param);
+    std::thread([this, param, timeout](){
+        int iRet = download_obj_->DownLoadFile(param, timeout);
         is_download_success_ = iRet == 0 ? true : false;
         is_download_finish_ = true;
     }).detach();
@@ -31,7 +31,7 @@ bool CloudDownloadInf::StartDownLoad(const std::string& param, std::function<voi
     return true;
 }
 
-bool CloudDownloadInf::StartDownLoad(const std::string& param)
+bool CloudDownloadInf::StartDownLoad(const std::string& param, int timeout)
 {
     LOGD("StartDownLoad %s", param.c_str());
     std::lock_guard<std::mutex> lock(download_mutex_);
@@ -47,8 +47,8 @@ bool CloudDownloadInf::StartDownLoad(const std::string& param)
     // nlohmann::json json_obj = {{"url", download_url}, {"file_path", save_path}};
     // std::string param = json_obj.dump();
 
-    std::thread([this, param](){
-        int iRet = download_obj_->DownLoadFile(param);
+    std::thread([this, param, timeout](){
+        int iRet = download_obj_->DownLoadFile(param, timeout);
         is_download_success_ = iRet == 0 ? true : false;
         is_download_finish_ = true;
     }).detach();

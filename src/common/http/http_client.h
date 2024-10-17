@@ -81,7 +81,7 @@ public:
      * @return int          code 0-成功， 其他-失败
      */
     int UploadFromData(const std::string& url, std::vector<std::string> header_lst, const char* data, long len, std::map<std::string, std::string> request_form, 
-                        std::string& response_str, const std::string& cert_file = "");
+                        std::string& response_str, int timeout = 180, const std::string& cert_file = "");
 
     
     /**
@@ -95,7 +95,7 @@ public:
      * @return int          code 0-成功， 其他-失败
      */
     int UploadFromFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, std::map<std::string, std::string> request_form, 
-                        std::string& response_str, const std::string& cert_file = "");
+                        std::string& response_str, int timeout = 180, const std::string& cert_file = "");
 
     /**
      * @brief  下载文件     
@@ -105,7 +105,7 @@ public:
      * @param cert_file     证书文件(针对https请求有效)
      * @return int           code 0-成功， 其他-失败
      */
-    int DownloadFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, 
+    int DownloadFile(const std::string& url, std::vector<std::string> header_lst, const std::string& file_path, int timeout = 180,
                         const std::string& cert_file = "");
 
 
@@ -174,7 +174,7 @@ private:
             }
         }
         if(http_client->is_stop_){
-            return -1;
+            return 1;
         }
 
         return 0;
@@ -193,7 +193,7 @@ private:
         }
 
         if(http_client->is_stop_){
-            return -1;
+            return 1;
         }
 
         return 0;

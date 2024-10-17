@@ -1,6 +1,9 @@
 #include "s3_http_client.h"
 #include <iostream>
+#include <filesystem>
 #include "ld_log.h"
+
+namespace fs = std::filesystem;
 
 namespace AwsS3 {
 
@@ -8,7 +11,7 @@ S3HttpClient::S3HttpClient() {
     http_client_ptr_ = std::make_shared<Net::HttpClient>();
 }
 
-bool S3HttpClient::UploadFile(S3Param s3_data, const char* data, long len, std::string & response)
+bool S3HttpClient::UploadFile(S3Param s3_data, const char* data, long len, std::string & response, int timeout)
 {
     std::vector<std::string> headers;
     headers.push_back("User-Agent:");
@@ -24,7 +27,13 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const char* data, long len, std::
     form_map["x-amz-date"] = s3_data.date;
     form_map["x-amz-signature"] = s3_data.signature;
 
-    int ret = http_client_ptr_->UploadFromData(s3_data.url, headers, data, len, form_map, response, "");
+    // 计算超时时间，安装文件大小以每秒最小10kb传输计算
+    if(timeout <= 0){
+        timeout = len / 10;
+    }
+    LOGD("upload set timeout= %d, size= %ld", timeout, len);
+
+    int ret = http_client_ptr_->UploadFromData(s3_data.url, headers, data, len, form_map, response, timeout);
     if(ret == 0){
         std::cout << "upload success" << std::endl;
         return true;
@@ -34,7 +43,7 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const char* data, long len, std::
     }
 }
 
-bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std::string & response)
+bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std::string & response, int timeout)
 {
     std::vector<std::string> headers;
     headers.push_back("User-Agent:");
@@ -50,7 +59,19 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
     form_map["x-amz-date"] = s3_data.date;
     form_map["x-amz-signature"] = s3_data.signature;
 
-    int ret = http_client_ptr_->UploadFromFile(s3_data.url, headers, file_path, form_map, response, "");
+    // 计算超时时间，安装文件大小以每秒最小10kb传输计算
+    if(timeout <= 0){
+        try{
+            fs::path p(file_path);
+            timeout = fs::file_size(p) / 10;
+            LOGD("upload set timeout= %d, size= %ld", timeout, fs::file_size(p));
+        }catch(fs::filesystem_error& e){
+            LOGE("get file size failed: %s", e.what());
+        }
+    }
+    LOGD("upload set timeout= %d", timeout);
+
+    int ret = http_client_ptr_->UploadFromFile(s3_data.url, headers, file_path, form_map, response, timeout);
     if(ret == 0){
         std::cout << "upload success" << std::endl;
         return true;
@@ -60,14 +81,14 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
     }
 }
 
-bool S3HttpClient::DownloadFile(const std::string & url, const std::string& file_path)
+bool S3HttpClient::DownloadFile(const std::string & url, const std::string& file_path, int timeout)
 {
     if(http_client_ptr_ == nullptr){
         LOGE("http client is null");
         return false;
     }
     std::vector<std::string> headers;
-    int ret = http_client_ptr_->DownloadFile(url, headers, file_path, "");
+    int ret = http_client_ptr_->DownloadFile(url, headers, file_path, timeout);
     if(ret == 0){
         std::cout << "download success" << std::endl;
         return true;

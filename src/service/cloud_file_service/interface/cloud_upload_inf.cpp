@@ -9,7 +9,7 @@ CloudUploadInf::CloudUploadInf()
     upload_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
 }
 
-bool CloudUploadInf::StartUpload(const std::string& upload_param, const std::string& file_path)
+bool CloudUploadInf::StartUpload(const std::string& upload_param, const std::string& file_path, int timeout)
 {
     LOGD("StartUpload file%s", upload_param.c_str());
     
@@ -24,8 +24,8 @@ bool CloudUploadInf::StartUpload(const std::string& upload_param, const std::str
         upload_obj_->RegisterUploadProgress(upload_progress_callback_);
     }
 
-    std::thread([this, upload_param, file_path](){
-        int iRet = upload_obj_->UploadFile(upload_param, file_path);
+    std::thread([this, upload_param, file_path, timeout](){
+        int iRet = upload_obj_->UploadFile(upload_param, file_path, timeout);
         is_upload_success_ = iRet == 0 ? true : false;
         is_upload_finish_ = true;
     }).detach();
@@ -33,7 +33,7 @@ bool CloudUploadInf::StartUpload(const std::string& upload_param, const std::str
     return true;
 }
 
-bool CloudUploadInf::StartUpload(const std::string& upload_param, const char* file_data, uint64_t len)
+bool CloudUploadInf::StartUpload(const std::string& upload_param, const char* file_data, uint64_t len, int timeout)
 {   
     LOGD("StartUpload data %s", upload_param.c_str());
     std::lock_guard<std::mutex> lock(upload_mutex_);
@@ -48,8 +48,8 @@ bool CloudUploadInf::StartUpload(const std::string& upload_param, const char* fi
         upload_obj_->RegisterUploadProgress(upload_progress_callback_);
     }
 
-    std::thread([this, upload_param, file_data, len](){
-        int iRet = upload_obj_->UploadFile(upload_param, file_data, len);
+    std::thread([this, upload_param, file_data, len, timeout](){
+        int iRet = upload_obj_->UploadFile(upload_param, file_data, len, timeout);
         is_upload_success_ = iRet == 0 ? true : false;
         is_upload_finish_ = true;
     }).detach();

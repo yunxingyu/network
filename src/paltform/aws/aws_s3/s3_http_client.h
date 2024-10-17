@@ -28,12 +28,31 @@ public:
     ~S3HttpClient() {
         http_client_ptr_->StopRequest();
     };
+    
+    /**
+     * @brief 
+     * @param s3_data 参数
+     * @param data 上传字节数据
+     * @param len 上传数据长度
+     * @param response 
+     * @param timeout 为0 会自动计算超时时间（按照每秒10kb计算超时）
+     * @return true 
+     * @return false 
+     */
+    bool UploadFile(S3Param s3_data, const char* data, long len, std::string & response, int timeout = 0);
 
-    bool UploadFile(S3Param s3_data, const char* data, long len, std::string & response);
+    /**
+     * @brief 
+     * @param s3_data 参数
+     * @param file_path 上传文件路径
+     * @param response 
+     * @param timeout 为0 会自动计算超时时间（按照每秒10kb计算超时）
+     * @return true 
+     * @return false 
+     */
+    bool UploadFile(S3Param s3_data, const std::string& file_path, std::string & response, int timeout = 0);
 
-    bool UploadFile(S3Param s3_data, const std::string& file_path, std::string & response);
-
-    bool DownloadFile(const std::string & url, const std::string& file_path);
+    bool DownloadFile(const std::string & url, const std::string& file_path, int timeout = 0);
 
     void RegisterUploadProgress(std::function<void(int)> call_back);
 

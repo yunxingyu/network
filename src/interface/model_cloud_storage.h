@@ -30,7 +30,7 @@ public:
      * @param param 
      * @return int 
      */
-    virtual int UploadFile(const std::string& param, const std::string& file_path) = 0;
+    virtual int UploadFile(const std::string& param, const std::string& file_path, int timeout = 0) = 0;
 
     /**
      * @brief 上传文件接口
@@ -39,14 +39,14 @@ public:
      * @param len 数据长度
      * @return int 
      */
-    virtual int UploadFile(const std::string& param, const char* data, long len) = 0;
+    virtual int UploadFile(const std::string& param, const char* data, long len, int timeout = 0) = 0;
 
     /**
      * @brief 下载文件接口
      * @param param 
      * @return int 
      */
-    virtual int DownLoadFile(const std::string& param) = 0;
+    virtual int DownLoadFile(const std::string& param, int timeout = 0) = 0;
 
     /**
      * @brief 注册上传进度回调接口

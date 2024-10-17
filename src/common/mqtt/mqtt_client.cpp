@@ -310,10 +310,12 @@ inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_o
 {
     client_options.WithHostName(Aws::Crt::String(aws_mqtt_config_param_.host));
     client_options.WithPort(aws_mqtt_config_param_.host_port);
-    // client_options.WithPingTimeoutMs(60);
+    /**MQTT 无数据时会发送Ping码去确认通信 */
+    // client_options.WithPingTimeoutMs(60);  
     
     std::shared_ptr<Mqtt5::ConnectPacket> connectOptions_ptr = std::make_shared<Mqtt5::ConnectPacket>();
     connectOptions_ptr->WithClientId(Aws::Crt::String(aws_mqtt_config_param_.sn));
+    /**Mqtt 无数据通信最大保持时间，超过会断开连接 */
     // connectOptions_ptr->WithKeepAliveIntervalSec(90)
 
     const Aws::Crt::String topic = Aws::Crt::String(aws_mqtt_config_param_.will_topic);

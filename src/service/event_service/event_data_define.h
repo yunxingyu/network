@@ -6,7 +6,9 @@
 #include <map>
 #include <set>
 
-
+/**
+ * @brief IOT需要处理事件
+ */
 const int16_t iot_events_list[] = {
     EV_GPS_CONNECTED,               // GPS 连接成功
     EV_GPS_DISCONNECTED,            // GPS 断开连接
@@ -39,6 +41,9 @@ const int16_t iot_events_list[] = {
     EV_START_WITHOUTGUIDE,
 };
 
+/**
+ * @brief IOT需要上报的时间码
+ */
 const std::map<EV_ID, int> event_map {
     {EV_BT_CONNECTED,                           1000},      // 蓝牙配对成功
     {EV_BT_CONNECTING,                          1001},      // 蓝牙配对中

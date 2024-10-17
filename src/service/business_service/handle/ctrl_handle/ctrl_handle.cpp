@@ -246,9 +246,10 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
     DevModelStatus::change_ota_status();
 
+    int download_time_out = OTA_DOWNLOAD_TIME_OUT;
     cloud_download_inf.StartDownLoad(download_param, [this](int progress){
         ota_download_progress(progress);
-    });
+    }, download_time_out);
 
     auto start_clock = std::chrono::steady_clock::now();
     bool is_download_finished = false;
@@ -259,7 +260,6 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     {
         is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
         std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
-        int download_time_out = OTA_DOWNLOAD_TIME_OUT;
         // 下载超时中断下载
         if(diff.count() > download_time_out){
             cloud_download_inf.StopDownload();

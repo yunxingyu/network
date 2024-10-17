@@ -27,7 +27,7 @@ int AwsS3Platform::OnInit()
     return 0;
 }
 
-int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_path)
+int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_path, int timeout)
 {
     LOGD("AwsS3Platform::UploadFile");
     if(s3_http_client_ptr_){
@@ -71,13 +71,13 @@ int AwsS3Platform::UploadFile(const std::string& param, const std::string& file_
     std::string response;
     bool bRet = false;
     if(s3_http_client_ptr_){
-        bRet = s3_http_client_ptr_->UploadFile(s3_data, file_path, response);
+        bRet = s3_http_client_ptr_->UploadFile(s3_data, file_path, response, timeout);
     }
 
     return bRet? 0 : -1;
 }
 
-int AwsS3Platform::UploadFile(const std::string& param, const char* data, long len)
+int AwsS3Platform::UploadFile(const std::string& param, const char* data, long len, int timeout)
 {
     LOGD("AwsS3Platform::UploadFile");
     if(s3_http_client_ptr_){
@@ -121,13 +121,13 @@ int AwsS3Platform::UploadFile(const std::string& param, const char* data, long l
     std::string response;
     bool bRet = false;
     if(s3_http_client_ptr_){
-        bRet = s3_http_client_ptr_->UploadFile(s3_data, data, len, response);
+        bRet = s3_http_client_ptr_->UploadFile(s3_data, data, len, response, timeout);
     }
 
     return bRet? 0 : -1;
 }
 
-int AwsS3Platform::DownLoadFile(const std::string& param)
+int AwsS3Platform::DownLoadFile(const std::string& param, int timeout)
 {
     S3Protocol::DownLoadFileRequest download_file_req;
     if(s3_http_client_ptr_){
@@ -177,7 +177,7 @@ int AwsS3Platform::DownLoadFile(const std::string& param)
 
     bool bRet = false;
     if(s3_http_client_ptr_){
-        bRet = s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path);
+        bRet = s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path, timeout);
     }
 
     return bRet? 0 : -1;
