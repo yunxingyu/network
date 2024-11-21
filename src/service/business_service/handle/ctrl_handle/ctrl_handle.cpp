@@ -93,8 +93,9 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
 int CtrlHandle::exec_handle(LDCtrlCmd::PinInput& data)
 {
     int pin = DevParamInfo::dev_pin();
-    if(pin == data.pin_code){
-        return 0;
+    LOGW("pin:%d, data.pin_code:%d", pin, data.pin_code);
+    if (pin == data.pin_code) {
+        return 1;
     }
     return -1;
 }

@@ -9,13 +9,12 @@
 #include "machine_info.h"
 
 #include "cloud_file_service.h"
-#include "model_manager.h"
-#include "ld_log.h"
 #include "event_service.h"
+#include "ld_log.h"
+#include "model_manager.h"
 #include <chrono>
 
-StatusManagerService::StatusManagerService()
-{
+StatusManagerService::StatusManagerService() {
     AppointmentInfo::on_init();
     ConnectedStatus::on_init();
     DevDataStatus::on_init();
@@ -25,38 +24,35 @@ StatusManagerService::StatusManagerService()
     FileParamInfo::on_init();
 }
 
-void StatusManagerService::OnInit() 
-{
-    //注册上报状态回调(原因，采用循环获取会存在临界状态情况，会有异常)
-    ConnectedStatus::iot_state.RegisterChangedCallback([this](int status)
-    {
+void StatusManagerService::OnInit() {
+    // 注册上报状态回调(原因，采用循环获取会存在临界状态情况，会有异常)
+    ConnectedStatus::iot_state.RegisterChangedCallback([this](int status) {
         LOGI("iot_state is changed: iot_state: %d", status);
-        if(status == 1){
+        if (status == 1) {
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
             PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
         }
     });
 
-    ConnectedStatus::app_active.RegisterChangedCallback([this](int status)
-    {
-        if(status == 1){
+    ConnectedStatus::app_active.RegisterChangedCallback([this](int status) {
+        if (status == 1) {
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
         }
     });
 
-    ConnectedStatus::bt_state.RegisterChangedCallback([this](int status){
+    ConnectedStatus::bt_state.RegisterChangedCallback([this](int status) {
         LOGI("bt_state is changed: bt_state: %d", status);
-        if(status == 1){
+        if (status == 1) {
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
         }
     });
 
-    ConnectedStatus::bt_login_state.RegisterChangedCallback([this](int status){
+    ConnectedStatus::bt_login_state.RegisterChangedCallback([this](int status) {
         LOGI("bt_login_state is changed: bt_login_state: %d", status);
-        if(status == 1){
+        if (status == 1) {
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
             ConnectedStatus::bt_state.reset();
@@ -68,20 +64,17 @@ void StatusManagerService::OnInit()
     PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
 }
 
-void StatusManagerService::StartMonitor()
-{
+void StatusManagerService::StartMonitor() {
     std::thread(&StatusManagerService::ParamMonitorThread, this).detach();
 }
 
-void StatusManagerService::ReqUpdateAllStatus()
-{
+void StatusManagerService::ReqUpdateAllStatus() {
     nlohmann::json change_status_json;
     PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
     PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
 }
 
-void StatusManagerService::ReqUpdateStatus(nlohmann::json root_json)
-{
+void StatusManagerService::ReqUpdateStatus(nlohmann::json root_json) {
     nlohmann::json tmp_root_json = root_json;
     auto now_time = std::chrono::system_clock::now();
     uint64_t time_stamp = std::chrono::duration_cast<std::chrono::milliseconds>(now_time.time_since_epoch()).count();
@@ -91,17 +84,15 @@ void StatusManagerService::ReqUpdateStatus(nlohmann::json root_json)
     LOGD("pub status: %s", tmp_root_json.dump(4).c_str());
 
     auto itor = status_report_callbacks_.find(EU_PlatformType::IOT_PLATFORM);
-    if(itor != status_report_callbacks_.end()){
+    if (itor != status_report_callbacks_.end()) {
         auto callback = itor->second;
         callback(tmp_root_json);
     }
 }
 
-void StatusManagerService::ParamMonitorThread()
-{
+void StatusManagerService::ParamMonitorThread() {
     LOGD("log_switch():%d, dev_model():%d, wifi_state():%d", DevParamInfo::log_switch(), DevModelStatus::dev_model(), ConnectedStatus::wifi_state());
-    while (is_monitor_thread_running_)
-    {
+    while (is_monitor_thread_running_) {
         IsStartUploadLog();
 
         IsUploadMapData();
@@ -116,13 +107,11 @@ void StatusManagerService::ParamMonitorThread()
     }
 }
 
-void StatusManagerService::RegisterStatusReportCallback(EU_PlatformType platform_type, std::function<void(nlohmann::json&)> callback)
-{
+void StatusManagerService::RegisterStatusReportCallback(EU_PlatformType platform_type, std::function<void(nlohmann::json &)> callback) {
     status_report_callbacks_.emplace(platform_type, callback);
 }
 
-void StatusManagerService::IsStartUploadLog()
-{   
+void StatusManagerService::IsStartUploadLog() {
     bool is_upload = false; // TODO: 获取日志上传状态
     if (DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE && ConnectedStatus::wifi_state() == 1) {
         // TODO: 开启日志上传
@@ -140,32 +129,31 @@ void StatusManagerService::IsStartUploadLog()
     }
 }
 
-
-void StatusManagerService::IsReportStatus()
-{
+void StatusManagerService::IsReportStatus() {
     // 重置更改状态
     nlohmann::json change_status_json;
 
-    if(ConnectedStatus::iot_state() == 1 || ConnectedStatus::bt_state() == 1){
+    if (ConnectedStatus::iot_state() == 1 || ConnectedStatus::bt_state() == 1) {
         ResetChangeStatus(change_status_json);
     }
 
-    if(change_status_json.empty() || change_status_json.is_null()){
+    if (change_status_json.empty() || change_status_json.is_null()) {
         return;
     }
 
-    if(ConnectedStatus::iot_state() == 1){
+    if (ConnectedStatus::iot_state() == 1) {
         PushStatus(false, EU_PlatformType::IOT_PLATFORM, change_status_json);
     }
 
-    if(ConnectedStatus::bt_state() == 1){
+    if (ConnectedStatus::bt_state() == 1) {
+        LOGW("StatusManagerService::IsReportStatus()");
         PushStatus(false, EU_PlatformType::BLE_PLATFORM, change_status_json);
     }
 }
 
 void StatusManagerService::IsUploadMapData() {
     auto map_cloud_handle_obj = CloudFileService::Instance()->GetMapCloudHandle();
-    if(map_cloud_handle_obj == nullptr)
+    if (map_cloud_handle_obj == nullptr)
         return;
 
     // wifi已连接/4G
@@ -220,17 +208,16 @@ void StatusManagerService::IsUploadMowReport() {
     }
 }
 
-void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_platform, nlohmann::json& change_status_json)
-{
+void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_platform, nlohmann::json &change_status_json) {
     auto now_time = std::chrono::system_clock::now();
     uint64_t time_stamp = std::chrono::duration_cast<std::chrono::milliseconds>(now_time.time_since_epoch()).count();
     change_status_json.merge_patch({{"time_stamp", time_stamp}});
     change_status_json.merge_patch({{"generation", 2}});
 
     auto itor = status_report_callbacks_.find(push_platform);
-    if(itor != status_report_callbacks_.end()){
+    if (itor != status_report_callbacks_.end()) {
         auto callback = itor->second;
-        if(is_push_all){
+        if (is_push_all) {
             nlohmann::json all_status_json;
             GetAllStatus(all_status_json);
             all_status_json.merge_patch({{"time_stamp", time_stamp}});
@@ -238,22 +225,21 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
             callback(all_status_json);
             // LOGD("pub status: %s", all_status_json.dump(4).c_str());
 
-            if(all_status_json.contains("anti_loss_pose")){
+            if (all_status_json.contains("anti_loss_pose")) {
                 EventBusService::Instance()->SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE); // 更新预约
             }
-        }else{
+        } else {
             callback(change_status_json);
             // LOGD("pub status: %s", change_status_json.dump(4).c_str());
 
-            if(change_status_json.contains("anti_loss_pose")){
+            if (change_status_json.contains("anti_loss_pose")) {
                 EventBusService::Instance()->SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE); // 更新预约
             }
         }
     }
 }
 
-void StatusManagerService::ResetChangeStatus(nlohmann::json& status_json)
-{
+void StatusManagerService::ResetChangeStatus(nlohmann::json &status_json) {
     AppointmentInfo::get_changed_status(status_json);
     ConnectedStatus::get_changed_status(status_json);
     DevDataStatus::get_changed_status(status_json);
@@ -262,8 +248,7 @@ void StatusManagerService::ResetChangeStatus(nlohmann::json& status_json)
     FileParamInfo::get_changed_status(status_json);
 }
 
-void StatusManagerService::GetAllStatus(nlohmann::json& status_json)
-{
+void StatusManagerService::GetAllStatus(nlohmann::json &status_json) {
     AppointmentInfo::get_all_status(status_json);
     ConnectedStatus::get_all_status(status_json);
     DevDataStatus::get_all_status(status_json);

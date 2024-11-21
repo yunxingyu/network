@@ -1,35 +1,20 @@
-#pragma once
-
-#include <cstdio>
-#include <cstdint>
-#include <map>
-#include <cstring>
-#include <vector>
-#include <iostream>
-#include <nlohmann/json.hpp>
-#include "aes128.h"
-#include "ld_log.h"
-
-#define PACK_HEARD_LEN 10
-#define MIN_PACK_LEN 12
-#define MAX_PACK_LEN 156
-#define MAX_PACK_DATA_LEN 144
-#define AES_MIN_DATA_LEN        (16)
-
-#define AES_KEY                 0x1a9e0c97, 0xe922c847, 0xd934f781, 0x1e9c0215
-
-
-#define ACK_PACK_TYPE 0x02
+#include "ble_package_processor.h"
+#include "jsoncpp/json/json.h"
+#include "jsoncpp/jsonparse.h"
 
 // uint8_t y[4] -> uint32_t x
-#define LOAD32H(x, y) \
-  do { (x) = ((uint32_t)((y)[0] & 0xff)<<24) | ((uint32_t)((y)[1] & 0xff)<<16) | \
-             ((uint32_t)((y)[2] & 0xff)<<8)  | ((uint32_t)((y)[3] & 0xff));} while(0)
+#define LOAD32H(x, y)                                                                  \
+    do { (x) = ((uint32_t)((y)[0] & 0xff) << 24) | ((uint32_t)((y)[1] & 0xff) << 16) | \
+               ((uint32_t)((y)[2] & 0xff) << 8) | ((uint32_t)((y)[3] & 0xff)); } while (0)
 
 // uint32_t x -> uint8_t y[4]
-#define STORE32H(x, y) \
-  do { (y)[0] = (uint8_t)(((x)>>24) & 0xff); (y)[1] = (uint8_t)(((x)>>16) & 0xff);   \
-       (y)[2] = (uint8_t)(((x)>>8) & 0xff); (y)[3] = (uint8_t)((x) & 0xff); } while(0)
+#define STORE32H(x, y)                          \
+    do {                                        \
+        (y)[0] = (uint8_t)(((x) >> 24) & 0xff); \
+        (y)[1] = (uint8_t)(((x) >> 16) & 0xff); \
+        (y)[2] = (uint8_t)(((x) >> 8) & 0xff);  \
+        (y)[3] = (uint8_t)((x) & 0xff);         \
+    } while (0)
 
 // --------------------------------------------------------------
 //                          CRC16校验
@@ -74,66 +59,23 @@ static uint16_t CRC16_Cal(uint16_t inital, const uint8_t *pchMsg, int32_t offset
     uint16_t wIndex;
     pchMsg += offset;
     while (wDataLen--) {
-        wIndex  = chCRCLo ^ *pchMsg++;
+        wIndex = chCRCLo ^ *pchMsg++;
         chCRCLo = chCRCHi ^ chCRCHTalbe[wIndex];
         chCRCHi = chCRCLTalbe[wIndex];
     }
     return ((chCRCHi << 8) | chCRCLo);
 }
 
-const uint8_t common_empty_data[MIN_PACK_LEN] = {0x55, 0xaa, 0x02, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+BlePackageProcessor::BlePackageProcessor(/* args */) {}
 
-struct LDBleData
-{
-    char data[MAX_PACK_DATA_LEN];
-    int data_len; 
-};
+BlePackageProcessor::~BlePackageProcessor() {}
 
-struct LDBleHeader
-{
-    uint8_t pack_cmd;       //指令ID
-    uint8_t pack_type;      //包类型 0x01:指令包， 0x01:数据包
-    uint8_t pack_total;     //总包个数
-    uint8_t pack_id;        //包ID
-};
-
-// 单包数据
-struct LDBleSubPackage{
-    LDBleHeader pack_header;
-    LDBleData pack_data;
-};
-
-//总包数据
-struct LDBleTotalPackage
-{
-    uint8_t pack_total;     //总包数
-    uint8_t pack_cmd;       //指令ID
-    uint8_t pack_type;      //包类型 0x01:指令包， 0x01:数据包
-    std::map<uint8_t, LDBleData> data_map;
-};
-
-struct LDBleSendPackage
-{
-    char data[MAX_PACK_LEN];
-    int data_len; 
-};
-
-class LDParseData
-{
-public:
-
-// 是否为ACK包
-static bool IsAckPack(LDBleSubPackage& ble_package)
-{
-    if(ble_package.pack_header.pack_type == (uint8_t)ACK_PACK_TYPE){
-        return true;
-    }
-    return false;
+bool BlePackageProcessor::IsAckPack(LDBleSubPackage &ble_package) {
+    return ble_package.pack_header.pack_type == PACKAGE_TYPE_ACK_CTL;
 }
 
 // 单包数据解析数据
-static bool parse_ble_data(uint8_t* data, int len, LDBleSubPackage& ble_package, std::string& err_msg)
-{
+bool BlePackageProcessor::ParseData(uint8_t *data, int len, LDBleSubPackage &ble_package, std::string &err_msg) {
     // LOGI("AES-128 ORIGIN data:==========");
     // for (int i = 0; i < len; i++)
     // {
@@ -142,56 +84,56 @@ static bool parse_ble_data(uint8_t* data, int len, LDBleSubPackage& ble_package,
     // printf("\n");
 
     char err_buff[256] = {0};
-    if(len < MIN_PACK_LEN){
+    if (len < MIN_PACK_LEN) {
         sprintf(err_buff, "data len is too short %d < 12", len);
         err_msg = err_buff;
         return false;
     }
 
     // TODO: 校验数据头
-    if((uint8_t)data[0] != (uint8_t)0x55 || (uint8_t)data[1] != (uint8_t)0xaa){
+    if ((uint8_t)data[0] != (uint8_t)0x55 || (uint8_t)data[1] != (uint8_t)0xaa) {
         sprintf(err_buff, "data head is not correct %02x %02x", (uint8_t)data[0], (uint8_t)data[1]);
         err_msg = err_buff;
         return false;
     }
 
     // TODO: 校验数据尾
-    uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)data, 2, len-4);
-    if(crc != ((uint16_t)data[len-2] << 8) + (uint16_t)data[len-1]){
-        sprintf(err_buff, "data crc is not correct %04x != %04x", crc, ((uint16_t)data[len-2] << 8) + (uint16_t)data[len-1]);
+    uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)data, 2, len - 4);
+    if (crc != ((uint16_t)data[len - 2] << 8) + (uint16_t)data[len - 1]) {
+        sprintf(err_buff, "data crc is not correct %04x != %04x", crc, ((uint16_t)data[len - 2] << 8) + (uint16_t)data[len - 1]);
         err_msg = err_buff;
         return false;
     }
 
-    uint8_t pack_type   = (uint8_t)data[2];  // 包类型
-    uint8_t pack_cmd    = (uint8_t)data[3];  // 指令ID
-    uint8_t pack_total  = (uint8_t)data[4];  // 总包数
-    uint8_t pack_id     = (uint8_t)data[5];  // 包序号
-    uint8_t data_len    = (uint8_t)data[6];  // 加密后数据长度
-    uint8_t data_len2   = (uint8_t)data[7];  // 加密前数据长度
+    uint8_t pack_type = (uint8_t)data[2];  // 包类型
+    uint8_t pack_cmd = (uint8_t)data[3];   // 指令ID
+    uint8_t pack_total = (uint8_t)data[4]; // 总包数
+    uint8_t pack_id = (uint8_t)data[5];    // 包序号
+    uint8_t data_len = (uint8_t)data[6];   // 加密后数据长度
+    uint8_t data_len2 = (uint8_t)data[7];  // 加密前数据长度
 
     // TODO: 校验数据长度
-    if(len != MIN_PACK_LEN + data_len){
+    if (len != MIN_PACK_LEN + data_len) {
         sprintf(err_buff, "data len is not correct recv_len[%d] != pack_len[%d]", len, MIN_PACK_LEN + data_len);
         err_msg = err_buff;
         return false;
     }
 
-    if(data_len2 > data_len){
+    if (data_len2 > data_len) {
         sprintf(err_buff, "data len is not correct data_len2[%d] > data_len[%d]", data_len2, data_len);
         err_msg = err_buff;
         return false;
     }
 
     // TODO: 校验数据包序号
-    if (pack_id > pack_total){
+    if (pack_id > pack_total) {
         sprintf(err_buff, "data pack_id is not correct pack_id[%d] > pack_total[%d]", pack_id, pack_total);
         err_msg = err_buff;
         return false;
     }
 
     // TODO: AES-128 解密
-    AES_128_decrypt((uint8_t*)data + PACK_HEARD_LEN, data_len);
+    AES_DECRYPT((uint8_t *)data + PACK_HEARD_LEN, data_len);
     // LOGI("AES-128 decrypt data:==========");
     // for (int i = 0; i < len; i++)
     // {
@@ -207,76 +149,66 @@ static bool parse_ble_data(uint8_t* data, int len, LDBleSubPackage& ble_package,
     pack_header.pack_id = pack_id;
 
     ble_package.pack_header = pack_header;
-    memcpy(ble_package.pack_data.data, (char*)data + PACK_HEARD_LEN, data_len2);
+    memcpy(ble_package.pack_data.data, (char *)data + PACK_HEARD_LEN, data_len2);
     ble_package.pack_data.data_len = data_len2;
 
     return true;
 }
 
-
 /**
  * @brief 将对包进行组装
  * @param ble_total_package
- * @param ble_package 
+ * @param ble_package
  * @return true 是否接收到完整的包
- * @return false 
+ * @return false
  */
-static bool is_finish_recv_allData(LDBleTotalPackage& ble_total_package, LDBleSubPackage& ble_package)
-{
-    if(ble_package.pack_header.pack_id == 1){
-        //载入数据包
+bool BlePackageProcessor::AllPacketsReceived(LDBleTotalPackage &ble_total_package, LDBleSubPackage &ble_package) {
+    if (ble_package.pack_header.pack_id == 1) {
+        // 载入数据包
         ble_total_package.pack_cmd = ble_package.pack_header.pack_cmd;
         ble_total_package.pack_total = ble_package.pack_header.pack_total;
         ble_total_package.pack_type = ble_package.pack_header.pack_type;
         ble_total_package.data_map.clear();
         ble_total_package.data_map.emplace(ble_package.pack_header.pack_id, ble_package.pack_data);
 
-        LOGD("start first pack data, pack_cmd = %02x, pack_total = %d", ble_package.pack_header.pack_cmd, ble_package.pack_header.pack_total);
-    }
-    else{
-        if(ble_package.pack_header.pack_cmd != ble_total_package.pack_cmd){
+        // LOGD("start first pack data, pack_cmd = %02x, pack_total = %d", ble_package.pack_header.pack_cmd, ble_package.pack_header.pack_total);
+    } else {
+        if (ble_package.pack_header.pack_cmd != ble_total_package.pack_cmd) {
             LOGD("pack_cmd is not same, old_cmd = %02x, new_cmd = %02x", ble_total_package.pack_cmd, ble_package.pack_header.pack_cmd);
             return false;
         }
 
-        if(ble_package.pack_header.pack_total != ble_total_package.pack_total){
+        if (ble_package.pack_header.pack_total != ble_total_package.pack_total) {
             LOGD("pack_total is not same, old_total = %d, new_total = %d", ble_total_package.pack_total, ble_package.pack_header.pack_total);
             return false;
         }
         ble_total_package.data_map.emplace(ble_package.pack_header.pack_id, ble_package.pack_data);
     }
 
-    if(ble_total_package.pack_total == ble_total_package.data_map.size()){
+    if (ble_total_package.pack_total == ble_total_package.data_map.size()) {
         return true;
     }
 
     return false;
 }
 
-static std::string parse_response_data(int code)
-{
-    nlohmann::json json_data = {{"code", code}};
-    return json_data.dump();
+std::string BlePackageProcessor::BuildResponseCode(int code) {
+    Json::Value root;
+    root["code"] = code;
+    return root.toStyledString().c_str();
 }
 
 // 单包打包
-static void pack_one_data(LDBleHeader& pack_header, const char* src_data, int src_offset, int src_len, LDBleSendPackage& pack_data)
-{
+void BlePackageProcessor::BuildPacket(LDBleHeader &pack_header, const char *src_data, int src_offset, int src_len, LDBleSendPackage &pack_data) {
     memset(pack_data.data, 0, MAX_PACK_LEN);
     // 数据16字节对齐
-    uint8_t re_len = src_len % 16;
-    uint8_t data_len = src_len;
-    if(re_len != 0){
-        data_len = src_len + 16 - re_len;
-    }
+    uint8_t data_len = (src_len % 16 == 0) ? src_len : (src_len + 16 - src_len % 16);
     uint8_t data_len2 = src_len;
-    // std::cout << "data_len = " << (uint32_t)data_len << ", data_len2 = " << (uint32_t)data_len2 << std::endl;
-
     uint8_t cur_pack_total_len = MIN_PACK_LEN + data_len;
 
     pack_data.data_len = cur_pack_total_len;
-    
-    //数据组包
+
+    // 数据组包
     pack_data.data[0] = (char)0x55;
     pack_data.data[1] = (char)0xaa;
     pack_data.data[2] = (char)pack_header.pack_type;
@@ -288,62 +220,57 @@ static void pack_one_data(LDBleHeader& pack_header, const char* src_data, int sr
     pack_data.data[8] = (char)0x00;
     pack_data.data[9] = (char)0x00;
 
-    //AES_加密
-    if(src_len != 0){
-
+    // AES_加密
+    if (src_len != 0) {
         // 数据拷贝
         memcpy(pack_data.data + PACK_HEARD_LEN, src_data + src_offset, src_len);
+        // LOGW("len[%d]: %d %d %d %d %d %d %d %d %d %d %s", src_len, pack_data.data[0],pack_data.data[1],pack_data.data[2],pack_data.data[3],pack_data.data[4], 
+        //     pack_data.data[5],pack_data.data[6],pack_data.data[7],pack_data.data[8],pack_data.data[9],pack_data.data + PACK_HEARD_LEN);
         // AES加密
-        AES_128_encrypt((uint8_t*)pack_data.data + PACK_HEARD_LEN, data_len);
+        AES_ENCRYPT((uint8_t *)pack_data.data + PACK_HEARD_LEN, data_len);
     }
 
-    //校验和
-    uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)(pack_data.data), 2, cur_pack_total_len-4);
+    // 校验和
+    uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)(pack_data.data), 2, cur_pack_total_len - 4);
     // char msg_buff[64];
     // sprintf(msg_buff, "data crc is %04x", crc);
     // LOGD("%s", msg_buff);
 
-    pack_data.data[cur_pack_total_len-2] = (char)((crc >> 8) & 0x00ff);
-    pack_data.data[cur_pack_total_len-1] = (char)(crc & 0x00ff);
+    pack_data.data[cur_pack_total_len - 2] = (char)((crc >> 8) & 0x00ff);
+    pack_data.data[cur_pack_total_len - 1] = (char)(crc & 0x00ff);
 
     return;
 }
 
 // 总包加载
-static bool pack_total_data(const char* data, int len,uint8_t pack_type, uint8_t pack_cmd, std::vector<LDBleSendPackage>& data_vec)
-{
-    if(len > MAX_PACK_DATA_LEN*255){
+bool BlePackageProcessor::BuildAllPacket(const char *data, int len, uint8_t pack_type, uint8_t pack_cmd, std::vector<LDBleSendPackage> &data_vec) {
+    if (len > MAX_PACK_DATA_LEN * 255) {
         LOGE("data len is too long, len = %d", len);
         return false;
     }
 
-    uint8_t total_cnt = (len) / MAX_PACK_DATA_LEN + 1;
-    for(uint8_t i = 0; i < total_cnt; i++){
+    uint8_t total_cnt = len / MAX_PACK_DATA_LEN + 1;
+    for (uint8_t i = 0; i < total_cnt; i++) {
 
         LDBleHeader pack_header;
-        pack_header.pack_cmd = pack_cmd;
-        pack_header.pack_type = pack_type;
-        pack_header.pack_total = total_cnt;
-        pack_header.pack_id = (i+1);
+        pack_header.pack_type   = pack_type;
+        pack_header.pack_cmd    = pack_cmd;
+        pack_header.pack_total  = total_cnt;
+        pack_header.pack_id     = (i + 1);
 
-        uint8_t data_len = MAX_PACK_DATA_LEN;
-        if(i == total_cnt-1){
-            data_len = len - (total_cnt-1)*MAX_PACK_DATA_LEN;
-        }
-        // std::cout << "data_len = " << (uint32_t)data_len << std::endl;
+        uint8_t data_len = (i == total_cnt - 1) ? (len - i * MAX_PACK_DATA_LEN) : MAX_PACK_DATA_LEN;
 
         LDBleSendPackage pack_data;
-        pack_one_data(pack_header, data, i*MAX_PACK_DATA_LEN , data_len, pack_data);
+        BuildPacket(pack_header, data, i * MAX_PACK_DATA_LEN, data_len, pack_data);
         data_vec.push_back(pack_data);
     }
+
     return true;
 }
 
 // 加密AES-128m数据位16字节整数倍
-static void AES_128_encrypt(uint8_t *data, int len)
-{
-    if(len % 16 != 0)
-    {
+void BlePackageProcessor::AES_ENCRYPT(uint8_t *data, int len) {
+    if (len % 16 != 0) {
         return;
     }
 
@@ -354,13 +281,13 @@ static void AES_128_encrypt(uint8_t *data, int len)
 
     // int out_len = len/16;
 
-    for(int i = 0; i < len; i+= 16) {
-        
+    for (int i = 0; i < len; i += 16) {
+
         // 转换为4个整数
         uint32_t aes_in[4] = {0};
         // printf("aes_in: ");
-        for(int n = 0; n < 4; n++){
-            LOAD32H(*(aes_in+n), data + i + 4*n);
+        for (int n = 0; n < 4; n++) {
+            LOAD32H(*(aes_in + n), data + i + 4 * n);
             // printf(" %08x ", *(aes_in+n));
         }
         // printf("\n");
@@ -370,8 +297,8 @@ static void AES_128_encrypt(uint8_t *data, int len)
 
         // 写入数据
         // printf("aes_out: ");
-        for(int m = 0; m < 4; m++){
-            STORE32H(*(aes_out+m), data + i + 4*m);
+        for (int m = 0; m < 4; m++) {
+            STORE32H(*(aes_out + m), data + i + 4 * m);
             // printf(" %08x ", *(aes_out+m));
         }
         // printf("\n");
@@ -379,26 +306,24 @@ static void AES_128_encrypt(uint8_t *data, int len)
 }
 
 // 解密AES-128m数据位16字节整数倍
-static void AES_128_decrypt(uint8_t *data, int len)
-{
-    if(len % 16 != 0)
-    {
+void BlePackageProcessor::AES_DECRYPT(uint8_t *data, int len) {
+    if (len % 16 != 0) {
         LOGE("data is not 16 bytes integer multiple");
         return;
     }
 
     // AES-128加密矩阵
-    uint32_t aes_key[AES_KEY_SIZE]    = {AES_KEY};
+    uint32_t aes_key[AES_KEY_SIZE] = {AES_KEY};
     uint32_t exp_Key[AES_EXPKEY_SIZE] = {0};
     AES_keyschedule_dec(aes_key, exp_Key);
 
-    for(int i = 0; i < len; i+= 16) {
-        
+    for (int i = 0; i < len; i += 16) {
+
         // 转换为4个整数
         uint32_t aes_in[4] = {0};
         // printf("aes_in: ");
-        for(int n = 0; n < 4; n++){
-            LOAD32H(*(aes_in+n), data + i + 4*n);
+        for (int n = 0; n < 4; n++) {
+            LOAD32H(*(aes_in + n), data + i + 4 * n);
             // printf(" %08x ", *(aes_in+n));
         }
         // printf("\n");
@@ -408,13 +333,10 @@ static void AES_128_decrypt(uint8_t *data, int len)
 
         // 写入数据
         // printf("aes_out: ");
-        for(int m = 0; m < 4; m++){
-            STORE32H(*(aes_out+m), data + i + 4*m);
+        for (int m = 0; m < 4; m++) {
+            STORE32H(*(aes_out + m), data + i + 4 * m);
             // printf(" %08x ", *(aes_out+m));
         }
         // printf("\n");
     }
 }
-
-
-};

@@ -8,6 +8,7 @@
 #include "jsoncpp/jsonparse.h"
 #include "file_utils.h"
 #include "ld_log.h"
+#include "ld_ble_protocol.h"
 
 GattServer *GattServer::instance_ = nullptr;
 std::mutex GattServer::instance_mutex_;
@@ -85,7 +86,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
         }
 
         snprintf(ble_name, sizeof(ble_name), "MOWER_%s", sn.c_str() + 12);
-        snprintf(broadcast_info, sizeof(broadcast_info), sn.c_str());
+        snprintf(broadcast_info, sizeof(broadcast_info), "%s_%d", sn.c_str(), BLE_PROTOCOL_VERSION);
     } else {
         snprintf(ble_name, sizeof(ble_name), ble_name_chr);
         snprintf(broadcast_info, sizeof(broadcast_info), ble_broadcast);
@@ -176,10 +177,10 @@ void GattServer::BtWriteRequestCb(gatts_char_write_req_t *char_write) {
         return;
     }
 
-    {
-        BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", char_write->trans_id,char_write->attr_handle,char_write->value_len);
-        bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
-    }
+    // {
+    //     BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", char_write->trans_id,char_write->attr_handle,char_write->value_len);
+    //     bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
+    // }
 
     BLE_SERVICE->bt_gatts_char_write_req_callback_(char_write);
 
@@ -275,13 +276,23 @@ void GattServer::SetAdvData(const char *ble_name, uint16_t uuid) {
 }
 
 void GattServer::SetScanRsp(const char *rspdata, const uint8_t type) {
-    btmg_scan_rsp_data_t adv;
+    int index = 0;
     char rsp_data[31] = {0};
-    rsp_data[0] = strlen(rspdata) + sizeof(uint8_t);
-    rsp_data[1] = type;
-    strcpy(&(rsp_data[2]), rspdata);
+    rsp_data[index] = strlen(rspdata) + sizeof(uint8_t);
+    rsp_data[index + 1] = type;
+    strcpy(&(rsp_data[index + 2]), rspdata);
+    index += rsp_data[index] + sizeof(uint8_t);
+
+    btmg_scan_rsp_data_t adv;
+    adv.data_len = index;
     memcpy(adv.data, rsp_data, 31);
     bt_manager_le_set_scan_rsp_data(&adv);
+    
+    printf("index:%d\n", index);
+    for (int i = 0; i < 31; i++) {
+        printf("%d ", rsp_data[i]);
+    }
+    printf("\n");
 }
 
 int GattServer::BtSendIndication(int attr_handle, char *data, int len) {
@@ -426,7 +437,7 @@ void GattServer::DefaultBtDescReadReqCb(gatts_desc_read_req_t *desc_read) {
 }
  
 void GattServer::DefaultBtDescWriteReqCb(gatts_desc_write_req_t *desc_write) {
-    BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", desc_write->trans_id,desc_write->attr_handle,desc_write->value_len);
+    // BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", desc_write->trans_id,desc_write->attr_handle,desc_write->value_len);
 
     if (desc_write->need_rsp) {
         gatts_write_rsp_t data;

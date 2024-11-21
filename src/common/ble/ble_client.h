@@ -14,7 +14,7 @@
 #include "model_ble.h"
 #include "gatt_service.h"
 #include "ble_task.h"
-#include "ld_ble_parse_data.h"
+#include "ble_package_processor.h"
 #include <functional>
 #include <string>
 #include <thread>
@@ -91,6 +91,7 @@ private:
 private:
     // EventBus  evb;
     std::shared_ptr<BleTask> ble_task_ptr_  {nullptr};
+    std::mutex ble_mutex_;
 
     bool broadcast_success_     = false;            // 广播成功标志位
     bool connect_flag_          = false;        // 连接蓝牙标志位
@@ -101,5 +102,6 @@ private:
     bool thread_flag_           = false;
     std::thread ble_thread_;
 
+    BlePackageProcessor ble_processor_;
     std::map<uint8_t,LDBleTotalPackage> recv_pack_map_;     //蓝牙协议数据包
 };

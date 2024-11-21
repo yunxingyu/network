@@ -55,6 +55,13 @@ private:
 
     void IsUploadMowReport();
 
+    /**
+     * @brief 属性推送
+     * 
+     * @param is_push_all 是否推送全量属性
+     * @param push_platform 推送平台
+     * @param change_status_json 
+     */
     inline void PushStatus(bool is_push_all, EU_PlatformType push_platform, nlohmann::json& change_status_json);
 
     void ResetChangeStatus(nlohmann::json& status_json);

@@ -220,7 +220,8 @@ bool AwsS3Platform::get_sts_param(std::string & param, const AwsS3::S3StsParam& 
     nlohmann::json query_param = {{"filename", file_name}, {"sn", sn}, {"category", category}, {"sub_category", sub_category}, {"verification_token", verification_token}};
     std::cout << query_param.dump() << std::endl;
 
-    std::string bind_url = url_prefix + "/api/dev/device/v2/presigned_url";
+    // std::string bind_url = url_prefix + "/api/dev/device/v2/presigned_url";
+    std::string bind_url = url_prefix + "device/v2/presigned_url";
     int ret = client.SendPostRequest(bind_url, {}, query_param.dump(), param, 10, "");
     if(ret == 0){
         std::cout << param << std::endl;

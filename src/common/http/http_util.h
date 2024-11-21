@@ -7,7 +7,9 @@
 #include "md5.h"
 #include "machine_info.h"
 
-#define LD_URL_PREFIX  "http://61.144.189.143:21489"
+// #define LD_URL_PREFIX  "http://61.144.189.143:21489"
+
+#define LD_URL_PREFIX "https://api.anthbot.com/api/v1/"    // 后台正式环境域名
 
 class HttpUtil
 {
@@ -49,7 +51,8 @@ static int SendClearServer(std::string cert_file)
 
     nlohmann::json query_param = {{"sn", sn}};
 
-    std::string bind_url = url_prefix + "/api/dev/device/v2/device/restore";
+    // std::string bind_url = url_prefix + "/api/dev/device/v2/device/restore";
+    std::string bind_url = url_prefix + "device/v2/device/restore";
     std::string response;
     int ret = client.SendPostRequest(bind_url, headers, query_param.dump(), response, 10, "");
     if(ret == 0){

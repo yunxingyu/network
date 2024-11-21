@@ -13,7 +13,7 @@ using namespace LDCtrlCmd;
         protocol_data = root_json; \
     } \
     catch (nlohmann::json::parse_error& e){ \
-        std::cout << "parse service protocol error: " << e.what() << std::endl; \
+        LOGE("parse service protocol error: %s", e.what()); \
         return false; \
     } \
     return true; \

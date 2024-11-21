@@ -17,33 +17,69 @@
 
 #pragma pack(push, 1)
 
-#define MAX_PACKAGE_DATA_LEN    (144)
-#define HEAD_DATA_LEN           (10)
+#define MAX_PACK_DATA_LEN       (144)
+#define PACK_HEARD_LEN          (10)
 #define CRC_DATA_LEN            (2)
-#define SEND_BUF_LEN            (HEAD_DATA_LEN + MAX_PACKAGE_DATA_LEN + CRC_DATA_LEN)
+#define MAX_PACK_LEN            (PACK_HEARD_LEN + MAX_PACK_DATA_LEN + CRC_DATA_LEN)
+#define MIN_PACK_LEN            (12)
 #define RECV_BUF_LEN            (50 * SEND_BUF_LEN)
 #define AES_MIN_DATA_LEN        (16)
 #define AES_KEY                 0x1a9e0c97, 0xe922c847, 0xd934f781, 0x1e9c0215
 
+#define BLE_PACKAGE_PROTOCOL_HEAD1   0x55
+#define BLE_PACKAGE_PROTOCOL_HEAD2   0xaa
+
+#define PACKAGE_TYPE_CMD_CTL        0x01    // 指令控制包
+#define PACKAGE_TYPE_ACK_CTL        0x02    // ACK应答包
+
+#define BLE_PROTOCOL_VERSION        1   // 蓝牙协议版本号
+
+/**
+ * @brief 乐动蓝牙协议
+ * 指令ID 0x01~0x2F:基础功能协议指令 0x30~0x3F:建图指令 0x40~0x4F:割草指令 其余预留
+ */
 typedef enum {
-// enum class LdBleByteCmd : uint8_t {
     LD_BLE_CMD_NONE                         = 0,        // 无效命令
     
     LD_BLE_CMD_PIN_VERIFICATION             = 0x01,     // 蓝牙PIN码校验指令
     LD_BLE_CMD_DISTRIBUTION_NETWORK         = 0x02,     // 蓝牙配网指令
+    LD_BLE_CMD_SET_LOCAL_TIME               = 0x03,     // APP校时
+    LD_BLE_CMD_CHECK_ONLINE_HEARTBEAT       = 0x04,     // 心跳包
+    LD_BLE_CMD_PIN_RESET                    = 0x05,     // 修改PIN码
+    LD_BLE_CMD_SET_TIMETACTICS              = 0x06,     // 预约勿扰
+    LD_BLE_CMD_FACTORY_RESET                = 0x07,     // 恢复出厂
+    LD_BLE_CMD_FIND_ROBOT                   = 0x08,     // 查找机器人
+    LD_BLE_CMD_FIRMWARE_UPGRADE             = 0x09,     // ota升级
+    LD_BLE_CMD_CTL_RAINER                   = 0x0A,     // 雨水开关
+    LD_BLE_CMD_CTL_VOLUME                   = 0x0B,     // 音量调节
+    LD_BLE_CMD_CTL_VOICE                    = 0x0C,     // 切换语音包
+    LD_BLE_CMD_CTL_PARAM                    = 0x0D,     // 割草参数调节
+    LD_BLE_CMD_GET_ALL_GROPS                = 0x0E,     // 请求全量属性
+    LD_BLE_CMD_SWICH_ANTI_LOSS              = 0x0F,     // 防丢模式
+    LD_BLE_CMD_SWICH_LOG                    = 0x10,     // 文本日志
+    LD_BLE_CMD_SWICH_DRC                    = 0x11,     // drc日志
+    LD_BLE_CMD_SWICH_INDOOR                 = 0x12,     // 室内模式
+    LD_BLE_CMD_CTL_REMOTE                   = 0X13,     // 遥控小车
 
-    LD_BLE_CMD_MAPPING_START                = 0x03,     // 开始建图
-    LD_BLE_CMD_MAPPING_SWITCH               = 0x04,     // 切换建图模式
-    LD_BLE_CMD_MAPPING_CTRL                 = 0x05,     // 切换建图模式
-    LD_BLE_CMD_MAPPING_STOP                 = 0x06,     // 结束建图
-    LD_BLE_CMD_MAPPING_ALL_PATH             = 0x07,     // 建图历史路径数据
-    LD_BLE_CMD_MAPPING_CUR_PATH             = 0x08,     // 建图实时路径数据
+    LD_BLE_CMD_BUILD_MAPPING                = 0x30,     // 建图指令
+    LD_BLE_CMD_BUILD_FORBID                 = 0x31,     // 禁区指令
+    LD_BLE_CMD_MAPPING_REQ_ALL_PATH         = 0x32,     // 请求建图历史路径
+    LD_BLE_CMD_MAPPING_CUR_PATH             = 0x33,     // 建图实时路径数据
+    LD_BLE_CMD_DELETE_MAP                   = 0x34,     // 删除地图
 
-    LD_BLE_CMD_SET_LOCAL_TIME               = 0x09,     // APP校时
-    LD_BLE_CMD_CHECK_ONLINE_HEARTBEAT       = 0x10,     // 心跳包
-    LD_BLE_CMD_RESET_PIN                    = 0x11,     // 修改PIN码
+    LD_BLE_CMD_MOW_START                    = 0x40,     // 开始割草
+    LD_BLE_CMD_MOW_PAUSE                    = 0x41,     // 暂停割草
+    LD_BLE_CMD_MOW_CONTINUE                 = 0x42,     // 继续割草
+    LD_BLE_CMD_MOW_STOP                     = 0x43,     // 结束割草
+    LD_BLE_CMD_CHARGE_START                 = 0x44,     // 开始回充
+    LD_BLE_CMD_CHARGE_PAUSE                 = 0x45,     // 暂停回充
+    LD_BLE_CMD_START_CUSTOM_AREA_MOW        = 0x46,     // 开始划区割草
+    LD_BLE_CMD_STOP_CUSTOM_AREA_MOW         = 0x47,     // 结束划区割草
+    LD_BLE_CMD_START_GO_TARGET_POINT        = 0x48,     // 定点到达
+    LD_BLE_CMD_STOP_GO_TARGET_POINT         = 0x49,     // 结束定点到达
 
-    LD_BLE_CMD_MAPPING_PATH_CLOSE           = 0x12,     // 路径闭合
+    LD_BLE_CMD_STATUS_REPORTED              = 0xFF      // 设备状态上报
+
 } LdBleByteCmd;
 
 #define BLE_PACKAGE_PROTOCOL_HEAD1   0x55
@@ -55,13 +91,39 @@ typedef enum {
 const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_PIN_VERIFICATION,         Protocol::EU_IotCmd::IOT_CMD_CTRL_PIN_INPUT},
     {LdBleByteCmd::LD_BLE_CMD_DISTRIBUTION_NETWORK,     Protocol::EU_IotCmd::IOT_CMD_CONFIG_DISTRIBUTE_NET},
-    {LdBleByteCmd::LD_BLE_CMD_RESET_PIN,                Protocol::EU_IotCmd::IOT_CMD_CTRL_PIN_RESET},
+    {LdBleByteCmd::LD_BLE_CMD_PIN_RESET,                Protocol::EU_IotCmd::IOT_CMD_CTRL_PIN_RESET},
     {LdBleByteCmd::LD_BLE_CMD_SET_LOCAL_TIME,           Protocol::EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME},
-    {LdBleByteCmd::LD_BLE_CMD_MAPPING_CTRL,             Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},
-    {LdBleByteCmd::LD_BLE_CMD_MAPPING_START,            Protocol::EU_IotCmd::IOT_CMD_MAPPING_START},
-    {LdBleByteCmd::LD_BLE_CMD_MAPPING_STOP,             Protocol::EU_IotCmd::IOT_CMD_MAPPING_STOP},
-    {LdBleByteCmd::LD_BLE_CMD_MAPPING_SWITCH,           Protocol::EU_IotCmd::IOT_CMD_MAPPING_SWITCH},
-    {LdBleByteCmd::LD_BLE_CMD_MAPPING_ALL_PATH,         Protocol::EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH}
+};
+
+struct LDBleData {
+    char data[MAX_PACK_DATA_LEN];
+    int data_len;
+};
+
+struct LDBleHeader {
+    uint8_t pack_type;          // 包类型 0x01[指令包],0x02[ACK应答包]
+    uint8_t pack_cmd;           // LdBleByteCmd
+    uint8_t pack_total;         // 总包个数
+    uint8_t pack_id;            // 包序号
+};
+
+// 单包数据
+struct LDBleSubPackage {
+    LDBleHeader pack_header;
+    LDBleData pack_data;
+};
+
+// 总包数据
+struct LDBleTotalPackage {
+    uint8_t pack_total; // 总包数
+    uint8_t pack_cmd;   // 指令ID
+    uint8_t pack_type;  // 包类型 0x01:指令包， 0x01:数据包
+    std::map<uint8_t, LDBleData> data_map;
+};
+
+struct LDBleSendPackage {
+    char data[MAX_PACK_LEN];
+    int data_len;
 };
 
 #pragma pack(pop)

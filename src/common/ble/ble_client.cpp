@@ -36,11 +36,11 @@ void BleClient::OnInit() {
     });
     ble_task_ptr_->RegisterCtrlResultCallback([this](uint8_t pack_cmd, int code) {
         LOGD("BleClient::RegisterCtrlResultCallback pack_cmd:%02x, code:%d", pack_cmd, code);
-        if(pack_cmd == (uint8_t)0x01){
-            if(code == 0){
+        if (pack_cmd == LD_BLE_CMD_PIN_VERIFICATION) {
+            if (code == 1) {
                 last_heart_ms_ = GetCurrentTickMs();
                 pin_check_flag_ = true;
-            }else{
+            } else {
                 pin_check_flag_ = false;
             }
         }
@@ -157,79 +157,75 @@ void BleClient::UpdateHeartTimems(uint64_t heartbeat_time_ms) {
 }
 
 int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const char *p_data, uint32_t p_data_len) {
+    if (p_data == nullptr || p_data_len > MAX_PACK_DATA_LEN) {
+        // printf("ble_limit cmd[0x%x],[%d]:%s", package_cmd, p_data_len, p_data);
+        return 0;
+    }
 
-    // 数据加密 + 封装协议
-    // if (p_data == nullptr || p_data_len <= 0) {
-    //     LOGE("p_data is null or p_data_len is 0");
-    // }
+    LOGD("SendData:cmd[0x%x],[%d]:%s", package_cmd, p_data_len, p_data);
 
-    // LOGI("send data package_type:%d,package_cmd:%d,p_data_len:%d", package_type, package_cmd, p_data_len);
     std::vector<LDBleSendPackage> data_vec;
-    if(!LDParseData::pack_total_data(p_data, p_data_len, package_type, package_cmd, data_vec)){
-        std::cout << "pack total data failed" << std::endl;
+    if (ble_processor_.BuildAllPacket(p_data, p_data_len, package_type, package_cmd, data_vec) == false) {
+        LOGE("pack total data failed");
         return -1;
     }
 
-    for(auto itor : data_vec){
+    ble_mutex_.lock();
+    for (auto itor : data_vec) {
         int data_len = itor.data_len;
-        char* data = itor.data;
-        
-        // LOGI("ble send decrypt data:==========");
-        // for (int i = 0; i < data_len; i++)
-        // {
-        //     printf("0x%02x, ", (uint8_t)(*(data + i)));
-        // }
-        // printf("\n");
+        char *data = itor.data;
 
         int ret = BLE_SERVICE->BtSendNotify(0x0010, data, data_len);
         if (ret != 0) {
-            LOGE("send cmd %02x ERROR! cur_package_len:%d, error_ret:%d", package_cmd, data_len, ret);
-            return -1;
+            LOGE("send cmd[%02x] failed, cur_package_len:%d, error_ret:%d", package_cmd, data_len, ret);
+            break;
         }
     }
+    ble_mutex_.unlock();
 
     return 0;
 }
 
-void BleClient::SendAckData(uint8_t package_type, uint8_t package_cmd, uint8_t package_index, uint8_t package_total)
-{
+void BleClient::SendAckData(uint8_t package_type, uint8_t package_cmd, uint8_t package_index, uint8_t package_total) {
     LDBleHeader pack_header;
-    pack_header.pack_type = package_type;
-    pack_header.pack_cmd = package_cmd;
-    pack_header.pack_id = package_index;
-    pack_header.pack_total = package_total;
+    pack_header.pack_type   = package_type;
+    pack_header.pack_cmd    = package_cmd;
+    pack_header.pack_id     = package_index;
+    pack_header.pack_total  = package_total;
 
+    ble_mutex_.lock();
     LDBleSendPackage pack_data;
-    LDParseData::pack_one_data(pack_header, nullptr, 0, 0, pack_data);
+    ble_processor_.BuildPacket(pack_header, nullptr, 0, 0, pack_data);
     int ret = BLE_SERVICE->BtSendNotify(0x0010, pack_data.data, pack_data.data_len);
     if (ret != 0) {
         LOGE("send cmd %02x ERROR! cur_package_len:%d, error_ret:%d", package_cmd, pack_data.data_len, ret);
     }
+    ble_mutex_.unlock();
 }
 
-void BleClient::RecvData(char* p_data, int p_data_len) {
+void BleClient::RecvData(char *p_data, int p_data_len) {
     // return;
     LDBleSubPackage sub_package;
     std::string err_msg;
-    if(!LDParseData::parse_ble_data((uint8_t *)p_data, p_data_len, sub_package, err_msg)){
-        LOGE("parse_ble_data err:%s", err_msg.c_str());
+    if (ble_processor_.ParseData((uint8_t *)p_data, p_data_len, sub_package, err_msg) == false) {
+        LOGE("ParseData err:%s", err_msg.c_str());
         return;
     }
 
-    if(LDParseData::IsAckPack(sub_package)){
+    if (sub_package.pack_header.pack_type == PACKAGE_TYPE_ACK_CTL) {
         return;
     }
 
     // 发送ACK包
-    SendAckData(sub_package.pack_header.pack_type, sub_package.pack_header.pack_cmd, sub_package.pack_header.pack_id, sub_package.pack_header.pack_total);
+    SendAckData(PACKAGE_TYPE_ACK_CTL, sub_package.pack_header.pack_cmd, sub_package.pack_header.pack_id, sub_package.pack_header.pack_total);
 
     LDBleTotalPackage recv_total_package;
     auto itor = recv_pack_map_.find(sub_package.pack_header.pack_cmd);
-    if(itor != recv_pack_map_.end()){
+    if (itor != recv_pack_map_.end()) {
         recv_total_package = itor->second;
     }
 
-    if(!LDParseData::is_finish_recv_allData(recv_total_package, sub_package)){
+    if (ble_processor_.AllPacketsReceived(recv_total_package, sub_package) == false) {
         recv_pack_map_[sub_package.pack_header.pack_cmd] = recv_total_package;
         LOGD("not finish recv all data, pack_cmd:%02x", sub_package.pack_header.pack_cmd);
         return;
@@ -238,35 +234,24 @@ void BleClient::RecvData(char* p_data, int p_data_len) {
     // 提取数据
     int max_len = recv_total_package.pack_total * MAX_PACK_DATA_LEN;
     std::vector<char> recv_data;
-    recv_data.resize(max_len+1);
+    recv_data.resize(max_len + 1);
 
     int buff_len = 0;
-    for(auto pack_itor : recv_total_package.data_map){
+    for (auto pack_itor : recv_total_package.data_map) {
         int cur_len = pack_itor.second.data_len;
-
         memcpy((void *)(recv_data.data() + buff_len), pack_itor.second.data, cur_len);
         buff_len += cur_len;
     }
 
-    // LOGI("recv data:==========");
-    // for (int i = 0; i < buff_len; i++)
-    // {
-    //     printf("0x%02x, ", (uint8_t)(*(recv_data.data() + i)));
-    // }
-    // printf("\n");
+    // 心跳包处理
+    if (recv_total_package.pack_cmd == LdBleByteCmd::LD_BLE_CMD_CHECK_ONLINE_HEARTBEAT) {
+        UpdateHeartTimems(NowMs());
+        return;
+    }
 
     std::string str = std::string(recv_data.data(), buff_len);
-    LOGD("recv package: str %s", str.c_str());
+    LOGD("recv_data:cmd[0x%x],len[%d],data:%s", recv_total_package.pack_cmd, buff_len, str.c_str());
 
-    /*** TEST 0X01 0Xfe***/
-    // if(recv_total_package.pack_cmd == (uint8_t)0xFE){
-    //     LOGD("recv package");
-    //     std::string str_test = "{\"test\":\"12111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111145\"}";
-
-    //     SendData((uint8_t)0x01, (uint8_t)0xFE, str_test.c_str(), str_test.length());
-    //     return;
-    // }
-    
     ble_task_ptr_->RecvMessageProcessor(recv_total_package.pack_type, recv_total_package.pack_cmd, (uint8_t *)recv_data.data(), buff_len);
     return;
 }

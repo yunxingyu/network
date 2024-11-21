@@ -8,7 +8,7 @@
 BleTask::BleTask() {
     protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
 
-    StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::BLE_PLATFORM, [this](nlohmann::json& root_json){
+    StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::BLE_PLATFORM, [this](nlohmann::json &root_json) {
         UpdateStatus(root_json);
     });
 }
@@ -29,36 +29,21 @@ void BleTask::RegisterCtrlResultCallback(std::function<void(uint8_t, int)> cb)
 }
 
 void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8_t *recv_buf, uint16_t buf_len) {
-    if (package_type == PACKAGE_TYPE_ACK_CTL) {
-        return;
-    }
-
-    // if(send_data_cb_){
-    //     send_data_cb_(PACKAGE_TYPE_ACK_CTL, byte_cmd, nullptr, 0);
-    // }
-
-    // 心跳包处理
-    if (byte_cmd == LdBleByteCmd::LD_BLE_CMD_CHECK_ONLINE_HEARTBEAT) {
-        update_heart_time_cb_(NowMs());
-        return;
-    }
-
-    // // 指令查表，消息处理
+    // 指令查表，消息处理
     auto itor = ble_protocol_map.find(static_cast<LdBleByteCmd>(byte_cmd));
     if (itor != ble_protocol_map.end()) {
         auto iot_cmd = itor->second;
 
-        LOGI("BLE::iot_cmd:%d", (int)iot_cmd);
-
         // 数据转换：JSON格式
         LDCtrlCmd::ProtocolAnyType protocol_data;
+        LOGW("iot_cmd[%d],EU_ProtocolCovertType[%d],recv_buf[%d]:%s,",iot_cmd,Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,buf_len,(char *)recv_buf);
         if (protocol_covert_ptr_->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON, (char *)recv_buf, buf_len, protocol_data) == false) {
             LOGE("ble data covert json failed");
             return;
         }
 
         // 执行
-        auto exec_func = [&](auto&& arg) {
+        auto exec_func = [&](auto &&arg) {
             int ret = BusinessService::Instance()->exec_handle(arg);
             ReportCommandResult(package_type, byte_cmd, ret);
         };
@@ -68,7 +53,7 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
 
 void BleTask::ReportCommandResult(uint8_t package_type, uint8_t package_cmd, int code) {
     nlohmann::json root_json;
-    root_json = {{"code", code}};
+    root_json = {{"state", code}};
 
     if(ble_ctrl_rst_cb_){
         ble_ctrl_rst_cb_(package_cmd, code);
@@ -79,9 +64,6 @@ void BleTask::ReportCommandResult(uint8_t package_type, uint8_t package_cmd, int
 }
 
 void BleTask::UpdateStatus(nlohmann::json& root_json) {
-    // TODO:需要做数据筛选    
-    // LOGD("BleTask::UpdateStatus===%s", root_json.dump().c_str());
-
     static DevModelStatus::EU_DevModel dev_model;
     static DevModelStatus::EU_MappingStatus mapping_type;
     static uint64_t time_stamp = 0;
@@ -117,5 +99,5 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
     }
     memcpy(char_status + 3, (char *)&time_stamp, sizeof(time_stamp));
 
-    send_data_cb_((uint8_t)0x01, (uint8_t)0xff, char_status, 11);
+    send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED, char_status, 11);
 }

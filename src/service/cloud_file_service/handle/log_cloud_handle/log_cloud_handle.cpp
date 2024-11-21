@@ -158,7 +158,7 @@ void LogCloudHandle::SendOneFile(const std::string &root_dir) {
             LOGD("upload log file %s fail", upload_req.file_name.c_str());
         }
     } else {
-        LOGE("drc file count is %d", cnt);
+        // LOGE("drc file count is %d", cnt);
     }
 }
 

@@ -80,26 +80,23 @@ public:
      * @return true 
      * @return false 
      */
-    bool CovertToProtocolData(const EU_IotCmd& iot_cmd, const EU_ProtocolCovertType& covert_type, const char* data, std::uint32_t len, ProtocolAnyType& protocol_data)
-    {
+    bool CovertToProtocolData(const EU_IotCmd &iot_cmd, const EU_ProtocolCovertType &covert_type, const char *data, std::uint32_t len, ProtocolAnyType &protocol_data) {
         std::shared_ptr<ProtocolCovertBase> covert_base_ptr = CreateCovertObj(covert_type);
-        if(covert_base_ptr == nullptr){
+        if (covert_base_ptr == nullptr) {
             return false;
         }
 
         auto itor = covert_map_.find(iot_cmd);
-        if (itor != covert_map_.end())
-        {
+        if (itor != covert_map_.end()) {
             return itor->second(covert_base_ptr, iot_cmd, protocol_data, data, len);
         }
-        
+
         return false;
     }
 
 private:
-    std::shared_ptr<ProtocolCovertBase> CreateCovertObj(const EU_ProtocolCovertType& covert_type)
-    {
-        if(covert_type == EU_ProtocolCovertType::COVERT_TYPE_JSON) {
+    std::shared_ptr<ProtocolCovertBase> CreateCovertObj(const EU_ProtocolCovertType &covert_type) {
+        if (covert_type == EU_ProtocolCovertType::COVERT_TYPE_JSON) {
             return std::make_shared<ProtocolCovertJson>();
         }
 

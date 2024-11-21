@@ -53,7 +53,7 @@ void AwsIotPlatFrom::InitMqttClient()
 {
     Net::MqttConfigParam aws_mqtt_param;
 
-    aws_mqtt_param.sn = MachineInfo::dev_sn + "_test";
+    aws_mqtt_param.sn = MachineInfo::dev_sn;
     aws_mqtt_param.host = MachineInfo::aws_iot_host();
     aws_mqtt_param.host_port = MachineInfo::aws_iot_port();
     aws_mqtt_param.ca_file = MachineInfo::aws_ca_path();
