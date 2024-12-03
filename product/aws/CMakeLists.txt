@@ -1,12 +1,10 @@
 SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -pthread")
 
-SET(CMAKE_BUILD_TYPE "Release")
-SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack")
+# SET(CMAKE_BUILD_TYPE "Release")
+# SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack")
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -march=native")
 # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -march=native")
 SET(BUILD_TEST OFF)
-
-
 
 ###########
 # aws-crt-cpp
@@ -154,3 +152,16 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_aes PUBLIC
 
 TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_aes mpc ${COMMON_LIB} ${LIB_SOURCES})
 endif()
+
+set(PROJECTNAME "iot")
+IF (UNIX)
+    if(BUILD_DEBUG)
+        ADD_CUSTOM_COMMAND(TARGET ${PROJECTNAME}
+            POST_BUILD
+            # 原始文件保存为debug后缀文件
+            COMMAND cp ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME} ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME}.debug
+            # 压缩exe文件体积
+            COMMAND ${CMAKE_STRIP} ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME}
+        )
+    endif(BUILD_DEBUG)
+ENDIF (UNIX)
