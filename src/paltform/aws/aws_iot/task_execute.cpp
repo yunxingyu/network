@@ -46,10 +46,10 @@ namespace Aws {
             std::string json_data;
             auto [bRet, error_msg] = JsonParse::ParseServiceMessageToJson(msg, str_cmd, json_data);
             if (!bRet) {
-                LOGE("parse service message failed, msg: %s", msg.c_str());
+                LOGE("parse service message failed, topic:[%s] msg:[%s]", topic.c_str(), msg.c_str());
                 return;
             }
-            LOGD("str_cmd[%s]:%s", str_cmd.c_str(), json_data.c_str());
+            LOGD("msg:[%s] str_cmd[%s]:%s", msg.c_str(), str_cmd.c_str(), json_data.c_str());
 
             // 响应
             std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd);
@@ -79,6 +79,7 @@ namespace Aws {
 
                 // 执行
                 auto exec_func = [&](auto &&arg) {
+                    
                     int ret = 0;
                     // 耗时任务
                     if (str_cmd == "voice_set" || str_cmd == "ota_start") {
@@ -101,7 +102,8 @@ namespace Aws {
                         ret = BusinessService::Instance()->exec_handle(arg);
                     }
                     std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
-                    // LOGD("publish response: %s", str_state.c_str());
+                    LOGD("publish response:[%s] str_cmd:[%s] ReplyTopic:[%s] ret:%d", 
+                        str_state.c_str(), str_cmd.c_str(), PLATFORM_PARAM->ReplyTopic().c_str(), ret);
                     mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
                 };
 
@@ -122,8 +124,10 @@ namespace Aws {
         void TaskExecute::PubStatus(nlohmann::json &root_json) {
             if (mqtt_client_ptr_) {
                 std::string str_state = JsonParse::ParseUpdateStatusMessage(root_json);
-
-                // LOGD("publish status: %s", root_json.dump(4).c_str());
+                if(root_json.contains("fw_version")){  // 包含这个才输出log。有个只有三个字段的消息，发送频繁。
+                    LOGD("publish status: %s", root_json.dump(4).c_str());
+                }
+                //LOGD("publish status: %s", root_json.dump(4).c_str());
                 mqtt_client_ptr_->Publish(PLATFORM_PARAM->PropertyTopic(), str_state);
             }
         }

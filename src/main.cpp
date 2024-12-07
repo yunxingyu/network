@@ -8,9 +8,10 @@
 bool g_running = false;
 
 int main(int argc, char *argv[]) {
+    LOGD("hello . new iot. 20241205 ...... ");
     std::cout << "Hello, World!" << std::endl;
     g_running = true;
-
+    
     std::shared_ptr<ModelIotNetwork> iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
     std::shared_ptr<CloudStorageFactory> cloud_storage_factory_ptr = std::make_shared<AwsS3::AwsS3Factory>();
     std::shared_ptr<ModelBle> ble_model_ptr = std::make_shared<BleClient>();
@@ -24,8 +25,8 @@ int main(int argc, char *argv[]) {
 
     while (g_running) {
 
-        SleepMs(200);
-
+        SleepMs(5000);
+        LOGD("New iot. running ...... ");
     }
 
     return 0; 

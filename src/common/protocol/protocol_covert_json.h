@@ -35,9 +35,55 @@ public:
     // 参数
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ParamSet& protocol_data)
     {
-        LOGD("ParamSet recv msg: %s", data);
+        LOGD("covert_to_protocol. cmd:%d[0x%x] recv msg: [%s] len:%d ...", (int)cmd, (int)cmd, data, len);
         try{
             nlohmann::json root_json = nlohmann::json::parse(data);
+            if(EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET == cmd)
+            {
+                if(root_json.contains("volume")){
+                    protocol_data.volume = root_json["volume"].get<int>();
+                }
+            }
+            else if(EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG == cmd)
+            {
+                // {"mow_count":1,"mow_mode":0,"cutter_height":60}
+                if(root_json.contains("mow_count")){
+                    protocol_data.mow_count = root_json["mow_count"].get<int>();
+                }
+                if(root_json.contains("mow_mode")){
+                    protocol_data.mow_mode = root_json["mow_mode"].get<int>();
+                }
+                if(root_json.contains("cutter_height")){
+                    protocol_data.cutter_height = root_json["cutter_height"].get<int>();
+                }
+            }
+            else if(EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG == cmd)
+            {
+               // {"continue_time":10800,"switch":1}
+                if(root_json.contains("switch")){
+                    protocol_data.rain_switch = root_json["switch"].get<int>();
+                }
+                if(root_json.contains("continue_time")){
+                    protocol_data.rain_continue_time = root_json["continue_time"].get<int>();
+                }
+            }
+            else if(EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS == cmd)
+            {
+                protocol_data.anti_loss_switch = std::atoi(data);
+            }
+            else if(EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH == cmd)
+            {
+                protocol_data.log_switch = std::atoi(data);
+            }
+            else if(EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH == cmd)
+            {
+                protocol_data.indoor_switch = std::atoi(data);
+            }
+            else if(EU_IotCmd::IOT_CMD_CONFIG_DRC_SWITCH == cmd)
+            {
+                 protocol_data.drc_switch = std::atoi(data);
+            }
+#if 0
             if(root_json.contains("volume")){
                 protocol_data.volume = root_json["volume"].get<int>();
             }
@@ -50,8 +96,10 @@ public:
             if(root_json.contains("cutter_height")){
                 protocol_data.cutter_height = root_json["cutter_height"].get<int>();
             }
-            if(root_json.contains("rain_switch")){
-                protocol_data.rain_switch = root_json["rain_switch"].get<int>();
+            if(root_json.contains("ctl_rainer")){
+                // {"ctl_rainer":{"continue_time":10800,"switch":1}} // devlop 分支协议
+                protocol_data.rain_switch = root_json["ctl_rainer"]["switch"].get<int>();
+                protocol_data.rain_continue_time = root_json["ctl_rainer"]["continue_time"].get<int>();
             }
             if(root_json.contains("rain_continue_time")){
                 protocol_data.rain_continue_time = root_json["rain_continue_time"].get<int>();
@@ -69,11 +117,13 @@ public:
                 std::cout << "drc_switch: " << root_json["drc_switch"].get<int>() << std::endl;
                 protocol_data.drc_switch = root_json["drc_switch"].get<int>();
             }
+#endif
             return true;
         }
         catch (nlohmann::json::parse_error& e){
             std::cout << "parse service param protocol error: " << e.what() << std::endl;
         }
+        LOGE("covert_to_protocol error recv msg: [%s]", data);
         return false;
     }
     

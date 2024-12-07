@@ -10,11 +10,29 @@
 namespace Aws{
 namespace Iot{
 
+/*
+dev分支有：
+    mow_point_stop
+    mow_stop
+    silent_ota
+    distribution_net
+    ctl_mapping
+    ctl_building_forbid
+    pin_input
+    req_dev_online
+    ble_state
+    pincode_reset
+    
+    user_unbind
+    req_history_mapping_path
+    ota_stop
+*/
+
 const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"distribute_net", Protocol::EU_IotCmd::IOT_CMD_CONFIG_DISTRIBUTE_NET},  //测试
     {"volume_ctl", Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET},
-    {"param_Set", Protocol::EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG},
-    {"ctl_rain", Protocol::EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG},
+    {"param_set", Protocol::EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG},
+    {"ctl_rainer", Protocol::EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG},
     {"anti_loss_switch", Protocol::EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS},
     {"log_switch", Protocol::EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH},
     {"indoor_switch", Protocol::EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH},
@@ -42,7 +60,7 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"ota_start", Protocol::EU_IotCmd::IOT_CMD_CTRL_OTA_START},
     {"factory_reset", Protocol::EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET},
     {"find_robot", Protocol::EU_IotCmd::IOT_CMD_CTRL_FIND_DEV},
-    {"remote_ctrl", Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},
+    {"remote_ctl", Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},
     {"local_time", Protocol::EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME},
 };
 

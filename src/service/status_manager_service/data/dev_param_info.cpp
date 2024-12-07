@@ -76,9 +76,6 @@ void on_init()
 void get_all_status(nlohmann::json& root_json) 
 {
     root_json.merge_patch({
-        {"mow_count", mow_count()},
-        {"mow_mode", mow_mode()},
-        {"cutter_height", cutter_height()},
         {"volume", volume()},
         {"music_package", music_package()},
         {"rain_continue_time", rain_continue_time()},
@@ -89,6 +86,15 @@ void get_all_status(nlohmann::json& root_json)
         {"drc_switch", drc_switch()},
         {"factory_reset", factory_reset()},
     });
+
+    // "param_set":{"cutter_height":60,"mow_count":2,"mow_mode":0},  适配老协议
+    nlohmann::json param_set;
+    param_set.merge_patch({
+        {"cutter_height", cutter_height()},
+        {"mow_count", mow_count()},
+        {"mow_mode", mow_mode()},
+    });
+    root_json.merge_patch({{"param_set", param_set}});
 
     nlohmann::json fw_version_json = fw_version;
     root_json.merge_patch({{"fw_version", fw_version_json}});
@@ -206,48 +212,56 @@ void init_factory_reset()
 
 void changed_pin(int pin)
 {
+    LOGE("changed_pin: %d", pin);
     // 写入配置文件
     DevShmObj::dev_cfg_shm.SetInt("pin_code", pin);
 }
 
 void changed_volume(int value)
 {
+    LOGE("changed_volume: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("volume", value);
 }
 
 void changed_mow_count(int value)
 {
+    LOGE("changed_mow_count: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("mow_count", value);
 }
 
 void changed_mow_mode(int value)
 {
+    LOGE("changed_mow_mode: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("mow_mode", value);
 }
 
 void changed_cutter_height(int value)
 {
+    LOGE("changed_cutter_height: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("cutter_height", value);
 }
 
 void changed_rain_switch(int value)
 {
+    LOGE("changed_rain_switch: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("rain_switch", value);
 }
 
 void changed_rain_end_continue_mow_time(int value)
 {
+    LOGE("changed_rain_end_continue_mow_time: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("rain_end_continue_mow_time", value);
 }
 
 void changed_music_package(int value)
 {
-    LOGE("changed_music_package: %d", value);
+    LOGD("changed_music_package: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("music_package", value);
 }
 
 void changed_factory_reset(int value)
 {
+    LOGD("changed_factory_reset: %d", value);
     std::cout << "======================factory_reset: " << factory_reset() <<std::endl;
 
     std::string factory_reset_file = MACHIN_FACTORTY_FILE;

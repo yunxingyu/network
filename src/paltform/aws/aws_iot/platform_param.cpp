@@ -14,10 +14,13 @@ void PlatFormParam::OnInit()
 {
     std::string sn = MachineInfo::dev_sn;
     //初始化参数
-    will_topic_ =       "$aws/things/"+sn+"/shadow/name/property/update";
+    will_topic_ =       "$aws/things/"+sn+"/shadow/name/property/update"; 
     service_topic_ =    "$aws/things/"+sn+"/shadow/name/service/update";
+
     reply_topic_ =      "$aws/things/"+sn+"/shadow/name/reply/update";
     property_topic_ =   "$aws/things/"+sn+"/shadow/name/property/update";
+
+    reply_topic_ =      "$aws/things/"+sn+"/shadow/name/property/update";  // xcy add. 
 }
 
 }

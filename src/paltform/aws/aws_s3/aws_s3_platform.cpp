@@ -147,7 +147,7 @@ int AwsS3Platform::DownLoadFile(const std::string& param, int timeout)
     //获取与连接
     if(download_file_req.is_silent == 1){
         //获取预连接参数
-        LOGD("get_sts_param");
+        LOGD("DownLoadFile get_sts_param");
         std::string str_s3_param;
 
         AwsS3::S3StsParam stru_sts_param;
@@ -157,7 +157,8 @@ int AwsS3Platform::DownLoadFile(const std::string& param, int timeout)
 
         if(get_sts_param(str_s3_param, stru_sts_param) == false)
         {
-            std::cout << "get_sts_param failed" << std::endl;
+            std::cout << "get_sts_param failed" << std::endl; 
+            LOGD("DownLoadFile get_sts_param failed. str_s3_param = [%s]",str_s3_param.c_str());
             return -1;
         }
 
@@ -165,6 +166,7 @@ int AwsS3Platform::DownLoadFile(const std::string& param, int timeout)
         if(parse_s3_param(str_s3_param, s3_data) == false)
         {
             std::cout << "parse_s3_param failed" << std::endl;
+            LOGD("DownLoadFile parse_s3_param failed. str_s3_param = [%s]",str_s3_param.c_str());
             return -1;
         }
 
@@ -221,8 +223,10 @@ bool AwsS3Platform::get_sts_param(std::string & param, const AwsS3::S3StsParam& 
     std::cout << query_param.dump() << std::endl;
 
     // std::string bind_url = url_prefix + "/api/dev/device/v2/presigned_url";
-    std::string bind_url = url_prefix + "device/v2/presigned_url";
+    //std::string bind_url = url_prefix + "device/v2/presigned_url";
+    std::string bind_url = url_prefix + "/api/dev/device/v2/presigned_url";
     int ret = client.SendPostRequest(bind_url, {}, query_param.dump(), param, 10, "");
+    LOGD("SendPostRequest ret = %d param = [%s] bind_url = [%s] sn = [%s]",ret, param.c_str(), bind_url.c_str(), sn.c_str());
     if(ret == 0){
         std::cout << param << std::endl;
     }else {
@@ -255,13 +259,15 @@ bool AwsS3Platform::parse_s3_param(const std::string& param, S3Param& s3_data)
         nlohmann::json json_param = nlohmann::json::parse(param);
 
         if(json_param.contains("code") && json_param["code"] != 0){
-            std::cout << "get sts param failed" << std::endl;
+            std::cout << "parse_s3_param failed" << std::endl;
+            LOGD("parse_s3_param failed. param = [%s]", param.c_str());
             return false;
         } 
 
         if(json_param.contains("data") == false || json_param["data"].contains("fields") == false)
         {
-            std::cout << "get_sts_param failed" << std::endl;
+            std::cout << "parse_s3_param failed" << std::endl;
+            LOGD("parse_s3_param failed param = [%s]", param.c_str());
             return false;
         }
         
@@ -277,9 +283,11 @@ bool AwsS3Platform::parse_s3_param(const std::string& param, S3Param& s3_data)
     }
     catch(nlohmann::json::parse_error& e)
     {
+        LOGD("parse s3 sts param param = [%s] parse_error:[%s]", param.c_str(), e.what());
         std::cout << "parse s3 sts param" << e.what() << std::endl;
         return false;
     }
+    LOGD("parse_s3_param success ...... ");
     return true;
 }
 
