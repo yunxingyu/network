@@ -96,6 +96,8 @@ void get_all_status(nlohmann::json& root_json)
     });
     root_json.merge_patch({{"param_set", param_set}});
 
+    root_json.merge_patch({{"pin_code", dev_pin()}});
+
     nlohmann::json fw_version_json = fw_version;
     root_json.merge_patch({{"fw_version", fw_version_json}});
 }

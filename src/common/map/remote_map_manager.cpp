@@ -12,6 +12,16 @@
 
 namespace fs = std::filesystem;
 
+std::string GetCurrTsStr()
+{
+    char area_time_str[32] = {0};
+    uint64_t now = GetSystemTick();
+    tm *t = GetSystemLocalTime(now);
+    snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    return area_time_str;
+}
+
+
 void RemoteMapManager::OnInit()
 {
     bool is_map_null = false;
@@ -189,6 +199,8 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
 
     map_area_info.remote_forbid_areas.push_back(remote_forbid_area);
 
+    map_area_info.area_time = GetCurrTsStr();
+    FileParamInfo::area_time = map_area_info.area_time;
     SaveMapAreaInfo(map_area_info);
 
     return true;
@@ -277,6 +289,8 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
     }
 
+    map_area_info.area_time = GetCurrTsStr();
+    FileParamInfo::area_time = map_area_info.area_time;
     SaveMapAreaInfo(map_area_info);
 }
 

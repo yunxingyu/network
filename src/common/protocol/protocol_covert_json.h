@@ -28,14 +28,14 @@ public:
     // 配置
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DistributionNet& protocol_data)
     {
-        LOGD("DistributionNet recv msg: %s", data);
+        LOGD("DistributionNet. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 
     // 参数
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ParamSet& protocol_data)
     {
-        LOGD("covert_to_protocol. cmd:%d[0x%x] recv msg: [%s] len:%d ...", (int)cmd, (int)cmd, data, len);
+        LOGD("ParamSet cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         try{
             nlohmann::json root_json = nlohmann::json::parse(data);
             if(EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET == cmd)
@@ -74,10 +74,12 @@ public:
             else if(EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH == cmd)
             {
                 protocol_data.log_switch = std::atoi(data);
+                
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH == cmd)
             {
                 protocol_data.indoor_switch = std::atoi(data);
+                LOGD("covert_to_protocol indoor_switch: [%d]", std::atoi(data));
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_DRC_SWITCH == cmd)
             {
@@ -130,7 +132,7 @@ public:
     // 语音
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VoiceSet& protocol_data)
     {
-        LOGD("VoiceSet recv msg: %s", data);
+        LOGD("VoiceSet. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
 #if IOT_PLATFORM == AWS_IOT
         JSON_TO_PROTOCOL(protocol_data, data)
 #else
@@ -140,14 +142,14 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, GetAllProperty& protocol_data)
     {
-        LOGD("GetAllProperty recv msg: %s", data);
+        LOGD("GetAllProperty. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         return true;
     }
 
     // 任务
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskCtrl& protocol_data)
     {
-        LOGD("MowTaskCtrl recv msg: %s", data);
+        LOGD("MowTaskCtrl. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         switch (cmd){
         case EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START:
             protocol_data.task_cmd = TaskCtrlCmd::START_GLOBAL_MOW_TASK;
@@ -210,9 +212,14 @@ public:
     // 地图
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingCtrl& protocol_data)
     {
-        LOGD("MappingCtrl recv msg: %s", data);
+        LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         if(len > 0){
             try{
+                // recv msg: {"state":"build_map_init","speed_v":0,"speed_w":0,"timestamp":54305731}
+                // recv msg: {"state":"build_map_remote_to_acc","speed_v":0,"speed_w":0,"timestamp":54311184}
+                // recv msg: {"state":"build_map_acc","speed_v":0,"speed_w":0,"timestamp":54371403}
+                // recv msg: {"state":"build_map_continue_acc","speed_v":0,"speed_w":0,"timestamp":54362476}
+                // recv msg: {"state":"build_map_pause","speed_v":0,"speed_w":0,"timestamp":54331150}
                 nlohmann::json root_json = nlohmann::json::parse(data);
                 if(root_json.contains("mapping_type")){
                     protocol_data.mapping_type = root_json["mapping_type"];
@@ -246,20 +253,20 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSetCtrl& protocol_data)
     {
-        LOGD("AreaSetCtrl recv msg: %s", data);
+        LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DeleteMap& protocol_data)
     {
-        LOGD("DeleteMap recv msg: %s", data);
+        LOGD("DistributionNet. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         return true;
     }
 
     // 其他
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, OtaStart& protocol_data)
     {
-        LOGD("OtaStart recv msg: %s", data);
+        LOGD("OtaStart. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
 #if IOT_PLATFORM == AWS_IOT
         JSON_TO_PROTOCOL(protocol_data, data)
 #else
@@ -269,13 +276,13 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, PinInput& protocol_data)
     {
-        LOGD("PinInput recv msg: %s", data);
+        LOGD("PinInput. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, PinCodeReset& protocol_data)
     {
-        LOGD("PinCodeReset recv msg: %s", data);
+        LOGD("PinCodeReset. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         JSON_TO_PROTOCOL(protocol_data, data)
         return true;
     }

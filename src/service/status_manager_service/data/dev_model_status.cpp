@@ -50,6 +50,14 @@ void get_all_status(nlohmann::json& root_json)
 
     if(mapping_status) {
         root_json.merge_patch({{"mapping_status", mapping_status()}});
+        if(EU_MappingStatus::ACC_MAPPING == mapping_status())  // devlop分支协议
+        {
+            int32_t sec = GetSystemTickSec();
+            nlohmann::json acc_json;
+            acc_json["value"] = 1;
+            acc_json["time"] = sec;
+            root_json.merge_patch({{"acc_sta", acc_json}});
+        }
     } 
 
     if(dev_model() == EU_DevModel::ZONE_MOWING ||
@@ -92,6 +100,14 @@ void get_changed_status(nlohmann::json& root_json)
     if(mapping_status){
         mapping_status.reset();
         root_json.merge_patch({{"mapping_status", mapping_status()}});
+        if(EU_MappingStatus::ACC_MAPPING == mapping_status())  // devlop分支协议
+        {
+            int32_t sec = GetSystemTickSec();
+            nlohmann::json acc_json;
+            acc_json["value"] = 1;
+            acc_json["time"] = sec;
+            root_json.merge_patch({{"acc_sta", acc_json}});
+        }
     }
 
     if(dev_model() == EU_DevModel::ZONE_MOWING ||
@@ -228,7 +244,8 @@ void get_curPath(nlohmann::json& root_json)
         base64_buffer.resize(send_buffer_len * 2);
         base64_encode((const uint8_t *)send_buffer.data(), send_buffer_len, base64_buffer.data());
 
-        root_json.merge_patch({ {"mapping_path", base64_buffer.data()}});
+        //root_json.merge_patch({ {"mapping_path", base64_buffer.data()}}); 
+        root_json.merge_patch({ {"curpath", base64_buffer.data()}}); // xcy add. devlop协议没有mapping_path
     }
 }
 

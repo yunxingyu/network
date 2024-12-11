@@ -1,5 +1,7 @@
 #include "connect_status.h"
 #include "date_time.h"
+#include <regex>
+#include <fstream>
 
 #define Test
 
@@ -18,13 +20,17 @@ std::string net_4g_ipaddr  {""};   //获取4g地址
 std::string wifi_sta_ipaddr {""}; //获取ip地址
 ParamMonitor<std::string> wifi_sta_ssid {""};   //获取wifi名称
 
+std::string net_4g_ccid {""}; //获取 4g_ccid
+
 void get_ipaddr(std::string& str_net4g_ip_addr, std::string& str_sta_ip_addr); //获取ip地址
 
 void send_4g_heartbeat(nlohmann::json& root_json);
 
+std::string get_4g_ccid();
+std::string get_system_boot_time();
 void on_init()
 {
-    
+    net_4g_ccid = get_4g_ccid();
 }
 
 void get_all_status(nlohmann::json& root_json)
@@ -44,6 +50,14 @@ void get_all_status(nlohmann::json& root_json)
     root_json.merge_patch({{"sta_ip_addr", wifi_sta_ipaddr}});
     root_json.merge_patch({{"sta_ssid", wifi_sta_ssid()}});
 #endif
+
+    if(net_4g_ccid.size() < 1)
+    {
+        net_4g_ccid = get_4g_ccid();
+    }
+    root_json.merge_patch({{"4g_ccid", net_4g_ccid}});
+    root_json.merge_patch({{"system_boot_time", get_system_boot_time()}});
+
     send_4g_heartbeat(root_json);
 }
 
@@ -135,6 +149,41 @@ void send_4g_heartbeat(nlohmann::json& root_json)
             root_json.merge_patch({{"heart_4g", now_time}});
         }
     }
+}
+
+std::string get_4g_ccid()
+{
+    std::string ccid = "";
+    std::string get_cmd = "echo -e \"AT+QCCID\\r\\n\" | microcom /dev/ttyUSB2 > /tmp/ccid 2>&1 &";
+    std::string kill_cmd = "killall microcom";
+    system(get_cmd.c_str());
+    SleepMs(1000);
+    system(kill_cmd.c_str());
+
+    std::string file_name = "/tmp/ccid";
+    std::ifstream file(file_name);
+    if (file.is_open() == true) {
+        std::string line;
+        std::regex pattern("QCCID: \\s*(\\S+)");    // 正则表达式
+        std::smatch match;
+
+        while (std::getline(file, line)) {
+            if (std::regex_search(line, match, pattern)) {
+                ccid = match[1].str();
+            }
+        }
+    }
+    file.close();
+    return  ccid;
+}
+
+std::string get_system_boot_time()
+{
+    char start_time[32] = "19700101000000";
+    uint64_t now = GetSystemTick();
+    tm *t = GetSystemLocalTime(now);
+    snprintf(start_time, sizeof(start_time), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    return start_time;
 }
 
 }
