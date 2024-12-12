@@ -146,7 +146,8 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
     mow_record_data mow_record;
     mow_record.pos              = Pose2D(fusion_pose_fb.trans_x / 1000.0f, fusion_pose_fb.trans_y / 1000.0f, fusion_pose_fb.yaw / 1000.0f);
     mow_record.sn               = MachineInfo::dev_sn;
-    mow_record.mow_cnt          = mow_record.mow_cnt + 1;
+   // mow_record.mow_cnt          = mow_record.mow_cnt + 1;
+    mow_record.mow_cnt          = mow_record_fb.recharge_times + 1; // devlop分支是这样的
     mow_record.mowing_progress  = 100;
     mow_record.charge_time      = 0;
     mow_record.finish_cause     = 1;
