@@ -1,30 +1,29 @@
-#include "event_data_define.h"
 #include "event_service.h"
+#include "appointment_info.h"
+#include "business_service.h"
+#include "cloud_file_service.h"
 #include "connect_status.h"
+#include "data_protocol.h"
+#include "date_time.h"
 #include "dev_data_status.h"
 #include "dev_model_status.h"
 #include "dev_param_info.h"
-#include "appointment_info.h"
-#include "ld_log.h"
 #include "dev_shm.h"
-#include "data_protocol.h"
-#include "http_util.h"
-#include "network_config.h"
-#include "business_service.h"
-#include "date_time.h"
-#include "path_util.h"
-#include "status_manager_service.h"
-#include "cloud_file_service.h"
+#include "event_data_define.h"
 #include "file_param_info.h"
+#include "http_util.h"
+#include "ld_log.h"
+#include "network_config.h"
+#include "path_util.h"
 #include "remote_map_manager.h"
+#include "status_manager_service.h"
 #include "time_uuid.h"
 #include <filesystem>
 
 namespace fs = std::filesystem;
 
-EventBusService::EventBusService()
-{
-    //初始化事件列表
+EventBusService::EventBusService() {
+    // 初始化事件列表
     int32_t size_1 = sizeof(iot_events_list) / sizeof(int16_t);
     int32_t size_2 = event_map.size();
     int32_t size_3 = error_map.size();
@@ -33,19 +32,19 @@ EventBusService::EventBusService()
     EV_ID monitor_event_list[len];
 
     int pos = 0;
-    for(int i = 0; i < size_1; i++){
+    for (int i = 0; i < size_1; i++) {
         monitor_event_list[pos] = iot_events_list[i];
         pos++;
     }
 
-    for(auto[key, value] : event_map){
-        //注册事件
+    for (auto [key, value] : event_map) {
+        // 注册事件
         monitor_event_list[pos] = key;
         pos++;
     }
 
-    for(auto[key, value] : error_map){
-        //注册事件
+    for (auto [key, value] : error_map) {
+        // 注册事件
         monitor_event_list[pos] = key;
         pos++;
     }
@@ -72,58 +71,52 @@ EventBusService::EventBusService()
         {EV_RECORD_REMOTE_CONTROL_PATH_FAIL,    std::bind(&EventBusService::ev_mapping_remote_ctrl_path_fail_handle, this, std::placeholders::_1)},
         {EV_START_ACC_MAPPING,      std::bind(&EventBusService::ev_start_mapping_acc_handle, this, std::placeholders::_1)},
         {EV_STOP_ACC_MAPPING,       std::bind(&EventBusService::ev_stop_mapping_acc_handle, this, std::placeholders::_1)},
-        {EV_REQ_SAVE_CLEAN_RECORD,  std::bind(&EventBusService::ev_req_save_mow_record_handle, this, std::placeholders::_1)},
+        // {EV_REQ_SAVE_CLEAN_RECORD,  std::bind(&EventBusService::ev_req_save_mow_record_handle, this, std::placeholders::_1)},
 
     };
 
-    const EV_ID* event_list = monitor_event_list;
+    const EV_ID *event_list = monitor_event_list;
     event_bus_ptr_ = std::make_shared<EventBus>(event_list, len);
 }
 
-void EventBusService::SendTest()
-{
+void EventBusService::SendTest() {
     // while (true)
     // {
     //     event_bus_ptr_->SendEvent(EV_FACTORY_RESET_START);
     //     std::this_thread::sleep_for(std::chrono::seconds(1));
     // }
 }
-    
-void EventBusService::OnInit()
-{
-    //std::thread(&EventBusService::SendTest, this).detach();
+
+void EventBusService::OnInit() {
+    // std::thread(&EventBusService::SendTest, this).detach();
 }
 
-void EventBusService::StartMonitor()
-{
+void EventBusService::StartMonitor() {
     std::thread(&EventBusService::MonitorThread, this).detach();
 }
 
-int32_t EventBusService::SendEvent(EV_ID event_id, const void *data, int32_t data_len)
-{
-    if(event_bus_ptr_){
+int32_t EventBusService::SendEvent(EV_ID event_id, const void *data, int32_t data_len) {
+    if (event_bus_ptr_) {
         return event_bus_ptr_->SendEvent(event_id, data, data_len);
     }
     return -1;
 }
 
-int32_t EventBusService::SendEvent(EV_ID event_id)
-{
-    if(event_bus_ptr_){
+int32_t EventBusService::SendEvent(EV_ID event_id) {
+    if (event_bus_ptr_) {
         return event_bus_ptr_->SendEvent(event_id);
     }
     return -1;
 }
 
-void EventBusService::MonitorThread()
-{
-    if(event_bus_ptr_ == nullptr){
+void EventBusService::MonitorThread() {
+    if (event_bus_ptr_ == nullptr) {
         return;
     }
     char event_buffer[2048];
-    while(is_monitor_thread_running_){
+    while (is_monitor_thread_running_) {
         int32_t recv_len = event_bus_ptr_->WaitEvent(event_buffer, sizeof(event_buffer), 100);
-        if(recv_len <= 0){
+        if (recv_len <= 0) {
             continue;
         }
 
@@ -144,7 +137,7 @@ void EventBusService::MonitorThread()
 
             LOGD("EV_ID:%d(%s)", msg.id, GetEventStr(msg.id));
             auto handle_itor = event_map_handle_.find(msg.id);
-            if(handle_itor != event_map_handle_.end()){
+            if (handle_itor != event_map_handle_.end()) {
                 handle_itor->second(msg);
             }
         } else {
@@ -153,40 +146,35 @@ void EventBusService::MonitorThread()
     }
 }
 
-void EventBusService::ev_rtk_connect_handle(EvMsg& msg)
-{
+void EventBusService::ev_rtk_connect_handle(EvMsg &msg) {
     ConnectedStatus::rtk_state = 1;
 }
 
-void EventBusService::ev_rtk_disconnect_handle(EvMsg& msg)
-{
+void EventBusService::ev_rtk_disconnect_handle(EvMsg &msg) {
     ConnectedStatus::rtk_state = 0;
-}   
+}
 
-void EventBusService::ev_mow_status_update_handle(EvMsg& msg)
-{
+void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
     ModUIBoardStatusFb mow_status;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
     LOGD("**********mow_status:%d", mow_status.MowerStatus);
     DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
-    if(DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING){
+    if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
-        if(map_handle){
+        if (map_handle) {
             map_handle->StartUploadMappingPathThread();
         }
         FileParamInfo::is_mapping = true;
-    }else{
+    } else {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
-        if(map_handle){
+        if (map_handle) {
             map_handle->StopUploadMappingPathThread();
         }
         DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
-
     }
 }
 
-void EventBusService::ev_firmware_upgrade_done_handle(EvMsg& msg)
-{
+void EventBusService::ev_firmware_upgrade_done_handle(EvMsg &msg) {
     LOGI("**********ota upgrade done handle");
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
     DevModelStatus::ota_status.ota_progress = 100;
@@ -195,8 +183,7 @@ void EventBusService::ev_firmware_upgrade_done_handle(EvMsg& msg)
     StatusManagerService::Instance()->ReqUpdateStatus(ota_status_json);
 }
 
-void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg& msg)
-{
+void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg &msg) {
     LOGI("**********ota upgrade_fail handle");
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
     DevModelStatus::change_ota_status();
@@ -204,54 +191,47 @@ void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg& msg)
     StatusManagerService::Instance()->ReqUpdateStatus(ota_status_json);
 }
 
-void EventBusService::ev_appointment_task_change_handle(EvMsg& msg)
-{
+void EventBusService::ev_appointment_task_change_handle(EvMsg &msg) {
     LOGD("**********ev_appointment_task_change_handle");
     AppointmentInfo::need_send_appointment = true;
 }
 
-void EventBusService::ev_ui_start_handle(EvMsg& msg)
-{
-    if(ConnectedStatus::wifi_state() == 1){
+void EventBusService::ev_ui_start_handle(EvMsg &msg) {
+    if (ConnectedStatus::wifi_state() == 1) {
         SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
     }
-    if(ConnectedStatus::bt_state() == 1){
+    if (ConnectedStatus::bt_state() == 1) {
         SendEvent(EV_BT_CONNECTED);
     }
-    if(ConnectedStatus::net4g_state() == 1){
+    if (ConnectedStatus::net4g_state() == 1) {
         SendEvent(EV_4G_CONNECTED);
     }
 }
 
-void EventBusService::ev_ui_cutter_done_handle(EvMsg& msg)
-{
+void EventBusService::ev_ui_cutter_done_handle(EvMsg &msg) {
     DevParamInfo::mow_count = DevShmObj::dev_cfg_shm.GetInt("mow_count", 1);
     DevParamInfo::mow_mode = DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0);
     DevParamInfo::cutter_height = DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50);
 }
 
-void EventBusService::ev_factory_reset_handle(EvMsg& msg)
-{
+void EventBusService::ev_factory_reset_handle(EvMsg &msg) {
     LOGD("**********ev_factory_reset_handle");
     auto ctrl_handle = BusinessService::Instance()->GetCtrlHandle();
-    if(ctrl_handle){
+    if (ctrl_handle) {
         ctrl_handle->factory_reset();
     }
 }
 
-void EventBusService::ev_anti_loss_pose_update_handle(EvMsg& msg)
-{
+void EventBusService::ev_anti_loss_pose_update_handle(EvMsg &msg) {
     DevDataStatus::anti_loss_pose = *((ModAntiLossPose *)msg.data);
     DevDataStatus::change_anti_loss_pose();
 }
 
-void EventBusService::ev_mow_start_handle(EvMsg& msg)
-{
+void EventBusService::ev_mow_start_handle(EvMsg &msg) {
     DevModelStatus::mowing_status = {0, 0};
 }
 
-void EventBusService::ev_clear_navi_map_handle(EvMsg& msg)
-{
+void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     LOGI("***********************ev_clear_navi_map_handle");
     // 重置配置文件地图信息
     RemoteMapManager::Instance()->DeleteMap();
@@ -269,23 +249,20 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg& msg)
     FileParamInfo::area_time = "";
 }
 
-void EventBusService::ev_changer_location_handle(EvMsg& msg)
-{
+void EventBusService::ev_changer_location_handle(EvMsg &msg) {
     DevModelStatus::need_send_cur_path = true;
 }
 
-void EventBusService::ev_start_mapping_forbid_path_handle(EvMsg& msg)
-{
+void EventBusService::ev_start_mapping_forbid_path_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_start_mapping_forbid_path_handle===========");
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::AREA_MAPPING;
 }
 
-void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
-{
+void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_mapping_forbid_path_done_handle===========");
-    //BLE发送路径闭合事件
+    // BLE发送路径闭合事件
     auto map_handle = BusinessService::Instance()->GetMapHandle();
-    if(map_handle){
+    if (map_handle) {
         map_handle->SendMappingPathClosed(2);
     }
     // 加载禁区数据到文件
@@ -295,35 +272,31 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg& msg)
     FileParamInfo::is_mapping = false;
 }
 
-void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg& msg)
-{
+void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_mapping_forbid_path_fail_handle=======");
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
     FileParamInfo::is_mapping = false;
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
-void EventBusService::ev_start_mapping_remote_ctrl_path_handle(EvMsg& msg)
-{
+void EventBusService::ev_start_mapping_remote_ctrl_path_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_start_mapping_remote_ctrl_path_handle=========");
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
 }
 
-void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
-{   
+void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_mapping_remote_ctrl_path_done_handle=========");
     FileParamInfo::is_mapping = false;
     auto map_handle = BusinessService::Instance()->GetMapHandle();
-    if(map_handle){
+    if (map_handle) {
         map_handle->SendMappingPathClosed(1);
     }
     // 保存建图边缘路径
     std::string map_id;
-    if(RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id))
-    {
+    if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id)) {
         FileParamInfo::cur_used_map_id = map_id;
         FileParamInfo::cur_used_path_id = map_id;
-    }else{
+    } else {
         FileParamInfo::cur_used_map_id = "";
         FileParamInfo::has_uploaded_map_id = "";
         FileParamInfo::cur_used_path_id = "";
@@ -340,28 +313,24 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg& msg)
     FileParamInfo::is_mapping = false;
 }
 
-void EventBusService::ev_mapping_remote_ctrl_path_fail_handle(EvMsg& msg)
-{
+void EventBusService::ev_mapping_remote_ctrl_path_fail_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_mapping_remote_ctrl_path_fail_handle===========");
     FileParamInfo::is_mapping = false;
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
-void EventBusService::ev_start_mapping_acc_handle(EvMsg& msg)
-{
+void EventBusService::ev_start_mapping_acc_handle(EvMsg &msg) {
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::ACC_MAPPING;
 }
 
-void EventBusService::ev_stop_mapping_acc_handle(EvMsg& msg)
-{
+void EventBusService::ev_stop_mapping_acc_handle(EvMsg &msg) {
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
-void EventBusService::ev_req_save_mow_record_handle(EvMsg& msg)
-{
+void EventBusService::ev_req_save_mow_record_handle(EvMsg &msg) {
     LOGI("ev_req_save_mow_record_handle");
     auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
-    if(record_cloud_obj){
+    if (record_cloud_obj) {
         record_cloud_obj->SaveMowRecord();
     }
 }

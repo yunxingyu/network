@@ -110,8 +110,8 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_SWICH_INDOOR,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH}, // 能收到指令，响应失败。
     {LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},  // ok
 
-    {LdBleByteCmd::LD_BLE_CMD_BUILD_MAPPING,           Protocol::EU_IotCmd::IOT_CMD_MAPPING_START},
-   // {LdBleByteCmd::LD_BLE_CMD_BUILD_FORBID,           Protocol::EU_IotCmd::IOT_CMD_MAP_AREA_SET},
+    {LdBleByteCmd::LD_BLE_CMD_BUILD_MAPPING,           Protocol::EU_IotCmd::IOT_CMD_MAPPING},
+    {LdBleByteCmd::LD_BLE_CMD_BUILD_FORBID,           Protocol::EU_IotCmd::IOT_CMD_FORBID_MAPPING},
     {LdBleByteCmd::LD_BLE_CMD_MAPPING_REQ_ALL_PATH,           Protocol::EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH},
     //{LdBleByteCmd::LD_BLE_CMD_MAPPING_CUR_PATH,           Protocol::EU_IotCmd::},
     {LdBleByteCmd::LD_BLE_CMD_DELETE_MAP,           Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_MAP},

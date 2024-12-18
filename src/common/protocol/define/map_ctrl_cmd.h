@@ -40,12 +40,27 @@ enum class MappingCtrlCmd
     STOP,       // 停止建图
     GET_ALL_PATH, // 获取所有建图数据
 };
-struct MappingCtrl
-{
-    MappingCtrlCmd ctrl_cmd;  // 建图控制命令
-    MappingType mapping_type; // 建图类型
-    MappingStopType stop_type; // 停止建图类型
+// struct MappingCtrl
+// {
+//     MappingCtrlCmd ctrl_cmd;  // 建图控制命令
+//     MappingType mapping_type; // 建图类型
+//     MappingStopType stop_type; // 停止建图类型
+// };
+
+struct MappingCtrl {
+    std::string state;
+    int speed_v;
+    int speed_w;
+    int timestamp;
 };
+
+struct ForbidMappingCtrl {
+    std::string state;
+    int speed_v;
+    int speed_w;
+    int timestamp;
+};
+
 
 struct AreaSetCtrl
 {

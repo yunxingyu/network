@@ -44,6 +44,8 @@ public:
 
     int exec_handle(LDCtrlCmd::MappingCtrl data);
 
+    int exec_handle(LDCtrlCmd::ForbidMappingCtrl data);
+
     int exec_handle(LDCtrlCmd::AreaSetCtrl data);
 
     int exec_handle(LDCtrlCmd::DeleteMap data);

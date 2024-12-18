@@ -73,6 +73,8 @@ void on_init()
     }else{
         area_time.reset("");
     }
+
+    LOGD("file_param_info.cpp init end");
 }
 
 void get_all_status(nlohmann::json& root_json)

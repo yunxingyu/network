@@ -11,6 +11,8 @@
 
 
 #pragma pack(push, 1)
+
+// 实时路径
 typedef struct {           // 为了兼容一代的app尽量不修改一代的结构体，修改变量的含义
     int32_t header_len;    // sizeof(file_data_head_t)
     int32_t pack_index;    // 当前路径包
@@ -21,6 +23,15 @@ typedef struct {           // 为了兼容一代的app尽量不修改一代的�
     uint32_t time_stamp;   // 发送时候的时间戳
     uint64_t path_id;      // 与一次清扫id绑定
 } file_data_head_t;
+
+// 建图路径
+typedef struct {
+    uint8_t header_len;     // 头部长度
+    uint8_t data_len;       // 有效数据长度
+    uint32_t total_pos;     // 本包数据全部路径点数
+    uint32_t start_pos;     // 本包数据起始路径点位数
+} MappingPathDataHead;
+
 #pragma pack(pop)
 
 typedef struct {
@@ -40,6 +51,8 @@ typedef struct {
     std::string path_name;    // 路径名字
     std::string area_name;    // 区域名字
 } mow_record_data;
+
+#define BLE_SEND_CUR_PATH_POINT_NUM 12      // 实时路径滑窗发送的点数
 
 class PathUtil
 {

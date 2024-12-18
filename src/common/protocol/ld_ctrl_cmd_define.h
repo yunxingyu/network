@@ -23,9 +23,25 @@ namespace LDCtrlCmd
     using ProtocolAnyType = std::variant<__VA_ARGS__>; \
 
 //注册
-REGISTER_PROTOCOL(DistributionNet, ParamSet, VoiceSet, GetAllProperty, MowTaskCtrl,
-    MappingCtrl, AreaSetCtrl, DeleteMap, OtaStart, PinInput, 
-    PinCodeReset, LocalTime, FactoryReset, FindDev, RemoteControl)
+REGISTER_PROTOCOL (
+    DistributionNet,
+    ParamSet,
+    VoiceSet,
+    GetAllProperty,
+    MowTaskCtrl,
+    MappingCtrl,
+    AreaSetCtrl,
+    DeleteMap,
+    OtaStart,
+    PinInput,
+    PinCodeReset,
+    LocalTime,
+    FactoryReset,
+    FindDev,
+    RemoteControl,
+    ForbidMappingCtrl
+)
+
 } // namespace name
 
 

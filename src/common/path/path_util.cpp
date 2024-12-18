@@ -18,12 +18,11 @@
 
 namespace fs = std::filesystem;
 
-bool PathUtil::GetPathData(uint32_t increment, MowPath& buffer, uint32_t& pos, bool is_new_path)
-{
+bool PathUtil::GetPathData(uint32_t increment, MowPath &buffer, uint32_t &pos, bool is_new_path) {
 
-    bool bret = true; 
+    bool bret = true;
     // 获取全量路径点
-    if(increment <= 0){
+    if (increment <= 0) {
         return SHM_PATH->GetAllPathPoint(buffer);
     }
 
@@ -32,43 +31,43 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath& buffer, uint32_t& pos, b
         return false;
     }
 
-    if(mow_path_.path_len == pos){
+    if (mow_path_.path_len == pos) {
         return false;
     }
-    if(mow_path_.path_len <= 0){
+    if (mow_path_.path_len <= 0) {
         return false;
     }
 
     // 新路径
-    if(mow_path_.path_len < increment){
+    if (mow_path_.path_len < increment) {
         pos = 0;
     }
 
-    if(mow_path_.path_len < pos){
+    if (mow_path_.path_len < pos) {
         pos = 0;
     }
 
     int32_t total_path_len = mow_path_.path_len;
-    if(is_new_path){
+    if (is_new_path) {
         if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
             return false;
-        }else{
+        } else {
             buffer = mow_path_;
             pos = total_path_len;
         }
-    }else{
+    } else {
         std::vector<Point2D>::const_iterator First = mow_path_.path_points.begin() + pos; // 找到第二个迭代器
         std::vector<Point2D>::const_iterator Second;
 
-        if(mow_path_.path_len <= (pos + increment)){
+        if (mow_path_.path_len <= (pos + increment)) {
             Second = mow_path_.path_points.end(); // 找到第三个迭代器
             pos = mow_path_.path_len;
             bret = false; // 最后一个包
-        }else{
+        } else {
             Second = mow_path_.path_points.begin() + (pos + increment); // 找到第三个迭代器
             pos = pos + increment;
         }
-        buffer.path_points.assign(First,Second);
+        buffer.path_points.assign(First, Second);
         buffer.path_id = mow_path_.path_id;
         buffer.path_len = buffer.path_points.size();
     }

@@ -210,44 +210,48 @@ public:
     }
 
     // 地图
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingCtrl& protocol_data)
-    {
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MappingCtrl &protocol_data) {
         LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        if(len > 0){
-            try{
-                // recv msg: {"state":"build_map_init","speed_v":0,"speed_w":0,"timestamp":54305731}
-                // recv msg: {"state":"build_map_remote_to_acc","speed_v":0,"speed_w":0,"timestamp":54311184}
-                // recv msg: {"state":"build_map_acc","speed_v":0,"speed_w":0,"timestamp":54371403}
-                // recv msg: {"state":"build_map_continue_acc","speed_v":0,"speed_w":0,"timestamp":54362476}
-                // recv msg: {"state":"build_map_pause","speed_v":0,"speed_w":0,"timestamp":54331150}
-                nlohmann::json root_json = nlohmann::json::parse(data);
-                if(root_json.contains("mapping_type")){
-                    protocol_data.mapping_type = root_json["mapping_type"];
-                }
-                if(root_json.contains("cmd")){
-                    protocol_data.stop_type = root_json["cmd"];
-                }
-            }catch (nlohmann::json::parse_error& e){
-                std::cout << "parse service task protocol error: " << e.what() << std::endl;
-                return false;
-            }
-        }
-        switch (cmd){
-        case EU_IotCmd::IOT_CMD_MAPPING_START:
-            protocol_data.ctrl_cmd = MappingCtrlCmd::START;
-            break;
-        case EU_IotCmd::IOT_CMD_MAPPING_STOP:
-            protocol_data.ctrl_cmd = MappingCtrlCmd::STOP;
-            break;
-        case EU_IotCmd::IOT_CMD_MAPPING_SWITCH:
-            protocol_data.ctrl_cmd = MappingCtrlCmd::SWITCH;
-            break;
-        case EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH:
-            protocol_data.ctrl_cmd = MappingCtrlCmd::GET_ALL_PATH;
-            break;
-        default:
-            return false;
-        }
+        // if (len > 0) {
+        //     try {
+        //         // recv msg: {"state":"build_map_init","speed_v":0,"speed_w":0,"timestamp":54305731}
+        //         // recv msg: {"state":"build_map_remote_to_acc","speed_v":0,"speed_w":0,"timestamp":54311184}
+        //         // recv msg: {"state":"build_map_acc","speed_v":0,"speed_w":0,"timestamp":54371403}
+        //         // recv msg: {"state":"build_map_continue_acc","speed_v":0,"speed_w":0,"timestamp":54362476}
+        //         // recv msg: {"state":"build_map_pause","speed_v":0,"speed_w":0,"timestamp":54331150}
+        //         nlohmann::json root_json = nlohmann::json::parse(data);
+        //         if (root_json.contains("mapping_type")) {
+        //             protocol_data.mapping_type = root_json["mapping_type"];
+        //         }
+        //         if (root_json.contains("cmd")) {
+        //             protocol_data.stop_type = root_json["cmd"];
+        //         }
+        //     } catch (nlohmann::json::parse_error &e) {
+        //         std::cout << "parse service task protocol error: " << e.what() << std::endl;
+        //         return false;
+        //     }
+        // }
+        // switch (cmd) {
+        // case EU_IotCmd::IOT_CMD_MAPPING:
+        //     protocol_data.ctrl_cmd = MappingCtrlCmd::START;
+        //     break;
+        // case EU_IotCmd::IOT_CMD_MAPPING_STOP:
+        //     protocol_data.ctrl_cmd = MappingCtrlCmd::STOP;
+        //     break;
+        // case EU_IotCmd::IOT_CMD_MAPPING_SWITCH:
+        //     protocol_data.ctrl_cmd = MappingCtrlCmd::SWITCH;
+        //     break;
+        // case EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH:
+        //     protocol_data.ctrl_cmd = MappingCtrlCmd::GET_ALL_PATH;
+        //     break;
+        // default:
+        //     return false;
+        // }
+        return true;
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ForbidMappingCtrl &protocol_data) {
+        LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         return true;
     }
 
