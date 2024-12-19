@@ -161,9 +161,10 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
         // printf("ble_limit cmd[0x%x],[%d]:%s", package_cmd, p_data_len, p_data);
         return 0;
     }
-
-    LOGD("SendData:cmd[0x%x],[%d]:%s", package_cmd, p_data_len, p_data);
-
+    if(package_cmd != 0xFF){
+        LOGD("SendData:cmd[0x%x],[%d]:%s", package_cmd, p_data_len, p_data);
+    }
+    
     std::vector<LDBleSendPackage> data_vec;
     if (ble_processor_.BuildAllPacket(p_data, p_data_len, package_type, package_cmd, data_vec) == false) {
         LOGE("pack total data failed");

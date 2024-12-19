@@ -120,7 +120,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime& data)
         LOGE("exec_handle LocalTime json parse error:%s",e.what());
         return -1;
     }
-    return 0;
+    return 1;
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::FactoryReset& data)

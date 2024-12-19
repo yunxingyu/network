@@ -53,7 +53,10 @@ namespace Aws {
 
             // 响应
             std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd);
-            mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
+            if(!mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state))
+            {
+               LOGE("Reply error. str_state:[%s] topic:[%s]", str_state.c_str(), PLATFORM_PARAM->ReplyTopic().c_str()); 
+            }
 
             if (str_cmd == "app_state") {
                 is_app_online_ = true;
@@ -102,9 +105,10 @@ namespace Aws {
                         ret = BusinessService::Instance()->exec_handle(arg);
                     }
                     std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
-                    LOGD("publish response:[%s] str_cmd:[%s] ReplyTopic:[%s] ret:%d", 
-                        str_state.c_str(), str_cmd.c_str(), PLATFORM_PARAM->ReplyTopic().c_str(), ret);
-                    mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
+                    auto bret = mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
+                    LOGD("publish end str_state:[%s] str_cmd:[%s] ReplyTopic:[%s] exec_handle_ret:%d PublishRet:%d", 
+                        str_state.c_str(), str_cmd.c_str(), PLATFORM_PARAM->ReplyTopic().c_str(), ret, bret);
+                    
                 };
 
                 std::visit(exec_func, protocol_data);

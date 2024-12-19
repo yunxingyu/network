@@ -146,7 +146,7 @@ void StatusManagerService::IsReportStatus() {
     }
 
     if (ConnectedStatus::bt_state() == 1) {
-        LOGW("StatusManagerService::IsReportStatus()");
+        //LOGW("StatusManagerService::IsReportStatus()");
         PushStatus(false, EU_PlatformType::BLE_PLATFORM, change_status_json);
     }
 }
