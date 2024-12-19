@@ -69,57 +69,48 @@ public:
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS == cmd)
             {
-                protocol_data.anti_loss_switch = std::atoi(data);
+                if(root_json.contains("status")){
+                    protocol_data.anti_loss_switch = root_json["status"].get<int>();
+                    LOGD("recv bt data. covert_to_protocol anti_loss_switch: [%d]", std::atoi(data));
+                }
+                else {
+                    protocol_data.anti_loss_switch = std::atoi(data);
+                    LOGD("recv aws data. covert_to_protocol anti_loss_switch: [%d]", std::atoi(data));
+                }   
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH == cmd)
             {
-                protocol_data.log_switch = std::atoi(data);
-                
+                if(root_json.contains("status")){
+                    protocol_data.log_switch = root_json["status"].get<int>();
+                    LOGD("recv bt data. covert_to_protocol log_switch: [%d]", std::atoi(data));
+                }
+                else {
+                    protocol_data.log_switch = std::atoi(data);
+                    LOGD("recv aws data. covert_to_protocol log_switch: [%d]", std::atoi(data));
+                }              
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH == cmd)
             {
-                protocol_data.indoor_switch = std::atoi(data);
-                LOGD("covert_to_protocol indoor_switch: [%d]", std::atoi(data));
+                if(root_json.contains("status")){
+                    protocol_data.indoor_switch = root_json["status"].get<int>();
+                    LOGD("recv bt data. covert_to_protocol indoor_switch: [%d]", std::atoi(data));
+                }
+                else {
+                    protocol_data.indoor_switch = std::atoi(data);
+                    LOGD("recv aws data. covert_to_protocol indoor_switch: [%d]", std::atoi(data));
+                }
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_DRC_SWITCH == cmd)
             {
-                 protocol_data.drc_switch = std::atoi(data);
+                if(root_json.contains("status")){
+                    protocol_data.drc_switch = root_json["status"].get<int>();
+                    LOGD("recv bt data. covert_to_protocol drc_switch: [%d]", std::atoi(data));
+                }
+                else {
+                    protocol_data.drc_switch = std::atoi(data);
+                    LOGD("recv aws data. covert_to_protocol drc_switch: [%d]", std::atoi(data));
+                } 
             }
-#if 0
-            if(root_json.contains("volume")){
-                protocol_data.volume = root_json["volume"].get<int>();
-            }
-            if(root_json.contains("mow_count")){
-                protocol_data.mow_count = root_json["mow_count"].get<int>();
-            }
-            if(root_json.contains("mow_mode")){
-                protocol_data.mow_mode = root_json["mow_mode"].get<int>();
-            }
-            if(root_json.contains("cutter_height")){
-                protocol_data.cutter_height = root_json["cutter_height"].get<int>();
-            }
-            if(root_json.contains("ctl_rainer")){
-                // {"ctl_rainer":{"continue_time":10800,"switch":1}} // devlop 分支协议
-                protocol_data.rain_switch = root_json["ctl_rainer"]["switch"].get<int>();
-                protocol_data.rain_continue_time = root_json["ctl_rainer"]["continue_time"].get<int>();
-            }
-            if(root_json.contains("rain_continue_time")){
-                protocol_data.rain_continue_time = root_json["rain_continue_time"].get<int>();
-            }
-            if(root_json.contains("anti_loss_switch")){
-                protocol_data.anti_loss_switch = root_json["anti_loss_switch"].get<int>();
-            }
-            if(root_json.contains("log_switch")){
-                protocol_data.log_switch = root_json["log_switch"].get<int>();
-            }
-            if(root_json.contains("indoor_switch")){
-                protocol_data.indoor_switch = root_json["indoor_switch"].get<int>();
-            }
-            if(root_json.contains("drc_switch")){
-                std::cout << "drc_switch: " << root_json["drc_switch"].get<int>() << std::endl;
-                protocol_data.drc_switch = root_json["drc_switch"].get<int>();
-            }
-#endif
             return true;
         }
         catch (nlohmann::json::parse_error& e){
@@ -208,51 +199,62 @@ public:
         }
         return true;
     }
-
     // 地图
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MappingCtrl &protocol_data) {
         LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        // if (len > 0) {
-        //     try {
-        //         // recv msg: {"state":"build_map_init","speed_v":0,"speed_w":0,"timestamp":54305731}
-        //         // recv msg: {"state":"build_map_remote_to_acc","speed_v":0,"speed_w":0,"timestamp":54311184}
-        //         // recv msg: {"state":"build_map_acc","speed_v":0,"speed_w":0,"timestamp":54371403}
-        //         // recv msg: {"state":"build_map_continue_acc","speed_v":0,"speed_w":0,"timestamp":54362476}
-        //         // recv msg: {"state":"build_map_pause","speed_v":0,"speed_w":0,"timestamp":54331150}
-        //         nlohmann::json root_json = nlohmann::json::parse(data);
-        //         if (root_json.contains("mapping_type")) {
-        //             protocol_data.mapping_type = root_json["mapping_type"];
-        //         }
-        //         if (root_json.contains("cmd")) {
-        //             protocol_data.stop_type = root_json["cmd"];
-        //         }
-        //     } catch (nlohmann::json::parse_error &e) {
-        //         std::cout << "parse service task protocol error: " << e.what() << std::endl;
-        //         return false;
-        //     }
-        // }
-        // switch (cmd) {
-        // case EU_IotCmd::IOT_CMD_MAPPING:
-        //     protocol_data.ctrl_cmd = MappingCtrlCmd::START;
-        //     break;
-        // case EU_IotCmd::IOT_CMD_MAPPING_STOP:
-        //     protocol_data.ctrl_cmd = MappingCtrlCmd::STOP;
-        //     break;
-        // case EU_IotCmd::IOT_CMD_MAPPING_SWITCH:
-        //     protocol_data.ctrl_cmd = MappingCtrlCmd::SWITCH;
-        //     break;
-        // case EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH:
-        //     protocol_data.ctrl_cmd = MappingCtrlCmd::GET_ALL_PATH;
-        //     break;
-        // default:
-        //     return false;
-        // }
-        return true;
+        bool bret = false;
+        if (len > 0) {
+            try {
+                protocol_data.state = "";
+                protocol_data.speed_v = protocol_data.speed_w  = protocol_data.timestamp  = 0;
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                if (root_json.contains("state")) {
+                    protocol_data.state = root_json["state"];
+                    bret = true;
+                }
+                if (root_json.contains("speed_v")) {
+                    protocol_data.speed_v = root_json["speed_v"].get<int>();
+                }
+                if (root_json.contains("speed_w")) {
+                    protocol_data.speed_w = root_json["speed_w"].get<int>();
+                }
+                if (root_json.contains("timestamp")) {
+                    protocol_data.timestamp = root_json["timestamp"].get<int>();
+                }
+            } catch (nlohmann::json::parse_error &e) {
+                std::cout << "parse service task protocol error: " << e.what() << std::endl;
+                return false;
+            }
+        }
+        return bret;
     }
-
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ForbidMappingCtrl &protocol_data) {
         LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        return true;
+        bool bret = false;
+        if (len > 0) {
+            try {
+                protocol_data.state = "";
+                protocol_data.speed_v = protocol_data.speed_w  = protocol_data.timestamp  = 0;
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                if (root_json.contains("state")) {
+                    protocol_data.state = root_json["state"];
+                    bret = true;
+                }
+                if (root_json.contains("speed_v")) {
+                    protocol_data.speed_v = root_json["speed_v"].get<int>();
+                }
+                if (root_json.contains("speed_w")) {
+                    protocol_data.speed_w = root_json["speed_w"].get<int>();
+                }
+                if (root_json.contains("timestamp")) {
+                    protocol_data.timestamp = root_json["timestamp"].get<int>();
+                }
+            } catch (nlohmann::json::parse_error &e) {
+                std::cout << "parse service ForbidMappingCtrl protocol error: " << e.what() << std::endl;
+                return false;
+            }
+        }
+        return bret;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSetCtrl& protocol_data)
@@ -264,7 +266,7 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DeleteMap& protocol_data)
     {
         LOGD("DistributionNet. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        return true;
+        return false;
     }
 
     // 其他
@@ -311,7 +313,6 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, RemoteControl& protocol_data)
     {
-        // LOGD("RemoteControl recv msg: %s", data);
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 

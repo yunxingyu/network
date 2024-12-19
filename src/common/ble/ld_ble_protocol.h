@@ -99,15 +99,15 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_FACTORY_RESET,           Protocol::EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET}, // 没测
     {LdBleByteCmd::LD_BLE_CMD_FIND_ROBOT,           Protocol::EU_IotCmd::IOT_CMD_CTRL_FIND_DEV},  // ok
     {LdBleByteCmd::LD_BLE_CMD_FIRMWARE_UPGRADE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_OTA_START}, // 没测
-    //{LdBleByteCmd::LD_BLE_CMD_CTL_RAINER,           Protocol::EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME},
-    {LdBleByteCmd::LD_BLE_CMD_CTL_VOLUME,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET}, // 能收到指令，响应失败。
-    {LdBleByteCmd::LD_BLE_CMD_CTL_VOICE,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOICE_SET},  // 完全收不到
-    {LdBleByteCmd::LD_BLE_CMD_CTL_PARAM,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG},  // 割草参数  能收到指令，响应失败。
+    {LdBleByteCmd::LD_BLE_CMD_CTL_RAINER,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_VOLUME,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET}, // 能收到指令，
+    {LdBleByteCmd::LD_BLE_CMD_CTL_VOICE,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOICE_SET},  // ok
+    {LdBleByteCmd::LD_BLE_CMD_CTL_PARAM,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG},  // ok
     //{LdBleByteCmd::LD_BLE_CMD_GET_ALL_GROPS,           Protocol::EU_IotCmd::},
-    {LdBleByteCmd::LD_BLE_CMD_SWICH_ANTI_LOSS,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS}, // 没测
-    {LdBleByteCmd::LD_BLE_CMD_SWICH_LOG,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH}, // 能收到指令，响应失败。
-    {LdBleByteCmd::LD_BLE_CMD_SWICH_DRC,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_DRC_SWITCH}, // 能收到指令，响应失败。
-    {LdBleByteCmd::LD_BLE_CMD_SWICH_INDOOR,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH}, // 能收到指令，响应失败。
+    {LdBleByteCmd::LD_BLE_CMD_SWICH_ANTI_LOSS,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS}, // 
+    {LdBleByteCmd::LD_BLE_CMD_SWICH_LOG,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH}, // ok
+    {LdBleByteCmd::LD_BLE_CMD_SWICH_DRC,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_DRC_SWITCH}, // ok 
+    {LdBleByteCmd::LD_BLE_CMD_SWICH_INDOOR,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH}, // ok
     {LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},  // ok
 
     {LdBleByteCmd::LD_BLE_CMD_BUILD_MAPPING,           Protocol::EU_IotCmd::IOT_CMD_MAPPING},
@@ -116,7 +116,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     //{LdBleByteCmd::LD_BLE_CMD_MAPPING_CUR_PATH,           Protocol::EU_IotCmd::},
     {LdBleByteCmd::LD_BLE_CMD_DELETE_MAP,           Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_MAP},
 
-    {LdBleByteCmd::LD_BLE_CMD_MOW_START,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START}, // 能收到，在室内 响应失败。
+    {LdBleByteCmd::LD_BLE_CMD_MOW_START,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START}, // ok
     {LdBleByteCmd::LD_BLE_CMD_MOW_PAUSE,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE},
     {LdBleByteCmd::LD_BLE_CMD_MOW_CONTINUE,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE},
    // {LdBleByteCmd::LD_BLE_CMD_MOW_STOP,           Protocol::EU_IotCmd::},

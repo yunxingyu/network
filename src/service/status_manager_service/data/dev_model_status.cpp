@@ -45,6 +45,11 @@ void on_init()
 
 void get_all_status(nlohmann::json& root_json) 
 {
+    nlohmann::json robot_sta; // devlop分支协议
+    robot_sta["value"] = dev_model();
+    robot_sta["time"] = GetSystemTickSec();
+    root_json.merge_patch({{"robot_sta", robot_sta}});
+
     root_json.merge_patch({{"mode", dev_model()}});
     get_upgrading_status(root_json);
 
@@ -58,6 +63,11 @@ void get_all_status(nlohmann::json& root_json)
             acc_json["time"] = sec;
             root_json.merge_patch({{"acc_sta", acc_json}});
         }
+
+        nlohmann::json map_sta; // devlop分支协议
+        map_sta["value"] = mapping_status();
+        map_sta["time"] = GetSystemTickSec();
+        root_json.merge_patch({{"map_sta", map_sta}});
     } 
 
     if(dev_model() == EU_DevModel::ZONE_MOWING ||

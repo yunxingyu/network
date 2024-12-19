@@ -37,40 +37,49 @@ void ParamHandle::OnInit()
 
 int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
 {
+    int nret = -1;
     LOGD("ParamHandle::exec_handle ParamSet");
     if(data.volume){
         int value = data.volume.value();
         EventBusService::Instance()->SendEvent(EV_VOLUME_CTRL, &value, sizeof(value));
         DevParamInfo::volume = value;
+        nret = 1;
     }
     if(data.mow_count){
         int value = data.mow_count.value();
         DevParamInfo::mow_count = value;
+        nret = 1;
     }
     if(data.mow_mode){
         int value = data.mow_mode.value();
         DevParamInfo::mow_mode = value;
+        nret = 1;
     }
     if(data.cutter_height){
         int value = data.cutter_height.value();
         EventBusService::Instance()->SendEvent(EV_CUTTER_HIGH_CHANGE, &value, sizeof(value));
         DevParamInfo::cutter_height = value;
+        nret = 1;
     }
     if(data.rain_switch){
         int value = data.rain_switch.value();
         DevParamInfo::rain_switch = value;
+        nret = 1;
     }
     if(data.rain_continue_time){
         int value = data.rain_continue_time.value();
         DevParamInfo::rain_continue_time = value;
+        nret = 1;
     }
     if(data.anti_loss_switch){
         int value = data.anti_loss_switch.value();
         DevParamInfo::anti_loss_switch = value;
+        nret = 1;
     }
     if(data.log_switch){
         int value = data.log_switch.value();
         DevParamInfo::log_switch = value;
+        nret = 1;
     }
     if(data.indoor_switch){
         int value = data.indoor_switch.value();
@@ -80,14 +89,14 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
         }else{
             EventBusService::Instance()->SendEvent(EV_INDOOR_MODE_EXIT);
         }
-        
+        nret = 1;
     }
     if(data.drc_switch){
-        LOGD("ParamHandle::exec_handle drc_switch");
         int value = data.drc_switch.value();
         DevParamInfo::drc_switch = value;
+        nret = 1;
     }
-    return 0;
+    return nret;
 }
 
 int ParamHandle::exec_handle(LDCtrlCmd::VoiceSet& data)
