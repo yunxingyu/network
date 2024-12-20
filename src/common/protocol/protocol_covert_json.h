@@ -266,7 +266,7 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DeleteMap& protocol_data)
     {
         LOGD("DistributionNet. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        return false;
+        return true;
     }
 
     // 其他

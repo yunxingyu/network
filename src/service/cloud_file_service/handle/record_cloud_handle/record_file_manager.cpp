@@ -75,6 +75,11 @@ void RecordFileManager::SaveRecordFile(const std::string& mow_report_time)
     SaveMapDataFile(mow_record_map_file, mow_record_path_file);
     SaveMapAreaFile(mow_record_map_area_file);
 
+    LOGI("mow_record_file exists:%d ...", fs::exists(mow_record_file));
+    LOGI("mow_record_path_file exists:%d ...", fs::exists(mow_record_path_file));
+    LOGI("mow_record_map_file exists:%d ...", fs::exists(mow_record_map_file));
+    LOGI("mow_record_map_area_file exists:%d ...", fs::exists(mow_record_map_area_file));
+
     char command[612] = {0};
     std::string zip_name = "record_data_" + mow_report_time;
     snprintf(command, sizeof(command), "cd %s && tar -zcvf %s.tar.gz %s", mow_record_dir.c_str(), zip_name.c_str(), zip_name.c_str());

@@ -71,7 +71,7 @@ EventBusService::EventBusService() {
         {EV_RECORD_REMOTE_CONTROL_PATH_FAIL,    std::bind(&EventBusService::ev_mapping_remote_ctrl_path_fail_handle, this, std::placeholders::_1)},
         {EV_START_ACC_MAPPING,      std::bind(&EventBusService::ev_start_mapping_acc_handle, this, std::placeholders::_1)},
         {EV_STOP_ACC_MAPPING,       std::bind(&EventBusService::ev_stop_mapping_acc_handle, this, std::placeholders::_1)},
-        // {EV_REQ_SAVE_CLEAN_RECORD,  std::bind(&EventBusService::ev_req_save_mow_record_handle, this, std::placeholders::_1)},
+        {EV_REQ_SAVE_CLEAN_RECORD,  std::bind(&EventBusService::ev_req_save_mow_record_handle, this, std::placeholders::_1)},
 
     };
 

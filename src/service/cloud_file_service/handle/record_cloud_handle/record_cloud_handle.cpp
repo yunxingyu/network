@@ -38,6 +38,7 @@ bool RecordCloudHandle::IsNeedUpload()
 
 void RecordCloudHandle::StartUploadThread()
 {
+    LOGD("RecordCloudHandle::StartUploadThread +++++ ");
     std::lock_guard<std::mutex> lock(map_mutex_);
     if (is_thread_finish_)
     {
@@ -49,6 +50,7 @@ void RecordCloudHandle::StartUploadThread()
 
 void RecordCloudHandle::StopUploadThread()
 {
+    LOGD("RecordCloudHandle::StopUploadThread +++++ ");
     std::lock_guard<std::mutex> lock(map_mutex_);
     if (!stop_thread_)
     {
@@ -59,7 +61,7 @@ void RecordCloudHandle::StopUploadThread()
 
 void RecordCloudHandle::SaveMowRecord()
 {
-    LOGD("RecordCloudHandle::SaveMowRecord===");
+    LOGD("RecordCloudHandle::SaveMowRecord +++++ ");
     uint64_t now = GetSystemTick();
     tm *t = GetSystemLocalTime(now);
     char mow_report_time[128] = {0};
@@ -67,6 +69,7 @@ void RecordCloudHandle::SaveMowRecord()
                  t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
     
     record_file_manager_ptr_->SaveRecordFile(mow_report_time);
+    LOGD("RecordCloudHandle::SaveMowRecord ----- mow_report_time:[%s]", mow_report_time);
 }
 
 void RecordCloudHandle::DeleteMowRecord()
@@ -117,13 +120,13 @@ int RecordCloudHandle::UploadRecord(std::string file_path)
                 break;
             }
             if(UploadDataToCloud(upload_mow_record_param, file_path) != 0){
-                LOGE("upload mow_record is fail, file %s", file_path.c_str());
+                LOGE("upload mow_record is fail, file:[%s]  param:[%s]", file_path.c_str(), upload_mow_record_param.c_str());
                 if(stop_thread_){
                     LOGE("upload mow_record is fail, by other stop thread");
                     return -1;
                 }
             }else{
-                LOGD("upload mow_record is success, file %s", file_path.c_str());
+                LOGD("upload mow_record is success, file:[%s] param:[%s]", file_path.c_str(), upload_mow_record_param.c_str());
                 FileUtils::RemoveFile(file_path);
                 break;
             }
