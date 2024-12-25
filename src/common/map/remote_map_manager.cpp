@@ -60,6 +60,12 @@ void RemoteMapManager::OnInit()
     }else{
         std::string str_map_id = std::to_string(map_id);
         FileParamInfo::cur_used_map_id = str_map_id;
+
+        // xcy add. 这里还要检查area_time
+        MapAreaJson::MapAreaInfo map_area_info;
+        GetMapAreaInfo(map_area_info);
+        FileParamInfo::area_time = map_area_info.area_time;
+        LOGD("RemoteMapManager::OnInit() area_time:[%s]", FileParamInfo::area_time().c_str());
     }
 
     LOGD("RemoteMapManager::OnInit() end, cur_map_id_ is %s", FileParamInfo::cur_used_map_id().c_str());

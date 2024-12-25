@@ -48,7 +48,7 @@ void get_all_status(nlohmann::json& root_json)
         nlohmann::json active_area_json = nlohmann::json::parse(active_area());
         root_json.merge_patch({ {"active_area", active_area_json} });
     }catch(nlohmann::json::exception& e){
-        root_json.merge_patch({ {"active_area", ""} });
+        root_json["active_area"]["id"] = nlohmann::json::array();
     }
     get_anti_loss_pose(root_json);
 }
@@ -69,7 +69,7 @@ void get_changed_status(nlohmann::json& root_json)
             nlohmann::json active_area_json = nlohmann::json::parse(active_area());
             root_json.merge_patch({ {"active_area", active_area_json} });
         }catch(nlohmann::json::exception& e){
-            root_json.merge_patch({ {"active_area", ""} });
+            root_json["active_area"]["id"] = nlohmann::json::array();
         }
     }
     update_battery(root_json);

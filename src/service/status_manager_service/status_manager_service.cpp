@@ -142,6 +142,7 @@ void StatusManagerService::IsReportStatus() {
     }
 
     if (ConnectedStatus::iot_state() == 1) {
+        LOGD("IsReportStatus iot: %s", change_status_json.dump(4).c_str());
         PushStatus(false, EU_PlatformType::IOT_PLATFORM, change_status_json);
     }
 
@@ -229,8 +230,8 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
                 EventBusService::Instance()->SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE); // 更新预约
             }
         } else {
-            callback(change_status_json);
-            // LOGD("pub status: %s", change_status_json.dump(4).c_str());
+            // LOGD("PushStatus status: %s", change_status_json.dump(4).c_str());
+            callback(change_status_json);            
 
             if (change_status_json.contains("anti_loss_pose")) {
                 EventBusService::Instance()->SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE); // 更新预约

@@ -26,7 +26,7 @@ int main(int argc, char *argv[]) {
     while (g_running) {
 
         SleepMs(5000);
-        LOGD("New iot. running ...... ");
+        LOGD("New iot. running. 20241223 ...... ");
     }
 
     return 0; 

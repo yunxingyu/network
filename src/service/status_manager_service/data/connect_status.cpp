@@ -103,17 +103,20 @@ void get_changed_status(nlohmann::json& root_json)
     get_ipaddr(str_net_4g_ipaddr, str_wifi_sta_ipaddr);
     if(str_net_4g_ipaddr != net_4g_ipaddr){
         root_json.merge_patch({{"4g_ip_addr", str_net_4g_ipaddr}});
+        net_4g_ipaddr = str_net_4g_ipaddr; // xcy add.
     }
     if(str_wifi_sta_ipaddr != wifi_sta_ipaddr){
         root_json.merge_patch({{"sta_ip_addr", str_wifi_sta_ipaddr}});
         root_json.merge_patch({{"sta_ssid", wifi_sta_ssid()}});
+        wifi_sta_ipaddr = str_wifi_sta_ipaddr; // xcy add.
     }
 
     if(wifi_sta_ssid){
         root_json.merge_patch({{"sta_ssid", wifi_sta_ssid()}});
+        wifi_sta_ssid.reset();
     }
 #endif
-    send_4g_heartbeat(root_json);
+    // send_4g_heartbeat(root_json); // xcy add。先屏蔽
 }
 
 void get_ipaddr(std::string& str_net4g_ip_addr, std::string& str_sta_ip_addr)
@@ -137,6 +140,7 @@ void get_ipaddr(std::string& str_net4g_ip_addr, std::string& str_sta_ip_addr)
 
 void send_4g_heartbeat(nlohmann::json& root_json)
 {
+
     static uint64_t last_time =0;
 
     uint64_t now_time = GetCurrentTickMs();

@@ -153,9 +153,9 @@ void LogCloudHandle::SendOneFile(const std::string &root_dir) {
         std::string upload_param = nlohmann::json(upload_req).dump();
         if (UploadDataToCloud(upload_param, upload_file_path) == 0) {
             FileUtils::RemoveFile(upload_file_path);
-            LOGD("upload log file %s success", upload_req.file_name.c_str());
+            LOGD("upload log file %s success. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
         } else {
-            LOGD("upload log file %s fail", upload_req.file_name.c_str());
+            LOGE("upload log file %s fail. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
         }
     } else {
         // LOGE("drc file count is %d", cnt);
@@ -223,8 +223,10 @@ bool LogCloudHandle::GetUploadLogInfo(int file_type, const std::string &root_dir
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/drc_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
         upload_request.sub_category = "device";
     }
-    snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/txt_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
-
+    else {
+        LOGE("GetUploadLogInfo() file_type error:%d", (int)file_type);
+        snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/txt_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
+    }
     upload_request.category = "log";
     upload_request.file_name = name_;
 
