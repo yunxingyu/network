@@ -39,7 +39,8 @@ REGISTER_PROTOCOL (
     FactoryReset,
     FindDev,
     RemoteControl,
-    ForbidMappingCtrl
+    ForbidMappingCtrl,
+    ReqAllPath
 )
 
 } // namespace name

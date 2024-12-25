@@ -162,6 +162,16 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
     return -1;
 }
 
+void MapHandle::SendMapSubComplete(){
+    LOGD("SendMapSubComplete +++++ ");
+    ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE]);
+}
+
+void MapHandle::SendRemoteForbidComplete(){
+    LOGD("SendRemoteForbidComplete +++++ ");
+    ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_SUBGRAPH_COMPLETE]);
+}
+
 int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
     LOGD("MapHandle::AreaSetCtrl=========");
 

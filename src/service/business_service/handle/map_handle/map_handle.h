@@ -85,6 +85,10 @@ public:
 
     void SendMappingPathClosed(uint8_t data);
 
+    void SendMapSubComplete(); // 发送 build_map_sub_complete
+
+    void SendRemoteForbidComplete(); // 发送 build_remote_forbid_complete
+
 private:
     int StartMapping(LDCtrlCmd::MappingCtrl& data);  // 开始地图
 

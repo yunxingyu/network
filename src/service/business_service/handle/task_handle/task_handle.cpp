@@ -26,6 +26,24 @@ void TaskHandle::OnInit()
 
 }
 
+int TaskHandle::exec_handle(LDCtrlCmd::ReqAllPath& data)
+{
+    LOGD("TaskHandle::exec_handle. ReqAllPath ... ");
+    if(ConnectedStatus::wifi_state() != 1){
+        LOGW("TaskHandle::exec_handle. wifi no connected ... ");
+        return -1;
+    }
+
+    if(is_path_upload_thread_finish){
+        is_path_upload_thread_finish = false;
+        std::thread(&TaskHandle::ReqAllPath, this).detach();
+    }
+    else{
+        LOGD("TaskHandle::exec_handle. is_path_upload_thread_finish false. ... ");
+    }
+    return 0;
+}
+
 int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
 {
     int ret = -1; // 默认返回失败

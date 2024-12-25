@@ -162,7 +162,7 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
         return 0;
     }
     if(package_cmd != 0xFF){
-        LOGD("SendData:cmd[0x%x],[%d]:%s", package_cmd, p_data_len, p_data);
+        LOGD("SendData:cmd[0x%x], len:[%d]:%s", package_cmd, p_data_len, p_data);
     }
     
     std::vector<LDBleSendPackage> data_vec;

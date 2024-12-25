@@ -73,6 +73,8 @@ public:
 
     // 任务
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskCtrl& protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ReqAllPath& protocol_data) = 0; // xcy add.
+    
 
     // 地图
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingCtrl& protocol_data) = 0;

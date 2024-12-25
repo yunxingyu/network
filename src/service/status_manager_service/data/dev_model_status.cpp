@@ -261,6 +261,8 @@ void get_curPath(nlohmann::json& root_json)
         memcpy(send_buffer.data(), &cur_send_pos, 4);
         memcpy(send_buffer.data() + 4, (const char *)buff.path_points.data(), buff_size*sizeof(Point2D));
 
+        LOGD("mapping. cur_send_pos:%d pos:%d",cur_send_pos, pos);
+
         std::vector<char> base64_buffer;
         base64_buffer.resize(send_buffer_len * 2);
         base64_encode((const uint8_t *)send_buffer.data(), send_buffer_len, base64_buffer.data());

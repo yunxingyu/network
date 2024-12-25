@@ -12,6 +12,7 @@ public:
     void OnInit();
 
     int exec_handle(LDCtrlCmd::MowTaskCtrl& data);
+    int exec_handle(LDCtrlCmd::ReqAllPath& data);
 
 private:
     int StartCharge();

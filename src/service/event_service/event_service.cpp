@@ -264,6 +264,7 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if (map_handle) {
         map_handle->SendMappingPathClosed(2);
+        map_handle->SendRemoteForbidComplete(); // xcy add.
     }
     // 加载禁区数据到文件
     RemoteMapManager::Instance()->LoadShmMapForbidToFile();
@@ -290,6 +291,7 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if (map_handle) {
         map_handle->SendMappingPathClosed(1);
+        map_handle->SendMapSubComplete(); // xcy add.
     }
     // 保存建图边缘路径
     std::string map_id;

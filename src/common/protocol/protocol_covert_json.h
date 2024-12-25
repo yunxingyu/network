@@ -269,6 +269,12 @@ public:
         return true;
     }
 
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ReqAllPath& protocol_data)
+    {
+        LOGD("ReqAllPath. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        return true;
+    }
+
     // 其他
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, OtaStart& protocol_data)
     {

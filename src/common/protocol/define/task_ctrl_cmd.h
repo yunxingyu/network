@@ -63,6 +63,13 @@ struct MowTaskCtrl
     TaskData task_data;     // 任务数据
 };
 
+
+// 请求所有路径
+struct ReqAllPath
+{
+    /* data */
+};
+
 }
 
 #pragma pack(pop)  // 1字节对齐
