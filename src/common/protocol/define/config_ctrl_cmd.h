@@ -24,9 +24,9 @@ namespace LDCtrlCmd
 struct DistributionNet
 {
     std::string ssid; // 网络名称
-    std::string pwd; // 网络密码
+    std::string password; // 网络密码
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DistributionNet, ssid, pwd)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DistributionNet, ssid, password)
 
 
 /**

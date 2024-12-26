@@ -40,17 +40,30 @@ void CtrlHandle::OnInit()
     
 }
 
+// TaskExecute::ReceiveAwsMessage 会开线程来处理 OtaStart
 int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
 {
+    LOGD("recv otastart. category:[%s] version:[%s] md5:[%s] silent_upgrade:[%d]",
+        data.category.c_str(),data.version.c_str(),data.md5.c_str(), data.silent_upgrade) ;
     std::unique_lock<std::mutex> lock(ota_mutex_, std::defer_lock);
     if(!lock.try_lock()){
         LOGE("ota is busy, operation not allow");
         return -1;
     }
     int ret = -1;
+    if(0 == data.silent_upgrade)  // xcy add. 下载文件前要发送事件，通知状态变成OTA
+    {
+        // 正常升级
+        nlohmann::json json_data = data;
+        json_data["update_mode"] = "wait_download";
+        EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START,json_data.dump().c_str(),json_data.dump().size());
+    }
 
 #if IOT_PLATFORM == AWS_IOT
-    ret = aws_s3_download_ota(data);
+    auto tt0 = NowMs();
+    LOGD("aws_s3_download_ota start ... ");
+    ret = aws_s3_download_ota(data); // 这里会下载文件，耗时较长。
+    LOGD("aws_s3_download_ota end. ret:%d spend:%lld(s)",ret, static_cast<long long>((NowMs() - tt0) * 0.001f));
     ota_upgrade_type_ = data.silent_upgrade;
     DevModelStatus::ota_upgrade_type = ota_upgrade_type_;
 #endif
@@ -73,20 +86,21 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
         }
         // 发送语音 “下载失败”
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+        LOGE("upgrade failed. ret:%d",ret);
         return ret;
     }
     DevModelStatus::change_ota_status();
     // 发送UI “下载完成”屏显
     EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
 
-    EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START);
+    //EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START);
 
     if (ota_upgrade_type_ == 1) {   // 静默升级
         EventBusService::Instance()->SendEvent(EV_START_SILENT_UPGRADE_CMD);
     }else{
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
     }
-
+    LOGD("upgrade sucess. ota_upgrade_type_:%d ... ", ota_upgrade_type_);
     return ret;
 }
 
@@ -242,6 +256,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     }
 
     download_param = nlohmann::json(s3_download_file_request).dump();
+     LOGD("start download . download_param:%s", download_param.c_str());
 
     // 开始下载
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
@@ -292,6 +307,8 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
         DevModelStatus::change_ota_status();
         return -2;
     }
+
+    LOGD("download success. str_dest_file:%s", str_dest_file.c_str());
 
     // 下载成功，重命名文件
     fs::path dest_path = str_dest_file;
