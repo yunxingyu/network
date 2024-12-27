@@ -54,10 +54,11 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
     if(0 == data.silent_upgrade)  // xcy add. 下载文件前要发送事件，通知状态变成OTA
     {
         // 正常升级
-        nlohmann::json json_data = data;
+        nlohmann::json json_data;
         json_data["update_mode"] = "wait_download";
         EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START,json_data.dump().c_str(),json_data.dump().size());
     }
+    DevModelStatus::ota_upgrade_type = ota_upgrade_type_;
 
 #if IOT_PLATFORM == AWS_IOT
     auto tt0 = NowMs();
@@ -70,13 +71,14 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
 
     // 非静默升级
     if(ota_upgrade_type_ != 1){
-
+#if 0 // xcy add. 先屏蔽掉。能走到这里说明model是OTA
         if(DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::IDLE &&
             DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::CHARGE){
             LOGE("not allow to ota when device is busy");
             return -1;
         }
         DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::WAIT_DOWNLOAD;
+#endif
         DevModelStatus::change_ota_status();
     }
     if(ret != 0){
@@ -90,14 +92,15 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
         return ret;
     }
     DevModelStatus::change_ota_status();
+
     // 发送UI “下载完成”屏显
     EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
-
-    //EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START);
 
     if (ota_upgrade_type_ == 1) {   // 静默升级
         EventBusService::Instance()->SendEvent(EV_START_SILENT_UPGRADE_CMD);
     }else{
+        // 直接变成升级中
+        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
     }
     LOGD("upgrade sucess. ota_upgrade_type_:%d ... ", ota_upgrade_type_);
@@ -220,12 +223,12 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     std::string str_root_dir = OTA_DIR_PATH;
     std::string str_dest_file = OTA_FILE_DEST_PATH;
     std::string str_dest_temp_file = str_dest_file + "_tmp";
-
+#if 0  // xcy 测测试用。 忽略版本号
     if(ota_version == DevParamInfo::fw_version.system_version){
-        LOGE("ota_version %s is same as current version, no need to upgrade", ota_version);
+        LOGE("ota_version %s is same as current version, no need to upgrade", ota_version.c_str());
         return -1;
     }
-
+#endif
     if(!fs::exists(str_root_dir)){
         fs::create_directories(str_root_dir);
     }
@@ -285,8 +288,9 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
-
+#if 0
     DevModelStatus::ota_status.ota_progress = 100;
+#endif
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
 
     LOGD("ota download finished, is_download_success: %d", is_download_success);
@@ -334,9 +338,21 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
 
 void CtrlHandle::ota_download_progress(int progress)
 {
+    // ota_status.o ta_progress 是总的升级进度。progress是下载进度。不能直接赋值
+    static int prevprogress = 0;
+    if(prevprogress != progress)
+    {
+        LOGD("ota download file progress: [%d] -> [%d] .... ", prevprogress, progress); 
+        prevprogress = progress;
+        // 在 category = firmware；  且不是静默升级的时候要发
+        if(0 == ota_upgrade_type_)
+            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_PROCESS, &progress, sizeof(progress)); 
+    }
+    return; // xcy add. 屏蔽掉下面的代码
+
     if(progress != DevModelStatus::ota_status.ota_progress){
         DevModelStatus::ota_status.ota_progress = progress;
         DevModelStatus::change_ota_status();
-        LOGD("ota download progress: %d", progress);    
+        LOGD("ota download progress: %d", progress); 
     }
 }

@@ -5,10 +5,22 @@
 #include "ble_client.h"
 #include "date_time.h"
 
+#include <chrono>
+
 bool g_running = false;
 
+static long long GetNow_Steady_Ms()
+{
+	return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+static long long GetNow_Steady_Sec()
+{
+	return static_cast<long long>(GetNow_Steady_Ms() * 0.001f);
+}
+
 int main(int argc, char *argv[]) {
-    LOGD("hello . new iot. 20241205 ...... ");
+    LOGD("hello. new iot. ...... ");
     std::cout << "Hello, World!" << std::endl;
     g_running = true;
     
@@ -24,9 +36,8 @@ int main(int argc, char *argv[]) {
     ModelManager::Instance()->Start();
 
     while (g_running) {
-
-        SleepMs(5000);
-        LOGD("New iot. running. 20241223 ...... ");
+        SleepMs(1000 * 30);
+        LOGD("New iot. running. 20241226.  Equipment and boot:[%llds] ...... ", GetNow_Steady_Sec());
     }
 
     return 0; 
