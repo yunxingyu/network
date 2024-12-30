@@ -5,8 +5,6 @@
 #include <atomic>
 #include <mutex>
 #include "cloud_upload_inf.h"
-#include "log_writer.h"
-#include "closed_data_writer.h"
 
 #if IOT_PLATFORM == AWS_IOT
 #include "s3_protocol_define.h"
@@ -35,8 +33,6 @@ private:
     */
     void UploadThread();
 
-    void WriteThread();
-
     /**
      * @brief 日志上传
      * @param file_type 日志类型 0[文本] 1[图像] 2[drc]
@@ -58,7 +54,5 @@ private:
     std::atomic<bool> stop_write_thread_    {false};
 
     std::shared_ptr<CloudUploadInf> upload_inf_ptr_   {nullptr};
-    std::shared_ptr<LogWriter> log_writer_ptr_      {nullptr};
-    std::shared_ptr<ClosedDataWriter> closed_data_writer_ptr_ {nullptr};
     std::mutex log_mutex_;
 };

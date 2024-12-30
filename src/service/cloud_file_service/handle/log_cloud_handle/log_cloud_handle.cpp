@@ -12,15 +12,9 @@ namespace fs = std::filesystem;
 
 LogCloudHandle::LogCloudHandle() {
     upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
-    log_writer_ptr_ = std::make_shared<LogWriter>();
-    closed_data_writer_ptr_ = std::make_shared<ClosedDataWriter>();
 }
 
 void LogCloudHandle::OnInit() {
-    log_writer_ptr_->OnInit();
-    closed_data_writer_ptr_->OnInit();
-
-    std::thread(&LogCloudHandle::WriteThread, this).detach();
 }
 
 void LogCloudHandle::StartUploadThread() {
@@ -71,25 +65,6 @@ void LogCloudHandle::UploadThread() {
     LOGD("LogUploadThread finish------------------------");
 }
 
-void LogCloudHandle::WriteThread() {
-    LOGE("start LogWriteThread------------------------");
-    int32_t last_write_log_file_time = GetCurrentTickMs();
-    int32_t last_write_closed_loop_data_time = GetCurrentTickMs();
-    while (!stop_write_thread_) {
-        if (GetCurrentTickMs() - last_write_log_file_time > 1000) {
-            log_writer_ptr_->WriteLogData();
-            last_write_log_file_time = GetCurrentTickMs();
-        }
-
-        if (GetCurrentTickMs() - last_write_closed_loop_data_time > 1000) {
-            closed_data_writer_ptr_->WriteClosedData();
-            last_write_closed_loop_data_time = GetCurrentTickMs();
-        }
-        // 写日志
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    }
-}
-
 void LogCloudHandle::SendAllFile(int file_type, const std::string &root_dir) {
     std::vector<std::string> file;
     FileUtils::GetRegFileListWaitoutDots(root_dir, file);
@@ -136,29 +111,19 @@ void LogCloudHandle::SendOneFile(const std::string &root_dir) {
 #endif
 
     if (cnt >= 2) {
-        // 获取可用文件
         for (int index = 0; index < cnt; index++) {
-
             upload_file_path = root_dir + "/" + file.at(index);
-            if (!GetUploadLogInfo(DRC_LOG_TYPE, root_dir, file.at(index), upload_req, err_msg)) {
-                LOGE("upload log file %s error: %s", file.at(index).c_str(), err_msg.c_str());
-                index++;
-                if (index == cnt) {
-                    break;
+            LOGW("upload_file_path:%s", upload_file_path.c_str());
+            if (GetUploadLogInfo(DRC_LOG_TYPE, root_dir, file.at(index), upload_req, err_msg) == true) {
+                std::string upload_param = nlohmann::json(upload_req).dump();
+                if (UploadDataToCloud(upload_param, upload_file_path) == 0) {
+                    FileUtils::RemoveFile(upload_file_path);
+                    LOGD("upload log file %s success. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
+                } else {
+                    LOGE("upload log file %s fail. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
                 }
-                continue;
             }
         }
-
-        std::string upload_param = nlohmann::json(upload_req).dump();
-        if (UploadDataToCloud(upload_param, upload_file_path) == 0) {
-            FileUtils::RemoveFile(upload_file_path);
-            LOGD("upload log file %s success. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
-        } else {
-            LOGE("upload log file %s fail. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
-        }
-    } else {
-        // LOGE("drc file count is %d", cnt);
     }
 }
 
