@@ -1,142 +1,76 @@
 #include "dev_model_status.h"
-#include "dev_shm.h"
-#include "data_protocol.h"
-#include "data_common.h"
 #include "base64_encode.h"
+#include "data_common.h"
+#include "data_protocol.h"
+#include "dev_shm.h"
 
-namespace DevModelStatus
-{
-ParamMonitor<EU_DevModel> dev_model         {EU_DevModel::IDLE};
-ParamMonitor<std::string> curpath {""};
-ParamMonitor<EU_MappingStatus> mapping_status   {EU_MappingStatus::IDLE};
-OtaStatus ota_status                        {EU_OtaState::WAIT_DOWNLOAD, 0};
-ParamMonitor<MowingStatus> mowing_status    {{0, 0}};  
-int mow_zone;           // 割草划区任务状态
-int mow_full;           // 割草全图任务状态
+namespace DevModelStatus {
+    ParamMonitor<EU_DevModel> dev_model{EU_DevModel::IDLE};
+    ParamMonitor<std::string> curpath{""};
+    ParamMonitor<EU_MappingStatus> mapping_status{EU_MappingStatus::IDLE};
+    OtaStatus ota_status{EU_OtaState::WAIT_DOWNLOAD, 0};
+    ParamMonitor<MowingStatus> mowing_status{{0, 0}};
+    int mow_zone; // 割草划区任务状态
+    int mow_full; // 割草全图任务状态
 
-ParamMonitor<bool> ota_status_changed       {false};
-int ota_upgrade_type {0};
+    ParamMonitor<bool> ota_status_changed{false};
+    int ota_upgrade_type{0};
 
-bool need_send_cur_path {false};
-int32_t last_send_path_time = GetCurrentTickMs();
+    bool need_send_cur_path{false};
+    int32_t last_send_path_time = GetCurrentTickMs();
 
-void get_upgrading_status(nlohmann::json& root_json); //TODO: 获取固件升级进度
-void get_mowing_info(); //TODO: 获取割草机信息
-void get_curPath(nlohmann::json& root_json); //更新当前路径
-void get_mow_zone_status(nlohmann::json& root_json); //更新割草划区任务状态
-void get_mow_full_status(nlohmann::json& root_json); //更新割草划区任务状态
+    void get_upgrading_status(nlohmann::json &root_json); // TODO: 获取固件升级进度
+    void get_mowing_info();                               // TODO: 获取割草机信息
+    void get_curPath(nlohmann::json &root_json);          // 更新当前路径
+    void get_mow_zone_status(nlohmann::json &root_json);  // 更新割草划区任务状态
+    void get_mow_full_status(nlohmann::json &root_json);  // 更新割草划区任务状态
 
-void change_ota_status()
-{
-    if(ota_status_changed()){
-        ota_status_changed = false;
-    }else{
-        ota_status_changed = true;
-    }
-}
-
-void on_init()
-{
-    // 获取设备状态
-    ModUIBoardStatusFb mow_status;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
-    dev_model.reset((DevModelStatus::EU_DevModel)mow_status.MowerStatus);
-}
-
-void get_all_status(nlohmann::json& root_json) 
-{
-    nlohmann::json robot_sta; // devlop分支协议
-    robot_sta["value"] = dev_model();
-    robot_sta["time"] = GetSystemTickSec();
-    root_json.merge_patch({{"robot_sta", robot_sta}});
-
-    root_json.merge_patch({{"mode", dev_model()}});
-    get_upgrading_status(root_json);
-
-    if(mapping_status) {
-        root_json.merge_patch({{"mapping_status", mapping_status()}});
-        if(EU_MappingStatus::ACC_MAPPING == mapping_status())  // devlop分支协议
-        {
-            int32_t sec = GetSystemTickSec();
-            nlohmann::json acc_json;
-            acc_json["value"] = 1;
-            acc_json["time"] = sec;
-            root_json.merge_patch({{"acc_sta", acc_json}});
+    void change_ota_status() {
+        if (ota_status_changed) {
+            ota_status_changed = false;
+        } else {
+            ota_status_changed = true;
         }
-
-        nlohmann::json map_sta; // devlop分支协议
-        map_sta["value"] = mapping_status();
-        map_sta["time"] = GetSystemTickSec();
-        root_json.merge_patch({{"map_sta", map_sta}});
-    } 
-
-    if(dev_model() == EU_DevModel::ZONE_MOWING ||
-               dev_model() == EU_DevModel::GLOBAL_MOWING ||
-               dev_model() == EU_DevModel::POINT_MOWING) {
-
-        get_mowing_info(); //TODO: 获取割草机信息
-        int32_t sec = GetSystemTickSec();
-        nlohmann::json mowing_time_new_josn;
-        mowing_time_new_josn["value"] = mowing_status().mowing_time;
-        mowing_time_new_josn["time"] = sec;
-        nlohmann::json mowing_area_new_json;
-        mowing_area_new_json["value"] = mowing_status().mowing_area;
-        mowing_area_new_json["time"] = sec;
-
-        root_json.merge_patch({{"mowing_time_new", mowing_time_new_josn}});
-        root_json.merge_patch({{"mowing_area_new", mowing_area_new_json}});
     }
 
-    ModMowStatusFb zone_mow_st;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &zone_mow_st);
-    mow_zone = (int)zone_mow_st.mow_status;
-    root_json.merge_patch({ {"mow_zone", mow_zone}});
+    void on_init() {
+        // 获取设备状态
+        ModUIBoardStatusFb mow_status;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
+        dev_model.reset((DevModelStatus::EU_DevModel)mow_status.MowerStatus);
+    }
 
-    ModMowStatusFb full_mow_st;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_GLOBAL_MOW_STATUS_FB, &full_mow_st);
-    mow_full = (int)full_mow_st.mow_status;
-    root_json.merge_patch({ {"mow_full", mow_full}});
-}
-
-
-void get_changed_status(nlohmann::json& root_json) 
-{
-    if(dev_model) {
-        dev_model.reset();
-        root_json.merge_patch({{"mode", dev_model()}});
-
+    void get_all_status(nlohmann::json &root_json) {
         nlohmann::json robot_sta; // devlop分支协议
         robot_sta["value"] = dev_model();
         robot_sta["time"] = GetSystemTickSec();
         root_json.merge_patch({{"robot_sta", robot_sta}});
 
-    }
-    get_upgrading_status(root_json);
+        root_json.merge_patch({{"mode", dev_model()}});
+        get_upgrading_status(root_json);
 
-    if(mapping_status){
-        mapping_status.reset();
-        root_json.merge_patch({{"mapping_status", mapping_status()}});
-        if(EU_MappingStatus::ACC_MAPPING == mapping_status())  // devlop分支协议
-        {
-            int32_t sec = GetSystemTickSec();
-            nlohmann::json acc_json;
-            acc_json["value"] = 1;
-            acc_json["time"] = sec;
-            root_json.merge_patch({{"acc_sta", acc_json}});
+        if (mapping_status) {
+            root_json.merge_patch({{"mapping_status", mapping_status()}});
+            if (EU_MappingStatus::ACC_MAPPING == mapping_status()) // devlop分支协议
+            {
+                int32_t sec = GetSystemTickSec();
+                nlohmann::json acc_json;
+                acc_json["value"] = 1;
+                acc_json["time"] = sec;
+                root_json.merge_patch({{"acc_sta", acc_json}});
+            }
+
+            nlohmann::json map_sta; // devlop分支协议
+            map_sta["value"] = mapping_status();
+            map_sta["time"] = GetSystemTickSec();
+            root_json.merge_patch({{"map_sta", map_sta}});
         }
 
-        nlohmann::json map_sta; // devlop分支协议
-        map_sta["value"] = mapping_status();
-        map_sta["time"] = GetSystemTickSec();
-        root_json.merge_patch({{"map_sta", map_sta}});
-    }
+        if (dev_model() == EU_DevModel::ZONE_MOWING ||
+            dev_model() == EU_DevModel::GLOBAL_MOWING ||
+            dev_model() == EU_DevModel::POINT_MOWING) {
 
-    if(dev_model() == EU_DevModel::ZONE_MOWING ||
-               dev_model() == EU_DevModel::GLOBAL_MOWING ||
-               dev_model() == EU_DevModel::POINT_MOWING) {
-        
-        get_mowing_info(); //TODO: 获取割草机信息
-        if(mowing_status){
+            get_mowing_info(); // TODO: 获取割草机信息
             int32_t sec = GetSystemTickSec();
             nlohmann::json mowing_time_new_josn;
             mowing_time_new_josn["value"] = mowing_status().mowing_time;
@@ -148,160 +82,205 @@ void get_changed_status(nlohmann::json& root_json)
             root_json.merge_patch({{"mowing_time_new", mowing_time_new_josn}});
             root_json.merge_patch({{"mowing_area_new", mowing_area_new_json}});
         }
+
+        ModMowStatusFb zone_mow_st;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &zone_mow_st);
+        mow_zone = (int)zone_mow_st.mow_status;
+        root_json.merge_patch({{"mow_zone", mow_zone}});
+
+        ModMowStatusFb full_mow_st;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_GLOBAL_MOW_STATUS_FB, &full_mow_st);
+        mow_full = (int)full_mow_st.mow_status;
+        root_json.merge_patch({{"mow_full", mow_full}});
     }
 
-    get_curPath(root_json);
-    get_mow_zone_status(root_json);
-    get_mow_full_status(root_json);
-}  
+    void get_changed_status(nlohmann::json &root_json) {
+        if (dev_model) {
+            dev_model.reset();
+            root_json.merge_patch({{"mode", dev_model()}});
 
-void get_upgrading_status(nlohmann::json& root_json)
-{
-    // 静默升级不上保状态
-    if(ota_upgrade_type == 1){
-        return;
+            nlohmann::json robot_sta; // devlop分支协议
+            robot_sta["value"] = dev_model();
+            robot_sta["time"] = GetSystemTickSec();
+            root_json.merge_patch({{"robot_sta", robot_sta}});
+        }
+        get_upgrading_status(root_json);
+
+        if (mapping_status) {
+            mapping_status.reset();
+            root_json.merge_patch({{"mapping_status", mapping_status()}});
+            if (EU_MappingStatus::ACC_MAPPING == mapping_status()) // devlop分支协议
+            {
+                int32_t sec = GetSystemTickSec();
+                nlohmann::json acc_json;
+                acc_json["value"] = 1;
+                acc_json["time"] = sec;
+                root_json.merge_patch({{"acc_sta", acc_json}});
+            }
+
+            nlohmann::json map_sta; // devlop分支协议
+            map_sta["value"] = mapping_status();
+            map_sta["time"] = GetSystemTickSec();
+            root_json.merge_patch({{"map_sta", map_sta}});
+        }
+
+        if (dev_model() == EU_DevModel::ZONE_MOWING ||
+            dev_model() == EU_DevModel::GLOBAL_MOWING ||
+            dev_model() == EU_DevModel::POINT_MOWING) {
+
+            get_mowing_info(); // TODO: 获取割草机信息
+            if (mowing_status) {
+                int32_t sec = GetSystemTickSec();
+                nlohmann::json mowing_time_new_josn;
+                mowing_time_new_josn["value"] = mowing_status().mowing_time;
+                mowing_time_new_josn["time"] = sec;
+                nlohmann::json mowing_area_new_json;
+                mowing_area_new_json["value"] = mowing_status().mowing_area;
+                mowing_area_new_json["time"] = sec;
+
+                root_json.merge_patch({{"mowing_time_new", mowing_time_new_josn}});
+                root_json.merge_patch({{"mowing_area_new", mowing_area_new_json}});
+            }
+        }
+
+        get_curPath(root_json);
+        get_mow_zone_status(root_json);
+        get_mow_full_status(root_json);
     }
-    if(dev_model() == EU_DevModel::OTA){
-        #if 0
-        // 固件升级中，获取进度
-        if(ota_status.ota_state != EU_OtaState::FAILED &&
-        ota_status.ota_state != EU_OtaState::SUCCESS){
 
-            ota_status.ota_state = EU_OtaState::UPGRADING;
-            ModOtaProgressFb ota_upgrade_progress;
-            DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
-
-            if(ota_status.ota_progress != ota_upgrade_progress.total_progress){
-                ota_status.ota_progress = ota_upgrade_progress.total_progress;
-                LOGD("ota upgrade progress: %d", ota_upgrade_progress.total_progress);
+    void get_upgrading_status(nlohmann::json &root_json) {
+        // 静默升级不上保状态
+        if (ota_upgrade_type == 1) {
+            return;
+        }
+        if (dev_model() == EU_DevModel::OTA) {
+            static int progress = 0;
+            if (ota_status.ota_state == EU_OtaState::DOWNLOADING) {
+                if (progress != ota_status.ota_progress) {
+                    root_json.merge_patch({{"ota_status", ota_status}});
+                    progress = ota_status.ota_progress;
+                    if (progress == 100) {
+                        ota_status.ota_state = EU_OtaState::UPGRADING;
+                    }
+                }
+            } else if (ota_status.ota_state == EU_OtaState::UPGRADING) {
+                ModOtaProgressFb ota_upgrade_progress;
+                DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
+                ota_status.ota_progress = (int)((ota_upgrade_progress.total_progress - 80) / 0.2);
+                root_json.merge_patch({{"ota_status", ota_status}});
+            } else if (ota_status.ota_state == EU_OtaState::MD5_ERROR ||
+                       ota_status.ota_state == EU_OtaState::FAILED ||
+                       ota_status.ota_state == EU_OtaState::SUCCESS) {
                 root_json.merge_patch({{"ota_status", ota_status}});
             }
-        }else{
+        } else if (ota_status_changed) {
             root_json.merge_patch({{"ota_status", ota_status}});
+            ota_status_changed.reset();
         }
-        #else 
-            ModOtaProgressFb ota_upgrade_progress;
-            DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
-            if(ota_status.ota_progress != ota_upgrade_progress.total_progress){
-                ota_status.ota_progress = ota_upgrade_progress.total_progress;
-                LOGD("ota upgrade total_progress:%d. update_step:%d sub_progress:%d", 
-                    ota_upgrade_progress.total_progress, ota_upgrade_progress.update_step, ota_upgrade_progress.sub_progress);
-                root_json.merge_patch({{"ota_status", ota_status}});
+    }
+
+    void get_mowing_info() {
+        MowingStatus mowing_info;
+        ModMowRecordFb mow_record_fb;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
+
+        mowing_info.mowing_time = mow_record_fb.mow_time;
+        mowing_info.mowing_area = mow_record_fb.mow_area;
+
+        mowing_status = mowing_info;
+    }
+
+    void get_curPath(nlohmann::json &root_json) {
+        static uint32_t pos = 0;
+        if (need_send_cur_path ||
+            dev_model() == EU_DevModel::GLOBAL_MOWING ||
+            dev_model() == EU_DevModel::ZONE_MOWING ||
+            dev_model() == EU_DevModel::POINT_MOWING ||
+            dev_model() == EU_DevModel::BACK_TO_DOCK ||
+            dev_model() == EU_DevModel::RESUME_POINT) {
+            if (GetCurrentTickMs() - last_send_path_time < 2000) {
+                return;
             }
-        #endif
-    } 
-    else if(ota_status_changed){
-        root_json.merge_patch({{"ota_status", ota_status}});
-        ota_status_changed.reset();
+            need_send_cur_path = false;
+
+            MowPath buff = {};
+            // LOGD("get_curPath");
+            if (!PathUtil::Instance()->GetPathData(12, buff, pos, true)) {
+                return;
+            }
+            int buff_size = buff.path_points.size();
+            if (buff_size <= 0) {
+                return;
+            }
+            // LOGD("get_curPath 12");
+            // 发送
+            uint32_t cur_send_pos = pos - 12;
+            if (buff_size < 12) {
+                cur_send_pos = pos - buff_size;
+            }
+
+            std::string str_path_data;
+            // LOGD("get_curPath 13");
+            PathUtil::Instance()->ParsePathData(buff, cur_send_pos, str_path_data);
+            root_json.merge_patch({{"curpath", str_path_data}});
+            // LOGD("get_curPath 14");
+        }
+
+        if (dev_model() == EU_DevModel::MAPPING) {
+            MowPath buff = {};
+            if (!PathUtil::Instance()->GetPathData(12, buff, pos, true)) {
+                return;
+            }
+
+            int buff_size = buff.path_points.size();
+            if (buff.path_points.size() <= 0) {
+                return;
+            }
+
+            uint32_t cur_send_pos = pos - 12;
+            if (buff_size < 12) {
+                cur_send_pos = pos - buff_size;
+            }
+
+            // int end_id = buff_size - 1;
+            // LOGD("ParsePathData point_x:%d, point_y:%d", buff.path_points[end_id].x, buff.path_points[end_id].y);
+
+            int send_buffer_len = buff_size * sizeof(Point2D) + 4;
+
+            std::vector<char> send_buffer;
+            send_buffer.resize(send_buffer_len);
+            memcpy(send_buffer.data(), &cur_send_pos, 4);
+            memcpy(send_buffer.data() + 4, (const char *)buff.path_points.data(), buff_size * sizeof(Point2D));
+
+            LOGD("mapping. cur_send_pos:%d pos:%d", cur_send_pos, pos);
+
+            std::vector<char> base64_buffer;
+            base64_buffer.resize(send_buffer_len * 2);
+            base64_encode((const uint8_t *)send_buffer.data(), send_buffer_len, base64_buffer.data());
+
+            // root_json.merge_patch({ {"mapping_path", base64_buffer.data()}});
+            root_json.merge_patch({{"curpath", base64_buffer.data()}}); // xcy add. devlop协议没有mapping_path
+        }
     }
-}
 
-void get_mowing_info()
-{
-    MowingStatus mowing_info;
-    ModMowRecordFb mow_record_fb;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
-
-    mowing_info.mowing_time = mow_record_fb.mow_time;
-    mowing_info.mowing_area = mow_record_fb.mow_area;
-
-    mowing_status = mowing_info;
-}
-
-void get_curPath(nlohmann::json& root_json)
-{
-    static uint32_t pos = 0;
-    if (need_send_cur_path ||
-        dev_model() == EU_DevModel::GLOBAL_MOWING ||
-        dev_model() == EU_DevModel::ZONE_MOWING ||
-        dev_model() == EU_DevModel::POINT_MOWING ||
-        dev_model() == EU_DevModel::BACK_TO_DOCK || 
-        dev_model() == EU_DevModel::RESUME_POINT)
-    {
-        if(GetCurrentTickMs() - last_send_path_time < 2000){
-            return;
+    void get_mow_zone_status(nlohmann::json &root_json) {
+        ModMowStatusFb zone_mow_st;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &zone_mow_st);
+        int cur_mow_zone = (int)zone_mow_st.mow_status;
+        if (mow_zone != cur_mow_zone) {
+            mow_zone = cur_mow_zone;
+            root_json.merge_patch({{"mow_zone", mow_zone}});
         }
-        need_send_cur_path = false;
-
-        MowPath buff = {};
-        // LOGD("get_curPath");
-        if(!PathUtil::Instance()->GetPathData(12, buff, pos, true)){
-            return;
-        }
-        int buff_size = buff.path_points.size();
-        if(buff_size <= 0){
-            return;
-        }
-        // LOGD("get_curPath 12");
-        //发送
-        uint32_t cur_send_pos = pos-12;
-        if(buff_size < 12){
-            cur_send_pos = pos - buff_size;
-        }
-
-        std::string str_path_data;
-        // LOGD("get_curPath 13");
-        PathUtil::Instance()-> ParsePathData(buff, cur_send_pos, str_path_data);
-        root_json.merge_patch({ {"curpath", str_path_data}});
-        // LOGD("get_curPath 14");
     }
 
-    if(dev_model() ==EU_DevModel::MAPPING){
-        MowPath buff = {};
-        if(!PathUtil::Instance()->GetPathData(12, buff, pos, true)){
-            return;
+    void get_mow_full_status(nlohmann::json &root_json) {
+        ModMowStatusFb full_mow_st;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_GLOBAL_MOW_STATUS_FB, &full_mow_st);
+
+        int cur_mow_full = (int)full_mow_st.mow_status;
+        if (mow_full != cur_mow_full) {
+            mow_full = cur_mow_full;
+            root_json.merge_patch({{"mow_full", mow_full}});
         }
-
-        int buff_size = buff.path_points.size();
-        if(buff.path_points.size() <= 0){
-            return;
-        }
-
-        uint32_t cur_send_pos = pos-12;
-        if(buff_size < 12){
-            cur_send_pos = pos - buff_size;
-        }
-
-        // int end_id = buff_size - 1;
-        // LOGD("ParsePathData point_x:%d, point_y:%d", buff.path_points[end_id].x, buff.path_points[end_id].y);
-
-        int send_buffer_len = buff_size * sizeof(Point2D) + 4;
-
-        std::vector<char> send_buffer;
-        send_buffer.resize(send_buffer_len);
-        memcpy(send_buffer.data(), &cur_send_pos, 4);
-        memcpy(send_buffer.data() + 4, (const char *)buff.path_points.data(), buff_size*sizeof(Point2D));
-
-        LOGD("mapping. cur_send_pos:%d pos:%d",cur_send_pos, pos);
-
-        std::vector<char> base64_buffer;
-        base64_buffer.resize(send_buffer_len * 2);
-        base64_encode((const uint8_t *)send_buffer.data(), send_buffer_len, base64_buffer.data());
-
-        //root_json.merge_patch({ {"mapping_path", base64_buffer.data()}}); 
-        root_json.merge_patch({ {"curpath", base64_buffer.data()}}); // xcy add. devlop协议没有mapping_path
     }
-}
-
-void get_mow_zone_status(nlohmann::json& root_json){
-    ModMowStatusFb zone_mow_st;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &zone_mow_st);
-    int cur_mow_zone = (int)zone_mow_st.mow_status;
-    if(mow_zone != cur_mow_zone){
-        mow_zone = cur_mow_zone;
-        root_json.merge_patch({ {"mow_zone", mow_zone}});
-    }
-}
-
-void get_mow_full_status(nlohmann::json& root_json){
-    ModMowStatusFb full_mow_st;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_GLOBAL_MOW_STATUS_FB, &full_mow_st);
-
-    int cur_mow_full = (int)full_mow_st.mow_status;
-    if(mow_full != cur_mow_full){
-        mow_full = cur_mow_full;
-        root_json.merge_patch({ {"mow_full", mow_full}});
-    }
-}
-
 }

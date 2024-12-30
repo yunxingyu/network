@@ -1,20 +1,20 @@
 #include "ctrl_handle.h"
-#include <nlohmann/json.hpp>
-#include "event_service.h"
-#include "ld_log.h"
+#include "business_service.h"
 #include "carrier_io.h"
 #include "cloud_download_inf.h"
-#include "dev_param_info.h"
-#include "dev_model_status.h"
+#include "cloud_file_service.h"
 #include "connect_status.h"
+#include "dev_model_status.h"
+#include "dev_param_info.h"
+#include "event_service.h"
+#include "file_param_info.h"
+#include "http_util.h"
+#include "ld_log.h"
 #include "md5.h"
 #include "network_config.h"
-#include "status_manager_service.h"
-#include "http_util.h"
-#include "file_param_info.h"
-#include "cloud_file_service.h"
-#include "business_service.h"
 #include "remote_map_manager.h"
+#include "status_manager_service.h"
+#include <nlohmann/json.hpp>
 
 #include <filesystem>
 
@@ -25,38 +25,31 @@
 
 namespace fs = std::filesystem;
 
-CtrlHandle::CtrlHandle()
-{
-
+CtrlHandle::CtrlHandle() {
 }
 
-CtrlHandle::~CtrlHandle()
-{
-
+CtrlHandle::~CtrlHandle() {
 }
 
-void CtrlHandle::OnInit()
-{
-    
+void CtrlHandle::OnInit() {
 }
 
 // TaskExecute::ReceiveAwsMessage 会开线程来处理 OtaStart
-int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
-{
+int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
     LOGD("recv otastart. category:[%s] version:[%s] md5:[%s] silent_upgrade:[%d]",
-        data.category.c_str(),data.version.c_str(),data.md5.c_str(), data.silent_upgrade) ;
+         data.category.c_str(), data.version.c_str(), data.md5.c_str(), data.silent_upgrade);
     std::unique_lock<std::mutex> lock(ota_mutex_, std::defer_lock);
-    if(!lock.try_lock()){
+    if (!lock.try_lock()) {
         LOGE("ota is busy, operation not allow");
         return -1;
     }
     int ret = -1;
-    if(0 == data.silent_upgrade)  // xcy add. 下载文件前要发送事件，通知状态变成OTA
+    if (0 == data.silent_upgrade) // xcy add. 下载文件前要发送事件，通知状态变成OTA
     {
         // 正常升级
         nlohmann::json json_data;
         json_data["update_mode"] = "wait_download";
-        EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START,json_data.dump().c_str(),json_data.dump().size());
+        EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START, json_data.dump().c_str(), json_data.dump().size());
     }
     DevModelStatus::ota_upgrade_type = ota_upgrade_type_;
 
@@ -64,13 +57,13 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
     auto tt0 = NowMs();
     LOGD("aws_s3_download_ota start ... ");
     ret = aws_s3_download_ota(data); // 这里会下载文件，耗时较长。
-    LOGD("aws_s3_download_ota end. ret:%d spend:%lld(s)",ret, static_cast<long long>((NowMs() - tt0) * 0.001f));
+    LOGD("aws_s3_download_ota end. ret:%d spend:%lld(s)", ret, static_cast<long long>((NowMs() - tt0) * 0.001f));
     ota_upgrade_type_ = data.silent_upgrade;
     DevModelStatus::ota_upgrade_type = ota_upgrade_type_;
 #endif
 
     // 非静默升级
-    if(ota_upgrade_type_ != 1){
+    if (ota_upgrade_type_ != 1) {
 #if 0 // xcy add. 先屏蔽掉。能走到这里说明model是OTA
         if(DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::IDLE &&
             DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::CHARGE){
@@ -81,14 +74,14 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
 #endif
         DevModelStatus::change_ota_status();
     }
-    if(ret != 0){
-        if(ret != -2 && ota_upgrade_type_ != 1){
+    if (ret != 0) {
+        if (ret != -2 && ota_upgrade_type_ != 1) {
             DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
             DevModelStatus::change_ota_status();
         }
         // 发送语音 “下载失败”
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
-        LOGE("upgrade failed. ret:%d",ret);
+        LOGE("upgrade failed. ret:%d", ret);
         return ret;
     }
     DevModelStatus::change_ota_status();
@@ -96,9 +89,9 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
     // 发送UI “下载完成”屏显
     EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
 
-    if (ota_upgrade_type_ == 1) {   // 静默升级
+    if (ota_upgrade_type_ == 1) { // 静默升级
         EventBusService::Instance()->SendEvent(EV_START_SILENT_UPGRADE_CMD);
-    }else{
+    } else {
         // 直接变成升级中
         DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
@@ -107,8 +100,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart& data)
     return ret;
 }
 
-int CtrlHandle::exec_handle(LDCtrlCmd::PinInput& data)
-{
+int CtrlHandle::exec_handle(LDCtrlCmd::PinInput &data) {
     int pin = DevParamInfo::dev_pin();
     LOGW("pin:%d, data.pin_code:%d", pin, data.pin_code);
     if (pin == data.pin_code) {
@@ -117,58 +109,52 @@ int CtrlHandle::exec_handle(LDCtrlCmd::PinInput& data)
     return -1;
 }
 
-int CtrlHandle::exec_handle(LDCtrlCmd::PinCodeReset& data)
-{
+int CtrlHandle::exec_handle(LDCtrlCmd::PinCodeReset &data) {
     DevParamInfo::dev_pin = data.pin_code;
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     return 0;
 }
 
-int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime& data)
-{
+int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime &data) {
     LOGE("LDCtrlCmd::LocalTime");
-    try{
+    try {
         nlohmann::json json_data = data;
         std::string time_str = json_data.dump();
         LOGE("LDCtrlCmd::LocalTime, %s", time_str.c_str());
-        //TODO:设置本地时间
-        EventBusService::Instance()->SendEvent(EV_APP_SET_SYSTEM_TIME,time_str.c_str(),time_str.size());
-    }catch(nlohmann::json::parse_error& e){
-        LOGE("exec_handle LocalTime json parse error:%s",e.what());
+        // TODO:设置本地时间
+        EventBusService::Instance()->SendEvent(EV_APP_SET_SYSTEM_TIME, time_str.c_str(), time_str.size());
+    } catch (nlohmann::json::parse_error &e) {
+        LOGE("exec_handle LocalTime json parse error:%s", e.what());
         return -1;
     }
     return 1;
 }
 
-int CtrlHandle::exec_handle(LDCtrlCmd::FactoryReset& data)
-{
+int CtrlHandle::exec_handle(LDCtrlCmd::FactoryReset &data) {
     LOGD("CtrlHandle LDCtrlCmd::FactoryReset");
     EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
     return 0;
 }
 
-int CtrlHandle::exec_handle(LDCtrlCmd::FindDev& data)
-{
+int CtrlHandle::exec_handle(LDCtrlCmd::FindDev &data) {
     EventBusService::Instance()->SendEvent(EV_FIND_ROBOT);
     return 0;
 }
 
-int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl& data)
-{
+int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl &data) {
     // LOGD("LDCtrlCmd::RemoteControl, %d,  %d", data.speed_v, data.speed_w);
     CarrierIo::SetSpeed(data.speed_v, data.speed_w);
     return 0;
 }
 
-void CtrlHandle::factory_reset()
-{
+void CtrlHandle::factory_reset() {
     DevModelStatus::need_send_cur_path = false;
     DevParamInfo::factory_reset = 0;
 
     RemoteMapManager::Instance()->DeleteMap();
     // 删除录制路径信息
     auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
-    if(record_cloud_obj){
+    if (record_cloud_obj) {
         record_cloud_obj->DeleteMowRecord();
     }
 
@@ -184,17 +170,17 @@ void CtrlHandle::factory_reset()
     FileParamInfo::area_time = "";
 
     nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()},
-                                            {"map_time", ""},
-                                            {"path_time", ""},
-                                            {"area_time", ""},
-                                            {"area", "{}"}};   
+                                          {"map_time", ""},
+                                          {"path_time", ""},
+                                          {"area_time", ""},
+                                          {"area", "{}"}};
 
     std::this_thread::sleep_for(std::chrono::seconds(10));
     StatusManagerService::Instance()->ReqUpdateStatus(factory_status_json);
 
-    std::thread([this](){
+    std::thread([this]() {
         std::this_thread::sleep_for(std::chrono::seconds(30));
-        if(ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1){
+        if (ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) {
             std::string cert_file = MachineInfo::aws_cert_path();
             HttpUtil::SendClearServer(cert_file);
         }
@@ -202,19 +188,17 @@ void CtrlHandle::factory_reset()
         NetworkConfig::Instance()->ResetNetConfig();
 
         std::string record_dir = "/mnt/UDISK/mow_record";
-        if(fs::exists(record_dir)){
+        if (fs::exists(record_dir)) {
             fs::remove_all(record_dir);
         }
 
         EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_SHUTDOWN_CMD);
-
     }).detach();
 
     return;
 }
 
-int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
-{
+int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     int ret = 0;
     std::string url = data.url;
     std::string ota_version = data.version;
@@ -223,22 +207,22 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     std::string str_root_dir = OTA_DIR_PATH;
     std::string str_dest_file = OTA_FILE_DEST_PATH;
     std::string str_dest_temp_file = str_dest_file + "_tmp";
-#if 0  // xcy 测测试用。 忽略版本号
+#if 0 // xcy 测测试用。 忽略版本号
     if(ota_version == DevParamInfo::fw_version.system_version){
         LOGE("ota_version %s is same as current version, no need to upgrade", ota_version.c_str());
         return -1;
     }
 #endif
-    if(!fs::exists(str_root_dir)){
+    if (!fs::exists(str_root_dir)) {
         fs::create_directories(str_root_dir);
     }
 
-    if(!fs::exists(str_dest_file)){
+    if (!fs::exists(str_dest_file)) {
         std::ofstream os(str_dest_file.c_str(), std::ios::binary);
         os.close();
     }
 
-    if(fs::exists(str_dest_temp_file)){
+    if (fs::exists(str_dest_temp_file)) {
         fs::remove(str_dest_temp_file);
     }
     std::ofstream os(str_dest_temp_file.c_str(), std::ios::binary);
@@ -252,35 +236,32 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     s3_download_file_request.file_path = str_dest_temp_file;
     s3_download_file_request.is_silent = data.silent_upgrade;
     // 静默升级， 获取欲连接
-    if(data.silent_upgrade == 1){
+    if (data.silent_upgrade == 1) {
         s3_download_file_request.category = "firmware";
         s3_download_file_request.sub_category = "firmware";
         s3_download_file_request.file_name = url;
     }
 
     download_param = nlohmann::json(s3_download_file_request).dump();
-     LOGD("start download . download_param:%s", download_param.c_str());
+    LOGD("start download . download_param:%s", download_param.c_str());
 
     // 开始下载
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
     DevModelStatus::change_ota_status();
 
     int download_time_out = OTA_DOWNLOAD_TIME_OUT;
-    cloud_download_inf.StartDownLoad(download_param, [this](int progress){
-        ota_download_progress(progress);
-    }, download_time_out);
+    cloud_download_inf.StartDownLoad(download_param, [this](int progress) { ota_download_progress(progress); }, download_time_out);
 
     auto start_clock = std::chrono::steady_clock::now();
     bool is_download_finished = false;
     bool is_download_success = false;
 
     // 监听下载进度
-    while (!is_download_finished)
-    {
+    while (!is_download_finished) {
         is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
         std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
         // 下载超时中断下载
-        if(diff.count() > download_time_out){
+        if (diff.count() > download_time_out) {
             cloud_download_inf.StopDownload();
             LOGE("ota download timeout %2f> %d", diff.count(), download_time_out);
             is_download_success = false;
@@ -296,7 +277,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     LOGD("ota download finished, is_download_success: %d", is_download_success);
     // 下载失败，删除临时文件
     fs::path dest_temp_path = str_dest_temp_file;
-    if(!is_download_success){
+    if (!is_download_success) {
         LOGE("ota download failed");
         return -1;
     }
@@ -305,7 +286,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     MD5 md5_t;
     char *md5out = md5_t.digestFile(str_dest_temp_file.c_str());
 
-    if(strcmp(md5out, ota_md5.c_str()) != 0){
+    if (strcmp(md5out, ota_md5.c_str()) != 0) {
         LOGE("ota download md5 check failed");
         DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR; // MD5校验失败
         DevModelStatus::change_ota_status();
@@ -318,7 +299,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
     fs::path dest_path = str_dest_file;
     try {
         fs::copy(dest_temp_path, dest_path, fs::copy_options::update_existing);
-    } catch (const fs::filesystem_error& e) {
+    } catch (const fs::filesystem_error &e) {
         std::cerr << e.what() << std::endl;
         LOGE("ota download copy file failed: %s", e.what());
         return -1;
@@ -326,33 +307,26 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart& data)
 
     // 删除临时文件
     try {
-        if(fs::exists(dest_temp_path)){
+        if (fs::exists(dest_temp_path)) {
             fs::remove(dest_temp_path);
         }
-    }catch (const fs::filesystem_error& e) {
+    } catch (const fs::filesystem_error &e) {
         std::cerr << e.what() << std::endl;
     }
 
     return ret;
 }
 
-void CtrlHandle::ota_download_progress(int progress)
-{
-    // ota_status.o ta_progress 是总的升级进度。progress是下载进度。不能直接赋值
+void CtrlHandle::ota_download_progress(int progress) {
     static int prevprogress = 0;
-    if(prevprogress != progress)
-    {
-        LOGD("ota download file progress: [%d] -> [%d] .... ", prevprogress, progress); 
+    if (prevprogress != progress && progress % 2 == 0) {
+        LOGD("ota download file progress: [%d] -> [%d] .... ", prevprogress, progress);
         prevprogress = progress;
         // 在 category = firmware；  且不是静默升级的时候要发
-        if(0 == ota_upgrade_type_)
-            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_PROCESS, &progress, sizeof(progress)); 
-    }
-    return; // xcy add. 屏蔽掉下面的代码
-
-    if(progress != DevModelStatus::ota_status.ota_progress){
-        DevModelStatus::ota_status.ota_progress = progress;
-        DevModelStatus::change_ota_status();
-        LOGD("ota download progress: %d", progress); 
+        if (0 == ota_upgrade_type_) {
+            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_PROCESS, &progress, sizeof(progress));
+            DevModelStatus::ota_status.ota_progress = progress;
+            DevModelStatus::change_ota_status();
+        }
     }
 }
