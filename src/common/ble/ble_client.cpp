@@ -1,17 +1,16 @@
 #include "ble_client.h"
-#include "file_utils.h"
-#include "ld_log.h"
+#include "aes128.h"
 #include "bt_dev_list.h"
 #include "bt_log.h"
-#include "date_time.h"
-#include "aes128.h"
 #include "connect_status.h"
-#include "gatt_service.h"
+#include "date_time.h"
 #include "event_service.h"
+#include "file_utils.h"
+#include "gatt_service.h"
+#include "ld_log.h"
 #include <cstdio>
 
 BleClient::BleClient() : ModelBle() {
-
 }
 
 BleClient::~BleClient() {
@@ -38,7 +37,7 @@ void BleClient::OnInit() {
         LOGD("BleClient::RegisterCtrlResultCallback pack_cmd:%02x, code:%d", pack_cmd, code);
         if (pack_cmd == LD_BLE_CMD_PIN_VERIFICATION) {
             if (code == 1) {
-                last_heart_ms_ = GetCurrentTickMs();
+                UpdateHeartTimems(NowMs());
                 pin_check_flag_ = true;
             } else {
                 pin_check_flag_ = false;
@@ -65,33 +64,31 @@ void BleClient::Stop() {
     BLE_SERVICE->Stop();
 }
 
-void BleClient::PubData(uint8_t cmd, const char* data, uint32_t len)
-{
+void BleClient::PubData(uint8_t cmd, const char *data, uint32_t len) {
     SendData((uint8_t)0x01, cmd, data, len);
 }
 
 void BleClient::WorkThread() {
 
-    while (thread_flag_)
-    {
-        if(!connect_flag_ && !broadcast_success_){
+    while (thread_flag_) {
+        if (!connect_flag_ && !broadcast_success_) {
             if (BLE_SERVICE->BroadCast()) {
                 LOGD("Broadcast btmg success");
-                broadcast_success_ = true;  // 广播成功，等待连接
+                broadcast_success_ = true; // 广播成功，等待连接
             }
         }
 
         // 未连接继续监听
-        if(!connect_flag_){
+        if (!connect_flag_) {
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
             continue;
         }
 
         // 连接成功，等待pin码验证
-        if(connect_flag_ && !pin_check_flag_){
+        if (connect_flag_ && !pin_check_flag_) {
             auto cur_time_ms = GetCurrentTickMs();
             // pin码认证超时，主动断开设备连接
-            if(cur_time_ms - connected_time_ms > 30000){
+            if (cur_time_ms - connected_time_ms > 30000) {
                 LOGE("Pin check timeout, disconnect device");
                 bt_manager_le_disconnect();
             }
@@ -99,12 +96,11 @@ void BleClient::WorkThread() {
             continue;
         }
 
-        // 连接成功，pin码验证成功，开始监听心跳包
-        if(connect_flag_ && pin_check_flag_){
+        // 连接成功，pin码验证成功，非配网状态，开始监听心跳包
+        if (connect_flag_ && pin_check_flag_ && is_distribute_net_ == false) {
             auto cur_time_ms = GetCurrentTickMs();
-
-            // 心跳包超时，主动断开设备连接
-            if(cur_time_ms - last_heart_ms_ > 31000){
+            if (cur_time_ms - last_heart_ms_ > 31000) {
+                // 心跳包超时，主动断开设备连接
                 LOGE("Heartbeat timeout, disconnect device");
                 bt_manager_le_disconnect();
             }
@@ -127,7 +123,6 @@ void BleClient::GatConnectCb(char *addr, gatts_connection_event_t event, int err
         connect_flag_ = true;
         broadcast_success_ = false;
 
-
     } else if (event == BT_GATT_DISCONNECT) {
         LOGD("gatt server Disconnected: %s", addr);
         connect_flag_ = false;
@@ -139,9 +134,9 @@ void BleClient::GatConnectCb(char *addr, gatts_connection_event_t event, int err
     }
 
     ConnectedStatus::bt_state = connect_flag_ ? 1 : 0; // 连接成功
-    if(connect_flag_){
+    if (connect_flag_) {
         EventBusService::Instance()->SendEvent(EV_BT_CONNECTED);
-    }else{
+    } else {
         EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
     }
 }
@@ -161,10 +156,10 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
         // printf("ble_limit cmd[0x%x],[%d]:%s", package_cmd, p_data_len, p_data);
         return 0;
     }
-    if(package_cmd != 0xFF){
+    if (package_cmd != 0xFF) {
         LOGD("SendData:cmd[0x%x], len:[%d]:%s", package_cmd, p_data_len, p_data);
     }
-    
+
     std::vector<LDBleSendPackage> data_vec;
     if (ble_processor_.BuildAllPacket(p_data, p_data_len, package_type, package_cmd, data_vec) == false) {
         LOGE("pack total data failed");
@@ -250,9 +245,21 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
         return;
     }
 
+    if (recv_total_package.pack_cmd == LdBleByteCmd::LD_BLE_CMD_DISTRIBUTION_NETWORK) {
+        LOGD("start distribute_net");
+        is_distribute_net_ = true;
+    }
+
     std::string str = std::string(recv_data.data(), buff_len);
     LOGD("recv_data:cmd[0x%x],len[%d],data:%s", recv_total_package.pack_cmd, buff_len, str.c_str());
 
     ble_task_ptr_->RecvMessageProcessor(recv_total_package.pack_type, recv_total_package.pack_cmd, (uint8_t *)recv_data.data(), buff_len);
+
+    if (is_distribute_net_ == true) {
+        LOGD("distribute_net done");
+        UpdateHeartTimems(NowMs());
+        is_distribute_net_ = false;
+    }
+
     return;
 }

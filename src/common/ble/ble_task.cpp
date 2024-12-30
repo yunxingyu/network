@@ -36,7 +36,7 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
 
         // 数据转换：JSON格式
         LDCtrlCmd::ProtocolAnyType protocol_data;
-        LOGW("iot_cmd[%d],EU_ProtocolCovertType[%d],recv_buf[%d]:%s,",iot_cmd,Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,buf_len,(char *)recv_buf);
+        LOGW("iot_cmd[%d],EU_ProtocolCovertType[%d],recv_buf[%d]:%s",iot_cmd,Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,buf_len,(char *)recv_buf);
         if (protocol_covert_ptr_->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON, (char *)recv_buf, buf_len, protocol_data) == false) {
             LOGE("ble data covert json failed");
             return;
