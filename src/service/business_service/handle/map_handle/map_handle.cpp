@@ -182,13 +182,13 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
 
     EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
-    return 0;
+    return 1;
 }
 
 int MapHandle::exec_handle(LDCtrlCmd::DeleteMap data) {
     LOGD("MapHandle::DeleteMap========= %d", EV_DELETE_MAP);
     EventBusService::Instance()->SendEvent(EV_DELETE_MAP);
-    return 0;
+    return 1; // return 0 会提示失败
 }
 
 void MapHandle::StartUploadMappingPathThread() {
@@ -302,6 +302,9 @@ void MapHandle::UploadMappingPath() {
             LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
 
             PackBlePath(buff, cur_start_pos, cur_send_pos);
+
+            last_start_pos_ = cur_start_pos;  // xcy add.  要更新这两个，否则APP显示的路径很短。
+            last_send_pos_  = cur_send_pos; 
         }
 
         SleepMs(200);

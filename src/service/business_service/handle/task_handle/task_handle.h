@@ -13,6 +13,7 @@ public:
 
     int exec_handle(LDCtrlCmd::MowTaskCtrl& data);
     int exec_handle(LDCtrlCmd::ReqAllPath& data);
+    int exec_handle(LDCtrlCmd::StopAllTasks& data);
 
 private:
     int StartCharge();

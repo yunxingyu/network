@@ -51,6 +51,7 @@ public:
             {EU_IotCmd::IOT_CMD_TASK_REQ_ALL_PATH, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_CHARGE_START, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS, COVERT_FUN(StopAllTasks)},
 
             {EU_IotCmd::IOT_CMD_MAPPING, COVERT_FUN(MappingCtrl)},
             {EU_IotCmd::IOT_CMD_FORBID_MAPPING, COVERT_FUN(ForbidMappingCtrl)},

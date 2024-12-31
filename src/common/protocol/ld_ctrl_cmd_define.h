@@ -40,7 +40,8 @@ REGISTER_PROTOCOL (
     FindDev,
     RemoteControl,
     ForbidMappingCtrl,
-    ReqAllPath
+    ReqAllPath,
+    StopAllTasks
 )
 
 } // namespace name

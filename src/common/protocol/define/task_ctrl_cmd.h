@@ -70,6 +70,12 @@ struct ReqAllPath
     /* data */
 };
 
+// 结束当前任务
+struct StopAllTasks
+{
+    /* data */
+};
+
 }
 
 #pragma pack(pop)  // 1字节对齐

@@ -50,6 +50,7 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"req_all_path", Protocol::EU_IotCmd::IOT_CMD_TASK_REQ_ALL_PATH},
     {"charge_start", Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_START},
     {"charge_pause", Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE},
+    {"stop_all_tasks", Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS},
 
     {"area_set", Protocol::EU_IotCmd::IOT_CMD_MAP_AREA_SET},
     {"delete_map", Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_MAP},

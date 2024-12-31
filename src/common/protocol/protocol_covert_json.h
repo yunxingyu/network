@@ -265,13 +265,19 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DeleteMap& protocol_data)
     {
-        LOGD("DistributionNet. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        LOGD("DeleteMap. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         return true;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ReqAllPath& protocol_data)
     {
         LOGD("ReqAllPath. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        return true;
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, StopAllTasks& protocol_data)
+    {
+        LOGD("StopAllTasks. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         return true;
     }
 

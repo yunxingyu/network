@@ -70,6 +70,14 @@ int BusinessService::exec_handle(LDCtrlCmd::MowTaskCtrl data)
     return 0;
 }
 
+int BusinessService::exec_handle(LDCtrlCmd::StopAllTasks data)
+{
+ if(task_handle_ptr_){
+        return task_handle_ptr_->exec_handle(data);
+    }
+    return 0;
+}
+
 int BusinessService::exec_handle(LDCtrlCmd::MappingCtrl data)
 {
 #ifdef TEST

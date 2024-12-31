@@ -30,6 +30,7 @@ enum class EU_IotCmd: std::uint8_t
     IOT_CMD_TASK_REQ_ALL_PATH,   // 请求所有路径
     IOT_CMD_TASK_CHARGE_START,        // 开始回充
     IOT_CMD_TASK_CHARGE_PAUSE,        // 停止回充
+    IOT_CMD_TASK_STOP_ALL_TASKS, // 结束当前任务
 
     IOT_CMD_MAPPING,            // 建图指令
     IOT_CMD_FORBID_MAPPING,     // 禁区指令
@@ -74,7 +75,7 @@ public:
     // 任务
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MowTaskCtrl& protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ReqAllPath& protocol_data) = 0; // xcy add.
-    
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, StopAllTasks& protocol_data) = 0; // xcy add.
 
     // 地图
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, MappingCtrl& protocol_data) = 0;

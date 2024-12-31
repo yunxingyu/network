@@ -66,6 +66,8 @@ public:
 
     int exec_handle(LDCtrlCmd::RemoteControl data);
 
+    int exec_handle(LDCtrlCmd::StopAllTasks data);
+
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};
     std::shared_ptr<CtrlHandle> ctrl_handle_ptr_   {nullptr};

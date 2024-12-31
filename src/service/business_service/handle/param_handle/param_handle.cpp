@@ -114,6 +114,7 @@ int ParamHandle::exec_handle(LDCtrlCmd::VoiceSet& data)
     if(ret == 0){
         // 发送UI “下载完成”屏显
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
+        return 1;
     }
     return -1;
 }

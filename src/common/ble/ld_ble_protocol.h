@@ -78,6 +78,9 @@ typedef enum {
     LD_BLE_CMD_START_GO_TARGET_POINT        = 0x48,     // 定点到达
     LD_BLE_CMD_STOP_GO_TARGET_POINT         = 0x49,     // 结束定点到达
 
+    LD_BLE_CMD_STOP_ALL_TASKS               = 0x4A,     // 结束当前任务
+    LD_BLE_CMD_ALGORITHM_FACTORY_TEST       = 0x4B,     // 算法跑机测试
+
     LD_BLE_CMD_STATUS_REPORTED              = 0xFF      // 设备状态上报
 
 } LdBleByteCmd;
@@ -126,6 +129,8 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_STOP_CUSTOM_AREA_MOW,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_AREA_STOP},
     {LdBleByteCmd::LD_BLE_CMD_START_GO_TARGET_POINT,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_POINT},
     //{LdBleByteCmd::LD_BLE_CMD_STOP_GO_TARGET_POINT,           Protocol::EU_IotCmd::},
+
+    {LdBleByteCmd::LD_BLE_CMD_STOP_ALL_TASKS,           Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS},
 
     // --------- xcy add ---------
 };

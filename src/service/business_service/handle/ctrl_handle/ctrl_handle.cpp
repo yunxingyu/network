@@ -112,7 +112,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::PinInput &data) {
 int CtrlHandle::exec_handle(LDCtrlCmd::PinCodeReset &data) {
     DevParamInfo::dev_pin = data.pin_code;
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
-    return 0;
+    return 1;
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime &data) {
@@ -133,12 +133,12 @@ int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime &data) {
 int CtrlHandle::exec_handle(LDCtrlCmd::FactoryReset &data) {
     LOGD("CtrlHandle LDCtrlCmd::FactoryReset");
     EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_CMD);
-    return 0;
+    return 1;
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::FindDev &data) {
     EventBusService::Instance()->SendEvent(EV_FIND_ROBOT);
-    return 0;
+    return 1;
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl &data) {

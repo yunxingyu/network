@@ -41,7 +41,14 @@ int TaskHandle::exec_handle(LDCtrlCmd::ReqAllPath& data)
     else{
         LOGD("TaskHandle::exec_handle. is_path_upload_thread_finish false. ... ");
     }
-    return 0;
+    return 1;
+}
+
+int TaskHandle::exec_handle(LDCtrlCmd::StopAllTasks& data)
+{
+    LOGD("TaskHandle::exec_handle. StopAllTasks ... ");
+    EventBusService::Instance()->SendEvent(EV_APP_STOP_ALL_TASKS_CMD);
+    return 1;
 }
 
 int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
