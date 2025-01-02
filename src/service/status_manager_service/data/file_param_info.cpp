@@ -4,6 +4,7 @@
 #include "date_time.h"
 #include "path_util.h"
 #include "cloud_file_service.h"
+#include "shm_navi_map.h"
 
 namespace FileParamInfo
 {
@@ -24,6 +25,9 @@ ParamMonitor<std::string> has_uploaded_path_id    {""};
 ParamMonitor<std::string> cur_used_area_id       {""};    
 ParamMonitor<std::string> has_uploaded_area_id    {""};
 
+ParamMonitor<int> has_map_changed   {0};
+HasMap has_map {0, 0};
+
 void changed_used_map_id_cb(std::string value);
 void changed_upload_map_id_cb(std::string value);
 
@@ -31,7 +35,7 @@ void changed_used_path_id_cb(std::string value);
 void changed_upload_path_id_cb(std::string value);
 
 void changed_used_forbid_id_cb(std::string value);
-void changed_upload_forbid_id_cb(std::string value); 
+void changed_upload_forbid_id_cb(std::string value);
 
 void on_init()
 {
@@ -74,6 +78,11 @@ void on_init()
         area_time.reset("");
     }
 
+    if (SHM_NAVIMAP->ExistRemoteMap() == true) {
+        has_map.value = 1;
+        has_map.time = GetSystemTickSec();
+    }
+
     LOGD("file_param_info.cpp init end");
 }
 
@@ -84,6 +93,8 @@ void get_all_status(nlohmann::json& root_json)
         {"path_time", path_time()},
         {"area_time", area_time()},
     });
+
+    root_json.merge_patch({{"has_map", has_map}});
 }
 
 void get_changed_status(nlohmann::json& root_json)
@@ -101,6 +112,13 @@ void get_changed_status(nlohmann::json& root_json)
     if(area_time){
         area_time.reset();
         root_json.merge_patch({ {"area_time", area_time()} });
+    }
+
+    if (has_map_changed) {
+        has_map_changed.reset();
+        has_map.value = has_map_changed();
+        has_map.time = GetSystemTickSec();
+        root_json.merge_patch({{"has_map", has_map}});
     }
 }
 

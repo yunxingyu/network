@@ -119,8 +119,8 @@ private:
     // 请求上报割草记录
     inline void ev_req_save_mow_record_handle(EvMsg& msg);
 
-    // // 规控，初始化完成
-    // inline void EvMappingPathInitDoneHandle(EvMsg& msg);
+    // 规控，初始化完成
+    inline void EvRemoteClearPathDoneHandle(EvMsg& msg);
 
 private:
     bool is_monitor_thread_running_ {true};

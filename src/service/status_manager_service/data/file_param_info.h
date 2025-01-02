@@ -14,6 +14,12 @@
 namespace FileParamInfo
 {
 
+struct HasMap {
+    int value;
+    int time;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(HasMap, value, time)
+
 extern ParamMonitor<std::string> map_time;      //时间戳：app根据时间戳从S3拉取地图
 extern ParamMonitor<std::string> path_time;     //时间戳：app根据时间戳从S3拉取历史路径
 extern ParamMonitor<std::string> area_time;   //时间戳：app根据时间戳从S3拉取禁区信息
@@ -29,6 +35,9 @@ extern ParamMonitor<std::string> has_uploaded_path_id; //已经上传的建图�
 
 extern ParamMonitor<std::string> cur_used_area_id;        //当前使用的禁区id
 extern ParamMonitor<std::string> has_uploaded_area_id;    //经上传的禁区id
+
+extern ParamMonitor<int> has_map_changed;
+extern HasMap has_map;           // 是否有图
 
 void on_init();
 

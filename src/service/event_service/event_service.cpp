@@ -72,7 +72,7 @@ EventBusService::EventBusService() {
         {EV_START_ACC_MAPPING,      std::bind(&EventBusService::ev_start_mapping_acc_handle, this, std::placeholders::_1)},
         {EV_STOP_ACC_MAPPING,       std::bind(&EventBusService::ev_stop_mapping_acc_handle, this, std::placeholders::_1)},
         {EV_REQ_SAVE_CLEAN_RECORD,  std::bind(&EventBusService::ev_req_save_mow_record_handle, this, std::placeholders::_1)},
-
+        {EV_REMOTE_CLEAR_PATH_DONE, std::bind(&EventBusService::EvRemoteClearPathDoneHandle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list = monitor_event_list;
@@ -160,18 +160,12 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
     LOGD(" ********** mow_status:%d sub_status:%d **********", mow_status.MowerStatus, mow_status.sub_status);
     DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
     DevModelStatus::mapping_status = (DevModelStatus::EU_MappingStatus)mow_status.sub_status;
-    if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING) {
-        auto map_handle = BusinessService::Instance()->GetMapHandle();
-        if (map_handle) {
-            map_handle->StartUploadMappingPathThread();
-        }
-        FileParamInfo::is_mapping = true;
-    } else {
+
+    if (DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
         if (map_handle) {
             map_handle->StopUploadMappingPathThread();
         }
-        DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
     }
 }
 
@@ -248,6 +242,8 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     FileParamInfo::map_time = "";
     FileParamInfo::path_time = "";
     FileParamInfo::area_time = "";
+
+    FileParamInfo::has_map_changed = 0;
 }
 
 void EventBusService::ev_changer_location_handle(EvMsg &msg) {
@@ -293,6 +289,7 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
     if (map_handle) {
         map_handle->SendMappingPathClosed(1);
         map_handle->SendMapSubComplete(); // xcy add.
+        FileParamInfo::has_map_changed = 1;
     }
     // 保存建图边缘路径
     std::string map_id;
@@ -335,5 +332,14 @@ void EventBusService::ev_req_save_mow_record_handle(EvMsg &msg) {
     auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
     if (record_cloud_obj) {
         record_cloud_obj->SaveMowRecord();
+    }
+}
+
+void EventBusService::EvRemoteClearPathDoneHandle(EvMsg &msg) {
+    LOGI("EvRemoteClearPathDoneHandle");
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if (map_handle) {
+        map_handle->StartUploadMappingPathThread();
+        FileParamInfo::is_mapping = true;
     }
 }

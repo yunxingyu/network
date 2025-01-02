@@ -33,6 +33,7 @@ const int16_t iot_events_list[] = {
     EV_START_ACC_MAPPING,                   // 开始自动ACC建图
     EV_STOP_ACC_MAPPING,                    // 停止ACC建图 
     EV_REQ_SAVE_CLEAN_RECORD,               // 请求保存清扫记录
+    EV_REMOTE_CLEAR_PATH_DONE,              // 遥控清除路径完成
 
     EV_MOW_END,
     EV_MOW_FINISH,
