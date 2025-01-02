@@ -116,7 +116,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_MappingStatus, {
     {EU_MappingStatus::IDLE, "idle"},
     {EU_MappingStatus::ACC_MAPPING, "acc_mapping"},
     {EU_MappingStatus::CTRL_MAPPING, "ctrl_mapping"},
-    {EU_MappingStatus::AREA_MAPPING, "area_mapping"}
+    {EU_MappingStatus::AREA_MAPPING, "forbid_mapping"}
 })
 
 

@@ -159,6 +159,7 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
     LOGD(" ********** mow_status:%d sub_status:%d **********", mow_status.MowerStatus, mow_status.sub_status);
     DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
+    DevModelStatus::mapping_status = (DevModelStatus::EU_MappingStatus)mow_status.sub_status;
     if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
         if (map_handle) {

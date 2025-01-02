@@ -59,6 +59,14 @@ namespace DevModelStatus {
                 acc_json["time"] = sec;
                 root_json.merge_patch({{"acc_sta", acc_json}});
             }
+            else
+            {
+                int32_t sec = GetSystemTickSec();
+                nlohmann::json acc_json;
+                acc_json["value"] = 0;
+                acc_json["time"] = sec;
+                root_json.merge_patch({{"acc_sta", acc_json}});
+            }
 
             nlohmann::json map_sta; // devlop分支协议
             map_sta["value"] = mapping_status();
@@ -114,6 +122,14 @@ namespace DevModelStatus {
                 int32_t sec = GetSystemTickSec();
                 nlohmann::json acc_json;
                 acc_json["value"] = 1;
+                acc_json["time"] = sec;
+                root_json.merge_patch({{"acc_sta", acc_json}});
+            }
+            else
+            {
+                int32_t sec = GetSystemTickSec();
+                nlohmann::json acc_json;
+                acc_json["value"] = 0;
                 acc_json["time"] = sec;
                 root_json.merge_patch({{"acc_sta", acc_json}});
             }
