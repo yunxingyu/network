@@ -27,6 +27,7 @@ ParamMonitor<std::string> has_uploaded_area_id    {""};
 
 ParamMonitor<int> has_map_changed   {0};
 HasMap has_map {0, 0};
+bool need_upload_area = false;
 
 void changed_used_map_id_cb(std::string value);
 void changed_upload_map_id_cb(std::string value);

@@ -178,8 +178,8 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
     RemoteMapManager::Instance()->LoadMapAreaToFile(data.forbid_areas, data.custom_areas,
                                                     data.delete_custom_areas, data.delete_forbid_areas, data.delete_remote_forbid_areas);
 
-    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-
+    //FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+    FileParamInfo::need_upload_area = true;
     EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     return 1;

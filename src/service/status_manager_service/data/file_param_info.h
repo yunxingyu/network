@@ -39,6 +39,8 @@ extern ParamMonitor<std::string> has_uploaded_area_id;    //经上传的禁区id
 extern ParamMonitor<int> has_map_changed;
 extern HasMap has_map;           // 是否有图
 
+extern bool need_upload_area;
+
 void on_init();
 
 void get_all_status(nlohmann::json& root_json);

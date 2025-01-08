@@ -296,7 +296,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
     }
 
     map_area_info.area_time = GetCurrTsStr();
-    FileParamInfo::area_time = map_area_info.area_time;
+    //FileParamInfo::area_time = map_area_info.area_time;
     SaveMapAreaInfo(map_area_info);
 }
 

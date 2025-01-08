@@ -50,15 +50,23 @@ namespace Aws {
                 return;
             }
             LOGD("msg:[%s] str_cmd[%s]:%s", msg.c_str(), str_cmd.c_str(), json_data.c_str());
-
+#if 0
             // 响应
             std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd);
             if(!mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state))
             {
                LOGE("Reply error. str_state:[%s] topic:[%s]", str_state.c_str(), PLATFORM_PARAM->ReplyTopic().c_str()); 
             }
-
+#endif
             if (str_cmd == "app_state") {
+                
+                // xcy add. 把上面的注释掉。不回复。
+                std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd);
+                if(!mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state))
+                {
+                LOGE("Reply error. str_state:[%s] topic:[%s]", str_state.c_str(), PLATFORM_PARAM->ReplyTopic().c_str()); 
+                }
+
                 is_app_online_ = true;
                 ConnectedStatus::app_active = 1;
                 common_timer_ptr_->Start(60);
@@ -104,7 +112,8 @@ namespace Aws {
                     } else {
                         ret = BusinessService::Instance()->exec_handle(arg);
                     }
-                    std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
+                    //std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
+                    std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd, ret);
                     auto bret = mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
                     LOGD("publish end str_state:[%s] str_cmd:[%s] ReplyTopic:[%s] exec_handle_ret:%d PublishRet:%d", 
                         str_state.c_str(), str_cmd.c_str(), PLATFORM_PARAM->ReplyTopic().c_str(), ret, bret);

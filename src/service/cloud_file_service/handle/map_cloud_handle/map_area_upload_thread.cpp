@@ -40,13 +40,13 @@ void MapAreaUploadThread::StopUploadThread()
 void MapAreaUploadThread::UploadThread()
 {
     LOGI("MapAreaUploadThread::UploadThread Start");
-
+#if 0
     if(FileParamInfo::cur_used_area_id() == FileParamInfo::has_uploaded_area_id()){
         LOGD("cur forbid id %s is same as has uploaded forbid id %s, no need to upload, MapAreaUploadThread::UploadThread End", 
             FileParamInfo::cur_used_area_id().c_str(), FileParamInfo::has_uploaded_area_id().c_str());
         return;
     }
-
+#endif
     has_uploading_area_time_ = FileParamInfo::cur_used_area_id();
 
     std::string upload_param;
@@ -76,8 +76,10 @@ void MapAreaUploadThread::UploadThread()
     while(!stop_thread_){
         // 上传数据
         if(UploadDataToCloud(upload_param, str_forbid_info.c_str(), str_forbid_info.length()) == 0){
-            FileParamInfo::area_time = has_uploading_area_time_;
-            FileParamInfo::has_uploaded_area_id = has_uploading_area_time_;
+            //FileParamInfo::area_time = has_uploading_area_time_;
+            //FileParamInfo::has_uploaded_area_id = has_uploading_area_time_;
+            LOGI("MapAreaUploadThread::UploadThread success. update area_time ... "); 
+            FileParamInfo::area_time =  FileParamInfo::has_uploaded_area_id = TimeUUID::generateUUID();
             break;
         }else{
             LOGE("MapAreaUploadThread::UploadThread upload fail");
