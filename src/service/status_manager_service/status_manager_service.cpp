@@ -180,7 +180,8 @@ void StatusManagerService::IsUploadForbidData() {
     if (map_cloud_handle_obj == nullptr)
         return;
 
-    if ((ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) && DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
+    if ((ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) 
+        /*&& DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING */) {
         #if 0
         if (FileParamInfo::cur_used_area_id().empty()) {
             map_cloud_handle_obj->StopUploadMapAreaThread();
@@ -195,11 +196,12 @@ void StatusManagerService::IsUploadForbidData() {
 
         if(FileParamInfo::need_upload_area)
         {
-            FileParamInfo::need_upload_area = false;
+            // FileParamInfo::need_upload_area = false; . 换到文件传成功再改成false
             map_cloud_handle_obj->StartUploadMapAreaThread();
         }
     } else {
-        map_cloud_handle_obj->StopUploadMapAreaThread();
+        //LOGW(" StopUploadMapAreaThread ...... ");
+        //map_cloud_handle_obj->StopUploadMapAreaThread();
     }
 }
 

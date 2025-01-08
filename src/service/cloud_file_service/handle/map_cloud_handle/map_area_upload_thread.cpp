@@ -50,8 +50,6 @@ void MapAreaUploadThread::UploadThread()
     has_uploading_area_time_ = FileParamInfo::cur_used_area_id();
 
     std::string upload_param;
-    std::string forbid_file_name = REMOTE_FORBID_AREA;
-
 #if IOT_PLATFORM == AWS_IOT
     S3Protocol::UploadFileRequest upload_req; // 上传文件请求
     upload_req.category = "device";
@@ -79,6 +77,7 @@ void MapAreaUploadThread::UploadThread()
             //FileParamInfo::area_time = has_uploading_area_time_;
             //FileParamInfo::has_uploaded_area_id = has_uploading_area_time_;
             LOGI("MapAreaUploadThread::UploadThread success. update area_time ... "); 
+            FileParamInfo::need_upload_area = false; 
             FileParamInfo::area_time =  FileParamInfo::has_uploaded_area_id = TimeUUID::generateUUID();
             break;
         }else{

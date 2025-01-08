@@ -22,6 +22,97 @@
 
 namespace fs = std::filesystem;
 
+static const char* modeToString(DevModelStatus::EU_DevModel model)
+{
+    switch (model)
+    {
+    case DevModelStatus::EU_DevModel::IDLE:
+        return "idle";
+        break;
+        case    DevModelStatus::EU_DevModel::PAUSE:
+        return "pause";
+        break;
+        case    DevModelStatus::EU_DevModel::CHARGE:
+        return "charge";
+        break;
+        case    DevModelStatus::EU_DevModel::SLEEP:
+        return "sleep";
+        break;
+        case    DevModelStatus::EU_DevModel::OTA:
+        return "ota";
+        break;
+            case    DevModelStatus::EU_DevModel::POSITION:
+        return "position";
+        break;
+        case    DevModelStatus::EU_DevModel::GLOBAL_MOWING:
+        return "global_mowing";
+        break;
+        case    DevModelStatus::EU_DevModel::ZONE_MOWING:
+        return "zone_mowing";
+        break;
+        case    DevModelStatus::EU_DevModel::POINT_MOWING:
+        return "point_mowing";
+        break;
+        case    DevModelStatus::EU_DevModel::MAPPING:
+        return "mapping";
+        break;
+        case    DevModelStatus::EU_DevModel::BACK_TO_DOCK:
+        return "back_to_dock";
+        break;
+        case    DevModelStatus::EU_DevModel::RESUME_POINT:
+        return "resume_point";
+        break;
+        case    DevModelStatus::EU_DevModel::SHUTDOWN:
+        return "shutdown";
+        break;
+        case    DevModelStatus::EU_DevModel::REMOTE_CTRL:
+        return "remote_ctrl";
+        break;
+        case    DevModelStatus::EU_DevModel::FACTORY:
+        return "factory";
+        break;
+        case    DevModelStatus::EU_DevModel::DORMANT:
+        return "dormant";
+        break;
+        case    DevModelStatus::EU_DevModel::CAMERA_CLEANING:
+        return "camera_cleaning";
+        break;
+        case    DevModelStatus::EU_DevModel::GOTO_TARGET:
+        return "goto_target";
+        break;
+        case    DevModelStatus::EU_DevModel::MS_CNT:
+        return "unknow mode";
+        break;    
+    default:
+        break;
+    }
+    return "unknow mode";
+}
+
+static const char* subModeToString(DevModelStatus::EU_MappingStatus model)
+{
+    switch (model)
+    {
+    case DevModelStatus::EU_MappingStatus::IDLE:
+        return "idle(no_mapping)";
+        break;
+        case DevModelStatus::EU_MappingStatus::ACC_MAPPING:
+        return "acc_mapping";
+        break;
+        case DevModelStatus::EU_MappingStatus::CTRL_MAPPING:
+        return "ctrl_mapping";
+        break;
+        case DevModelStatus::EU_MappingStatus::AREA_MAPPING:
+        return "forbid_mapping";
+        break;
+    default:
+        break;
+    }
+    return "unknow mode";
+}
+
+
+
 EventBusService::EventBusService() {
     // 初始化事件列表
     int32_t size_1 = sizeof(iot_events_list) / sizeof(int16_t);
@@ -157,9 +248,12 @@ void EventBusService::ev_rtk_disconnect_handle(EvMsg &msg) {
 void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
     ModUIBoardStatusFb mow_status;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
-    LOGD(" ********** mow_status:%d sub_status:%d **********", mow_status.MowerStatus, mow_status.sub_status);
     DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
     DevModelStatus::mapping_status = (DevModelStatus::EU_MappingStatus)mow_status.sub_status;
+
+    LOGD(" ********** mow_status:%d(%s) sub_status:%d(%s) **********", 
+        mow_status.MowerStatus, modeToString(DevModelStatus::dev_model()), 
+        mow_status.sub_status,  subModeToString(DevModelStatus::mapping_status()));
 
     if (DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
@@ -265,6 +359,7 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     }
     // 加载禁区数据到文件
     RemoteMapManager::Instance()->LoadShmMapForbidToFile();
+    FileParamInfo::need_upload_area = true;  // 加载完重新上传
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
 
     FileParamInfo::is_mapping = false;

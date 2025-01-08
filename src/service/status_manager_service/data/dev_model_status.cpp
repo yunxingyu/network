@@ -46,11 +46,11 @@ namespace DevModelStatus {
         robot_sta["time"] = GetSystemTickSec();
         root_json.merge_patch({{"robot_sta", robot_sta}});
 
-        root_json.merge_patch({{"mode", dev_model()}});
+        //root_json.merge_patch({{"mode", dev_model()}});
         get_upgrading_status(root_json);
 
         if (mapping_status) {
-            root_json.merge_patch({{"mapping_status", mapping_status()}});
+            //root_json.merge_patch({{"mapping_status", mapping_status()}});
             if (EU_MappingStatus::ACC_MAPPING == mapping_status()) // devlop分支协议
             {
                 int32_t sec = GetSystemTickSec();
@@ -105,7 +105,7 @@ namespace DevModelStatus {
     void get_changed_status(nlohmann::json &root_json) {
         if (dev_model) {
             dev_model.reset();
-            root_json.merge_patch({{"mode", dev_model()}});
+            // root_json.merge_patch({{"mode", dev_model()}});
 
             nlohmann::json robot_sta; // devlop分支协议
             robot_sta["value"] = dev_model();
@@ -116,7 +116,7 @@ namespace DevModelStatus {
 
         if (mapping_status) {
             mapping_status.reset();
-            root_json.merge_patch({{"mapping_status", mapping_status()}});
+            //root_json.merge_patch({{"mapping_status", mapping_status()}});
             if (EU_MappingStatus::ACC_MAPPING == mapping_status()) // devlop分支协议
             {
                 int32_t sec = GetSystemTickSec();
