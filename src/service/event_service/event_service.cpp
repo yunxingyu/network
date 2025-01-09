@@ -246,15 +246,19 @@ void EventBusService::ev_rtk_disconnect_handle(EvMsg &msg) {
 }
 
 void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
+    static ModUIBoardStatusFb prev_mow_status;
     ModUIBoardStatusFb mow_status;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
     DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
     DevModelStatus::mapping_status = (DevModelStatus::EU_MappingStatus)mow_status.sub_status;
 
-    LOGD(" ********** mow_status:%d(%s) sub_status:%d(%s) **********", 
+    LOGD("EV_MS_UPDATA. Prev mow_status:%d[%s] sub:%d[%s] ---> Curr mow_status:%d[%s] sub:%d[%s] ...  ", 
+        prev_mow_status.MowerStatus, modeToString((DevModelStatus::EU_DevModel)prev_mow_status.MowerStatus), 
+        prev_mow_status.sub_status,  subModeToString((DevModelStatus::EU_MappingStatus)prev_mow_status.sub_status),
         mow_status.MowerStatus, modeToString(DevModelStatus::dev_model()), 
         mow_status.sub_status,  subModeToString(DevModelStatus::mapping_status()));
 
+    prev_mow_status = mow_status;
     if (DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
         if (map_handle) {

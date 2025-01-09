@@ -206,7 +206,7 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
     map_area_info.remote_forbid_areas.push_back(remote_forbid_area);
 
     map_area_info.area_time = GetCurrTsStr();
-    FileParamInfo::area_time = map_area_info.area_time;
+    //FileParamInfo::area_time = map_area_info.area_time;
     SaveMapAreaInfo(map_area_info);
 
     return true;

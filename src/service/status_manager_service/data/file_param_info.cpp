@@ -11,6 +11,8 @@ namespace FileParamInfo
 
 ParamMonitor<std::string> map_time      {""};
 ParamMonitor<std::string> path_time     {""};
+
+// 理论上只在启动时赋值一次，或者上传area_xxx.json之后修改
 ParamMonitor<std::string> area_time   {""};
 
 bool is_mapping     {false};
