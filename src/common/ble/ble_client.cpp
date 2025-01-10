@@ -148,6 +148,13 @@ void BleClient::GatMessageCb(gatts_char_write_req_t *char_write) {
 }
 
 void BleClient::UpdateHeartTimems(uint64_t heartbeat_time_ms) {
+    static uint64_t prev = 0;
+    if(NowMs() - prev > 5000)
+    {
+        prev = NowMs();
+        LOGD("bt recv heart beat ...... ");
+    }
+    
     last_heart_ms_ = heartbeat_time_ms;
 }
 

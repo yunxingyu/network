@@ -61,7 +61,7 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl &data) {
 
     } else if (data.state == MappingStr[REMOTE_BUILD_MAP_CONTINUE]) {
         LOGI("continue control mapping\n");
-        EventBusService::Instance()->SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
+        EventBusService::Instance()->SendEvent(EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH);
         ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_CONTINUE]);
         return 1;
 
@@ -73,7 +73,7 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl &data) {
         return 1;
 
     } else if (data.state == MappingStr[REMOTE_BUILD_MAP_DONE]) {
-        EventBusService::Instance()->SendEvent(EV_START_FIND_CHARGE_CMD);
+        EventBusService::Instance()->SendEvent(EV_FINISH_RECORD_REMOTE_CONTROL_PATH);
         ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_DONE]);
         StopUploadMappingPathThread();
         LOGI("finish control mapping\n");
@@ -107,6 +107,14 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl &data) {
         EventBusService::Instance()->SendEvent(EV_APP_START_ACC_MAP);
         ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_CONTINUE_ACC]);
         LOGI("app continue acc_mapping\n");
+        return 1;
+    }
+    else if (data.state == MappingStr[REMOTE_BUILD_MAP_REQ_CLOSE_STATUS]) {
+        LOGI("app continue acc_mapping mapping_is_close_:%d\n", mapping_is_close_.load());
+        if(mapping_is_close_) // 闭合状态时直接回复完成状态，让APP可以弹窗
+            ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE]);
+        else
+            ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_REQ_CLOSE_STATUS]);        
         return 1;
     }
 
@@ -165,6 +173,12 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
 void MapHandle::SendMapSubComplete(){
     LOGD("SendMapSubComplete +++++ ");
     ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE]);
+}
+
+void MapHandle::SetMappingCloseStatus(bool status)
+{
+    LOGD("SetMappingCloseStatus +++++ status:%d ", status);
+    mapping_is_close_ = status;
 }
 
 void MapHandle::SendRemoteForbidComplete(){

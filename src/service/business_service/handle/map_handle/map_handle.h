@@ -18,7 +18,7 @@ typedef enum {
     REMOTE_BUILD_MAP_ACC,               // ACC自动建图 app->robot
     REMOTE_BUILD_MAP_REMOTE_TO_ACC,     // 遥控建图切acc app->robot
     REMOTE_BUILD_MAP_ACC_TO_REMOTE,     // acc切遥控建图 app->robot
-
+    REMOTE_BUILD_MAP_REQ_CLOSE_STATUS,  // 请求设备是否在闭合状态  app -> robot
     REMOTE_BUILD_MAP_CNT
 } ControlMapStatus;
 
@@ -34,7 +34,8 @@ const std::string MappingStr[ControlMapStatus::REMOTE_BUILD_MAP_CNT] = {
     "build_map_done", 
     "build_map_acc", 
     "build_map_remote_to_acc", 
-    "build_map_acc_to_remote"
+    "build_map_acc_to_remote",
+    "build_map_req_close_status"
 };
 
 typedef enum {
@@ -89,6 +90,8 @@ public:
 
     void SendRemoteForbidComplete(); // 发送 build_remote_forbid_complete
 
+    void SetMappingCloseStatus(bool status);
+
 private:
     int StartMapping(LDCtrlCmd::MappingCtrl& data);  // 开始地图
 
@@ -107,6 +110,7 @@ private:
 private:
     std::atomic<bool> send_path_thread_status_  {false};
     std::atomic<bool> is_upload_all_path {false};
+    std::atomic<bool> mapping_is_close_ {false};
     std::mutex map_mutex_;
 
     uint32_t last_start_pos_        {0};        // 前一次发送的路径起始点位

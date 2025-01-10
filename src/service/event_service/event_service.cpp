@@ -164,6 +164,9 @@ EventBusService::EventBusService() {
         {EV_STOP_ACC_MAPPING,       std::bind(&EventBusService::ev_stop_mapping_acc_handle, this, std::placeholders::_1)},
         {EV_REQ_SAVE_CLEAN_RECORD,  std::bind(&EventBusService::ev_req_save_mow_record_handle, this, std::placeholders::_1)},
         {EV_REMOTE_CLEAR_PATH_DONE, std::bind(&EventBusService::EvRemoteClearPathDoneHandle, this, std::placeholders::_1)},
+        {EV_RECORD_REMOTE_CONTROL_PATH_CLOSE,       std::bind(&EventBusService::ev_mapping_remote_ctrl_colse_handle, this, std::placeholders::_1)},
+        {EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH,  std::bind(&EventBusService::ev_mapping_remote_ctrl_continue_handle, this, std::placeholders::_1)},
+        {EV_FINISH_RECORD_REMOTE_CONTROL_PATH, std::bind(&EventBusService::ev_mapping_remote_ctrl_finish_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list = monitor_event_list;
@@ -262,6 +265,7 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
     if (DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
         if (map_handle) {
+            map_handle->SetMappingCloseStatus(false);
             map_handle->StopUploadMappingPathThread();
         }
     }
@@ -381,13 +385,42 @@ void EventBusService::ev_start_mapping_remote_ctrl_path_handle(EvMsg &msg) {
     DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
 }
 
+    // 规控，建图时收到close
+void EventBusService::ev_mapping_remote_ctrl_colse_handle(EvMsg& msg){
+    LOGD("Mapping. recv EV_RECORD_REMOTE_CONTROL_PATH_CLOSE =========");
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if (map_handle) {
+        map_handle->SendMapSubComplete(); // xcy add.
+        map_handle->SetMappingCloseStatus(true);
+    }
+}
+
+// 规控，建图时收到 continue
+void EventBusService::ev_mapping_remote_ctrl_continue_handle(EvMsg& msg){
+    LOGD("Mapping. recv EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH =========");
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if (map_handle) {
+        map_handle->SetMappingCloseStatus(false);
+    }
+}
+
+// 规控，建图时收到 finish
+void EventBusService::ev_mapping_remote_ctrl_finish_handle(EvMsg& msg)
+{
+    LOGD("Mapping. recv EV_FINISH_RECORD_REMOTE_CONTROL_PATH =========");
+    auto map_handle = BusinessService::Instance()->GetMapHandle();
+    if (map_handle) {
+        map_handle->SetMappingCloseStatus(false);
+    }
+}
+
 void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_mapping_remote_ctrl_path_done_handle=========");
     FileParamInfo::is_mapping = false;
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if (map_handle) {
         map_handle->SendMappingPathClosed(1);
-        map_handle->SendMapSubComplete(); // xcy add.
+        //map_handle->SendMapSubComplete(); // xcy add.
         FileParamInfo::has_map_changed = 1;
     }
     // 保存建图边缘路径
