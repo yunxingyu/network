@@ -4,6 +4,7 @@
 #include "file_utils.h"
 #include "ld_log.h"
 #include "log_data_defined.h"
+#include "machine_info.h"
 #include <filesystem>
 #include <future>
 #include <nlohmann/json.hpp>
@@ -36,9 +37,6 @@ void LogCloudHandle::StopUploadThread() {
 
 void LogCloudHandle::UploadThread() {
     LOGE("start LogUploadThread------------------------");
-    // std::string log_root_dir = DEVICE_TEXT_LOG_FILE_PATH;
-    // std::string closed_data_root_dir = CLOSED_LOOP_FILE_DIR;
-    std::string drc_root_dir = DRC_FILE_DIR;
 
     while (thread_status_) {
 
@@ -80,6 +78,13 @@ void LogCloudHandle::UploadThread() {
     LOGD("LogUploadThread finish------------------------");
 }
 
+bool compareTimestamps(const std::string& filename1, const std::string& filename2) {
+    std::string timestamp1 = filename1.substr(0, 8) + filename1.substr(9, 6); // "20240815102729"
+    std::string timestamp2 = filename2.substr(0, 8) + filename2.substr(9, 6);
+
+    return timestamp1 < timestamp2;
+}
+
 void LogCloudHandle::SendAllFile(int file_type) {
     std::string root_dir = "";
     switch (file_type)
@@ -90,12 +95,22 @@ void LogCloudHandle::SendAllFile(int file_type) {
     case IMAGE_LOG_TYPE:
         root_dir = CLOSED_LOOP_FILE_DIR;
         break;
+    case RTK_LOG_TYPE:
+        root_dir = DEVICE_RTK_LOG_FILE_DIR;
+        break;
+    case CORE_DUMP_TYPE:
+        root_dir = CORE_DUMP_FILE_DIR;
+        break;
+    case SYSTEM_CORE_DUMP_TYPE:
+        root_dir = SYSTEM_CORE_DUMP_FILE_DIR;
+        break;
     default:
         break;
     }
     if (root_dir == "") {
         return;
     }
+
     std::vector<std::string> file;
     FileUtils::GetRegFileListWaitoutDots(root_dir, file);
 
@@ -106,9 +121,13 @@ void LogCloudHandle::SendAllFile(int file_type) {
 #endif
 
     int cnt = file.size();
-    if (cnt < 2) {
+    if (cnt < 1) {
         return;
     }
+    if (cnt < 2 && (file_type == TXT_LOG_TYPE || file_type == IMAGE_LOG_TYPE || file_type == RTK_LOG_TYPE)) {
+        return;
+    }
+    std::sort(file.begin(), file.end(), compareTimestamps);
 
     for (int i = 0; i < cnt; i++) {
         if (thread_status_ == false) {
@@ -119,6 +138,7 @@ void LogCloudHandle::SendAllFile(int file_type) {
         if (GetUploadLogInfo(file_type, root_dir, file.at(i), upload_req, err_msg) == false) {
             continue;
         }
+        LOGW("upload_file_path:%s", upload_file_path.c_str());
 
         std::string upload_param = nlohmann::json(upload_req).dump();
         if (UploadDataToCloud(upload_param, upload_file_path) == 0) {
@@ -160,13 +180,18 @@ void LogCloudHandle::SendOneFile(int file_type) {
     S3Protocol::UploadFileRequest upload_req; // 上传文件请求
 #endif
 
+    std::sort(file.begin(), file.end(), compareTimestamps);
+    // for (int i = 0; i < static_cast<int>(file.size()); i++) {
+    //     LOGW("%d:%s", i, file[i].c_str());
+    // }
+
     for (int index = 0; index < cnt; index++) {
         upload_file_path = root_dir + "/" + file.at(index);
-        LOGW("upload_file_path:%s", upload_file_path.c_str());
         if (GetUploadLogInfo(DRC_LOG_TYPE, root_dir, file.at(index), upload_req, err_msg) == false) {
             continue;
         }
 
+        LOGW("upload_file_path:%s", upload_file_path.c_str());
         std::string upload_param = nlohmann::json(upload_req).dump();
         if (UploadDataToCloud(upload_param, upload_file_path) == 0) {
             FileUtils::RemoveFile(upload_file_path);
@@ -199,12 +224,6 @@ int LogCloudHandle::UploadDataToCloud(const std::string &upload_param, const std
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
 
-    if (thread_status_ == false) {
-        upload_inf_ptr_->StopUpload();
-        LOGI("upload map remote forbid path is fail, by other stop thread");
-        return -1;
-    }
-
     return -1;
 }
 
@@ -217,7 +236,7 @@ bool LogCloudHandle::GetUploadLogInfo(int file_type, const std::string &root_dir
     }
 
     std::string file_extension = path.extension().string();
-    if (file_extension != ".zip") {
+    if (file_extension != ".zip" && (file_type == TXT_LOG_TYPE || file_type == IMAGE_LOG_TYPE || file_type == DRC_LOG_TYPE || file_type == RTK_LOG_TYPE)) {
         err_msg = "file is not a zip file";
         return false;
     }
@@ -234,6 +253,17 @@ bool LogCloudHandle::GetUploadLogInfo(int file_type, const std::string &root_dir
         upload_request.sub_category = "picture";
     } else if (file_type == DRC_LOG_TYPE) {
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/drc_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
+        upload_request.sub_category = "device";
+    } else if (file_type == RTK_LOG_TYPE) {
+        snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/rtk_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
+        upload_request.sub_category = "device";
+    } else if (file_type == CORE_DUMP_TYPE) {
+        snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/coredump_log/coredump_%s_%s_%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, 
+                MachineInfo::dev_sn.c_str(), DevParamInfo::fw_version.system_version.c_str(), filename.c_str());
+        upload_request.sub_category = "device";
+    } else if (file_type == SYSTEM_CORE_DUMP_TYPE) {
+        snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/coredump_log/coredump_%s_%s_%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, 
+                MachineInfo::dev_sn.c_str(), DevParamInfo::fw_version.system_version.c_str(), filename.c_str());
         upload_request.sub_category = "device";
     } else {
         return false;

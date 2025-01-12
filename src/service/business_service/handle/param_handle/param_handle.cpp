@@ -174,7 +174,7 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
         is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
         std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
         if(diff.count() > down_load_timeout){
-            cloud_download_inf.StopDownload();
+            // cloud_download_inf.StopDownload();
             LOGE("voice download timeout %2f> 600", diff.count());
             is_download_success = false;
             ret = -1;

@@ -25,9 +25,7 @@ struct S3StsParam
 class S3HttpClient{
 public:
     S3HttpClient();
-    ~S3HttpClient() {
-        http_client_ptr_->StopRequest();
-    };
+    ~S3HttpClient() {};
     
     /**
      * @brief 
@@ -39,7 +37,7 @@ public:
      * @return true 
      * @return false 
      */
-    bool UploadFile(S3Param s3_data, const char* data, long len, std::string & response, int timeout = 0);
+    bool UploadFile(S3Param s3_data, const char* data, long len, std::string & response, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>());
 
     /**
      * @brief 
@@ -50,19 +48,10 @@ public:
      * @return true 
      * @return false 
      */
-    bool UploadFile(S3Param s3_data, const std::string& file_path, std::string & response, int timeout = 0);
+    bool UploadFile(S3Param s3_data, const std::string& file_path, std::string & response, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>());
 
-    bool DownloadFile(const std::string & url, const std::string& file_path, int timeout = 0);
+    bool DownloadFile(const std::string & url, const std::string& file_path, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>());
 
-    void RegisterUploadProgress(std::function<void(int)> call_back);
-
-    void RegisterDownLoadProgress(std::function<void(int)> call_back);
-
-    void Stop();
-
-    void RsetStop();
-private:
-    std::shared_ptr<Net::HttpClient> http_client_ptr_    {nullptr};
 };
 
 }

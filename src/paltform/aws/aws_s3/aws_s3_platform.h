@@ -49,22 +49,8 @@ public:
      * @param param 
      * @return int 
      */
-    virtual int DownLoadFile(const std::string& param, int timeout = 0) override;
-
-    /**
-     * @brief 注册上传进度回调接口
-     */
-    virtual void RegisterUploadProgress(std::function<void(int)> call_back) override;
-
-    /**
-     * @brief 注册下载进度回调接口
-     */
-    virtual void RegisterDownLoadProgress(std::function<void(int)> call_back) override;
-
-    /**
-     * @brief 中断上传接口
-     */
-    virtual void Stop() override;
+    virtual int DownLoadFile(const std::string& param, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>()) override;
+    
 private:
     // 获取与连接参数
     bool get_sts_param(std::string & param, const AwsS3::S3StsParam& upload_file_req);

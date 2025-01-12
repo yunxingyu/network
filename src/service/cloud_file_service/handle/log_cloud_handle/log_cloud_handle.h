@@ -24,7 +24,7 @@ public:
 
     void StopUploadThread();
 
-    bool IsThreadStop() { return thread_status_; }
+    bool IsThreadRunning() { return thread_status_; }
 
 private:
     void UploadThread();

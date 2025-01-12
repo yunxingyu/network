@@ -29,9 +29,7 @@ public:
     void StopDownload();
 
     bool IsDownloadFinished(bool& is_success);
-   
-    void RegisterDownloadProgressCallback(std::function<void(int)> callback);
-
+    
 private:
     std::atomic<bool> is_download_finish_     {true};
     std::atomic<bool> is_download_success_    {false};

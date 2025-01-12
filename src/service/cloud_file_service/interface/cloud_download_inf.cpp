@@ -18,15 +18,19 @@ bool CloudDownloadInf::StartDownLoad(const std::string& param, std::function<voi
     }
 
     is_download_finish_ = false;
-    if(callback){
-        download_obj_->RegisterDownLoadProgress(callback);
+    if (callback) {
+        std::thread([this, param, timeout, callback]() {
+            int iRet = download_obj_->DownLoadFile(param, timeout, callback);
+            is_download_success_ = iRet == 0 ? true : false;
+            is_download_finish_ = true;
+        }).detach();
+    } else {
+        std::thread([this, param, timeout]() {
+            int iRet = download_obj_->DownLoadFile(param, timeout);
+            is_download_success_ = iRet == 0 ? true : false;
+            is_download_finish_ = true;
+        }).detach();
     }
-
-    std::thread([this, param, timeout](){
-        int iRet = download_obj_->DownLoadFile(param, timeout);
-        is_download_success_ = iRet == 0 ? true : false;
-        is_download_finish_ = true;
-    }).detach();
 
     return true;
 }
@@ -41,12 +45,7 @@ bool CloudDownloadInf::StartDownLoad(const std::string& param, int timeout)
 
     is_download_finish_ = false;
     download_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
-    if(download_progress_callback_){
-        download_obj_->RegisterDownLoadProgress(download_progress_callback_);
-    }
-    // nlohmann::json json_obj = {{"url", download_url}, {"file_path", save_path}};
-    // std::string param = json_obj.dump();
-
+    
     std::thread([this, param, timeout](){
         int iRet = download_obj_->DownLoadFile(param, timeout);
         is_download_success_ = iRet == 0 ? true : false;
@@ -56,14 +55,6 @@ bool CloudDownloadInf::StartDownLoad(const std::string& param, int timeout)
     return true;
 }
 
-void CloudDownloadInf::StopDownload()
-{
-    std::lock_guard<std::mutex> lock(download_mutex_);
-    if(!is_download_finish_){
-        download_obj_->Stop();
-    }
-}
-
 bool CloudDownloadInf::IsDownloadFinished(bool& is_success)
 {
     if(is_download_finish_){
@@ -71,9 +62,4 @@ bool CloudDownloadInf::IsDownloadFinished(bool& is_success)
     }
 
     return is_download_finish_;
-}
-
-void CloudDownloadInf::RegisterDownloadProgressCallback(std::function<void(int)> callback)
-{
-    download_progress_callback_ = std::move(callback);
 }

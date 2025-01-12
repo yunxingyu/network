@@ -243,12 +243,6 @@ int TaskHandle::UploadDataToCloud(const std::string& upload_param, const char* d
 
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
-    
-    if(stop_thread_){
-        upload_inf_ptr_->StopUpload();
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-        return -1;
-    }
 
     return -1;
 }

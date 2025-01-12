@@ -112,19 +112,7 @@ int MapAreaUploadThread::UploadDataToCloud(const std::string& upload_param, cons
             }
         }
 
-        // 上传文件已更改，结束上传，重新上传
-        if(FileParamInfo::cur_used_area_id()!= has_uploading_area_time_){
-            LOGD("MapAreaUploadThread::UploadDataToCloud has change, stop upload");
-            upload_inf_ptr_->StopUpload();
-        }
-
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    }
-    
-    if(stop_thread_){
-        upload_inf_ptr_->StopUpload();
-        LOGI("upload map remote forbid path is fail, by other stop thread");
-        return -1;
     }
 
     return -1;

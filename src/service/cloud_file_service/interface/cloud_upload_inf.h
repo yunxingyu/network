@@ -28,12 +28,8 @@ public:
 
     bool StartUpload(const std::string& upload_param, const char* file_data, uint64_t len, int timeout = 0);
 
-    void StopUpload();
-
     bool IsUploadFinished(bool& is_success);
    
-    void RegisterUploadProgressCallback(std::function<void(int)> callback);
-
     void RegisterFinishCallBack(std::function<void()> callback); // 上传完成
 
 private:

@@ -122,9 +122,9 @@ void StatusManagerService::IsStartUploadLog() {
     if (log_cloud_handle_obj == nullptr)
         return;
 
-    if (is_upload == true && log_cloud_handle_obj->IsThreadStop() == true) {
+    if (is_upload == true && log_cloud_handle_obj->IsThreadRunning() == false) {
         log_cloud_handle_obj->StartUploadThread();
-    } else if (is_upload == false && log_cloud_handle_obj->IsThreadStop() == false) {
+    } else if (is_upload == false && log_cloud_handle_obj->IsThreadRunning() == true) {
         log_cloud_handle_obj->StopUploadThread();
     }
 }

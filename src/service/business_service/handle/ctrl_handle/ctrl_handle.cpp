@@ -262,7 +262,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
         std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
         // 下载超时中断下载
         if (diff.count() > download_time_out) {
-            cloud_download_inf.StopDownload();
+            // cloud_download_inf.StopDownload();
             LOGE("ota download timeout %2f> %d", diff.count(), download_time_out);
             is_download_success = false;
             ret = -1;
