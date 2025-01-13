@@ -7,7 +7,7 @@
 namespace DevModelStatus {
     ParamMonitor<EU_DevModel> dev_model{EU_DevModel::IDLE};
     ParamMonitor<std::string> curpath{""};
-    ParamMonitor<EU_MappingStatus> mapping_status{EU_MappingStatus::IDLE};
+    ParamMonitor<EU_MappingStatus> mapping_status{EU_MappingStatus::MAX_CNT};
     OtaStatus ota_status{EU_OtaState::WAIT_DOWNLOAD, 0};
     ParamMonitor<MowingStatus> mowing_status{{0, 0}};
     int mow_zone; // 割草划区任务状态
