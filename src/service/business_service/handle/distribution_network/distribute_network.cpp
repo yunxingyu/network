@@ -13,30 +13,31 @@ void DistributeNet::OnInit() {
 }
 
 int DistributeNet::exec_handle(LDCtrlCmd::DistributionNet &data) {
-    LOGI("start distribution network. ssid:[%s] password:[%s]", data.ssid.c_str(), data.password.c_str());
+    LOGI("start distribution network. ssid:[%s], password:[%s]", data.ssid.c_str(), data.password.c_str());
     // 发送事件
     EventBusService::Instance()->SendEvent(EV_BT_DISTRIBUTION_NETWORK);
-    // 发送语音"开始配对"
-    EventBusService::Instance()->SendEvent(EV_BT_CONNECTING);
+    EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTING);
 
     if (data.ssid.empty() || data.password.empty()) {
         LOGE("ssid or password is empty");
-        return -1;
+        return DISTRIBUT_NET_RESULT::DISTRIBUT_NET_INVALID_FIELD;
     }
+
     // 停止IOT连接
     auto iot_net_model = ModelManager::Instance()->IotNetWorkModel();
     if (iot_net_model) {
         iot_net_model->Stop();
     }
+
     auto rett = NetworkConfig::Instance()->DistributionNet(data.ssid, data.password);
-    if (rett != 0) {
-        LOGE("connect sta network failed. rett:%d", rett);
-        return -1;
+    if (rett == 0) {
+        // 启动IOT
+        iot_net_model->Start();
+        // 发送语音"配对成功"
+        EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_SUCCESS);
+        LOGD("connect sta network success ... ");
+        return DISTRIBUT_NET_RESULT::DISTRIBUT_NET_SUCCESS;
     }
-    // 启动IOT
-    iot_net_model->Start();
-    // 发送语音"配对成功"
-    EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_SUCCESS);
-    LOGD("connect sta network success ... ");
-    return 1;
+    LOGE("connect sta network failed. rett:%d", rett);
+    return DISTRIBUT_NET_RESULT::DISTRIBUT_NET_CONFIG_TIMEOT;
 }

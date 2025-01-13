@@ -94,25 +94,26 @@ void MapDataUploadThread::UploadThread()
     if(is_need_upload_map){
 
         while(!stop_thread_){
-            if(UploadDataToCloud(map_data_upload_param, map_buffer.data(), map_buffer_len) != 0){
+            if (UploadDataToCloud(map_data_upload_param, map_buffer.data(), map_buffer_len) != 0) {
                 LOGE("upload map data is fail");
-            }else{
+            } else {
                 uint64_t now = GetSystemTick();
                 tm *t = GetSystemLocalTime(now);
                 char buffer[32] = {0};
                 snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d",
-                    t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+                         t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
 
                 FileParamInfo::map_time = buffer;
                 LOGD("MapDataUploadThread::UploadThread End, upload map data is success, %s", has_uploading_map_id_.c_str());
                 FileParamInfo::has_uploaded_map_id = has_uploading_map_id_;
                 break;
             }
-            if(stop_thread_){
+            if (stop_thread_) {
                 LOGI("MapDataUploadThread::UploadThread End, upload map data is fail, by other stop thread");
                 is_thread_finish_ = true;
                 return;
             }
+            SleepMs(10000);
         }
     }
     if(MapInfoIsChanged()){

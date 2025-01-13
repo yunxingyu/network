@@ -50,11 +50,11 @@ void RecordCloudHandle::StartUploadThread()
 
 void RecordCloudHandle::StopUploadThread()
 {
-    LOGD("RecordCloudHandle::StopUploadThread +++++ ");
     std::lock_guard<std::mutex> lock(map_mutex_);
     if (!stop_thread_)
     {
         stop_thread_ = true;
+        LOGD("RecordCloudHandle::StopUploadThread +++++ ");
     }
 }
 

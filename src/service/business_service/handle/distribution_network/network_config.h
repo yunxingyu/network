@@ -5,6 +5,18 @@
 #include <thread>
 #include <chrono>
 
+typedef enum {
+    DISTRIBUT_NET_IDLE              = 0,    // 空闲
+    DISTRIBUT_NET_SUCCESS           = 1,    // 配网成功
+    DISTRIBUT_NET_INVALID_FIELD     = 2,    // 无效字段
+    DISTRIBUT_NET_CONFIG_TIMEOT     = 3,    // 配网超时失败
+    DISTRIBUT_NET_HTTP_FAIL         = 4,    // 后台请求错误
+    DISTRIBUT_NET_ROUTE_ERROR       = 5,    // 账户密码错误
+    DISTRIBUT_NET_WIFI_CONFIG_OK    = 6,    // 连接路由成功
+    DISTRIBUT_NET_CONNECT_IOT_FAIL  = 7,    // 连接iot失败
+    DISTRIBUT_NET_NOT_ALLOWED_OTA   = 8,    // ota中途不允许配网
+} DISTRIBUT_NET_RESULT;
+
 class NetworkConfig
 {
 private:
