@@ -52,6 +52,11 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
 }
 
 void BleTask::ReportCommandResult(uint8_t package_type, uint8_t package_cmd, int code) {
+    if (package_cmd == LD_BLE_CMD_DISTRIBUTION_NETWORK) {
+        LOGD("current cmd_id[%d], don`t need reply", package_cmd);
+        return;
+    }
+
     nlohmann::json root_json;
     root_json = {{"state", code}};
 

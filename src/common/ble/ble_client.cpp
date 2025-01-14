@@ -65,7 +65,7 @@ void BleClient::Stop() {
 }
 
 void BleClient::PubData(uint8_t cmd, const char *data, uint32_t len) {
-    SendData((uint8_t)0x01, cmd, data, len);
+    SendData(PACKAGE_TYPE_CMD_CTL, cmd, data, len);
 }
 
 void BleClient::WorkThread() {

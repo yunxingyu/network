@@ -42,7 +42,7 @@ public:
     virtual void Stop() override;
 
     /**
-     * @brief 
+     * @brief 提供外部接口，发送蓝牙数据
      * @param cmd 
      * @param path 
      * @param len 

@@ -355,6 +355,23 @@ int NetworkConfig::ConnectStaNet(const std::string &ssid, const std::string &pwd
             LOGE("interrupt switch sta net");
             return -1;
         }
+
+        int status = system("/data/bin/check_wifi_connect"); // 读取并解析log
+        if (status != -1) {
+            if (WIFEXITED(status)) {
+                int ret = WEXITSTATUS(status);
+                LOGD("status[%d], wifi_status[%d]", status, ret);
+                if (ret == 0) {
+                    LOGD("WIFI Connected Success, waiting for IP allocation");
+                } else if (ret == 1) {
+                    LOGE("WIFI Connected passwd incorrect");
+                    return DISTRIBUT_NET_RESULT::DISTRIBUT_NET_ROUTE_ERROR;
+                } else if (ret == 2) {
+                    LOGD("WIFI Connected passwd waiting...");
+                }
+            }
+        }
+
         std::this_thread::sleep_for(std::chrono::seconds(1));
     }
 
