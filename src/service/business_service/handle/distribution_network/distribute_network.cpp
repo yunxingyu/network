@@ -100,8 +100,9 @@ void DistributeNet::DistributeNetThread() {
     } else if (rett == DISTRIBUT_NET_RESULT::DISTRIBUT_NET_ROUTE_ERROR) {
         LOGW("wifi ssid or passwd input incorrect");
         ReplyResult(DISTRIBUT_NET_RESULT::DISTRIBUT_NET_ROUTE_ERROR);
+        
+    } else {
+        LOGE("connect sta network failed. rett:%d", rett);
+        ReplyResult(DISTRIBUT_NET_RESULT::DISTRIBUT_NET_CONFIG_TIMEOT);
     }
-
-    LOGE("connect sta network failed. rett:%d", rett);
-    ReplyResult(DISTRIBUT_NET_RESULT::DISTRIBUT_NET_CONFIG_TIMEOT);
 }
