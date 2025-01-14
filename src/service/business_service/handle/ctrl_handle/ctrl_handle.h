@@ -37,6 +37,9 @@ public:
     
     int exec_handle(LDCtrlCmd::AlgorithmFactoryTest data);
 
+    int exec_handle(LDCtrlCmd::AntiLossRadius data);
+    
+
     void factory_reset();
 private:
     int aws_s3_download_ota(LDCtrlCmd::OtaStart& data); // 下载固件

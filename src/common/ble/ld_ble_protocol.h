@@ -131,6 +131,8 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     //{LdBleByteCmd::LD_BLE_CMD_STOP_GO_TARGET_POINT,           Protocol::EU_IotCmd::},
 
     {LdBleByteCmd::LD_BLE_CMD_STOP_ALL_TASKS,           Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS},
+    {LdBleByteCmd::LD_BLE_CMD_ALGORITHM_FACTORY_TEST,           Protocol::EU_IotCmd::IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST},
+    
 
     // --------- xcy add ---------
 };

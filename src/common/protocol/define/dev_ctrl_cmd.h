@@ -118,6 +118,14 @@ struct ClearErrCode
 struct AlgorithmFactoryTest
 {};
 
+/**
+ * @brief 安全栅栏
+ */
+struct AntiLossRadius
+{
+    int radius;
+};
+
 }
 
 #pragma pack(pop)

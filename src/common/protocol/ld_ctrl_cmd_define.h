@@ -45,7 +45,8 @@ REGISTER_PROTOCOL (
     UserUnbind,
     ClearRTKMove,
     ClearErrCode,
-    AlgorithmFactoryTest
+    AlgorithmFactoryTest,
+    AntiLossRadius
 )
 
 } // namespace name

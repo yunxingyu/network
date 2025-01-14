@@ -36,7 +36,11 @@ void set_rtk_move_sta(int value)
 {
     rtk_move_sta = value;
 }
-
+void set_anti_loss_radius(int value)
+{
+    anti_loss_radius = value;
+    DevShmObj::dev_cfg_shm.SetInt("anti_loss_radius", value);
+}
 void on_init()
 {
     ModBatteryFb bat;

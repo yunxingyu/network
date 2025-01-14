@@ -59,5 +59,6 @@ void get_all_status(nlohmann::json& root_json);
 void get_changed_status(nlohmann::json& root_json);
 
 void set_rtk_move_sta(int value);
+void set_anti_loss_radius(int value);
 
 }

@@ -357,3 +357,13 @@ int CtrlHandle::exec_handle(LDCtrlCmd::AlgorithmFactoryTest data) {
     EventBusService::Instance()->SendEvent(EV_APP_START_ACC_MAP);    
     return 0;
 }
+
+int CtrlHandle::exec_handle(LDCtrlCmd::AntiLossRadius data)
+{
+    LOGD("CtrlHandle AntiLossRadius ... data:%d", data.radius);
+    //DevShmObj::dev_cfg_shm.SetInt("anti_loss_radius", data.radius);
+    DevDataStatus::set_anti_loss_radius(data.radius);
+    EventBusService::Instance()->SendEvent(EV_APP_SAFETY_FENCE_SET);   
+    return 0;
+
+}

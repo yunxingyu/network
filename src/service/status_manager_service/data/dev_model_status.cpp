@@ -162,6 +162,7 @@ namespace DevModelStatus {
         get_curPath(root_json);
         get_mow_zone_status(root_json);
         get_mow_full_status(root_json);
+        get_pose(root_json);
     }
 
     void get_upgrading_status(nlohmann::json &root_json) {
@@ -297,6 +298,26 @@ namespace DevModelStatus {
         if (mow_full != cur_mow_full) {
             mow_full = cur_mow_full;
             root_json.merge_patch({{"mow_full", mow_full}});
+        }
+    }
+
+    void get_pose(nlohmann::json &root_json) {
+        static auto prev = NowMs();
+        auto now = NowMs();
+        if (now - prev > 2000) {
+            static ModFusionPoseFb prev_pose;
+            ModFusionPoseFb cur_pose;
+            DevShmObj::dev_mod_shm.GetModByID(MOD_ID_FUSION_POSE_FB, &cur_pose);
+            if (prev_pose.trans_x != cur_pose.trans_x || prev_pose.trans_y != cur_pose.trans_y) {
+                // 位置不相等才更新
+                nlohmann::json poseJson;
+                poseJson["x"] = cur_pose.trans_x;
+                poseJson["y"] = cur_pose.trans_y;
+                poseJson["yaw"] = cur_pose.yaw;
+                root_json.merge_patch({{"pose", poseJson}});
+                prev = now; // 每2秒更新一次
+            }
+            prev_pose = cur_pose;
         }
     }
 }

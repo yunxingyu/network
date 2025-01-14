@@ -344,6 +344,15 @@ public:
         LOGD("AlgorithmFactoryTest recv msg: %s", data);
         return true;
     }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, AntiLossRadius &protocol_data) {
+        LOGD("AlgorithmFactoryTest recv msg: %s", data);
+        nlohmann::json root_json = nlohmann::json::parse(data);
+        if (root_json.contains("data")) {
+            protocol_data.radius = root_json["data"].get<int>();
+        }
+        return true;
+    }
 };
 
 }

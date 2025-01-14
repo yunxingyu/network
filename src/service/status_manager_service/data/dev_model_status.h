@@ -157,4 +157,7 @@ void get_all_status(nlohmann::json& root_json);
  * @param root_json 
  */
 void get_changed_status(nlohmann::json& root_json);
+
+void get_pose(nlohmann::json& root_json);
+
 }
