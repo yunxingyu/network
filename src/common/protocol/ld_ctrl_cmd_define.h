@@ -41,7 +41,11 @@ REGISTER_PROTOCOL (
     RemoteControl,
     ForbidMappingCtrl,
     ReqAllPath,
-    StopAllTasks
+    StopAllTasks,
+    UserUnbind,
+    ClearRTKMove,
+    ClearErrCode,
+    AlgorithmFactoryTest
 )
 
 } // namespace name

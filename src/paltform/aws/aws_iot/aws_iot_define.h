@@ -64,6 +64,12 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"find_robot", Protocol::EU_IotCmd::IOT_CMD_CTRL_FIND_DEV},
     {"remote_ctl", Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},
     {"local_time", Protocol::EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME},
+
+    {"user_unbind", Protocol::EU_IotCmd::IOT_CMD_CTRL_USER_UNBIND},
+    {"clear_rtk_move", Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_RTK_MOVE},
+    {"clear_err_code", Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE},
+    {"algorithm_factory_test", Protocol::EU_IotCmd::IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST},
+
 };
 
 }

@@ -68,6 +68,14 @@ public:
 
     int exec_handle(LDCtrlCmd::StopAllTasks data);
 
+    int exec_handle(LDCtrlCmd::UserUnbind data);
+
+    int exec_handle(LDCtrlCmd::ClearRTKMove data);
+
+    int exec_handle(LDCtrlCmd::ClearErrCode data);
+    
+    int exec_handle(LDCtrlCmd::AlgorithmFactoryTest data);
+
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};
     std::shared_ptr<CtrlHandle> ctrl_handle_ptr_   {nullptr};

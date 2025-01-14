@@ -94,6 +94,30 @@ struct RemoteControl
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RemoteControl, speed_v, speed_w)
 
+/**
+ * @brief 用户解绑
+ */
+struct UserUnbind
+{};
+
+/**
+ * @brief 清除RTK状态
+ */
+struct ClearRTKMove
+{};
+
+/**
+ * @brief 清除错误码
+ */
+struct ClearErrCode
+{};
+
+/**
+ * @brief 算法产测
+ */
+struct AlgorithmFactoryTest
+{};
+
 }
 
 #pragma pack(pop)

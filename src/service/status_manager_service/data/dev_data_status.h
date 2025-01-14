@@ -47,6 +47,9 @@ extern ParamMonitor<int> event_code;    //事件码
 extern ModAntiLossPose anti_loss_pose;  //防丢位置信息
 extern ParamMonitor<std::string> active_area;         //当前任务活动区域
 
+extern ParamMonitor<int> anti_loss_radius;
+extern ParamMonitor<int> rtk_move_sta;
+
 void change_anti_loss_pose();
 
 void on_init();
@@ -54,5 +57,7 @@ void on_init();
 void get_all_status(nlohmann::json& root_json);
 
 void get_changed_status(nlohmann::json& root_json);
+
+void set_rtk_move_sta(int value);
 
 }

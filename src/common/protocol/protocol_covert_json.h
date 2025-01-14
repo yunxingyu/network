@@ -328,6 +328,22 @@ public:
         JSON_TO_PROTOCOL(protocol_data, data)
     }
 
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, UserUnbind &protocol_data) {
+        LOGD("FactoryReset recv msg: %s", data);
+        return true;
+    }
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ClearRTKMove &protocol_data) {
+        LOGD("ClearRTKMove recv msg: %s", data);
+        return true;
+    }
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ClearErrCode &protocol_data) {
+        LOGD("ClearErrCode recv msg: %s", data);
+        return true;
+    }
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, AlgorithmFactoryTest &protocol_data) {
+        LOGD("AlgorithmFactoryTest recv msg: %s", data);
+        return true;
+    }
 };
 
 }

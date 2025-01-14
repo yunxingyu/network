@@ -15,6 +15,9 @@ ModAntiLossPose anti_loss_pose {0, {0, 0}};
 ParamMonitor<bool> anti_loss_pose_change {false};
 ParamMonitor<std::string> active_area {""};
 
+ParamMonitor<int> rtk_move_sta(-1); // rtk移动状态。1表示被移动 0表示未被移动
+ParamMonitor<int> anti_loss_radius(0);
+
 void update_battery(nlohmann::json& root_json); //更新电池数据
 
 void get_anti_loss_pose(nlohmann::json& root_json); //更新防丢位姿
@@ -26,6 +29,12 @@ void change_anti_loss_pose()
     }else{
         anti_loss_pose_change = true;
     }
+    anti_loss_radius.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_radius", 0));
+}
+
+void set_rtk_move_sta(int value)
+{
+    rtk_move_sta = value;
 }
 
 void on_init()
@@ -33,6 +42,8 @@ void on_init()
     ModBatteryFb bat;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BATTERY_FB, &bat);
     elec = bat.real_battery_level;
+
+    anti_loss_radius.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_radius", 0));
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -51,6 +62,10 @@ void get_all_status(nlohmann::json& root_json)
         root_json["active_area"]["id"] = nlohmann::json::array();
     }
     get_anti_loss_pose(root_json);
+    if(anti_loss_radius){
+        anti_loss_radius.reset();
+        root_json.merge_patch({ {"anti_loss_radius", anti_loss_radius()}});
+    }
 }
 
 void get_changed_status(nlohmann::json& root_json) 
@@ -74,6 +89,19 @@ void get_changed_status(nlohmann::json& root_json)
     }
     update_battery(root_json);
     get_anti_loss_pose(root_json);
+
+    if(anti_loss_radius){
+        anti_loss_radius.reset();
+        root_json.merge_patch({ {"anti_loss_radius", anti_loss_radius()}});
+    }
+
+    if(rtk_move_sta){
+        rtk_move_sta.reset();
+        nlohmann::json rtk_move_sta_json;
+        rtk_move_sta_json["value"] = rtk_move_sta();
+        rtk_move_sta_json["time"] = GetCurrentTickSec();
+        root_json.merge_patch({ {"rtk_move_sta", rtk_move_sta_json} });
+    }
 }
 
 

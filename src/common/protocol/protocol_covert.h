@@ -67,7 +67,13 @@ public:
             {EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME, COVERT_FUN(LocalTime)},
             {EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET, COVERT_FUN(FactoryReset)},
             {EU_IotCmd::IOT_CMD_CTRL_FIND_DEV, COVERT_FUN(FindDev)},
-            {EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL, COVERT_FUN(RemoteControl)}
+            {EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL, COVERT_FUN(RemoteControl)},
+
+            {EU_IotCmd::IOT_CMD_CTRL_USER_UNBIND, COVERT_FUN(UserUnbind)},
+            {EU_IotCmd::IOT_CMD_CTRL_CLEAR_RTK_MOVE, COVERT_FUN(ClearRTKMove)},
+            {EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE, COVERT_FUN(ClearErrCode)},
+            {EU_IotCmd::IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST, COVERT_FUN(AlgorithmFactoryTest)}
+
         };
     }
 

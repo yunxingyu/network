@@ -46,7 +46,13 @@ enum class EU_IotCmd: std::uint8_t
     IOT_CMD_CTRL_LOCAL_TIME,    // 校正时钟
     IOT_CMD_CTRL_FACTORY_RESET,     // 恢复出厂设置
     IOT_CMD_CTRL_FIND_DEV,          // 查找设备
-    IOT_CMD_CTRL_REMOTE_CTRL       // 远程控制
+    IOT_CMD_CTRL_REMOTE_CTRL,       // 远程控制
+
+    IOT_CMD_CTRL_USER_UNBIND,  // 解绑
+    IOT_CMD_CTRL_CLEAR_RTK_MOVE,  // 清除RTK被移动状态
+    IOT_CMD_CTRL_CLEAR_ERR_CODE, // 清除错误码
+    IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST  // 算法产测
+
 };
 
 class ProtocolCovertBase
@@ -101,6 +107,10 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, RemoteControl& protocol_data) = 0;
 
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, UserUnbind &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ClearRTKMove &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ClearErrCode &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, AlgorithmFactoryTest &protocol_data) = 0;
 };
 
 }

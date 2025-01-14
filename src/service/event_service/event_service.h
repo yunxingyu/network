@@ -129,6 +129,10 @@ private:
     // 规控，建图时收到close
     inline void ev_mapping_remote_ctrl_finish_handle(EvMsg& msg);
 
+    inline void ev_recv_rtk_base_handle(EvMsg& msg);
+
+    inline void ev_vslam_factory_aruco_handle(EvMsg& msg);
+
 private:
     bool is_monitor_thread_running_ {true};
     std::map<EV_ID, std::function<void(EvMsg&)>> event_map_handle_;

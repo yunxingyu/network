@@ -330,3 +330,30 @@ void CtrlHandle::ota_download_progress(int progress) {
         }
     }
 }
+
+int CtrlHandle::exec_handle(LDCtrlCmd::UserUnbind data) {
+    // TODO. 
+    LOGD("CtrlHandle UserUnbind ...");
+    return 0;
+}
+
+// 清除基站被移动过的状态
+int CtrlHandle::exec_handle(LDCtrlCmd::ClearRTKMove data) {
+    LOGD("CtrlHandle ClearRTKMove ...");
+    DevDataStatus::set_rtk_move_sta(0);
+    return 0;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::ClearErrCode data) {
+    // TODO.
+    LOGD("CtrlHandle ClearErrCode ...");
+    return 0;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::AlgorithmFactoryTest data) {
+    LOGD("CtrlHandle AlgorithmFactoryTest ...");
+    // TODO. factory_test_flag  还有些逻辑没有处理
+    EventBusService::Instance()->SendEvent(EV_ALGORITHM_FACTORY_START);
+    EventBusService::Instance()->SendEvent(EV_APP_START_ACC_MAP);    
+    return 0;
+}

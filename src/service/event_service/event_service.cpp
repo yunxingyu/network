@@ -167,6 +167,13 @@ EventBusService::EventBusService() {
         {EV_RECORD_REMOTE_CONTROL_PATH_CLOSE,       std::bind(&EventBusService::ev_mapping_remote_ctrl_colse_handle, this, std::placeholders::_1)},
         {EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH,  std::bind(&EventBusService::ev_mapping_remote_ctrl_continue_handle, this, std::placeholders::_1)},
         {EV_FINISH_RECORD_REMOTE_CONTROL_PATH, std::bind(&EventBusService::ev_mapping_remote_ctrl_finish_handle, this, std::placeholders::_1)},
+  
+        {EV_ERROR_RTK_BASE_HAS_MOVED_OR_TILT,       std::bind(&EventBusService::ev_recv_rtk_base_handle, this, std::placeholders::_1)},
+        {EV_ERROR_RTK_BASE_MOVE,  std::bind(&EventBusService::ev_recv_rtk_base_handle, this, std::placeholders::_1)},
+        {EV_ERROR_RTK_BASE_SLOPE, std::bind(&EventBusService::ev_recv_rtk_base_handle, this, std::placeholders::_1)},
+        {EV_VSLAM_FACTORY_ARUCO_RESULT, std::bind(&EventBusService::ev_vslam_factory_aruco_handle, this, std::placeholders::_1)},
+        
+
     };
 
     const EV_ID *event_list = monitor_event_list;
@@ -474,4 +481,13 @@ void EventBusService::EvRemoteClearPathDoneHandle(EvMsg &msg) {
         map_handle->StartUploadMappingPathThread();
         FileParamInfo::is_mapping = true;
     }
+}
+
+void EventBusService::ev_recv_rtk_base_handle(EvMsg &msg) {
+    LOGI("ev_recv_rtk_base_handle");
+    DevDataStatus::set_rtk_move_sta(1);
+}
+
+void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
+    LOGI("ev_recv_rtk_base_handle");
 }

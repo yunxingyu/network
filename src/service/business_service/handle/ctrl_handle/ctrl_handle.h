@@ -29,6 +29,14 @@ public:
 
     int exec_handle(LDCtrlCmd::RemoteControl& data);
 
+    int exec_handle(LDCtrlCmd::UserUnbind data);
+
+    int exec_handle(LDCtrlCmd::ClearRTKMove data);
+
+    int exec_handle(LDCtrlCmd::ClearErrCode data);
+    
+    int exec_handle(LDCtrlCmd::AlgorithmFactoryTest data);
+
     void factory_reset();
 private:
     int aws_s3_download_ota(LDCtrlCmd::OtaStart& data); // 下载固件
