@@ -110,13 +110,15 @@ enum EU_MappingStatus {
     IDLE,           // 无建图状态
     ACC_MAPPING,    // ACC建图
     CTRL_MAPPING,   // 遥控建图
-    AREA_MAPPING    // 禁区建图
+    AREA_MAPPING,    // 禁区建图
+    MAX_CNT
 };
 NLOHMANN_JSON_SERIALIZE_ENUM(EU_MappingStatus, {
     {EU_MappingStatus::IDLE, "idle"},
     {EU_MappingStatus::ACC_MAPPING, "acc_mapping"},
     {EU_MappingStatus::CTRL_MAPPING, "ctrl_mapping"},
-    {EU_MappingStatus::AREA_MAPPING, "forbid_mapping"}
+    {EU_MappingStatus::AREA_MAPPING, "forbid_mapping"},
+    {EU_MappingStatus::MAX_CNT, ""}
 })
 
 
