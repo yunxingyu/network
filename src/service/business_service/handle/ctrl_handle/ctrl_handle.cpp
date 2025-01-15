@@ -51,6 +51,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
         json_data["update_mode"] = "wait_download";
         EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START, json_data.dump().c_str(), json_data.dump().size());
     }
+    ota_upgrade_type_ = data.silent_upgrade;
     DevModelStatus::ota_upgrade_type = ota_upgrade_type_;
 
 #if IOT_PLATFORM == AWS_IOT
@@ -319,10 +320,9 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
 
 void CtrlHandle::ota_download_progress(int progress) {
     static int prevprogress = 0;
-    if (prevprogress != progress && progress % 2 == 0) {
+    if (prevprogress != progress /* && progress % 2 == 0 */) {
         LOGD("ota download file progress: [%d] -> [%d] .... ", prevprogress, progress);
         prevprogress = progress;
-        // 在 category = firmware；  且不是静默升级的时候要发
         if (0 == ota_upgrade_type_) {
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_PROCESS, &progress, sizeof(progress));
             DevModelStatus::ota_status.ota_progress = progress;

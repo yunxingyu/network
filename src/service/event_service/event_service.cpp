@@ -172,7 +172,8 @@ EventBusService::EventBusService() {
         {EV_ERROR_RTK_BASE_MOVE,  std::bind(&EventBusService::ev_recv_rtk_base_handle, this, std::placeholders::_1)},
         {EV_ERROR_RTK_BASE_SLOPE, std::bind(&EventBusService::ev_recv_rtk_base_handle, this, std::placeholders::_1)},
         {EV_VSLAM_FACTORY_ARUCO_RESULT, std::bind(&EventBusService::ev_vslam_factory_aruco_handle, this, std::placeholders::_1)},
-        
+        {EV_TIMER_NET_TIME_UPDATE, std::bind(&EventBusService::ev_recv_time_update_handle, this, std::placeholders::_1)},
+        {EV_AWS_IOT_CONNECT_SUCCEED, std::bind(&EventBusService::ev_aws_iot_connect_succeed_handle, this, std::placeholders::_1)},
 
     };
 
@@ -484,10 +485,23 @@ void EventBusService::EvRemoteClearPathDoneHandle(EvMsg &msg) {
 }
 
 void EventBusService::ev_recv_rtk_base_handle(EvMsg &msg) {
-    LOGI("ev_recv_rtk_base_handle");
+    LOGD("ev_recv_rtk_base_handle");
     DevDataStatus::set_rtk_move_sta(1);
 }
 
 void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
-    LOGI("ev_recv_rtk_base_handle");
+    LOGD("ev_recv_rtk_base_handle");
 }
+
+void EventBusService::ev_recv_time_update_handle(EvMsg& msg)
+{
+    LOGD("ev_recv_time_update_handle");
+    StatusManagerService::Instance()->ReqIOTAllProps();
+}
+
+void EventBusService::ev_aws_iot_connect_succeed_handle(EvMsg& msg)
+{
+    LOGD("ev_aws_iot_connect_succeed_handle");
+    StatusManagerService::Instance()->ReqIOTAllProps();
+}
+

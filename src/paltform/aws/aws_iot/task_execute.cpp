@@ -6,6 +6,7 @@
 #include "ld_log.h"
 #include "parse_message.h"
 #include "status_manager_service.h"
+#include "event_service.h"
 #include <ctime>
 #include <future>
 namespace Aws {
@@ -129,6 +130,9 @@ namespace Aws {
         void TaskExecute::ConnectedCallBack(bool connected) {
             if (!connected) {
                 ConnectedStatus::app_active = 0;
+            }
+            else{                
+                EventBusService::Instance()->SendEvent(EV_AWS_IOT_CONNECT_SUCCEED); // 发送成功事件 
             }
             ConnectedStatus::iot_state = connected ? 1 : 0;
             LOGI("mqtt connected status: %s", connected ? "true" : "false");

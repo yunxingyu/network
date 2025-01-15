@@ -145,7 +145,7 @@ namespace AwsS3 {
 
         bool bRet = false;
         if (s3_http_client_ptr_) {
-            bRet = s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path, timeout);
+            bRet = s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path, timeout, call_back);
         }
 
         return bRet ? 0 : -1;

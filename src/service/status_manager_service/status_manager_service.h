@@ -42,6 +42,10 @@ public:
      */
     void RegisterStatusReportCallback(EU_PlatformType platform_type, std::function<void(nlohmann::json&)> callback);
 
+    // 主动推送service消息，订阅documents影子服务，获取最近的消息
+    // 比如：开机后要获取有没有静默升级
+    void ReqIOTAllProps();
+
 private:
     void ParamMonitorThread();
 

@@ -48,5 +48,5 @@ private:
 
 private:
     std::mutex ota_mutex_;
-    int ota_upgrade_type_;
+    int ota_upgrade_type_;  // 1-是静默升级  0是普通下载
 };

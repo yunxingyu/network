@@ -268,3 +268,13 @@ void StatusManagerService::GetAllStatus(nlohmann::json &status_json) {
     DevParamInfo::get_all_status(status_json);
     FileParamInfo::get_all_status(status_json);
 }
+
+    // 主动推送service消息，订阅documents影子服务，获取最近的消息
+    // 比如：开机后要获取有没有静默升级
+void StatusManagerService::ReqIOTAllProps() {
+    // std::string req_data = "{\"state\":{\"desired\":{\"req_data\":\"test111\"}}}";
+    nlohmann::json root;
+    root["state"]["desired"]["req_data"] = "test111";
+    //LOGD("pub status: %s", root.dump(4).c_str());
+    ReqUpdateStatus(root);
+}

@@ -1,3 +1,4 @@
+#pragma once
 #include "http_client.h"
 #include <memory>
 
