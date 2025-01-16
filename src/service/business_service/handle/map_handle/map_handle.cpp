@@ -19,6 +19,7 @@
 #include "jsoncpp/jsonparse.h"
 #include <bits/types.h>
 #include "shm_path.h"
+#include "dev_model_status.h"
 
 #if IOT_PLATFORM == AWS_IOT
 #include "ld_aws_push_data_define.h"
@@ -60,8 +61,14 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl &data) {
         return 1;
 
     } else if (data.state == MappingStr[REMOTE_BUILD_MAP_CONTINUE]) {
-        LOGI("continue control mapping\n");
-        EventBusService::Instance()->SendEvent(EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH);
+        if (DevModelStatus::mapping_status() == DevModelStatus::EU_MappingStatus::IDLE) {
+            // 建图状态为idle时，这里进行扩建。为了实现acc自动闭合后的continue。
+            LOGD("recv continue mapping. map_sta is idle. start remote ctrl build map");
+            EventBusService::Instance()->SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
+        } else {
+            LOGD("recv continue mapping. send continue event. ");
+            EventBusService::Instance()->SendEvent(EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH);
+        }
         ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_CONTINUE]);
         return 1;
 
@@ -108,8 +115,7 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl &data) {
         ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_CONTINUE_ACC]);
         LOGI("app continue acc_mapping\n");
         return 1;
-    }
-    else if (data.state == MappingStr[REMOTE_BUILD_MAP_REQ_CLOSE_STATUS]) {
+    } else if (data.state == MappingStr[REMOTE_BUILD_MAP_REQ_CLOSE_STATUS]) {
         LOGI("app continue acc_mapping mapping_is_close_:%d\n", mapping_is_close_.load());
         if(mapping_is_close_) // 闭合状态时直接回复完成状态，让APP可以弹窗
             ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_SUBGRAPH_COMPLETE]);
