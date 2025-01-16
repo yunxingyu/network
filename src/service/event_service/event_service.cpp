@@ -18,6 +18,8 @@
 #include "remote_map_manager.h"
 #include "status_manager_service.h"
 #include "time_uuid.h"
+#include "ld_ble_protocol.h"
+#include "model_manager.h"
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -490,7 +492,34 @@ void EventBusService::ev_recv_rtk_base_handle(EvMsg &msg) {
 }
 
 void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
-    LOGD("ev_recv_rtk_base_handle");
+    bool bflag = false;
+    auto ctrl_handle = BusinessService::Instance()->GetCtrlHandle();
+    if (ctrl_handle) {
+        bflag = ctrl_handle->Get_factory_test_flag();
+    }
+    LOGD("ev_recv_rtk_base_handle bflag:%d ... ", bflag);
+    if (bflag && (msg.data_len > 0)) {
+        if (ctrl_handle) {
+            ctrl_handle->Set_factory_test_flag(false);
+        }
+        ModVslamFactoryTestFb *data = (ModVslamFactoryTestFb *)(msg.data);
+        LOGD("VslamFactoryTestFb: %d, %f, %f, %f, %f, %f, %f, %f, %f", data->status, data->err_dis[0], data->err_dis[1], data->err_dis[2], data->err_dis[3],
+             data->err_angle[0], data->err_angle[1], data->err_angle[2], data->err_angle[3]);
+
+        nlohmann::json vslamTest;
+        vslamTest["status"] = data->status;
+        vslamTest["err_dis"] = nlohmann::json::array();  // 初始化一个空数组
+        vslamTest["err_angle"] = nlohmann::json::array(); 
+        for (int i = 0; i < 4; i++) {
+            vslamTest["err_dis"].push_back(data->err_dis[i]);
+            vslamTest["err_angle"].push_back(data->err_angle[i]);
+        }
+        auto ble_obj = ModelManager::Instance()->BleModel();
+        if (ble_obj) {
+            std::string json_string = vslamTest.dump();
+            ble_obj->PubData(LD_BLE_CMD_ALGORITHM_FACTORY_TEST, (char *)json_string.c_str(), json_string.size());
+        }
+    }
 }
 
 void EventBusService::ev_recv_time_update_handle(EvMsg& msg)

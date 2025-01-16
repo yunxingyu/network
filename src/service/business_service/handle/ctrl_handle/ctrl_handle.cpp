@@ -353,6 +353,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::ClearErrCode data) {
 int CtrlHandle::exec_handle(LDCtrlCmd::AlgorithmFactoryTest data) {
     LOGD("CtrlHandle AlgorithmFactoryTest ...");
     // TODO. factory_test_flag  还有些逻辑没有处理
+    Set_factory_test_flag(true);
     EventBusService::Instance()->SendEvent(EV_ALGORITHM_FACTORY_START);
     EventBusService::Instance()->SendEvent(EV_APP_START_ACC_MAP);    
     return 0;
