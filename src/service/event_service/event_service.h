@@ -135,7 +135,7 @@ private:
 
     inline void ev_recv_time_update_handle(EvMsg& msg);
     inline void ev_aws_iot_connect_succeed_handle(EvMsg& msg);
-
+    inline void ev_error_clearcode(EvMsg& msg);
 
 private:
     bool is_monitor_thread_running_ {true};

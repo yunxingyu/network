@@ -176,6 +176,8 @@ EventBusService::EventBusService() {
         {EV_VSLAM_FACTORY_ARUCO_RESULT, std::bind(&EventBusService::ev_vslam_factory_aruco_handle, this, std::placeholders::_1)},
         {EV_TIMER_NET_TIME_UPDATE, std::bind(&EventBusService::ev_recv_time_update_handle, this, std::placeholders::_1)},
         {EV_AWS_IOT_CONNECT_SUCCEED, std::bind(&EventBusService::ev_aws_iot_connect_succeed_handle, this, std::placeholders::_1)},
+        {EV_ERROR_CLEARCODE, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
+        {EV_UI_SCREEN_ERROR_CLEAR, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
 
     };
 
@@ -524,13 +526,18 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
 
 void EventBusService::ev_recv_time_update_handle(EvMsg& msg)
 {
-    LOGD("ev_recv_time_update_handle");
+    LOGD("EventBusService::ev_recv_time_update_handle");
     StatusManagerService::Instance()->ReqIOTAllProps();
 }
 
 void EventBusService::ev_aws_iot_connect_succeed_handle(EvMsg& msg)
 {
-    LOGD("ev_aws_iot_connect_succeed_handle");
+    LOGD("EventBusService::ev_aws_iot_connect_succeed_handle");
     StatusManagerService::Instance()->ReqIOTAllProps();
+}
+
+void EventBusService::ev_error_clearcode(EvMsg& msg){
+    LOGD("EventBusService::ev_error_clearcode");
+    DevDataStatus::err_code = 0;
 }
 

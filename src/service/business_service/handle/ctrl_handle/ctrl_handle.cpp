@@ -345,8 +345,8 @@ int CtrlHandle::exec_handle(LDCtrlCmd::ClearRTKMove data) {
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::ClearErrCode data) {
-    // TODO.
     LOGD("CtrlHandle ClearErrCode ...");
+    DevDataStatus::err_code = 0;
     return 0;
 }
 
