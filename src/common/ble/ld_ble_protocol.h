@@ -60,6 +60,10 @@ typedef enum {
     LD_BLE_CMD_SWICH_DRC                    = 0x11,     // drc日志
     LD_BLE_CMD_SWICH_INDOOR                 = 0x12,     // 室内模式
     LD_BLE_CMD_CTL_REMOTE                   = 0X13,     // 遥控小车
+    LD_BLE_CMD_CTL_CLEAR_RTK_MOVE           = 0x14,     // 清除RTK基站移动标志位
+    LD_BLE_CMD_CTL_SAFETY_FENCE_SET         = 0x15,     // 安全栅栏距离设置
+    LD_BLE_CMD_CTL_REMOTE_EXIT              = 0x16,     // 退出遥控模式
+    LD_BLE_CMD_CTL_CLEAR_ERR_CODE           = 0x17,     // 清除错误码
 
     LD_BLE_CMD_BUILD_MAPPING                = 0x30,     // 建图指令
     LD_BLE_CMD_BUILD_FORBID                 = 0x31,     // 禁区指令
@@ -133,6 +137,10 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_STOP_ALL_TASKS,           Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS},
     {LdBleByteCmd::LD_BLE_CMD_ALGORITHM_FACTORY_TEST,           Protocol::EU_IotCmd::IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST},
     
+    {LdBleByteCmd::LD_BLE_CMD_CTL_CLEAR_RTK_MOVE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_RTK_MOVE}, // 清除RTK基站移动标志位
+    {LdBleByteCmd::LD_BLE_CMD_CTL_SAFETY_FENCE_SET,           Protocol::EU_IotCmd::IOT_CMD_CTRL_ANTO_LOSS_RADIUS}, // 安全栅栏距离设置
+   // {LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE_EXIT,           Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS}, // 退出遥控模式
+    {LdBleByteCmd::LD_BLE_CMD_CTL_CLEAR_ERR_CODE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE},  // 清除错误码
 
     // --------- xcy add ---------
 };
