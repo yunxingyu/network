@@ -77,7 +77,7 @@ public:
     int exec_handle(LDCtrlCmd::AlgorithmFactoryTest data);
 
     int exec_handle(LDCtrlCmd::AntiLossRadius data); 
-
+    int exec_handle(LDCtrlCmd::ExitRemote data);
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};
     std::shared_ptr<CtrlHandle> ctrl_handle_ptr_   {nullptr};

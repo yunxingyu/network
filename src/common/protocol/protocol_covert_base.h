@@ -53,7 +53,8 @@ enum class EU_IotCmd: std::uint8_t
     IOT_CMD_CTRL_CLEAR_ERR_CODE, // 清除错误码
     IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST,  // 算法产测
 
-    IOT_CMD_CTRL_ANTO_LOSS_RADIUS // 安全栅栏
+    IOT_CMD_CTRL_ANTO_LOSS_RADIUS, // 安全栅栏
+    IOT_CMD_CTRL_EXIT_REMOTE // 退出遥控模式
 };
 
 class ProtocolCovertBase
@@ -113,6 +114,8 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ClearErrCode &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, AlgorithmFactoryTest &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, AntiLossRadius &protocol_data) = 0;
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ExitRemote &protocol_data) = 0;
 };
 
 }

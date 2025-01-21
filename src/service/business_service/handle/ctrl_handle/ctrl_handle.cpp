@@ -368,3 +368,10 @@ int CtrlHandle::exec_handle(LDCtrlCmd::AntiLossRadius data)
     return 0;
 
 }
+
+int CtrlHandle::exec_handle(LDCtrlCmd::ExitRemote data)
+{
+    LOGD("CtrlHandle ExitRemote ...");
+    EventBusService::Instance()->SendEvent(EV_STOP_REMOTE_CTRL_CMD);   
+    return 0;
+}

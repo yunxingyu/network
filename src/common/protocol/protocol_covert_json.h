@@ -353,6 +353,11 @@ public:
         }
         return true;
     }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ExitRemote &protocol_data){
+        LOGD("ExitRemote recv msg: %s", data);
+        return true;
+    }
 };
 
 }

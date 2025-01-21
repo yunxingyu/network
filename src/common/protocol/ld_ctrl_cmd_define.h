@@ -46,7 +46,8 @@ REGISTER_PROTOCOL (
     ClearRTKMove,
     ClearErrCode,
     AlgorithmFactoryTest,
-    AntiLossRadius
+    AntiLossRadius,
+    ExitRemote
 )
 
 } // namespace name

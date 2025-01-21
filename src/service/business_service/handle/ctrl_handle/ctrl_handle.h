@@ -44,6 +44,8 @@ public:
     bool Get_factory_test_flag() { return factory_test_flag_; }
     void Set_factory_test_flag(bool data) { factory_test_flag_ = data; }
 
+    int exec_handle(LDCtrlCmd::ExitRemote data);
+
 private:
     int aws_s3_download_ota(LDCtrlCmd::OtaStart& data); // 下载固件
 

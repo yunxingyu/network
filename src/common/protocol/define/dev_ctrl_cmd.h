@@ -126,6 +126,13 @@ struct AntiLossRadius
     int radius;
 };
 
+// 退出遥控模式
+struct ExitRemote
+{
+    /* data */
+};
+
+
 }
 
 #pragma pack(pop)

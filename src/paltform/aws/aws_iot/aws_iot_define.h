@@ -70,6 +70,8 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"clear_err_code", Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE},
     {"algorithm_factory_test", Protocol::EU_IotCmd::IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST},
 
+    {"exit_remote", Protocol::EU_IotCmd::IOT_CMD_CTRL_EXIT_REMOTE},
+
 };
 
 }
