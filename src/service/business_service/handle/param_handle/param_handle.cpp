@@ -161,7 +161,12 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     download_param = nlohmann::json(s3_download_file_request).dump();
 
 #endif
-    int down_load_timeout = 600;
+
+    DevParamInfo::voice_progress = 0;
+    DevParamInfo::voice_status = "downloading";
+    DevParamInfo::voice_status_id = (int)language;
+    
+    int down_load_timeout = 600 * 2;  // 超时时间改为20min
     cloud_download_inf.StartDownLoad(download_param, [this](int progress){
         voice_download_progress(progress);
     }, down_load_timeout);
@@ -185,6 +190,8 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     
     if(!is_download_success){
         LOGE("voice download failed");
+        DevParamInfo::voice_status = "download_failed";
+        DevParamInfo::voice_progress = 0;
         return -1;
     }
     // MD5校验
@@ -193,11 +200,12 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
 
     if(strcmp(md5out, music_md5.c_str()) != 0){
         LOGE("voice download md5 check failed");
+        DevParamInfo::voice_status = "md5_error";
+        DevParamInfo::voice_progress = 0;
         return -1;
     }
 
     ret = voice_file_config((int)language, str_voice_down_file);
-
     return ret;
 }
 
@@ -241,10 +249,12 @@ int ParamHandle::voice_file_config(int music_package, const std::string& downloa
     }
     catch (const fs::filesystem_error& e)
     {
+       DevParamInfo::voice_status = "failed";
+       DevParamInfo::voice_progress = 0;
        LOGE("voice file config file failed: %s", e.what());
        return -1;
     }
-
+    DevParamInfo::voice_status = "success";
     DevParamInfo::music_package = music_package;
     return 0;
 }
@@ -254,6 +264,8 @@ void ParamHandle::voice_download_progress(int progress)
     if(cur_download_voice_progress_ != progress){
         cur_download_voice_progress_ = progress;
         LOGD("voice download progress[%d]", progress);
+        DevParamInfo::voice_progress = progress;
+        //DevParamInfo::voice_status = "downloading";
     }
 }
 

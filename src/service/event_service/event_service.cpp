@@ -366,7 +366,7 @@ void EventBusService::ev_changer_location_handle(EvMsg &msg) {
 
 void EventBusService::ev_start_mapping_forbid_path_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_start_mapping_forbid_path_handle===========");
-    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::AREA_MAPPING;
+    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::AREA_MAPPING;
 }
 
 void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
@@ -389,12 +389,12 @@ void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_mapping_forbid_path_fail_handle=======");
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
     FileParamInfo::is_mapping = false;
-    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
 void EventBusService::ev_start_mapping_remote_ctrl_path_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_start_mapping_remote_ctrl_path_handle=========");
-    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
+    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
 }
 
     // 规控，建图时收到close
@@ -453,22 +453,22 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
         FileParamInfo::area_time = "";
     }
 
-    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
     FileParamInfo::is_mapping = false;
 }
 
 void EventBusService::ev_mapping_remote_ctrl_path_fail_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_mapping_remote_ctrl_path_fail_handle===========");
     FileParamInfo::is_mapping = false;
-    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
 void EventBusService::ev_start_mapping_acc_handle(EvMsg &msg) {
-    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::ACC_MAPPING;
+    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::ACC_MAPPING;
 }
 
 void EventBusService::ev_stop_mapping_acc_handle(EvMsg &msg) {
-    DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
+    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
 void EventBusService::ev_req_save_mow_record_handle(EvMsg &msg) {

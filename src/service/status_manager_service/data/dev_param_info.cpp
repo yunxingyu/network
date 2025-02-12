@@ -1,4 +1,5 @@
 #include "dev_param_info.h"
+#include "date_time.h"
 #include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
@@ -27,6 +28,11 @@ ParamMonitor<int> indoor_switch {0};
 ParamMonitor<int> drc_switch    {1};
 ParamMonitor<int> anti_loss_switch  {0};
 ParamMonitor<int> rain_switch       {0};
+
+ParamMonitor<int> voice_status_id = 0;  
+ParamMonitor<std::string> voice_status       {""};
+ParamMonitor<int> voice_progress       {0};
+
 FwVersion fw_version {"", 0, 0, 0};
 ParamMonitor<int> factory_reset {0};
 
@@ -100,6 +106,15 @@ void get_all_status(nlohmann::json& root_json)
 
     nlohmann::json fw_version_json = fw_version;
     root_json.merge_patch({{"fw_version", fw_version_json}});
+
+    if(1){
+        nlohmann::json json_temp;
+        json_temp["state"] = voice_status();
+        json_temp["progress"] = voice_progress();
+        json_temp["id"] = voice_status_id();
+        json_temp["time"] = GetSystemTickSec();
+        root_json.merge_patch({ {"voice_status", json_temp} });
+    }
 }
 
 void get_changed_status(nlohmann::json& root_json) 
@@ -151,6 +166,17 @@ void get_changed_status(nlohmann::json& root_json)
     if(factory_reset){
         factory_reset.reset();
         root_json.merge_patch({ {"factory_reset", factory_reset()} });
+    }
+
+    if(voice_status || voice_progress){
+        voice_status.reset();
+        voice_progress.reset();
+        nlohmann::json json_temp;
+        json_temp["state"] = voice_status();
+        json_temp["progress"] = voice_progress();
+        json_temp["id"] = voice_status_id();
+        json_temp["time"] = GetSystemTickSec();
+        root_json.merge_patch({ {"voice_status", json_temp} });
     }
 }
 

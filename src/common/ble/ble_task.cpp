@@ -69,6 +69,22 @@ void BleTask::ReportCommandResult(uint8_t package_type, uint8_t package_cmd, int
 }
 
 void BleTask::UpdateStatus(nlohmann::json& root_json) {
+    bool bPrint22 = false;
+    if (root_json.contains("robot_sta") || 
+        root_json.contains("map_sta")) {
+        bPrint22 = true;
+    }
+    //nlohmann::json root_json_all;
+    //root_json_all = {{"state", {{"reported", root_json}}}};
+    //std::string str_state = root_json_all.dump();
+    std::string str_state = root_json.dump();
+    if(bPrint22){
+        LOGD("BleTask::UpdateStatus. root_json:%s", str_state.c_str());
+    }
+    send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED,
+    (char *)str_state.c_str(), str_state.size());
+    return;
+
     static DevModelStatus::EU_DevModel dev_model;
     static DevModelStatus::EU_MappingStatus mapping_type;
     static uint64_t time_stamp = 0;

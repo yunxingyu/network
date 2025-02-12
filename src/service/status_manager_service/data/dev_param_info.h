@@ -42,6 +42,10 @@ extern ParamMonitor<int> rain_switch;       //雨水检测
 extern FwVersion fw_version;                //固件版本
 extern ParamMonitor<int> factory_reset;    //恢复出厂设置
 
+extern ParamMonitor<int> voice_status_id;     //將要設置的語音ID
+extern ParamMonitor<std::string> voice_status ;// 语音下载状态 
+extern ParamMonitor<int> voice_progress; //    语音包下载进度 
+
 void on_init();
 
 /**
