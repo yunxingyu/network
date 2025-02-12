@@ -74,15 +74,33 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
         root_json.contains("map_sta")) {
         bPrint22 = true;
     }
-    //nlohmann::json root_json_all;
-    //root_json_all = {{"state", {{"reported", root_json}}}};
-    //std::string str_state = root_json_all.dump();
-    std::string str_state = root_json.dump();
-    if(bPrint22){
-        LOGD("BleTask::UpdateStatus. root_json:%s", str_state.c_str());
+
+    // 这里只取下面几项。发送太长的数据会失败。
+    nlohmann::json root_json_all;
+
+    if (root_json.contains("robot_sta")) {
+        root_json_all["robot_sta"] = root_json["robot_sta"];
     }
-    send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED,
+
+    if (root_json.contains("map_sta")) {
+        root_json_all["map_sta"] = root_json["map_sta"];
+    }
+
+    if (root_json.contains("acc_sta")) {
+        root_json_all["acc_sta"] = root_json["acc_sta"];
+    }
+
+    if (root_json.contains("has_map")) {
+        root_json_all["has_map"] = root_json["has_map"];
+    }
+
+    std::string str_state = root_json_all.dump();
+    auto ret = send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED,
     (char *)str_state.c_str(), str_state.size());
+    if(bPrint22){
+        LOGD("BleTask::UpdateStatus. send ret:%d root_json_size:%d root_json:%s", 
+            ret, str_state.size(), str_state.c_str());
+    }
     return;
 
     static DevModelStatus::EU_DevModel dev_model;

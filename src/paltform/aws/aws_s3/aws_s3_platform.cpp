@@ -7,6 +7,7 @@
 #include "nlohmann/json.hpp"
 #include <chrono>
 #include <md5.h>
+#include <filesystem>
 
 // #define URL_PREFIX  "http://61.144.189.143:21489"
 
@@ -155,6 +156,12 @@ namespace AwsS3 {
     bool AwsS3Platform::get_sts_param(std::string &param, const AwsS3::S3StsParam &upload_file_req) {
         Net::HttpClient client;
         std::string url_prefix = LD_URL_PREFIX;
+        if (std::filesystem::exists("Indoor_Test.txt"))
+        {
+            // TODO. xcy add. 调试用的。
+            url_prefix = "https://api.anthbot.com/api/v1";
+        }
+
 
         std::string category = upload_file_req.category;
         std::string sub_category = upload_file_req.sub_category;
@@ -169,6 +176,13 @@ namespace AwsS3 {
         // std::string bind_url = url_prefix + "/api/dev/device/v2/presigned_url";
         // std::string bind_url = url_prefix + "device/v2/presigned_url";
         std::string bind_url = url_prefix + "/api/dev/device/v2/presigned_url";
+
+        if (std::filesystem::exists("Indoor_Test.txt"))
+        {
+            // TODO. xcy add. 调试用的。
+            bind_url = url_prefix + "/device/v2/presigned_url";
+        }
+
         int ret = client.SendPostRequest(bind_url, {}, query_param.dump(), param, 10, "");
         LOGD("SendPostRequest: ret[%d], bind_url[%s], sn[%s], param[%s]", ret, bind_url.c_str(), sn.c_str(), param.c_str());
 

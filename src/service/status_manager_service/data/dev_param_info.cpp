@@ -1,4 +1,6 @@
 #include "dev_param_info.h"
+#include "event_service.h"
+
 #include "date_time.h"
 #include <fstream>
 #include <iostream>
@@ -60,7 +62,7 @@ void changed_music_package(int value); //音乐包变化回调
 
 void changed_factory_reset(int value); //恢复出厂设置变化回调
 
-
+void Indoor_Test();
 
 void on_init()
 {
@@ -178,6 +180,8 @@ void get_changed_status(nlohmann::json& root_json)
         json_temp["time"] = GetSystemTickSec();
         root_json.merge_patch({ {"voice_status", json_temp} });
     }
+
+    Indoor_Test();
 }
 
 void init_fw_version()
@@ -302,4 +306,17 @@ void changed_factory_reset(int value)
     }
 }
 
+void Indoor_Test() {
+    // TODO. xcy add。 调试用的， 后面要去掉。强制设置成室内模式。
+    if (fs::exists("Indoor_Test.txt")) {
+        static uint64_t prevTs = 0;
+        auto curr = GetSystemTickSec();
+        if (curr - prevTs > 1000 * 60) {
+            prevTs = curr;
+            LOGD("Indoor_Test. set indoor ........ ");
+            DevParamInfo::indoor_switch = 1;
+            EventBusService::Instance()->SendEvent(EV_INDOOR_MODE_ENTER);
+        }
+    }
+}
 }

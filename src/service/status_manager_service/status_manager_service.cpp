@@ -76,9 +76,6 @@ void StatusManagerService::ReqUpdateAllStatus() {
 
 void StatusManagerService::ReqUpdateStatus(nlohmann::json root_json) {
     nlohmann::json tmp_root_json = root_json;
-    //auto now_time = std::chrono::system_clock::now();
-    //uint64_t time_stamp = std::chrono::duration_cast<std::chrono::milliseconds>(now_time.time_since_epoch()).count();
-    //tmp_root_json.merge_patch({{"time_stamp", time_stamp}});
     tmp_root_json.merge_patch({{"generation", 2}});
 
     LOGD("pub status: %s", tmp_root_json.dump(4).c_str());
@@ -103,7 +100,7 @@ void StatusManagerService::ParamMonitorThread() {
 
         // TODO: 该流程放置在结尾，因为上报状态会重置状态更改标志位
         IsReportStatus();
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        std::this_thread::sleep_for(std::chrono::milliseconds(200)); // 太慢会影响按钮反馈
     }
 }
 
@@ -147,7 +144,7 @@ void StatusManagerService::IsReportStatus() {
     }
 
     if (ConnectedStatus::bt_state() == 1) {
-        LOGD("IsReportStatus BT: %s", change_status_json.dump(4).c_str());
+        //LOGD("IsReportStatus BT: %s", change_status_json.dump(4).c_str());
         PushStatus(false, EU_PlatformType::BLE_PLATFORM, change_status_json);
     }
 }
@@ -221,9 +218,6 @@ void StatusManagerService::IsUploadMowReport() {
 }
 
 void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_platform, nlohmann::json &change_status_json) {
-    //auto now_time = std::chrono::system_clock::now();
-    //uint64_t time_stamp = std::chrono::duration_cast<std::chrono::milliseconds>(now_time.time_since_epoch()).count();
-    //change_status_json.merge_patch({{"time_stamp", time_stamp}});
     change_status_json.merge_patch({{"generation", 2}});
 
     auto itor = status_report_callbacks_.find(push_platform);
@@ -232,7 +226,6 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
         if (is_push_all) {
             nlohmann::json all_status_json;
             GetAllStatus(all_status_json);
-            //all_status_json.merge_patch({{"time_stamp", time_stamp}});
             all_status_json.merge_patch({{"generation", 2}});
             callback(all_status_json);
             // LOGD("pub status: %s", all_status_json.dump(4).c_str());
