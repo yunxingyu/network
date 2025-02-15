@@ -45,12 +45,10 @@ namespace DevModelStatus {
         robot_sta["value"] = dev_model();
         robot_sta["time"] = GetSystemTickSec();
         root_json.merge_patch({{"robot_sta", robot_sta}});
-
-        //root_json.merge_patch({{"mode", dev_model()}});
         get_upgrading_status(root_json);
 
-        if (mapping_status) {
-            //root_json.merge_patch({{"mapping_status", mapping_status()}});
+        if (1) 
+        {
             if (EU_MappingStatus::ACC_MAPPING == mapping_status()) // devlop分支协议
             {
                 int32_t sec = GetSystemTickSec();
@@ -103,20 +101,19 @@ namespace DevModelStatus {
     }
 
     void get_changed_status(nlohmann::json &root_json) {
+        bool bSendModel = false;
         if (dev_model) {
             dev_model.reset();
-            // root_json.merge_patch({{"mode", dev_model()}});
-
             nlohmann::json robot_sta; // devlop分支协议
             robot_sta["value"] = dev_model();
             robot_sta["time"] = GetSystemTickSec();
             root_json.merge_patch({{"robot_sta", robot_sta}});
+            bSendModel = true;
         }
         get_upgrading_status(root_json);
 
-        if (mapping_status) {
+        if (mapping_status || bSendModel) {
             mapping_status.reset();
-            //root_json.merge_patch({{"mapping_status", mapping_status()}});
             if (EU_MappingStatus::ACC_MAPPING == mapping_status()) // devlop分支协议
             {
                 int32_t sec = GetSystemTickSec();
@@ -218,10 +215,9 @@ namespace DevModelStatus {
             if (GetCurrentTickMs() - last_send_path_time < 2000) {
                 return;
             }
+            
             need_send_cur_path = false;
-
             MowPath buff = {};
-            // LOGD("get_curPath");
             if (!PathUtil::Instance()->GetPathData(12, buff, pos, true)) {
                 return;
             }
@@ -229,23 +225,23 @@ namespace DevModelStatus {
             if (buff_size <= 0) {
                 return;
             }
-            // LOGD("get_curPath 12");
-            // 发送
             uint32_t cur_send_pos = pos - 12;
             if (buff_size < 12) {
                 cur_send_pos = pos - buff_size;
             }
 
             std::string str_path_data;
-            // LOGD("get_curPath 13");
             PathUtil::Instance()->ParsePathData(buff, cur_send_pos, str_path_data);
             root_json.merge_patch({{"curpath", str_path_data}});
-            // LOGD("get_curPath 14");
+            last_send_path_time = GetCurrentTickMs();
         }
 
         if (dev_model() == EU_DevModel::MAPPING) {
             MowPath buff = {};
             if (!PathUtil::Instance()->GetPathData(12, buff, pos, true)) {
+                return;
+            }
+            if (GetCurrentTickMs() - last_send_path_time < 2000) {
                 return;
             }
 
@@ -259,24 +255,18 @@ namespace DevModelStatus {
                 cur_send_pos = pos - buff_size;
             }
 
-            // int end_id = buff_size - 1;
-            // LOGD("ParsePathData point_x:%d, point_y:%d", buff.path_points[end_id].x, buff.path_points[end_id].y);
-
             int send_buffer_len = buff_size * sizeof(Point2D) + 4;
-
             std::vector<char> send_buffer;
             send_buffer.resize(send_buffer_len);
             memcpy(send_buffer.data(), &cur_send_pos, 4);
             memcpy(send_buffer.data() + 4, (const char *)buff.path_points.data(), buff_size * sizeof(Point2D));
 
             LOGD("mapping. cur_send_pos:%d pos:%d", cur_send_pos, pos);
-
             std::vector<char> base64_buffer;
             base64_buffer.resize(send_buffer_len * 2);
             base64_encode((const uint8_t *)send_buffer.data(), send_buffer_len, base64_buffer.data());
-
-            // root_json.merge_patch({ {"mapping_path", base64_buffer.data()}});
             root_json.merge_patch({{"curpath", base64_buffer.data()}}); // xcy add. devlop协议没有mapping_path
+            last_send_path_time = GetCurrentTickMs();
         }
     }
 
@@ -308,7 +298,11 @@ namespace DevModelStatus {
             static ModFusionPoseFb prev_pose;
             ModFusionPoseFb cur_pose;
             DevShmObj::dev_mod_shm.GetModByID(MOD_ID_FUSION_POSE_FB, &cur_pose);
-            if (prev_pose.trans_x != cur_pose.trans_x || prev_pose.trans_y != cur_pose.trans_y) {
+            auto diffX = fabs(prev_pose.trans_x - cur_pose.trans_x); // mm
+            auto diffY = fabs(prev_pose.trans_y - cur_pose.trans_y); // mm
+            // prev_pose.trans_x != cur_pose.trans_x  如果这么判断可能会非常频繁。
+            // x y相差 100mm 以上才发送。
+            if ((diffX > 100) || (diffY > 100)) {
                 // 位置不相等才更新
                 nlohmann::json poseJson;
                 poseJson["x"] = cur_pose.trans_x;
@@ -316,8 +310,8 @@ namespace DevModelStatus {
                 poseJson["yaw"] = cur_pose.yaw;
                 root_json.merge_patch({{"pose", poseJson}});
                 prev = now; // 每2秒更新一次
+                prev_pose = cur_pose;
             }
-            prev_pose = cur_pose;
         }
     }
 }

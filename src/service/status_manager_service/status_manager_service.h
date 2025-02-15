@@ -46,6 +46,8 @@ public:
     // 比如：开机后要获取有没有静默升级
     void ReqIOTAllProps();
 
+    void SendImportProps(EU_PlatformType platform_type);
+
 private:
     void ParamMonitorThread();
 

@@ -75,26 +75,29 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
         bPrint22 = true;
     }
 
-    // 这里只取下面几项。发送太长的数据会失败。
-    nlohmann::json root_json_all;
-
-    if (root_json.contains("robot_sta")) {
-        root_json_all["robot_sta"] = root_json["robot_sta"];
+    std::string str_state = "";
+    if (root_json.dump().size() < (MAX_PACK_DATA_LEN - 1)) {
+        str_state = root_json.dump(); // 合法长度直接发送
+    } else {
+        // 这里只取下面几项。发送太长的数据会失败。
+        std::vector<std::string> vecImport;
+        vecImport.push_back("robot_sta");
+        vecImport.push_back("map_sta");
+        vecImport.push_back("acc_sta");
+        vecImport.push_back("has_map");
+        vecImport.push_back("wifi_state");
+        vecImport.push_back("4g_state");
+        vecImport.push_back("rtk_state");
+        vecImport.push_back("bt_state");
+        nlohmann::json root_json_all;
+        for (auto iii : vecImport) {
+            if (root_json.contains(iii.c_str())) {
+                root_json_all[iii.c_str()] = root_json[iii.c_str()];
+            }
+        }
+        str_state = root_json_all.dump();
     }
 
-    if (root_json.contains("map_sta")) {
-        root_json_all["map_sta"] = root_json["map_sta"];
-    }
-
-    if (root_json.contains("acc_sta")) {
-        root_json_all["acc_sta"] = root_json["acc_sta"];
-    }
-
-    if (root_json.contains("has_map")) {
-        root_json_all["has_map"] = root_json["has_map"];
-    }
-
-    std::string str_state = root_json_all.dump();
     auto ret = send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED,
     (char *)str_state.c_str(), str_state.size());
     if(bPrint22){

@@ -45,17 +45,19 @@ void StatusManagerService::OnInit() {
     ConnectedStatus::bt_state.RegisterChangedCallback([this](int status) {
         LOGI("bt_state is changed: bt_state: %d", status);
         if (status == 1) {
-            nlohmann::json change_status_json;
-            PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
+            SendImportProps(EU_PlatformType::BLE_PLATFORM);
+            //nlohmann::json change_status_json;
+            //PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
         }
     });
 
     ConnectedStatus::bt_login_state.RegisterChangedCallback([this](int status) {
         LOGI("bt_login_state is changed: bt_login_state: %d", status);
         if (status == 1) {
-            nlohmann::json change_status_json;
-            PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
-            ConnectedStatus::bt_state.reset();
+            SendImportProps(EU_PlatformType::BLE_PLATFORM);
+            // nlohmann::json change_status_json;
+            // PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
+            // ConnectedStatus::bt_state.reset();
         }
     });
 
@@ -229,7 +231,7 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
             all_status_json.merge_patch({{"generation", 2}});
             callback(all_status_json);
             // LOGD("pub status: %s", all_status_json.dump(4).c_str());
-
+            // TODO. 蓝牙模块发全量，可能会因为数据量太大而发送失败。
             if (all_status_json.contains("anti_loss_pose")) {
                 EventBusService::Instance()->SendEvent(EV_APP_ANTI_LOSS_POSE_UPDATE); // 更新预约
             }
@@ -270,4 +272,28 @@ void StatusManagerService::ReqIOTAllProps() {
     root["state"]["desired"]["req_data"] = "test111";
     //LOGD("pub status: %s", root.dump(4).c_str());
     ReqUpdateStatus(root);
+}
+
+// 发送一些重要的字段。蓝牙连接状态变化的时候。
+void StatusManagerService::SendImportProps(EU_PlatformType platform_type)
+{    
+    nlohmann::json all_status_json;
+    GetAllStatus(all_status_json);
+    std::vector<std::string> vecImport;
+    vecImport.push_back("robot_sta");
+    vecImport.push_back("map_sta");
+    vecImport.push_back("acc_sta");
+    vecImport.push_back("has_map");
+    vecImport.push_back("wifi_state");
+    vecImport.push_back("4g_state");
+    vecImport.push_back("rtk_state");
+    vecImport.push_back("bt_state");
+    nlohmann::json send_data;  // 取一些比较重要的发送。
+    for (auto iii : vecImport) {
+        if (all_status_json.contains(iii.c_str())) {
+            send_data[iii.c_str()] = all_status_json[iii.c_str()];
+        }
+    }
+    LOGD(" SendImportProps SendData:%s", send_data.dump(4).c_str());
+    PushStatus(false, platform_type, send_data);
 }
