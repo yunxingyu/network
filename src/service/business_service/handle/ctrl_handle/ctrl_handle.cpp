@@ -365,7 +365,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::AntiLossRadius data)
     //DevShmObj::dev_cfg_shm.SetInt("anti_loss_radius", data.radius);
     DevDataStatus::set_anti_loss_radius(data.radius);
     EventBusService::Instance()->SendEvent(EV_APP_SAFETY_FENCE_SET);   
-    return 0;
+    return 1;
 
 }
 
