@@ -53,6 +53,7 @@ const int16_t iot_events_list[] = {
     EV_AWS_IOT_CONNECT_SUCCEED,
     EV_ERROR_CLEARCODE,
     EV_UI_SCREEN_ERROR_CLEAR,
+    EV_FACTORY_RESET_SUCCESS,
 };
 
 /**
@@ -69,7 +70,7 @@ const std::map<EV_ID, int> event_map {
     {EV_LORA_PAIR_FAIL,                         1007},      // LORA配对失败
     {EV_BUILD_MAP_DONE,                         1008},      // 地图创建成功
     {EV_ERROR_MAP_BUILD_FAIL,                   1009},      // 地图创建失败
-    {EV_START_AUTO_BUILD_MAP_WARNNING,          1010},      // 开始自动建图
+    {EV_START_AUTO_BUILD_MAP_WARNNING,          1010},      // 开始自动建图，按键触发需要OK按键确认
     {EV_START_REMOTE_CTRL_BUILD_MAP,            1011},      // 开始遥控建图
     {EV_APP_START_ACC_MAP,                      1012},      // 开始ACC建图
     {EV_POINT_MOW_START,                        1013},      // 开始定点切割
@@ -87,22 +88,37 @@ const std::map<EV_ID, int> event_map {
     {EV_FACTORY_RESET_START,                    1024},      // 开始恢复出厂设置
     {EV_FIRMWARE_UPGRADE_DONE,                  1025},      // 升级完成
     {EV_OTA_FIRMWARE_START,                     1026},      // 开始升级
+    {EV_CAN_NOT_DO_SCHEDULE_ON_WORK,            1027},      // 割草中不能执行预约
+    {EV_MOW_CANNOT_ARRIVE,                      1028},      // 割草区域无法到达
+    {EV_ERROR_RTK_BASE_HAS_MOVED_OR_TILT,       1029},      // RTK基站移动或倾斜
+    {EV_ERROR_RTK_BASE_MOVE,                    1029},      // RTK基站异常移动
+    {EV_ERROR_RTK_BASE_SLOPE,                   1029},      // RTK基站异常倾斜
+    {EV_NAVI_DOCK_SHELTERED,                    1031},      // 未检测到来自充电桩的红外信号，充电桩可能被遮挡
+    {EV_FACTORY_RESET_SUCCESS,                  1032},      // 恢复出厂设置成功
+    {EV_CAN_NOT_DO_TIME_WORK_IN_SLIENT_MODE,    1033},      // 勿扰模式不能执行预约
+    {EV_BUILD_MAP_EXCEED_LIMIT,                 1034},      // 建图超过最大地图面积限制
+    {EV_UPGRADE_MOVE_UNALLOWED,                 1035},      // 非充电状态和空闲状态不允许OTA升级
     {EV_RAINING_GO_BACK_CHARGE,                 1036},      // 下雨触发雨水回充
     {EV_RAIN_END_RESUME_MOW,                    1037},      // 雨停触发断点续割
-    {EV_ERRO_RAIN_CAN_NOT_DO_TASK,              1038}       // 下雨不能启动任务
+    {EV_ERRO_RAIN_CAN_NOT_DO_TASK,              1038},      // 下雨不能启动任务
+    {EV_ERROR_LOW_BATTERY_TO_DO_TASK,           1039},      // 电量太低不能启动任务
+    {EV_ERROR_BLADE_LOST_DAMAGED,               1040},      // 刀片丢失或者损坏事件
+    {EV_BUILD_MAP_START_FAIL_OFF_MAP,           1041},      // 扩建建图失败不在地图内
+    {EV_ERROR_BUILD_MAP_NOT_START_FROM_CHARGER, 1042},      // 不在桩上启动建图
+    {EV_ERROR_NO_MAP_START_GLOBAL_MOW,          1043},      // 地图异常，请在APP中查看解决方案
+    {EV_FIRMWARE_UPGRADE_FAIL,                  1044},      // 固件升级失败
+    {EV_ERROR_NAVI_INTO_FORBID_AREA,            1045},      // 机器无法规划离开禁区
+    {EV_ERROR_START_TASK_OUT_BOUNDARY_MAP,      1045},      // 设备已处于边界外，请将设备移动到工作区域内
+    {EV_ERROR_PHYSICAL_OUT_OF_SAFETY_FENCE,     1046},      // 设备越界，机器出安全栅栏
+    {EV_CLEAN_NAVIMAP_DONE,                     1047},      // 删除地图完成
+    {EV_NAVI_MAP_EXTEND_NEAR_LIMIT,             1048},      // 扩图接近距离限制
+    {EV_NAVI_MAP_EXTEND_OUT_LIMIT,              1049},      // 扩图超过距离限制
 };
 
 /**
  * @brief 设备错误码
- */
-const std::map<EV_ID, int> error_map {
+ */const std::map<EV_ID, int> error_map {
     {EV_RELOCATION_FAIL,                        2000},      // 定位失败
-    {EV_ERROR_NO_MAP_START_GLOBAL_MOW,          2001},      // 地图异常，请在APP中查看解决方案
-    {EV_FIRMWARE_UPGRADE_FAIL,                  2002},      // 固件升级失败
-    {EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL,         2002},      // 固件下载失败
-    {EV_START_FORM_FORBID_AREA,                 2003},      // 从禁区启动割草
-    {EV_ERROR_NAVI_INTO_FORBID_AREA,            2003},      // 机器无法规划离开禁区
-    {EV_ERROR_START_TASK_OUT_BOUNDARY_MAP,      2004},      // 设备已处于边界外，请将设备移动到工作区域内
     {EV_ERROR_RTK_HARDWARE,                     2005},      // RTK移动站硬件异常
     {EV_ERROR_RTK_COMM,                         2006},      // RTK通讯异常
     {EV_RTK_INIT_FAIL,                          2007},      // RTK初始化失败
@@ -113,10 +129,10 @@ const std::map<EV_ID, int> error_map {
     {EV_LIFT_UP,                                2010},      // 工作中抱起设备或抱起状态下启动
     {EV_BACK_TO_CHARGER_FAIL,                   2011},      // 回充失败
     {EV_ERROR_PHYSICAL_TRAPPED,                 2012},      // 机器被困
+    {EV_ERROR_NAVI_PLAN_TRAPPED,                2012},      // 机器无法规划离开困境
     {EV_ERROR_CAN_NOT_DO_TASK_ON_SLOPE,         2013},      // 斜坡不能启动
     {EV_LOCALIZATION_ERROR,                     2014},      // 定位异常，请确保设备在信号覆盖范围内
     {EV_ERROR_PHYSICAL_OUT_OF_MAP,              2015},      // 设备越界，机器出工作区域
-    {EV_ERROR_PHYSICAL_OUT_OF_SAFETY_FENCE,     2015},      // 设备越界，机器出安全栅栏
     {EV_ERROR_LMOTOR_OVERVOLTAGE,               2016},      // 左轮电机过压
     {EV_ERROR_LMOTOR_LACKVOLTAGE,               2017},      // 左轮电机欠压
     {EV_ERROR_LMOTOR_OVERCURRENT,               2018},      // 左轮电机过流
@@ -155,4 +171,15 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_BATTERY_CHARGING,                 2051},      // 电池充电保护
     {EV_ERROR_BATTERY_OVERTEMP,                 2052},      // 电池温度过高
     {EV_ERROR_BATTERY_UNDERTEMP,                2053},      // 电池温度过低
+    {EV_RECORD_REMOTE_FORBID_PATH_FAIL,         2054},      // 遥控禁区失败
+    {EV_ERROR_RTK_NOT_PAIR,                     2059},      // Lora模块未配对
+    {EV_ERROR_EMERGENCY_STOP_NOT_RECOVERY,      2060},      // 触发安规
+};
+
+// TODO. 还需要再发送这种事件给服务器。
+const std::map<EV_ID, int> spacial_map {
+    {EV_ERROR_CAMERA_FRONT_LEFT,                3000},      // 前视左侧摄像头硬件错误
+    {EV_ERROR_CAMERA_FRONT_RIGHT,               3001},      // 前视右侧摄像头硬件错误
+    {EV_ERROR_CAMERA_EDGE_LEFT,                 3002},      // 左延边摄像头硬件错误
+    {EV_ERROR_CAMERA_EDGE_RIGHT,                3003},      // 右延边摄像头硬件错误
 };

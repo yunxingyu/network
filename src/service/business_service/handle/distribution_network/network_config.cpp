@@ -522,9 +522,18 @@ void NetworkConfig::ReadNetStatus() {
     char ip_address1[16] = {0};
     if (SystemUtils::GetIp(ip_address1, "usb0", sizeof(ip_address1)) == true) {
         if (ip_address1[0] != 0) {
-            net4g_model_ = 1; // 4g
-            net4g_ip_addr_ = ip_address1;
-            ConnectedStatus::net4g_state = 1;
+            std::string strIp = ip_address1;
+            if ((int)strIp.find("192.168.") > 0) // 过滤一些有问题的ip
+            {
+                net4g_model_ = 1; // 4g
+                net4g_ip_addr_ = ip_address1;
+                ConnectedStatus::net4g_state = 1;
+            }
+            else
+            {
+                net4g_model_ = 0; // disable
+                ConnectedStatus::net4g_state = 0;
+            }
         } else {
             net4g_model_ = 0; // disable
             net4g_ip_addr_ = "";

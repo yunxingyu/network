@@ -178,6 +178,8 @@ EventBusService::EventBusService() {
         {EV_AWS_IOT_CONNECT_SUCCEED, std::bind(&EventBusService::ev_aws_iot_connect_succeed_handle, this, std::placeholders::_1)},
         {EV_ERROR_CLEARCODE, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
         {EV_UI_SCREEN_ERROR_CLEAR, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
+        {EV_FACTORY_RESET_SUCCESS, std::bind(&EventBusService::ev_factory_reset_success, this, std::placeholders::_1)},
+
 
     };
 
@@ -539,5 +541,16 @@ void EventBusService::ev_aws_iot_connect_succeed_handle(EvMsg& msg)
 void EventBusService::ev_error_clearcode(EvMsg& msg){
     LOGD("EventBusService::ev_error_clearcode");
     DevDataStatus::err_code = 0;
+}
+
+void EventBusService::ev_factory_reset_success(EvMsg& msg){
+    LOGD("EventBusService::ev_factory_reset_success");
+    // 恢复出厂设置成功。要改pin。防止在机器重启前被连接上。
+    // DevParamInfo::dev_pin = 0;
+    // EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
+    // auto ble_obj = ModelManager::Instance()->BleModel();
+    // if (ble_obj) {
+    //     ble_obj->Stop();
+    // }
 }
 

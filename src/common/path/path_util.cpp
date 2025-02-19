@@ -30,10 +30,11 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath &buffer, uint32_t &pos, b
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
         return false;
     }
-
+#if 0  // 把这个先屏蔽。防止出现下桩后一直不画路径的情况。
     if (mow_path_.path_len == pos) {
         return false;
     }
+#endif 
     if (mow_path_.path_len <= 0) {
         return false;
     }

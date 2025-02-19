@@ -23,7 +23,7 @@ int main(int argc, char *argv[]) {
     LOGD("hello. new iot. ...... ");
     std::cout << "Hello, World!" << std::endl;
     g_running = true;
-    
+    auto tt0 = GetNow_Steady_Sec();
     std::shared_ptr<ModelIotNetwork> iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
     std::shared_ptr<CloudStorageFactory> cloud_storage_factory_ptr = std::make_shared<AwsS3::AwsS3Factory>();
     std::shared_ptr<ModelBle> ble_model_ptr = std::make_shared<BleClient>();
@@ -37,7 +37,8 @@ int main(int argc, char *argv[]) {
 
     while (g_running) {
         SleepMs(1000 * 30);
-        LOGD("New iot. running. 20241226.  Equipment and boot:[%llds] ...... ", GetNow_Steady_Sec());
+        LOGD("New iot. running. 20250218.  System boot:[%llds]. iot run:[%llds] ...... ", 
+            GetNow_Steady_Sec(), (GetNow_Steady_Sec() - tt0));
     }
 
     return 0; 

@@ -9,7 +9,7 @@
 #include <data_protocol.h>
 #include <default_config.h>
 #include <filesystem>
-
+#include <vector>
 #include "dev_shm.h"
 
 #define MACHIN_FACTORTY_FILE "/oem/bin/sys_data/factory/factory_reset.txt"
@@ -64,8 +64,11 @@ void changed_factory_reset(int value); //恢复出厂设置变化回调
 
 void Indoor_Test();
 
+void initMusicPackage();
+
 void on_init()
 {
+   
     init_fw_version();
     init_config();
     init_factory_reset();
@@ -79,6 +82,8 @@ void on_init()
     rain_continue_time.RegisterChangedCallback([](int value) { changed_rain_end_continue_mow_time(value); });
     music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
     factory_reset.RegisterChangedCallback([](int value) { changed_factory_reset(value); });
+
+    initMusicPackage();
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -318,5 +323,41 @@ void Indoor_Test() {
             EventBusService::Instance()->SendEvent(EV_INDOOR_MODE_ENTER);
         }
     }
+}
+
+// 初始化语音包。理论上共享内存和 /userdata/user_cfg/music/music_cfg 一致的。
+// 升级的时候如果存在语音包，会覆盖掉上述目录的，但是不会改共享内存的值。
+// 所以这里保持两者统一，以目录中的语音包为准。
+void initMusicPackage() {
+    return; 
+    const std::string filename = "/userdata/user_cfg/music/music_cfg";
+    std::ifstream infile(filename.c_str());
+    if (!infile.is_open()) {
+        LOGE("initMusicPackage open file[%s] error ...", filename.c_str());
+        return;
+    }
+
+    nlohmann::json j;
+    infile >> j;
+    infile.close();
+
+    // TODO. APP设置法语的时候id会到7，这里的数组没有7，会引起问题。
+    if (j.contains("music_language")) {
+        std::string music_language = j["music_language"].get<std::string>();
+        const std::vector<std::string> vecSet = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au"};
+        int currIndex = 0;
+        for (auto ii : vecSet) {
+            if (ii == music_language) {
+                music_package = currIndex;
+                LOGD("initMusicPackage. set value. currIndex:%d music_language:%s", currIndex, music_language.c_str());
+                return;
+            }
+            currIndex++;
+        }
+    } else {
+        LOGE("initMusicPackage. Could not find 'music_language' in file[%s] ...", filename.c_str());
+        return;
+    }
+    LOGE("initMusicPackage. error ");
 }
 }
