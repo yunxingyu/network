@@ -181,8 +181,11 @@ EventBusService::EventBusService() {
 
     };
 
-    const EV_ID *event_list = monitor_event_list;
-    event_bus_ptr_ = std::make_shared<EventBus>(event_list, len);
+    const EV_ID *event_list_ = monitor_event_list;
+    event_bus_ptr_ = std::make_shared<EventBus>(event_list_, len);
+
+    upload_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
+    LOGW("upload_obj_:%p", upload_obj_.get());
 }
 
 void EventBusService::SendTest() {
@@ -199,6 +202,7 @@ void EventBusService::OnInit() {
 
 void EventBusService::StartMonitor() {
     std::thread(&EventBusService::MonitorThread, this).detach();
+    std::thread(&EventBusService::MessageProcessThread, this).detach();
 }
 
 int32_t EventBusService::SendEvent(EV_ID event_id, const void *data, int32_t data_len) {
@@ -232,13 +236,13 @@ void EventBusService::MonitorThread() {
             if (it != event_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                 int event_code = it->second;
-                DevDataStatus::event_code = event_code;
+                event_list_.push(event_code);
             }
             it = error_map.find(msg.id);
             if (it != error_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                 int err_code = it->second;
-                DevDataStatus::err_code = err_code;
+                error_list_.push(err_code);
             }
 
             LOGD("EV_ID:%d(%s)", msg.id, GetEventStr(msg.id));
@@ -249,6 +253,40 @@ void EventBusService::MonitorThread() {
         } else {
             LOGE("recv event msg incomplete,recv_len:%d,msg.id:%d,msg.from:%s,msg.data_len:%d", recv_len, msg.id, msg.from, msg.data_len);
         }
+    }
+}
+
+void EventBusService::MessageProcessThread() {
+    while (is_monitor_thread_running_) {
+        while (event_list_.empty() == false) {
+            int code = event_list_.front();
+            if (code != 0) {
+                SendDeviceCode("event", code);
+            }
+            DevDataStatus::event_code = code;
+            LOGI("current_event_code:%d\n", code);
+            event_list_.pop();
+        }
+
+        while (error_list_.empty() == false) {
+            int code = error_list_.front();
+            if (code != 0) {
+                SendDeviceCode("event", code);
+            }
+            DevDataStatus::err_code = code;
+            LOGI("current_event_code:%d\n", code);
+            error_list_.pop();
+        }
+
+        SleepMs(1000);
+    }
+}
+
+void EventBusService::SendDeviceCode(const std::string &code_type, int code) {
+    ModelCloudStorage* rawPtr = upload_obj_.get();
+    AwsS3::AwsS3Platform* derivedPtr = dynamic_cast<AwsS3::AwsS3Platform*>(rawPtr);
+    if (derivedPtr) {
+        derivedPtr->SendDeviceCode(code_type, code);
     }
 }
 

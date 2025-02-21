@@ -5,10 +5,12 @@
 #include <chrono>
 #include <functional>
 #include <map>
+#include <queue>
 #include <nlohmann/json.hpp>
 
 #include "event_bus.h"
 #include "event_def.h"
+#include "aws_s3_platform.h"
 
 class EventBusService
 {
@@ -52,6 +54,16 @@ public:
 
 private:
     void MonitorThread();
+
+    void MessageProcessThread();
+
+    /**
+     * @brief 发送消息码
+     * 
+     * @param code_type 
+     * @param code 
+     */
+    void SendDeviceCode(const std::string &code_type, int code);
 
     // rtk连接成功
     inline void ev_rtk_connect_handle(EvMsg& msg);
@@ -141,4 +153,8 @@ private:
     bool is_monitor_thread_running_ {true};
     std::map<EV_ID, std::function<void(EvMsg&)>> event_map_handle_;
     std::shared_ptr<EventBus> event_bus_ptr_    {nullptr};
+    std::shared_ptr<ModelCloudStorage> upload_obj_     {nullptr};
+
+    std::queue<int> event_list_;
+    std::queue<int> error_list_;
 };

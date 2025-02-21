@@ -5,6 +5,7 @@
 #include <chrono>
 #include <functional>
 #include <nlohmann/json.hpp>
+#include "aws_s3_platform.h"
 
 enum class EU_PlatformType : std::uint8_t
 {
@@ -51,6 +52,8 @@ public:
 private:
     void ParamMonitorThread();
 
+    void RequestDevEnvThread();
+
     void IsStartUploadLog();
 
     void IsReportStatus();
@@ -78,4 +81,6 @@ private:
     std::map<EU_PlatformType, std::function<void(nlohmann::json&)>> status_report_callbacks_;
 
     bool is_first_start_monitor_ {true};
+
+    std::shared_ptr<ModelCloudStorage> upload_obj_     {nullptr};
 };

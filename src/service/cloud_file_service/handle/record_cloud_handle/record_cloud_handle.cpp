@@ -107,6 +107,7 @@ int RecordCloudHandle::UploadRecord(std::string file_path)
     upload_mow_record_req.category = "record";
     upload_mow_record_req.sub_category = "record";
     upload_mow_record_req.file_name = file_name;
+    upload_mow_record_req.file_type = S3_FILE_TYPE_RECORD;
 
     upload_mow_record_param = nlohmann::json(upload_mow_record_req).dump();
 #endif

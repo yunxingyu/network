@@ -67,6 +67,14 @@ void StatusManagerService::OnInit() {
 }
 
 void StatusManagerService::StartMonitor() {
+    upload_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
+    LOGW("upload_obj_:%p", upload_obj_.get());
+
+    if (MachineInfo::url_prefix == "") {
+        LOGI("need get url_prefix");
+        std::thread(&StatusManagerService::RequestDevEnvThread, this).detach();
+    }
+
     std::thread(&StatusManagerService::ParamMonitorThread, this).detach();
 }
 
@@ -92,7 +100,10 @@ void StatusManagerService::ReqUpdateStatus(nlohmann::json root_json) {
 void StatusManagerService::ParamMonitorThread() {
     LOGD("log_switch():%d, dev_model():%d, wifi_state():%d", DevParamInfo::log_switch(), DevModelStatus::dev_model(), ConnectedStatus::wifi_state());
     while (is_monitor_thread_running_) {
-        IsStartUploadLog();
+        if (MachineInfo::url_prefix == "") {
+            SleepMs(1000);
+            continue;
+        }
 
         IsUploadMapData();
 
@@ -100,9 +111,30 @@ void StatusManagerService::ParamMonitorThread() {
 
         IsUploadMowReport();
 
+        IsStartUploadLog();
+
         // TODO: 该流程放置在结尾，因为上报状态会重置状态更改标志位
         IsReportStatus();
         std::this_thread::sleep_for(std::chrono::milliseconds(200)); // 太慢会影响按钮反馈
+    }
+}
+
+void StatusManagerService::RequestDevEnvThread() {
+    ModelCloudStorage *rawPtr = upload_obj_.get();
+    AwsS3::AwsS3Platform *derivedPtr = dynamic_cast<AwsS3::AwsS3Platform *>(rawPtr);
+    
+    while (is_monitor_thread_running_) {
+        if (MachineInfo::dev_sn == "") {
+            LOGE("SN is null WARNING");
+            SleepMs(1000);
+            continue;
+        }
+
+        if (derivedPtr) {
+            if (derivedPtr->RequestDevEnv()) {
+                break;
+            }
+        }
     }
 }
 

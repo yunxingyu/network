@@ -66,12 +66,14 @@ void MapDataUploadThread::UploadThread()
     map_data_upload_req.category = "device";
     map_data_upload_req.sub_category = "map";
     map_data_upload_req.file_name = "map_" + MachineInfo::dev_sn+".txt";
+    map_data_upload_req.file_type = S3_FILE_TYPE_MAP;
     map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
 
     S3Protocol::UploadFileRequest map_border_path_upload_req; // 上传文件请求
     map_border_path_upload_req.category = "device";
     map_border_path_upload_req.sub_category = "path";
     map_border_path_upload_req.file_name = "path_" + MachineInfo::dev_sn+".txt";
+    map_border_path_upload_req.file_type = S3_FILE_TYPE_PATH;
     map_border_path_upload_param = nlohmann::json(map_border_path_upload_req).dump();
 #endif
     std::string str_path_data;

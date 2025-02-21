@@ -248,23 +248,29 @@ bool LogCloudHandle::GetUploadLogInfo(int file_type, const std::string &root_dir
     if (file_type == TXT_LOG_TYPE) {
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/txt_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
         upload_request.sub_category = "device";
+        upload_request.file_type = S3_FILE_TYPE_TXT_LOG;
     } else if (file_type == IMAGE_LOG_TYPE) {
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
         upload_request.sub_category = "picture";
+        upload_request.file_type = S3_FILE_TYPE_IMAGE_LOG;
     } else if (file_type == DRC_LOG_TYPE) {
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/drc_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
         upload_request.sub_category = "device";
+        upload_request.file_type = S3_FILE_TYPE_DRC_LOG;
     } else if (file_type == RTK_LOG_TYPE) {
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/rtk_log/%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, filename.c_str());
         upload_request.sub_category = "device";
+        upload_request.file_type = S3_FILE_TYPE_RTK_LOG;
     } else if (file_type == CORE_DUMP_TYPE) {
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/coredump_log/coredump_%s_%s_%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, 
                 MachineInfo::dev_sn.c_str(), DevParamInfo::fw_version.system_version.c_str(), filename.c_str());
         upload_request.sub_category = "device";
+        upload_request.file_type = S3_FILE_TYPE_CORE_DUMP;
     } else if (file_type == SYSTEM_CORE_DUMP_TYPE) {
         snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/coredump_log/coredump_%s_%s_%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, 
                 MachineInfo::dev_sn.c_str(), DevParamInfo::fw_version.system_version.c_str(), filename.c_str());
         upload_request.sub_category = "device";
+        upload_request.file_type = S3_FILE_TYPE_SYS_CORE;
     } else {
         return false;
     }

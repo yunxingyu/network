@@ -17,6 +17,8 @@
 #include <fstream>
 #include <iostream>
 #include <mutex>
+#include <atomic>
+
 namespace Net
 {
 
@@ -112,12 +114,26 @@ public:
     /**
      * @brief 停止当前操作
      */
-    void StopRequest(){
+    void StopCurlTask() {
         is_stop_ = true;
     }
 
-    void RsetStop(){
+    void RsetStop() {
         is_stop_ = false;
+    }
+
+    /**
+     * @brief 获取上传状态
+     */
+    bool GetPostStatus() { 
+        return post_status_.load();
+    }
+
+    /**
+     * @brief 获取下载状态
+     */
+    bool GetDownLoadStatus() { 
+        return down_status_.load();
     }
 
     /**
@@ -204,7 +220,9 @@ private:
     struct curl_httppost* post_         {nullptr};
     std::mutex mutex_;
 
-    bool is_stop_       {false};
+    std::atomic<bool> is_stop_          {false};
+    std::atomic<bool> post_status_      {false};
+    std::atomic<bool> down_status_      {false};
     FtpFile ftp_file_stu_;
 
     std::function<void(int)> download_progress_callback_;
