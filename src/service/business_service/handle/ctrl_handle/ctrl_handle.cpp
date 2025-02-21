@@ -334,20 +334,20 @@ void CtrlHandle::ota_download_progress(int progress) {
 int CtrlHandle::exec_handle(LDCtrlCmd::UserUnbind data) {
     // TODO. 
     LOGD("CtrlHandle UserUnbind ...");
-    return 0;
+    return 1;
 }
 
 // 清除基站被移动过的状态
 int CtrlHandle::exec_handle(LDCtrlCmd::ClearRTKMove data) {
     LOGD("CtrlHandle ClearRTKMove ...");
     DevDataStatus::set_rtk_move_sta(0);
-    return 0;
+    return 1;
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::ClearErrCode data) {
     LOGD("CtrlHandle ClearErrCode ...");
     DevDataStatus::err_code = 0;
-    return 0;
+    return 1;
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::AlgorithmFactoryTest data) {
@@ -356,7 +356,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::AlgorithmFactoryTest data) {
     Set_factory_test_flag(true);
     EventBusService::Instance()->SendEvent(EV_ALGORITHM_FACTORY_START);
     EventBusService::Instance()->SendEvent(EV_APP_START_ACC_MAP);    
-    return 0;
+    return 1;
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::AntiLossRadius data)
@@ -373,5 +373,5 @@ int CtrlHandle::exec_handle(LDCtrlCmd::ExitRemote data)
 {
     LOGD("CtrlHandle ExitRemote ...");
     EventBusService::Instance()->SendEvent(EV_STOP_REMOTE_CTRL_CMD);   
-    return 0;
+    return 1;
 }

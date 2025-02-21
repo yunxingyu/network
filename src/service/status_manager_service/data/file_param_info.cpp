@@ -27,7 +27,7 @@ ParamMonitor<std::string> has_uploaded_path_id    {""};
 ParamMonitor<std::string> cur_used_area_id       {""};    
 ParamMonitor<std::string> has_uploaded_area_id    {""};
 
-ParamMonitor<int> has_map_changed   {0};
+ParamMonitor<int> has_map_changed   {-1};
 HasMap has_map {0, 0};
 bool need_upload_area = false;
 
@@ -84,6 +84,9 @@ void on_init()
     if (SHM_NAVIMAP->ExistRemoteMap() == true) {
         has_map.value = 1;
         has_map.time = GetSystemTickSec();
+        has_map_changed = 1;
+    } else{
+        has_map_changed = 0;
     }
 
     LOGD("file_param_info.cpp init end");

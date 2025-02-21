@@ -8,6 +8,7 @@
 #include "status_manager_service.h"
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <nlohmann/json.hpp>
 
 #define MUSIC_PATH  "/userdata/user_cfg/music"
@@ -232,20 +233,35 @@ int ParamHandle::voice_file_config(int music_package, const std::string& downloa
         // 2. 更新语音包
         char command[512] = {0};
         snprintf(command, sizeof(command), "chmod -R 777 %s", download_file_path.c_str());
-        LOGD("%s", command);
-        system(command);
+        //LOGD("voice_file_config. cmd:[%s]", command);
+        int rett = system(command);
+        LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
         memset(command, 0, sizeof(command));
         snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_PATH, music_name[music_package].c_str());
-        LOGD("%s", command);
-        system(command);
+        //LOGD("%s", command);
+        rett = system(command);
+        LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
         // memset(command, 0, sizeof(command));
         // snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_DEFAULT_PATH, music_name[music_package].c_str());
         // LOGD("%s", command);
         // system(command);
         memset(command, 0, sizeof(command));
         snprintf(command, sizeof(command), "tar -zxf %s -C %s", download_file_path.c_str(), TMP_MUSIC_PATH);
-        LOGD("%s", command);
-        system(command);
+        //LOGD("%s", command);
+        rett = system(command);
+        LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
+
+        // 更新 music_cfg
+        const std::string music_cfg = "/userdata/user_cfg/music/music_cfg"; 
+        std::ofstream outfile(music_cfg.c_str());
+        if (outfile.is_open()) {
+            outfile << "{\"music_language\" : \"" << music_name[music_package] << "\"}";
+            outfile.close();
+            LOGD("voice_file_config. write music_cfg success music_name:[%s] .... ", music_name[music_package]);
+        } else {
+            LOGE("voice_file_config. write music_cfg error music_name:[%s] .... ", music_name[music_package]);
+        }       
+
     }
     catch (const fs::filesystem_error& e)
     {

@@ -149,6 +149,8 @@ private:
     inline void ev_aws_iot_connect_succeed_handle(EvMsg& msg);
     inline void ev_error_clearcode(EvMsg& msg);
 
+    inline void ev_factory_reset_success(EvMsg& msg);
+
 private:
     bool is_monitor_thread_running_ {true};
     std::map<EV_ID, std::function<void(EvMsg&)>> event_map_handle_;
