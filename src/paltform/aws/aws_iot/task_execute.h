@@ -41,9 +41,13 @@ public:
      */
     void ConnectedCallBack(bool connected);
 
+    void MqttRecvErrorCode(int code);
+
+    void ConnectedFailedCallBack(int code);
+
 private:
     void PubStatus(nlohmann::json &root_json);  //发布状态
-
+    void MqttTimeout();
 private:
     bool is_stop_thread_    {false};
     bool is_app_online_     {false};

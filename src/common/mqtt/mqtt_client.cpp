@@ -64,6 +64,10 @@ bool MqttClient::Publish(const std::string& topic, const std::string& payload)
         if (!result->wasSuccessful()) {
             is_pub_fail = true;
             err_msg = "Publish failed with error_code: " + std::to_string(result->getErrorCode());
+            int error_code = result->getErrorCode();
+            if (error_callback_) {
+                error_callback_(error_code);
+            }
         }
         else if (result != nullptr)  {
             std::shared_ptr<Mqtt5::PubAckPacket> pubAck = std::dynamic_pointer_cast<Mqtt5::PubAckPacket>(result->getAck());
@@ -360,6 +364,10 @@ inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_o
     client_options.WithClientConnectionFailureCallback([&](const Mqtt5::OnConnectionFailureEventData &eventData) {
         LOGE("Mqtt5 Client connection failed with error: %s", aws_error_str(eventData.errorCode));
         SetConnected(false);
+        if(connect_failed_)
+        {
+            connect_failed_(eventData.errorCode);
+        }
     });
 
     client_options.WithClientStoppedCallback([&](const Mqtt5::OnStoppedEventData &) {

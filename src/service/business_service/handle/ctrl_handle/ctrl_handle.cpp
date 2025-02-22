@@ -149,6 +149,11 @@ int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl &data) {
 }
 
 void CtrlHandle::factory_reset() {
+    // 恢复出厂调整：按键触发无网络就不清除服务器数据
+    if (FileUtils::FileExist(CLEAR_SERVER_DATA_FLAG_PATH)) {
+        FileUtils::RemoveFile(CLEAR_SERVER_DATA_FLAG_PATH);
+    }
+
     DevModelStatus::need_send_cur_path = false;
     DevParamInfo::factory_reset = 0;
 

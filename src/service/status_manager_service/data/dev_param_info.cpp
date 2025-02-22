@@ -2,6 +2,7 @@
 #include "event_service.h"
 
 #include "date_time.h"
+#include "param_handle.h"
 #include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
@@ -10,6 +11,7 @@
 #include <default_config.h>
 #include <filesystem>
 #include <vector>
+#include <array>
 #include "dev_shm.h"
 
 #define MACHIN_FACTORTY_FILE "/oem/bin/sys_data/factory/factory_reset.txt"
@@ -329,7 +331,6 @@ void Indoor_Test() {
 // 升级的时候如果存在语音包，会覆盖掉上述目录的，但是不会改共享内存的值。
 // 所以这里保持两者统一，以目录中的语音包为准。
 void initMusicPackage() {
-    return; 
     const std::string filename = "/userdata/user_cfg/music/music_cfg";
     std::ifstream infile(filename.c_str());
     if (!infile.is_open()) {
@@ -341,12 +342,10 @@ void initMusicPackage() {
     infile >> j;
     infile.close();
 
-    // TODO. APP设置法语的时候id会到7，这里的数组没有7，会引起问题。
     if (j.contains("music_language")) {
         std::string music_language = j["music_language"].get<std::string>();
-        const std::vector<std::string> vecSet = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au"};
         int currIndex = 0;
-        for (auto ii : vecSet) {
+        for (auto ii : g_music_name) {
             if (ii == music_language) {
                 music_package = currIndex;
                 LOGD("initMusicPackage. set value. currIndex:%d music_language:%s", currIndex, music_language.c_str());

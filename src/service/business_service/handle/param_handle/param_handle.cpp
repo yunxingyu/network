@@ -16,8 +16,8 @@
 #define TMP_MUSIC_PATH "/tmp/music"
 #define VOICE_PACK_DEST_PATH "/tmp/mowpack_tmp"
 
-#define MAX_VOICE_FILE_NUM 7
-const std::array<std::string, MAX_VOICE_FILE_NUM> music_name = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au"};
+//#define MAX_VOICE_FILE_NUM 8
+const std::array<std::string, MAX_VOICE_FILE_NUM> g_music_name = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au", "girl_fr"};
 
 namespace fs = std::filesystem;
 
@@ -237,7 +237,7 @@ int ParamHandle::voice_file_config(int music_package, const std::string& downloa
         int rett = system(command);
         LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
         memset(command, 0, sizeof(command));
-        snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_PATH, music_name[music_package].c_str());
+        snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_PATH, g_music_name[music_package].c_str());
         //LOGD("%s", command);
         rett = system(command);
         LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
@@ -255,11 +255,11 @@ int ParamHandle::voice_file_config(int music_package, const std::string& downloa
         const std::string music_cfg = "/userdata/user_cfg/music/music_cfg"; 
         std::ofstream outfile(music_cfg.c_str());
         if (outfile.is_open()) {
-            outfile << "{\"music_language\" : \"" << music_name[music_package] << "\"}";
+            outfile << "{\"music_language\" : \"" << g_music_name[music_package] << "\"}";
             outfile.close();
-            LOGD("voice_file_config. write music_cfg success music_name:[%s] .... ", music_name[music_package]);
+            LOGD("voice_file_config. write music_cfg success music_name:[%s] .... ", g_music_name[music_package]);
         } else {
-            LOGE("voice_file_config. write music_cfg error music_name:[%s] .... ", music_name[music_package]);
+            LOGE("voice_file_config. write music_cfg error music_name:[%s] .... ", g_music_name[music_package]);
         }       
 
     }

@@ -76,34 +76,14 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
     }
 
     std::string str_state = "";
-    if (root_json.dump().size() < (MAX_PACK_DATA_LEN - 1)) {
-        str_state = root_json.dump(); // 合法长度直接发送
-    } else {
-        // 这里只取下面几项。发送太长的数据会失败。
-        std::vector<std::string> vecImport;
-        vecImport.push_back("robot_sta");
-        vecImport.push_back("map_sta");
-        vecImport.push_back("acc_sta");
-        vecImport.push_back("has_map");
-        vecImport.push_back("wifi_state");
-        vecImport.push_back("4g_state");
-        vecImport.push_back("rtk_state");
-        vecImport.push_back("bt_state");
-        nlohmann::json root_json_all;
-        for (auto iii : vecImport) {
-            if (root_json.contains(iii.c_str())) {
-                root_json_all[iii.c_str()] = root_json[iii.c_str()];
-            }
-        }
-        str_state = root_json_all.dump();
+    str_state = root_json.dump(); // 不用管分包。 send_data_cb_ 里面做了处理。
+    auto ret = send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED,
+                             (char *)str_state.c_str(), str_state.size());
+    if (bPrint22) {
+        LOGD("BleTask::UpdateStatus. send ret:%d root_json_size:%d root_json:%s",
+             ret, str_state.size(), str_state.c_str());
     }
 
-    auto ret = send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED,
-    (char *)str_state.c_str(), str_state.size());
-    if(bPrint22){
-        LOGD("BleTask::UpdateStatus. send ret:%d root_json_size:%d root_json:%s", 
-            ret, str_state.size(), str_state.c_str());
-    }
     return;
 
     static DevModelStatus::EU_DevModel dev_model;

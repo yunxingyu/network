@@ -7,6 +7,7 @@
 #include "parse_message.h"
 #include "status_manager_service.h"
 #include "event_service.h"
+#include "date_time.h"
 #include <ctime>
 #include <future>
 namespace Aws {
@@ -21,6 +22,15 @@ namespace Aws {
             mqtt_client_ptr_->RegisterConnectionCallback([this](bool isConnected) {
                 ConnectedCallBack(isConnected);
             });
+
+            mqtt_client_ptr_->RegisterErrorCodeCallback([this](int code) {
+                MqttRecvErrorCode(code);
+            });
+
+            mqtt_client_ptr_->RegisterConnectFailedCallback([this](int code) {
+                ConnectedFailedCallBack(code);
+            });
+
             mqtt_client_ptr_->RegisterMessageCallback([this](const std::string &topic, const std::string &message) {
                 ReceiveAwsMessage(topic, message);
             });
@@ -136,6 +146,47 @@ namespace Aws {
             }
             ConnectedStatus::iot_state = connected ? 1 : 0;
             LOGI("mqtt connected status: %s", connected ? "true" : "false");
+        }
+
+        // TODO. 还需要做超时三次则重连。
+        void TaskExecute::MqttRecvErrorCode(int code) {
+            switch (code) {
+            case AWS_ERROR_MQTT_TIMEOUT:
+            case AWS_ERROR_MQTT5_CONNACK_TIMEOUT:
+            case AWS_ERROR_MQTT5_PING_RESPONSE_TIMEOUT: {
+                EventBusService::Instance()->SendEvent(EV_AWS_IOT_PUBLISH_TIMEOUT);
+                MqttTimeout();
+                break;
+            }
+            default: {
+                if (code != AWS_ERROR_MQTT5_USER_REQUESTED_STOP) {
+                    EventBusService::Instance()->SendEvent(EV_AWS_IOT_PUBLISH_TIMEOUT);
+                    MqttTimeout();
+                }
+                break;
+            }
+            }
+        }
+
+        void TaskExecute::MqttTimeout()
+        {
+            static int timeoutCount = 0;
+            LOGE("MqttTimeout: timeoutCount:%d", timeoutCount);
+            if (++timeoutCount > 3) {
+                timeoutCount = 0;
+                if (mqtt_client_ptr_) 
+                {
+                    mqtt_client_ptr_->Stop();
+                    SleepMs(500);
+                    mqtt_client_ptr_->Start();
+                }
+            } 
+        }
+
+        void TaskExecute::ConnectedFailedCallBack(int code)
+        {
+            LOGE("ConnectedFailedCallBack code:%d", code);
+            EventBusService::Instance()->SendEvent(EV_AWS_IOT_CONNECT_FAIL);
         }
 
         void TaskExecute::PubStatus(nlohmann::json &root_json) {

@@ -36,13 +36,22 @@ void on_init()
 void get_all_status(nlohmann::json& root_json)
 {
     root_json.merge_patch({
-        { "iot_state",  iot_state() },
-        { "wifi_state", wifi_state() },
-        { "4g_state",   net4g_state() },
+        // { "iot_state",  iot_state() },
+        // { "wifi_state", wifi_state() },
+        // { "4g_state",   net4g_state() },
         { "bt_state",   bt_state() },
         { "bt_login_state",   bt_login_state() },
         { "rtk_state",  rtk_state() },
     });
+
+    if (iot_state()) {
+        root_json.merge_patch({{"wifi_state", wifi_state()}});
+        root_json.merge_patch({{"4g_state", net4g_state()}});
+    } else {
+        // 没连上iot，这两个状态一律为0.
+        root_json.merge_patch({{"wifi_state", 0}});
+        root_json.merge_patch({{"4g_state", 0}});
+    }
 
 #ifdef Test
     get_ipaddr(net_4g_ipaddr, wifi_sta_ipaddr);
@@ -67,19 +76,34 @@ void get_all_status(nlohmann::json& root_json)
  */
 void get_changed_status(nlohmann::json& root_json)
 {
-    if(iot_state) {
-        root_json.merge_patch({{"iot_state", iot_state()}});
+    // if(iot_state) {
+    //     root_json.merge_patch({{"iot_state", iot_state()}});
+    //     iot_state.reset();
+    // }
+
+    // if(wifi_state) {
+    //     if()
+    //     root_json.merge_patch({{"wifi_state", wifi_state()}});
+    //     wifi_state.reset();
+    // }
+
+    // if(net4g_state) {
+    //     root_json.merge_patch({{"4g_state", net4g_state()}});
+    //     net4g_state.reset();
+    // }
+
+    if (iot_state || wifi_state || net4g_state) {
         iot_state.reset();
-    }
-
-    if(wifi_state) {
-        root_json.merge_patch({{"wifi_state", wifi_state()}});
         wifi_state.reset();
-    }
-
-    if(net4g_state) {
-        root_json.merge_patch({{"4g_state", net4g_state()}});
         net4g_state.reset();
+        if (iot_state()) {
+            root_json.merge_patch({{"wifi_state", wifi_state()}});
+            root_json.merge_patch({{"4g_state", net4g_state()}});
+        } else {
+            // 没连上iot，这两个状态一律为0.
+            root_json.merge_patch({{"wifi_state", 0}});
+            root_json.merge_patch({{"4g_state", 0}});
+        }
     }
 
     if(bt_state) {

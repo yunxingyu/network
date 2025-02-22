@@ -92,7 +92,7 @@ void RecordCloudHandle::UploadThread()
         }
     }
 
-    is_thread_finish_ = false;
+    is_thread_finish_ = true;
     LOGD("RecordCloudHandle::UploadThread End===========");
 }
 

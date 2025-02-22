@@ -87,6 +87,8 @@ void on_init()
         has_map_changed = 1;
     } else{
         has_map_changed = 0;
+        has_map.value = 0;
+        has_map.time = GetSystemTickSec();
     }
 
     LOGD("file_param_info.cpp init end");

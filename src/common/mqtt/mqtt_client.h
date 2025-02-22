@@ -37,7 +37,9 @@ struct MqttConfigParam{
     std::vector<std::string> suber_topics;
 };
 
+using MqttErrorCodeCallBack = std::function<void(int)>;
 using MqttConnectCallBack = std::function<void(bool)>;
+using MqttConnectFailedCallBack = std::function<void(int)>;
 using MqttMessageCallBack = std::function<void(const std::string&, const std::string&)>;
 
 class MqttClient
@@ -61,6 +63,24 @@ public:
     void RegisterConnectionCallback(MqttConnectCallBack callback)
     {
         connection_callback_ = std::move(callback);
+    }
+
+    /**
+     * @brief 注册错误码回调
+     * @param callback 
+     */
+    void RegisterErrorCodeCallback(MqttErrorCodeCallBack callback)
+    {
+        error_callback_ = std::move(callback);
+    }
+
+    /**
+     * @brief 注册连接失败回调
+     * @param callback 
+     */
+    void RegisterConnectFailedCallback(MqttConnectFailedCallBack callback)
+    {
+        connect_failed_ = std::move(callback);
     }
 
     /**
@@ -140,6 +160,9 @@ private:
 
     MqttConnectCallBack           connection_callback_;
     MqttMessageCallBack           message_callback_;
+
+    MqttErrorCodeCallBack  error_callback_;
+    MqttConnectFailedCallBack connect_failed_;
 
     std::mutex client_mutex_;
     Aws::Crt::Allocator* g_allocator_ {nullptr};

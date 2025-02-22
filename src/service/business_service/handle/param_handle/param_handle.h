@@ -8,6 +8,9 @@
 #include "s3_protocol_define.h"
 #endif
 
+#define MAX_VOICE_FILE_NUM 8
+extern const std::array<std::string, MAX_VOICE_FILE_NUM> g_music_name;
+
 class ParamHandle
 {
 public:

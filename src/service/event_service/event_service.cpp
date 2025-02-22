@@ -20,6 +20,8 @@
 #include "time_uuid.h"
 #include "ld_ble_protocol.h"
 #include "model_manager.h"
+#include "network_config.h"
+
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -180,6 +182,8 @@ EventBusService::EventBusService() {
         {EV_UI_SCREEN_ERROR_CLEAR, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
         {EV_FACTORY_RESET_SUCCESS, std::bind(&EventBusService::ev_factory_reset_success, this, std::placeholders::_1)},
 
+        {EV_AWS_IOT_CONNECT_FAIL, std::bind(&EventBusService::ev_aws_connect_fail, this, std::placeholders::_1)},
+        {EV_AWS_IOT_PUBLISH_TIMEOUT, std::bind(&EventBusService::ev_aws_publish_timeout, this, std::placeholders::_1)},     
 
     };
 
@@ -280,7 +284,7 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
         if (map_handle) {
             map_handle->SetMappingCloseStatus(false);
-            map_handle->StopUploadMappingPathThread();
+            //map_handle->StopUploadMappingPathThread(); // 暂停的时候，dev_model是pause。这时候不能停止发送。
         }
     }
 }
@@ -308,11 +312,13 @@ void EventBusService::ev_appointment_task_change_handle(EvMsg &msg) {
 }
 
 void EventBusService::ev_ui_start_handle(EvMsg &msg) {
-    if (ConnectedStatus::wifi_state() == 1) {
-        SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
-    }
-    if (ConnectedStatus::bt_state() == 1) {
-        SendEvent(EV_BT_CONNECTED);
+    if (1 == ConnectedStatus::iot_state()) { // 必须要连上IOT才能发下面的。
+        if (ConnectedStatus::wifi_state() == 1) {
+            SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+        }
+        if (ConnectedStatus::bt_state() == 1) {
+            SendEvent(EV_BT_CONNECTED);
+        }
     }
     if (ConnectedStatus::net4g_state() == 1) {
         SendEvent(EV_4G_CONNECTED);
@@ -532,12 +538,6 @@ void EventBusService::ev_recv_time_update_handle(EvMsg& msg)
     StatusManagerService::Instance()->ReqIOTAllProps();
 }
 
-void EventBusService::ev_aws_iot_connect_succeed_handle(EvMsg& msg)
-{
-    LOGD("EventBusService::ev_aws_iot_connect_succeed_handle");
-    StatusManagerService::Instance()->ReqIOTAllProps();
-}
-
 void EventBusService::ev_error_clearcode(EvMsg& msg){
     LOGD("EventBusService::ev_error_clearcode");
     DevDataStatus::err_code = 0;
@@ -554,3 +554,54 @@ void EventBusService::ev_factory_reset_success(EvMsg& msg){
     // }
 }
 
+void EventBusService::ev_aws_iot_connect_succeed_handle(EvMsg &msg) {
+
+    NET_MODE mode = NETWORK_CONFIG->GetNetMode();
+    LOGD("EventBusService::ev_aws_iot_connect_succeed_handle netMode:%d(1-STA 2-4G 3-AP)", (int)mode);
+    if (mode == CNM_STA) {
+        SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+        if (NETWORK_CONFIG->GetDistributionFlag()) {
+            NETWORK_CONFIG->CleanDistributionFlag();
+            SendEvent(EV_WIFI_CONFIG_SUCCESS);  // 发送配网成功
+            
+            nlohmann::json root;
+            root["state"] = (int)DISTRIBUT_NET_SUCCESS; // 再发送配网成功
+            auto ble_obj = ModelManager::Instance()->BleModel();
+            if (ble_obj) {
+                std::string json_string = root.dump();
+                ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_DISTRIBUTION_NETWORK, (char *)json_string.c_str(), json_string.size());
+            }
+        }
+
+    } else {
+        SendEvent(EV_4G_CONNECTED);
+    }
+    StatusManagerService::Instance()->ReqIOTAllProps();
+}
+
+void EventBusService::ev_aws_connect_fail(EvMsg &msg) {
+
+    NET_MODE mode = NETWORK_CONFIG->GetNetMode();
+    LOGD("EventBusService::ev_aws_connect_fail netMode:%d(1-STA 2-4G 3-AP)", (int)mode);
+    if (mode == CNM_STA) {
+        SendEvent(EV_WIFI_STA_CONNECTING);
+
+        if (NETWORK_CONFIG->GetDistributionFlag()) {
+            NETWORK_CONFIG->CleanDistributionFlag();
+            nlohmann::json root;
+            root["state"] = (int)DISTRIBUT_NET_CONNECT_IOT_FAIL; // 再发送配网失败
+            auto ble_obj = ModelManager::Instance()->BleModel();
+            if (ble_obj) {
+                std::string json_string = root.dump();
+                ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_DISTRIBUTION_NETWORK, (char *)json_string.c_str(), json_string.size());
+            }
+        }
+
+    } else if (mode == CNM_4G) {
+        SendEvent(EV_4G_DISCONNECTED);
+    }
+}
+
+void EventBusService::ev_aws_publish_timeout(EvMsg &msg) {
+    // 失败三次重连。在 task_execute 已经处理了
+}

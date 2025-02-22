@@ -58,6 +58,7 @@ enum class Language
     ITALIAN = 4,    // 意大利语    
     SPANISH = 5,    // 西班牙语
     AUSTRALIAN = 6, // 澳大利亚语
+    FRENCH = 7, // 法语
 };
 
 #if IOT_PLATFORM == AWS_IOT

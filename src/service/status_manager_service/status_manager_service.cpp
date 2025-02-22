@@ -7,6 +7,7 @@
 #include "dev_param_info.h"
 #include "file_param_info.h"
 #include "machine_info.h"
+#include "connect_status.h"
 
 #include "cloud_file_service.h"
 #include "event_service.h"
@@ -220,6 +221,14 @@ void StatusManagerService::IsUploadMowReport() {
 }
 
 void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_platform, nlohmann::json &change_status_json) {
+    
+    if (push_platform == EU_PlatformType::BLE_PLATFORM) {
+        if (0 == ConnectedStatus::bt_state()) {
+            LOGD("blt not connect, can not send data ... ");
+            return;
+        }
+    }
+
     change_status_json.merge_patch({{"generation", 2}});
 
     auto itor = status_report_callbacks_.find(push_platform);
@@ -276,7 +285,14 @@ void StatusManagerService::ReqIOTAllProps() {
 
 // 发送一些重要的字段。蓝牙连接状态变化的时候。
 void StatusManagerService::SendImportProps(EU_PlatformType platform_type)
-{    
+{
+    if (platform_type == EU_PlatformType::BLE_PLATFORM) {
+        if (0 == ConnectedStatus::bt_state()) {
+            LOGD("blt not connect, can not send data ... ");
+            return;
+        }
+    }
+
     nlohmann::json all_status_json;
     GetAllStatus(all_status_json);
     std::vector<std::string> vecImport;

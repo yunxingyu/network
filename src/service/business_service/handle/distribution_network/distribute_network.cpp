@@ -81,6 +81,9 @@ void DistributeNet::DistributeNetThread() {
         iot_net_model->Stop();
     }
 
+    NetworkConfig::Instance()->DistributionNet(ssid, pwd);
+    return; // 在NetworkConfig会回复，所以这里直接返回，
+
     auto rett = NetworkConfig::Instance()->DistributionNet(ssid, pwd);
     if (rett == 0) {
         // 启动IOT

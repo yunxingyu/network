@@ -84,6 +84,7 @@ void get_changed_status(nlohmann::json& root_json)
     }
 
     if(active_area){
+        active_area.reset();
         try{
             nlohmann::json active_area_json = nlohmann::json::parse(active_area());
             root_json.merge_patch({ {"active_area", active_area_json} });

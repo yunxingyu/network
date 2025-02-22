@@ -1,9 +1,27 @@
-#include <iostream>
-#include <string>
-#include <atomic>
-#include <mutex>
+/**
+ * @file network_config.h
+ * @author zhoukanghua (zhoukanghua@ldrobot.com)
+ * @brief 网络配置
+ * @version 0.1
+ * @date 2024-12-26
+ * 
+ * @copyright Copyright (c) 2024
+ * 
+ */
+
+#pragma once
+
+#include "file_utils.h"
+#include "ld_log.h"
+//#include "event_bus.h"
+//#include "shm_cfg.h"
+#include "default_config.h"
+//#include "aws_iot.h"
+//#include "base_component.h"
+//#include "record_handler.h"
 #include <thread>
-#include <chrono>
+#include <mutex>
+#include <atomic>
 
 typedef enum {
     DISTRIBUT_NET_IDLE              = 0,    // 空闲
@@ -17,46 +35,89 @@ typedef enum {
     DISTRIBUT_NET_NOT_ALLOWED_OTA   = 8,    // ota中途不允许配网
 } DISTRIBUT_NET_RESULT;
 
-class NetworkConfig
+typedef enum {
+    WM_NULL     = 0,    // 无效
+    WM_STA      = 1,    // STA
+    WM_AP       = 2,    // AP
+} WLAN0_MODE;
+
+typedef enum {
+    UM_NULL     = 0,    // 无效
+    UM_4G       = 1,    // 4G
+} USB0_MODE;
+
+typedef enum {
+    CNM_NULL    = 0,    // 无效
+    CNM_STA     = 1,    // STA
+    CNM_4G      = 2,    // 4G
+    CNM_AP      = 3,    // AP
+} NET_MODE;
+
+#define SETUP_4G_CMD    "/oem/bin/4g_setup.sh &"
+
+
+class BaseIot
 {
-private:
-    NetworkConfig();
+    public:
+    BaseIot(){}
+    std::string GetSn(){return "";}
+    void Start(){}
+    void Stop(){}
+};
+
+class NetworkConfig {
 public:
-    static NetworkConfig* Instance()
-    {
-        static NetworkConfig instance;
-        return &instance;
-    }
-    
+    NetworkConfig(const NetworkConfig &network_config) = delete;
+    NetworkConfig &operator=(const NetworkConfig &network_config) = delete;
     ~NetworkConfig();
-
-    void OnInit();
-
-    void StartMonitor();
-
+    static NetworkConfig *Instance();
+    void StartMonitor(){Init();} // TODO. ss
+    void Init(/*BaseIot *iot = nullptr*/);
+    void ResetNetConfig(){} // TODO. 
+    void OnInit(){} // TODO. ss
+    
     /**
-     * 配置网络
+     * @brief 提供给外部的配网接口
+     * @param ssid 
+     * @param pwd 
+     * @return int 
      */
     int DistributionNet(const std::string& ssid, const std::string& pwd);
 
     /**
-     * @brief 重置网络：恢复出厂模式
+     * @brief Get the Sta Ssid object
+     * 
+     * @return std::string 
      */
-    int ResetNetConfig();
-
-    
-private:
-
-    void NetStatusMonitorThread(); // 网络状态监控线程
+    std::string GetStaSsid() { return net_sta_ssid_; }
 
     /**
-     * @brief 切换网络模式
-     * @param net_model 0-AP 1-STA 2-4G
-     * @param ssid 热点名称
-     * @param pwd 热点密码
-     * @param is_rest_net 是否重置网络,恢复出厂模式
+     * @brief Get the Net Mode object
+     * 
+     * @return NET_MODE 
      */
-    int SwitchNetModel(int net_model, const std::string& ssid = "", const std::string& pwd = "", bool is_rest_net = false); // 切换网络模式
+    inline NET_MODE GetNetMode() { return static_cast<NET_MODE>(cur_net_model_.load()); }
+
+    // 返回配网标志。主要是为了连上iot后发送配网成功。
+    bool GetDistributionFlag(){return is_distributing_Flag_;}
+    void CleanDistributionFlag() {is_distributing_Flag_ = false;}
+
+private:
+    NetworkConfig();
+
+    void NetworkConfigThread(void);
+
+    /**
+     * @brief 内部配网接口
+     * 
+     */
+    void DistributionNetCheck();
+
+    /**
+     * @brief 网络状态检测接口
+     * 
+     */
+    void CheckNetworkState();
 
     /**
      * @brief 连接STA热点
@@ -64,54 +125,71 @@ private:
      * @param pwd 
      * @return int 
      */
-    int ConnectStaNet(const std::string& ssid, const std::string& pwd);
+    int Connect2StaNet(const std::string& ssid, const std::string& pwd);
 
     /**
      * @brief 启用AP热点
      * @param is_rest_net 是否重置网络,恢复出厂模式
      * @return int 
      */
-    int ConnectApNet(bool is_rest_net);
+    int Connect2ApNet(bool is_rest_net);
 
     /**
      * @brief 启用4G网络
      * @return int 
      */
-    int Connect4GNet();
+    int Connect24GNet();
+    
+    /**
+     * @brief 重连MQTT
+     * 
+     */
+    void ResetMqtt();
+    
+    /**
+     * @brief 关掉4G
+     * 
+     */
+    void Close4G();
 
     /**
-     * 获取当前连接STA的ssid配置参数
+     * @brief 判断是否存在4G网络
+     * @return true 
+     * @return false 
      */
-    void ReadStaConfigInfo(std::string& sta_net_ssid, std::string& sta_net_pwd);  // 读取配置文件
+    bool IsExist4GNet();
 
     /**
-     * 获取网络状态
+     * @brief 解析字符串
+     * 
+     * @param str_line 
+     * @param key 
+     * @return std::string 
      */
-    void ReadNetStatus(); // 读取网络状态
-
-    /**
-     * 判断是否存在网卡驱动，是否已挂载
-     */
-    bool IsExist4GNet(const std::string& net_name); // 判断是否存在网络
-
     std::string ParseStrToStaInfo(const std::string& str_line, const std::string& key);
 
-    void SendUIEvent();
+public:
+    //EventBus evb_;
+    //ShmCfg mp_cfg_;
 
-private:
-    std::string net_sta_ssid_   {""};   // 连接热点名称
-    std::string net_sta_pwd_    {""};   // 连接热点密码
+    static NetworkConfig *instance_;
+    static std::mutex instance_mutex_;
+    std::thread work_thread_;
+    
+    bool thread_running_                    {false};
+    bool is_has_4g_                         {false};            // 是否有4G
+    std::atomic<bool> is_distributing_net_  {false};            // 配网标志位
+    std::atomic<int> check_times_           {0};                // 检测次数
+    BaseIot *iot_                           {nullptr};
 
-    std::atomic<bool> is_stop_monitor_   {false};     // 是否停止监控线程
-    bool is_distributing_net_  {false};  // 配网过程中
-    std::atomic<bool> is_switching_net_     {false};  // 切换网络中
-    std::atomic<bool> is_interrupt_switch_net_ {false}; // 中断切换网络
+    std::atomic<int> wlan0_model_           {WM_NULL};          // 网络WLAN0 模式 
+    std::atomic<int> usb0_model_            {UM_NULL};          // 4G 模式 
+    std::atomic<int> cur_net_model_         {CNM_NULL};         // 当前网络模式
 
-    std::mutex net_config_mutex_; // 配置文件锁
+    std::string net_sta_ssid_               {""};               // 连接热点名称
+    std::string net_sta_pwd_                {""};               // 连接热点密码
 
-    std::atomic<int> netWlan0_model_    {0}; // 网络WLAN0 模式 0: AP 1: STA 2: 无效
-    std::string sta_ip_addr_ {""};
-    std::string net4g_ip_addr_ {""};
-    std::atomic<int> net4g_model_       {0}; // 4G 模式 0: 无效 1: 4G
-    std::atomic<int> cur_used_net_model_     {0}; // 当前网络模式 0:无效 1: STA 2: 4G 3:ap
+    std::atomic<bool> is_distributing_Flag_  {false};   
 };
+
+#define NETWORK_CONFIG NetworkConfig::Instance()
