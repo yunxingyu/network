@@ -163,6 +163,8 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
         return -1;
     }
 
+    post_status_ = true;
+
     for (auto head_str : header_lst) {
         header_list_ = curl_slist_append(header_list_, head_str.c_str());
     }
@@ -207,21 +209,23 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
     }
 
     CURLcode res = curl_easy_perform(curl_); // 同步阻塞
-    if (res != CURLE_OK) {
+    int ret = -1;
+    long responseCode = 0;
+    if (res == CURLE_OK) {
+        curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+        LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
+        if (responseCode >= 200 && responseCode < 300) {
+            response_str = response;
+            ret = 0;
+        } else {
+            LOGE("response code not 200 series, download failed");
+        }
+    } else {
         LOGE("curl_easy_perform() failed: %s", curl_easy_strerror(res));
-        return -1;
     }
 
-    long responseCode = 0;
-    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
-    LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
-    if (responseCode >= 200 && responseCode < 300) {
-        response_str = response;
-        return 0;
-    } else {
-        LOGE("response code not 200 series, download failed");
-        return -1;
-    }
+    post_status_ = false;
+    return ret;
 }
 
 int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> header_lst, const std::string &file_path, std::map<std::string, std::string> request_form,
@@ -242,6 +246,8 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
         LOGE("file not exist or no read permission: %s", file_path.c_str());
         return -1;
     }
+
+    post_status_ = true;
 
     for (auto head_str : header_lst) {
         header_list_ = curl_slist_append(header_list_, head_str.c_str());
@@ -282,21 +288,23 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
     }
 
     CURLcode res = curl_easy_perform(curl_); // 同步阻塞
-    if (res != CURLE_OK) {
+    int ret = -1;
+    long responseCode = 0;
+    if (res == CURLE_OK) {
+        curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+        LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
+        if (responseCode >= 200 && responseCode < 300) {
+            response_str = response;
+            ret = 0;
+        } else {
+            LOGE("response code not 200 series, download failed");
+        }
+    } else {
         LOGE("curl_easy_perform() failed: %s", curl_easy_strerror(res));
-        return -1;
     }
 
-    long responseCode = 0;
-    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
-    LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
-    if (responseCode >= 200 && responseCode < 300) {
-        response_str = response;
-        return 0;
-    } else {
-        LOGE("response code not 200 series, download failed");
-        return -1;
-    }
+    post_status_ = false;
+    return ret;
 }
 
 int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> header_lst, const std::string &file_path, int timeout,
@@ -316,6 +324,8 @@ int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> he
         LOGD("file not exist: %s", file_path.c_str());
         return -1;
     }
+
+    down_status_ = true;
 
     ftp_file_stu_.filename = file_path;
 
@@ -346,22 +356,21 @@ int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> he
 
     LOGD("curl_easy_perform: %s", file_path.c_str());
     CURLcode res = curl_easy_perform(curl_); // 同步阻塞
-    if (res != CURLE_OK) {
+    int ret = -1;
+    long responseCode = 0;
+    if (res == CURLE_OK) {
+        curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+        LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
+        if (responseCode >= 200 && responseCode < 300) {
+            ret = 0;
+        } else {
+            LOGE("response code not 200 series, download failed");
+        }
+    } else {
         LOGE("curl_easy_perform() failed: %s", curl_easy_strerror(res));
-        ftp_file_stu_.stream.close();
-        return -1;
     }
 
-    long responseCode = 0;
-    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
-    LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
-    if (responseCode >= 200 && responseCode < 300) {
-        ftp_file_stu_.stream.close();
-        return 0;
-    } else {
-        LOGD("response code not 200 series, download failed");
-        ftp_file_stu_.stream.close();
-        return -1;
-    }
-    return 0;
+    down_status_ = false;
+    ftp_file_stu_.stream.close();
+    return ret;
 }

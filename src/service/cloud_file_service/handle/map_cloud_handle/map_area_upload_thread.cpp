@@ -55,6 +55,7 @@ void MapAreaUploadThread::UploadThread()
     upload_req.category = "device";
     upload_req.sub_category = "area";
     upload_req.file_name = "area_" + MachineInfo::dev_sn+".txt";
+    upload_req.file_type = S3_FILE_TYPE_AREA;
 
     upload_param = nlohmann::json(upload_req).dump();
 #endif

@@ -21,7 +21,6 @@ static long long GetNow_Steady_Sec()
 
 int main(int argc, char *argv[]) {
     LOGD("hello. new iot. ...... ");
-    std::cout << "Hello, World!" << std::endl;
     g_running = true;
     auto tt0 = GetNow_Steady_Sec();
     std::shared_ptr<ModelIotNetwork> iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
@@ -43,7 +42,3 @@ int main(int argc, char *argv[]) {
 
     return 0; 
 }
-
-// int main(int argc, char *argv[]) {
-//     return 0;
-// }

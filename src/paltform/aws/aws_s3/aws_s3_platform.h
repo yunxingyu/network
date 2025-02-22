@@ -9,6 +9,8 @@
  */
 #include "model_cloud_storage.h"
 #include <memory>
+#include <map>
+#include <mutex>
 
 #include "s3_http_client.h"
 #include "s3_protocol_define.h"
@@ -50,6 +52,20 @@ public:
      * @return int 
      */
     virtual int DownLoadFile(const std::string& param, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>()) override;
+
+    /**
+     * @brief 发送消息码到后台
+     * 
+     * @param code_type 
+     * @param code 
+     */
+    void SendDeviceCode(const std::string &code_type, int code);
+
+    /**
+     * @brief 获取环境变量
+     * 
+     */
+    bool RequestDevEnv();
     
 private:
     // 获取与连接参数
@@ -58,8 +74,39 @@ private:
     std::string get_token(std::string &sn);
     // 解析sts参数
     bool parse_s3_param(const std::string& param, S3Param& s3_data);
+
+    /**
+     * @brief 获取预链接
+     * 
+     * @param s3_data 
+     * @param upload_file_req 
+     * @return true 
+     * @return false 
+     */
+    bool RequestPostPresignUrl(S3Param &s3_data, const AwsS3::S3StsParam& upload_file_req);
+
+    /**
+     * @brief 更新预链接参数
+     * 
+     * @param key 
+     * @param param 
+     */
+    void SetS3Param(const std::string& key, const S3Param& param);
+
+    /**
+     * @brief 获取欲链接对象
+     * 
+     * @param key 
+     * @return S3Param 
+     */
+    S3Param GetS3Param(const std::string& key) const;
+
 private:
     std::shared_ptr<S3HttpClient> s3_http_client_ptr_   {nullptr};
+
+    std::map<std::string, S3Param> s3_param_map_;   // 映射 文件传输类型 S3欲链接参数
+
+    std::mutex mutex_;
 };
 
 class AwsS3Factory : public CloudStorageFactory
@@ -69,11 +116,14 @@ public:
 
     virtual ~AwsS3Factory() {}
 
-    virtual std::shared_ptr<ModelCloudStorage> CreateObj()
-    {
-        std::shared_ptr<ModelCloudStorage> aws_s3 = std::make_shared<AwsS3Platform>();
-        return aws_s3;
+    virtual std::shared_ptr<ModelCloudStorage> CreateObj() {
+        if (aws_s3_ == nullptr) {
+            aws_s3_ = std::make_shared<AwsS3Platform>();
+        }
+        return aws_s3_;
     }
+private:
+    static std::shared_ptr<ModelCloudStorage> aws_s3_;
 };
 
 }

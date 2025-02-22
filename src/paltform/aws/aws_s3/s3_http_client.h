@@ -4,15 +4,19 @@
 
 namespace AwsS3 {
 
-struct S3Param
-{
-    std::string url;
-    std::string key;
-    std::string policy;
-    std::string algorithm;
-    std::string credential;
-    std::string date;
-    std::string signature;
+struct S3Param {
+    uint64_t expiration_time;   // 欲链接获取时间
+    std::string filename;       // 文件名字
+    std::string url;            // 上传的预链接
+    std::string data;           // 下载的预链接
+    std::string key;            // 文件的路径
+    std::string policy;         // 预签名权限
+    std::string algorithm;      // 固定为"AWS4-HMAC-SHA256"
+    std::string credential;     // AWSAccessKeyId/"YYYYMMDD"/region/service(s3)/aws4_request
+    std::string date;           // 请求时间戳
+    std::string signature;      // HMAC-SHA256 signing key = HMAC-SHA256(HMAC-SHA256(HMAC-SHA256(HMAC-SHA256("AWS4" + "<YourSecretAccessKey>","20130524"),"us-east-1"),"s3"),"aws4_request")
+
+    S3Param() : expiration_time(0), filename(""), url(""), data(""), key(""), policy(""), algorithm(""), credential(""), date(""), signature("") {}
 };
 
 struct S3StsParam
@@ -20,6 +24,7 @@ struct S3StsParam
     std::string category;       //s3文件服务 桶名称
     std::string sub_category;   //s3文件服务 子目录
     std::string file_name;      //s3文件服务 文件路径如 2024-08-24/test.log
+    std::string file_type;      //s3文件类型 地图、路径、区域、割草记录、日志
 };
 
 

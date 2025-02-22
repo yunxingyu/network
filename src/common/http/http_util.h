@@ -7,9 +7,8 @@
 #include "md5.h"
 #include "machine_info.h"
 
-#define LD_URL_PREFIX  "http://61.144.189.143:21489"
-
-// #define LD_URL_PREFIX "https://api.anthbot.com/api/v1/"    // 后台正式环境域名
+// #define LD_URL_PREFIX  "http://61.144.189.143:21489"        // 测试环境域名
+#define LD_URL_PREFIX "https://api.anthbot.com/api/v1/"     // 生产环境域名
 
 class HttpUtil
 {

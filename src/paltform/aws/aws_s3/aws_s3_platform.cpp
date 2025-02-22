@@ -3,18 +3,30 @@
 #include "dev_param_info.h"
 #include "http_util.h"
 #include "ld_log.h"
+#include "date_time.h"
+#include "log_data_defined.h"
 #include "machine_info.h"
 #include "nlohmann/json.hpp"
 #include <chrono>
 #include <md5.h>
 #include <filesystem>
 
-// #define URL_PREFIX  "http://61.144.189.143:21489"
-
 namespace AwsS3 {
+    std::shared_ptr<ModelCloudStorage> AwsS3Factory::aws_s3_ = nullptr;
 
     AwsS3Platform::AwsS3Platform() {
         s3_http_client_ptr_ = std::make_shared<S3HttpClient>();
+
+        s3_param_map_[S3_FILE_TYPE_MAP]         = S3Param();
+        s3_param_map_[S3_FILE_TYPE_PATH]        = S3Param();
+        s3_param_map_[S3_FILE_TYPE_AREA]        = S3Param();
+        s3_param_map_[S3_FILE_TYPE_RECORD]      = S3Param();
+        s3_param_map_[S3_FILE_TYPE_TXT_LOG]     = S3Param();
+        s3_param_map_[S3_FILE_TYPE_DRC_LOG]     = S3Param();
+        s3_param_map_[S3_FILE_TYPE_RTK_LOG]     = S3Param();
+        s3_param_map_[S3_FILE_TYPE_IMAGE_LOG]   = S3Param();
+        s3_param_map_[S3_FILE_TYPE_CORE_DUMP]   = S3Param();
+        s3_param_map_[S3_FILE_TYPE_SYS_CORE]    = S3Param();
     }
 
     AwsS3Platform::~AwsS3Platform() {
@@ -22,6 +34,66 @@ namespace AwsS3 {
 
     int AwsS3Platform::OnInit() {
         return 0;
+    }
+
+    void AwsS3Platform::SetS3Param(const std::string& key, const S3Param& param) {
+        auto it = s3_param_map_.find(key);
+        if (it != s3_param_map_.end()) {
+            s3_param_map_[key] = param;
+        }
+    }
+    
+    S3Param AwsS3Platform::GetS3Param(const std::string& key) const {
+        auto it = s3_param_map_.find(key);
+        if (it != s3_param_map_.end()) {
+            return it->second;
+        } else {
+            // 如果没有找到，返回一个默认的 S3Param 对象
+            return S3Param();
+        }
+    }
+
+    bool AwsS3Platform::RequestPostPresignUrl(S3Param &s3_data, const AwsS3::S3StsParam& stru_sts_param) {
+        std::string category = stru_sts_param.category;
+        std::string sub_category = stru_sts_param.sub_category;
+        std::string file_name = stru_sts_param.file_name;
+
+        if (s3_data.expiration_time != 0 && 
+            (GetSystemTickSec() - s3_data.expiration_time < 60 * 60) && 
+            s3_data.url != "" && 
+            file_name == s3_data.filename) {
+            LOGI("no need to update %s PresignUrl GetSystemTickSec:%lld,expirtion_time:%lld", sub_category.c_str(), GetSystemTickSec(), s3_data.expiration_time);
+            return true;
+        }
+
+        Net::HttpClient client;
+        std::string url_prefix = MachineInfo::url_prefix;
+
+        std::string sn = MachineInfo::dev_sn;
+        std::string verification_token = HttpUtil::get_ld_token(sn);
+
+        nlohmann::json query_param = {{"filename", file_name}, {"sn", sn}, {"category", category}, {"sub_category", sub_category}, {"verification_token", verification_token}};
+        LOGD("%s", query_param.dump().c_str());
+
+        std::string presign_url = url_prefix + "device/v2/presigned_url";
+        std::string str_s3_param;
+
+        int ret = client.SendPostRequest(presign_url, {}, query_param.dump(), str_s3_param, 10, "");
+        LOGD("SendPostRequest: ret[%d], presign_url[%s], sn[%s], param[%s]", ret, presign_url.c_str(), sn.c_str(), str_s3_param.c_str());
+
+        if (ret != 0) {
+            return false;
+        }
+
+        if (parse_s3_param(str_s3_param, s3_data) == false) {
+            LOGE("parse_s3_param failed");
+            return false;
+        }
+
+        s3_data.filename = stru_sts_param.file_name;
+        s3_data.expiration_time = GetSystemTickSec();
+
+        return true;
     }
 
     int AwsS3Platform::UploadFile(const std::string &param, const std::string &file_path, int timeout) {
@@ -35,6 +107,8 @@ namespace AwsS3 {
             return -1;
         }
 
+        std::lock_guard<std::mutex> lock(mutex_);
+
         // 获取预连接参数
         std::string str_s3_param;
 
@@ -42,17 +116,15 @@ namespace AwsS3 {
         stru_sts_param.category = upload_file_req.category;
         stru_sts_param.sub_category = upload_file_req.sub_category;
         stru_sts_param.file_name = upload_file_req.file_name;
+        stru_sts_param.file_type = upload_file_req.file_type;
 
-        if (get_sts_param(str_s3_param, stru_sts_param) == false) {
-            LOGE("get_sts_param failed");
+        S3Param s3_data = GetS3Param(stru_sts_param.file_type);
+
+        if (RequestPostPresignUrl(s3_data, stru_sts_param) == false) {
             return -1;
         }
 
-        S3Param s3_data;
-        if (parse_s3_param(str_s3_param, s3_data) == false) {
-            LOGE("parse_s3_param failed");
-            return -1;
-        }
+        SetS3Param(stru_sts_param.file_type, s3_data);
 
         // 上传文件
         std::string response;
@@ -74,6 +146,8 @@ namespace AwsS3 {
             std::cout << "parse upload param" << e.what() << std::endl;
             return -1;
         }
+
+        std::lock_guard<std::mutex> lock(mutex_);
 
         // 获取预连接参数
         LOGD("get_sts_param");
@@ -115,6 +189,8 @@ namespace AwsS3 {
             return -1;
         }
 
+        std::lock_guard<std::mutex> lock(mutex_);
+
         // 获取与连接
         if (download_file_req.is_silent == 1) {
             // 获取预连接参数
@@ -155,13 +231,7 @@ namespace AwsS3 {
     // 获取与连接参数
     bool AwsS3Platform::get_sts_param(std::string &param, const AwsS3::S3StsParam &upload_file_req) {
         Net::HttpClient client;
-        std::string url_prefix = LD_URL_PREFIX;
-        if (std::filesystem::exists("Indoor_Test.txt"))
-        {
-            // TODO. xcy add. 调试用的。
-            url_prefix = "https://api.anthbot.com/api/v1";
-        }
-
+        std::string url_prefix = MachineInfo::url_prefix;
 
         std::string category = upload_file_req.category;
         std::string sub_category = upload_file_req.sub_category;
@@ -173,18 +243,10 @@ namespace AwsS3 {
         nlohmann::json query_param = {{"filename", file_name}, {"sn", sn}, {"category", category}, {"sub_category", sub_category}, {"verification_token", verification_token}};
         LOGD("%s", query_param.dump().c_str());
 
-        // std::string bind_url = url_prefix + "/api/dev/device/v2/presigned_url";
-        // std::string bind_url = url_prefix + "device/v2/presigned_url";
-        std::string bind_url = url_prefix + "/api/dev/device/v2/presigned_url";
+        std::string presign_url = url_prefix + "device/v2/presigned_url";
 
-        if (std::filesystem::exists("Indoor_Test.txt"))
-        {
-            // TODO. xcy add. 调试用的。
-            bind_url = url_prefix + "/device/v2/presigned_url";
-        }
-
-        int ret = client.SendPostRequest(bind_url, {}, query_param.dump(), param, 10, "");
-        LOGD("SendPostRequest: ret[%d], bind_url[%s], sn[%s], param[%s]", ret, bind_url.c_str(), sn.c_str(), param.c_str());
+        int ret = client.SendPostRequest(presign_url, {}, query_param.dump(), param, 10, "");
+        LOGD("SendPostRequest: ret[%d], presign_url[%s], sn[%s], param[%s]", ret, presign_url.c_str(), sn.c_str(), param.c_str());
 
         return ret == 0;
     }
@@ -234,4 +296,87 @@ namespace AwsS3 {
         return true;
     }
 
+    void AwsS3Platform::SendDeviceCode(const std::string &code_type, int code) {
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        Net::HttpClient client;
+        std::string url_prefix = MachineInfo::url_prefix;
+        std::string sn = MachineInfo::dev_sn;
+        std::string verification_token = HttpUtil::get_ld_token(sn);
+
+        nlohmann::json query_param = {{"code", code}, {"sn", sn}, {"code_type", code_type}, {"verification_token", verification_token}};
+        LOGD("%s", query_param.dump().c_str());
+
+        std::string code_url = url_prefix + "device/code";
+
+        std::string response_param;
+        int ret = client.SendPostRequest(code_url, {}, query_param.dump(), response_param, 30, "");
+        LOGD("SendDeviceCode: ret[%d], code_url[%s], sn[%s], param[%s]", ret, code_url.c_str(), sn.c_str(), response_param.c_str());
+    }
+
+    bool AwsS3Platform::RequestDevEnv() {
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        Net::HttpClient client;
+        std::string url_prefix = LD_URL_PREFIX;
+        std::string sn = MachineInfo::dev_sn;
+        std::string verification_token = HttpUtil::get_ld_token(sn);
+
+        nlohmann::json query_param = {{"sn", sn}, {"verification_token", verification_token}};
+        LOGD("%s", query_param.dump().c_str());
+
+        std::string env_url = url_prefix + "/device/v2/env";
+
+        std::string response_param;
+        int ret = client.SendPostRequest(env_url, {}, query_param.dump(), response_param, 30, "");
+        LOGD("RequestDevEnv: ret[%d], env_url[%s], sn[%s], param[%s]", ret, env_url.c_str(), sn.c_str(), response_param.c_str());
+
+        try {
+            nlohmann::json json_param = nlohmann::json::parse(response_param);
+
+            if (json_param.contains("code") && json_param["code"] != 0) {
+                LOGD("parse_s3_param failed. param = [%s]", response_param.c_str());
+                return false;
+            }
+
+            if (json_param.contains("data") == false || json_param["data"].contains("url") == false) {
+                LOGD("parse_s3_param failed param = [%s]", response_param.c_str());
+                return false;
+            }
+
+            std::string url = json_param["data"]["url"];
+
+            std::ifstream jfile(MACHIN_INFO_FILE);
+            if (!jfile.is_open()) {
+                LOGE("Failed to open file: %s", MACHIN_INFO_FILE);
+                return false;
+            }
+
+            nlohmann::json root_json;
+            jfile >> root_json;
+            jfile.close();
+
+            LOGI("Original JSON: %s", root_json.dump().c_str());
+            root_json["url_prefix"] = url;
+            LOGI("Updated JSON: %s", root_json.dump().c_str());
+
+            std::ofstream ofile(MACHIN_INFO_FILE);
+            if (!ofile.is_open()) {
+                LOGE("Failed to open file: %s", MACHIN_INFO_FILE);
+                return false;
+            }
+
+            ofile << root_json.dump(4); // 4 是缩进空格数，用于格式化输出
+            ofile.close();
+
+            MachineInfo::url_prefix = url;
+
+        } catch (nlohmann::json::parse_error &e) {
+            LOGD("parse s3 sts param param = [%s] parse_error:[%s]", response_param.c_str(), e.what());
+            return false;
+        }
+
+        LOGD("parse_s3_param success ...... ");
+        return true;
+    }
 }
