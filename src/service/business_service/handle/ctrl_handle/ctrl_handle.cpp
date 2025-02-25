@@ -118,6 +118,8 @@ int CtrlHandle::exec_handle(LDCtrlCmd::PinInput &data) {
     int pin = DevParamInfo::dev_pin();
     LOGW("pin:%d, data.pin_code:%d", pin, data.pin_code);
     if (pin == data.pin_code) {
+        ConnectedStatus::bt_login_state = 1;
+        EventBusService::Instance()->SendEvent(EV_BT_CONNECTED);
         return 1;
     }
     return -1;

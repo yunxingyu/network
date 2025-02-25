@@ -135,8 +135,9 @@ void BleClient::GatConnectCb(char *addr, gatts_connection_event_t event, int err
 
     ConnectedStatus::bt_state = connect_flag_ ? 1 : 0; // 连接成功
     if (connect_flag_) {
-        EventBusService::Instance()->SendEvent(EV_BT_CONNECTED);
+        //EventBusService::Instance()->SendEvent(EV_BT_CONNECTED); // 改为校验pin通过后再发
     } else {
+        ConnectedStatus::bt_login_state = 0;
         EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
     }
 }

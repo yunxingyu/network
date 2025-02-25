@@ -14,6 +14,8 @@ ParamMonitor<int> wifi_state = 0;
 ParamMonitor<int> net4g_state = 0;
 ParamMonitor<int> bt_state = 0;
 ParamMonitor<int> rtk_state = 0;
+
+// 校验pin之后就是1，否则就是0.
 ParamMonitor<int> bt_login_state = 0; //蓝牙登录状态
 
 std::string net_4g_ipaddr  {""};   //获取4g地址
