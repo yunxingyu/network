@@ -41,6 +41,7 @@ enum class EU_IotCmd: std::uint8_t
     IOT_CMD_MAP_DELETE_MAP,     // 删除地图
 
     IOT_CMD_CTRL_OTA_START,     // 开始固件升级
+    IOT_CMD_CTRL_SILENT_OTA,    // 开始静默升级
     IOT_CMD_CTRL_PIN_INPUT,     // PIN码验证
     IOT_CMD_CTRL_PIN_RESET,     // PIN码重置
     IOT_CMD_CTRL_LOCAL_TIME,    // 校正时钟

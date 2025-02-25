@@ -63,3 +63,11 @@ bool CloudDownloadInf::IsDownloadFinished(bool& is_success)
 
     return is_download_finish_;
 }
+
+void CloudDownloadInf::StopDownload() {
+    download_obj_->StopCurrentTask();
+}
+
+void CloudDownloadInf::ResetDownload() {
+    download_obj_->ResetCurlTask();
+}

@@ -28,6 +28,8 @@ public:
 
     void StopDownload();
 
+    void ResetDownload();
+
     bool IsDownloadFinished(bool& is_success);
     
 private:

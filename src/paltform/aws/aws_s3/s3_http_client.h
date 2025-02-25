@@ -58,6 +58,36 @@ public:
 
     bool DownloadFile(const std::string & url, const std::string& file_path, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>());
 
+    /**
+     * @brief 获取上传任务状态
+     * 
+     * @return true 有上传任务
+     * @return false 
+     */
+    bool GetPostStatus();
+
+    /**
+     * @brief 获取下载任务状态
+     * 
+     * @return true 
+     * @return false 
+     */
+    bool GetDownLoadStatus();
+
+    /**
+     * @brief 结束当前传输任务
+     * 
+     */
+    void CurlStop();
+
+    /**
+     * @brief 拉起传输任务
+     * 
+     */
+    void CurlStart();
+
+private:
+    Net::HttpClient http_client_;
 };
 
 }

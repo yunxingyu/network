@@ -60,6 +60,7 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"stop_mapping", Protocol::EU_IotCmd::IOT_CMD_MAPPING_STOP},
 
     {"ota_start", Protocol::EU_IotCmd::IOT_CMD_CTRL_OTA_START},
+    {"silent_ota", Protocol::EU_IotCmd::IOT_CMD_CTRL_SILENT_OTA},
     {"factory_reset", Protocol::EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET},
     {"find_robot", Protocol::EU_IotCmd::IOT_CMD_CTRL_FIND_DEV},
     {"remote_ctl", Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},

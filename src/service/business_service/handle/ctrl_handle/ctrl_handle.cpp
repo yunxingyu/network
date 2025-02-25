@@ -38,43 +38,48 @@ void CtrlHandle::OnInit() {
 int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
     LOGD("recv otastart. category:[%s] version:[%s] md5:[%s] silent_upgrade:[%d]",
          data.category.c_str(), data.version.c_str(), data.md5.c_str(), data.silent_upgrade);
+
     std::unique_lock<std::mutex> lock(ota_mutex_, std::defer_lock);
     if (!lock.try_lock()) {
         LOGE("ota is busy, operation not allow");
         return -1;
     }
-    int ret = -1;
-    if (0 == data.silent_upgrade) // xcy add. 下载文件前要发送事件，通知状态变成OTA
-    {
-        // 正常升级
-        nlohmann::json json_data;
-        json_data["update_mode"] = "wait_download";
-        EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START, json_data.dump().c_str(), json_data.dump().size());
-    }
-    ota_upgrade_type_ = data.silent_upgrade;
-    DevModelStatus::ota_upgrade_type = ota_upgrade_type_;
 
-#if IOT_PLATFORM == AWS_IOT
-    auto tt0 = NowMs();
-    LOGD("aws_s3_download_ota start ... ");
-    ret = aws_s3_download_ota(data); // 这里会下载文件，耗时较长。
-    LOGD("aws_s3_download_ota end. ret:%d spend:%lld(s)", ret, static_cast<long long>((NowMs() - tt0) * 0.001f));
     ota_upgrade_type_ = data.silent_upgrade;
+    std::string ota_version = data.version;
     DevModelStatus::ota_upgrade_type = ota_upgrade_type_;
-#endif
 
     // 非静默升级
     if (ota_upgrade_type_ != 1) {
-#if 0 // xcy add. 先屏蔽掉。能走到这里说明model是OTA
         if(DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::IDLE &&
             DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::CHARGE){
             LOGE("not allow to ota when device is busy");
             return -1;
         }
+
+        if (ota_version == DevParamInfo::fw_version.system_version) {
+            LOGE("ota_version %s is same as current version, no need to upgrade", ota_version.c_str());
+            return -1;
+        }
         DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::WAIT_DOWNLOAD;
-#endif
         DevModelStatus::change_ota_status();
+
+        // 下载固件包之前先删除之前的，由升级失败推送新升级，出现多个mcu固件产生
+        if (FileUtils::FileDirExists(UPDATE_PACKAGE_DIR) == true) {
+            FileUtils::RemoveDir(UPDATE_PACKAGE_DIR);
+        }
+        FileUtils::CreateDir(UPDATE_PACKAGE_DIR);
     }
+
+    nlohmann::json json_data;
+    json_data["update_mode"] = "wait_download";
+    EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START, json_data.dump().c_str(), json_data.dump().size());
+
+    auto tt0 = NowMs();
+    LOGD("aws_s3_download_ota start ... ");
+    int ret = aws_s3_download_ota(data);
+    LOGD("aws_s3_download_ota end. ret:%d spend:%lld(s)", ret, static_cast<long long>((NowMs() - tt0) * 0.001f));
+
     if (ret != 0) {
         if (ret != -2 && ota_upgrade_type_ != 1) {
             DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
@@ -205,20 +210,12 @@ void CtrlHandle::factory_reset() {
 }
 
 int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
-    int ret = 0;
     std::string url = data.url;
-    std::string ota_version = data.version;
     std::string ota_md5 = data.md5;
 
     std::string str_root_dir = OTA_DIR_PATH;
     std::string str_dest_file = OTA_FILE_DEST_PATH;
     std::string str_dest_temp_file = str_dest_file + "_tmp";
-#if 0 // xcy 测测试用。 忽略版本号
-    if(ota_version == DevParamInfo::fw_version.system_version){
-        LOGE("ota_version %s is same as current version, no need to upgrade", ota_version.c_str());
-        return -1;
-    }
-#endif
     if (!fs::exists(str_root_dir)) {
         fs::create_directories(str_root_dir);
     }
@@ -227,12 +224,6 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
         std::ofstream os(str_dest_file.c_str(), std::ios::binary);
         os.close();
     }
-
-    if (fs::exists(str_dest_temp_file)) {
-        fs::remove(str_dest_temp_file);
-    }
-    std::ofstream os(str_dest_temp_file.c_str(), std::ios::binary);
-    os.close();
 
     CloudDownloadInf cloud_download_inf;
     std::string download_param;
@@ -249,35 +240,42 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     }
 
     download_param = nlohmann::json(s3_download_file_request).dump();
-    LOGD("start download . download_param:%s", download_param.c_str());
+    LOGD("start download. download_param:%s", download_param.c_str());
 
     // 开始下载
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOADING;
     DevModelStatus::change_ota_status();
 
     int download_time_out = OTA_DOWNLOAD_TIME_OUT;
-    cloud_download_inf.StartDownLoad(download_param, [this](int progress) { ota_download_progress(progress); }, download_time_out);
-
-    auto start_clock = std::chrono::steady_clock::now();
+    cloud_download_inf.StopDownload();
+    cloud_download_inf.ResetDownload();
+    
+    int download_times = 0;
+    int total_times = 3;
     bool is_download_finished = false;
     bool is_download_success = false;
+    auto start_clock = std::chrono::steady_clock::now();
 
-    // 监听下载进度
-    while (!is_download_finished) {
-        is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
-        std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
-        // 下载超时中断下载
-        if (diff.count() > download_time_out) {
-            // cloud_download_inf.StopDownload();
-            LOGE("ota download timeout %2f> %d", diff.count(), download_time_out);
-            is_download_success = false;
-            ret = -1;
+    while (is_download_success == false && download_times < total_times) {
+        cloud_download_inf.StartDownLoad(download_param, [this](int progress) { ota_download_progress(progress); }, download_time_out);
+
+        // 监听下载进度
+        while (is_download_finished == false) {
+            is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
+            std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
+            // 下载超时中断下载
+            if (diff.count() > download_time_out) {
+                cloud_download_inf.StopDownload();
+                LOGE("ota download timeout %2f> %d", diff.count(), download_time_out);
+                is_download_success = false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        LOGW("is_download_finished[%d], is_download_success[%d]", is_download_finished, is_download_success);
+
+        download_times++;
     }
-#if 0
-    DevModelStatus::ota_status.ota_progress = 100;
-#endif
+
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
 
     LOGD("ota download finished, is_download_success: %d", is_download_success);
@@ -320,7 +318,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
         std::cerr << e.what() << std::endl;
     }
 
-    return ret;
+    return 0;
 }
 
 void CtrlHandle::ota_download_progress(int progress) {

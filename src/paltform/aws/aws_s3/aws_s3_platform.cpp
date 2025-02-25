@@ -53,6 +53,46 @@ namespace AwsS3 {
         }
     }
 
+    void AwsS3Platform::UpdateType(const std::string& key) {
+        auto it = s3_param_map_.find(key);
+        if (it != s3_param_map_.end()) {
+            if (key == S3_FILE_TYPE_RECORD || 
+                key == S3_FILE_TYPE_TXT_LOG ||
+                key == S3_FILE_TYPE_DRC_LOG || 
+                key == S3_FILE_TYPE_RTK_LOG ||
+                key == S3_FILE_TYPE_IMAGE_LOG || 
+                key == S3_FILE_TYPE_CORE_DUMP ||
+                key == S3_FILE_TYPE_SYS_CORE) {
+                is_log_ = true;
+            } else {
+                is_log_ = false;
+            }
+        }
+    }
+
+    void AwsS3Platform::StopCurrentTask() {
+        LOGW("current_post_status[%d], current_download_status[%d]", s3_http_client_ptr_->GetPostStatus(), s3_http_client_ptr_->GetDownLoadStatus());
+
+        s3_http_client_ptr_->CurlStop();
+        uint64_t timestamp = GetSystemTickMs();
+        if (s3_http_client_ptr_->GetPostStatus()) {
+            while (s3_http_client_ptr_->GetPostStatus() == true && (GetSystemTickMs() - timestamp < 10 * 1000)) {
+                SleepMs(100);
+            }
+        }
+        if (s3_http_client_ptr_->GetDownLoadStatus()) {
+            while (s3_http_client_ptr_->GetDownLoadStatus() == true && (GetSystemTickMs() - timestamp < 10 * 1000)) {
+                SleepMs(100);
+            }
+        }
+
+        LOGW("current_post_status[%d], current_download_status[%d]", s3_http_client_ptr_->GetPostStatus(), s3_http_client_ptr_->GetDownLoadStatus());
+    }
+
+    void AwsS3Platform::ResetCurlTask() {
+        s3_http_client_ptr_->CurlStart();
+    }
+
     bool AwsS3Platform::RequestPostPresignUrl(S3Param &s3_data, const AwsS3::S3StsParam& stru_sts_param) {
         std::string category = stru_sts_param.category;
         std::string sub_category = stru_sts_param.sub_category;
@@ -107,6 +147,11 @@ namespace AwsS3 {
             return -1;
         }
 
+        if (is_log_) {
+            StopCurrentTask();
+            is_log_ = false;
+        }
+
         std::lock_guard<std::mutex> lock(mutex_);
 
         // 获取预连接参数
@@ -125,6 +170,7 @@ namespace AwsS3 {
         }
 
         SetS3Param(stru_sts_param.file_type, s3_data);
+        UpdateType(stru_sts_param.file_type);
 
         // 上传文件
         std::string response;
@@ -132,6 +178,7 @@ namespace AwsS3 {
         if (s3_http_client_ptr_) {
             bRet = s3_http_client_ptr_->UploadFile(s3_data, file_path, response, timeout);
         }
+        is_log_ = false;
 
         return bRet ? 0 : -1;
     }
@@ -145,6 +192,11 @@ namespace AwsS3 {
         } catch (nlohmann::json::parse_error &e) {
             std::cout << "parse upload param" << e.what() << std::endl;
             return -1;
+        }
+
+        if (is_log_) {
+            StopCurrentTask();
+            is_log_ = false;
         }
 
         std::lock_guard<std::mutex> lock(mutex_);
@@ -176,6 +228,7 @@ namespace AwsS3 {
             bRet = s3_http_client_ptr_->UploadFile(s3_data, data, len, response, timeout);
         }
 
+        is_log_ = false;
         return bRet ? 0 : -1;
     }
 
@@ -187,6 +240,11 @@ namespace AwsS3 {
         } catch (nlohmann::json::parse_error &e) {
             std::cout << "parse down param" << e.what() << std::endl;
             return -1;
+        }
+
+        if (is_log_) {
+            StopCurrentTask();
+            is_log_ = false;
         }
 
         std::lock_guard<std::mutex> lock(mutex_);
@@ -297,6 +355,11 @@ namespace AwsS3 {
     }
 
     void AwsS3Platform::SendDeviceCode(const std::string &code_type, int code) {
+        if (is_log_) {
+            StopCurrentTask();
+            is_log_ = false;
+        }
+
         std::lock_guard<std::mutex> lock(mutex_);
 
         Net::HttpClient client;

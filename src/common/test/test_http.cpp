@@ -237,7 +237,7 @@ void TEST_UPLOAD_LOG_INTERVAL(std::string & param, S3Data s3_data, const std::st
         i++;
         if(i == 30){
             std::cout << "======stop upload log" << std::endl;
-            client.StopCurlTask();
+            client.CurlStop();
         }
         std::this_thread::sleep_for(std::chrono::seconds(1));
     }

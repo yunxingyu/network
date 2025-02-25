@@ -48,6 +48,15 @@ public:
      */
     virtual int DownLoadFile(const std::string& param, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>()) = 0;
 
+    /**
+     * @brief 结束当前传输任务
+     */
+    virtual void StopCurrentTask() = 0;
+
+    /**
+     * @brief 接触传输限制
+     */
+    virtual void ResetCurlTask() = 0;
 };
 
 /**

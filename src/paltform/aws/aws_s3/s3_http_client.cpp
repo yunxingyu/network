@@ -9,6 +9,22 @@ namespace AwsS3 {
 
 S3HttpClient::S3HttpClient() {}
 
+bool S3HttpClient::GetPostStatus() {
+    return http_client_.GetPostStatus();
+}
+
+bool S3HttpClient::GetDownLoadStatus() {
+    return http_client_.GetDownLoadStatus();
+}
+
+void S3HttpClient::CurlStop() {
+    http_client_.CurlStop();
+}
+
+void S3HttpClient::CurlStart() {
+    http_client_.CurlStart();
+}
+
 bool S3HttpClient::UploadFile(S3Param s3_data, const char* data, long len, std::string & response, int timeout, std::function<void(int)> call_back) {
     std::vector<std::string> headers;
     headers.push_back("User-Agent:");
@@ -30,9 +46,7 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const char* data, long len, std::
     }
     LOGD("upload set timeout= %d, size= %ld", timeout, len);
 
-    Net::HttpClient http_client;
-
-    int ret = http_client.UploadFromData(s3_data.url, headers, data, len, form_map, response, timeout);
+    int ret = http_client_.UploadFromData(s3_data.url, headers, data, len, form_map, response, timeout);
     if (ret == 0) {
         LOGD("upload success");
         return true;
@@ -70,9 +84,7 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
     }
     LOGD("upload set timeout= %d", timeout);
 
-    Net::HttpClient http_client;
-
-    int ret = http_client.UploadFromFile(s3_data.url, headers, file_path, form_map, response, timeout);
+    int ret = http_client_.UploadFromFile(s3_data.url, headers, file_path, form_map, response, timeout);
     if (ret == 0) {
         LOGD("upload success");
         return true;
@@ -83,12 +95,11 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
 }
 
 bool S3HttpClient::DownloadFile(const std::string & url, const std::string& file_path, int timeout, std::function<void(int)> call_back) {
-    Net::HttpClient http_client;
     if (call_back) {
-        http_client.RegisterDownloadProgressCallback(call_back);
+        http_client_.RegisterDownloadProgressCallback(call_back);
     }
     std::vector<std::string> headers;
-    int ret = http_client.DownloadFile(url, headers, file_path, timeout);
+    int ret = http_client_.DownloadFile(url, headers, file_path, timeout);
     if (ret == 0) {
         std::cout << "download success" << std::endl;
         return true;

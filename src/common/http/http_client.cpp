@@ -8,47 +8,36 @@ extern "C" {
 using namespace Net;
 
 HttpClient::HttpClient() {
-    curl_ = curl_easy_init();
 }
 
 HttpClient::~HttpClient() {
-    LOGD("HttpClient::~HttpClient()");
-    if (curl_ != nullptr) {
-        curl_easy_cleanup(curl_);
-    }
-
-    if (header_list_ != nullptr) {
-        curl_slist_free_all(header_list_);
-    }
-
-    if (post_ != nullptr) {
-        curl_formfree(post_);
-    }
 }
 
 int HttpClient::SendGetRequest(const std::string &url, std::vector<std::string> header_lst, std::string &response_str, int timeout,
                                const std::string &cert_file) {
     std::string response;
-    if (!curl_) {
+    CURL *curl = nullptr;
+    curl = curl_easy_init();
+    if (curl == nullptr) {
         LOGD("curl init fail");
         return -1;
     }
 
+    struct curl_slist* header_list = nullptr;
     for (auto head_str : header_lst) {
-        header_list_ = curl_slist_append(header_list_, head_str.c_str());
+        header_list = curl_slist_append(header_list, head_str.c_str());
     }
+    header_list = curl_slist_append(header_list, "Content-Type:application/json; charset = UTF-8");
 
-    header_list_ = curl_slist_append(header_list_, "Content-Type:application/json; charset = UTF-8");
-    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_list_);
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_POST, 0L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);                 // 多线程设置该参数避免域名解析异常导致crash,但如果域名解析失败会长时间卡顿
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
 
-    curl_easy_setopt(curl_, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl_, CURLOPT_POST, 0L);
-    curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);                 // 多线程设置该参数避免域名解析异常导致crash,但如果域名解析失败会长时间卡顿
-    curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
-    curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &WriteCallback);
-    curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &response);
-
-    CURLcode res = curl_easy_perform(curl_); // 同步阻塞
+    CURLcode res = curl_easy_perform(curl); // 同步阻塞
     if (res != CURLE_OK) {
         LOGD("curl_easy_perform() failed: %s", curl_easy_strerror(res));
         return -1;
@@ -61,33 +50,37 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
                                 std::string &response_str, int timeout, const std::string &cert_file) {
     LOGD("SendPostRequest");
     std::string response;
-    if (!curl_) {
-        LOGE("curl init fail");
+
+    CURL *curl = nullptr;
+    curl = curl_easy_init();
+    if (curl == nullptr) {
+        LOGD("curl init fail");
         return -1;
     }
 
+    struct curl_slist* header_list = nullptr;
     for (auto head_str : header_lst) {
-        header_list_ = curl_slist_append(header_list_, head_str.c_str());
+        header_list = curl_slist_append(header_list, head_str.c_str());
     }
-    header_list_ = curl_slist_append(header_list_, "Content-Type:application/json; charset = UTF-8");
+    header_list = curl_slist_append(header_list, "Content-Type:application/json; charset = UTF-8");
 
-    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_list_);
-    curl_easy_setopt(curl_, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl_, CURLOPT_POST, 1L);
-    curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, request_str.c_str());
-    curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);
-    curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
-    curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &WriteCallback);
-    curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_POST, 1L);
+    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, request_str.c_str());
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
 
-    CURLcode res = curl_easy_perform(curl_); // 同步阻塞
+    CURLcode res = curl_easy_perform(curl); // 同步阻塞
     if (res != CURLE_OK) {
         LOGE("curl_easy_perform() failed: %s", curl_easy_strerror(res));
         return -1;
     }
 
     long responseCode = 0;
-    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
     LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
     if (responseCode >= 200 && responseCode < 300) {
         response_str = response;
@@ -102,38 +95,42 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
 int HttpClient::SendPostFromRequest(const std::string &url, std::vector<std::string> header_lst, std::map<std::string, std::string> request_form,
                                     std::string &response_str, int timeout, const std::string &cert_file) {
     std::string response;
-    if (!curl_) {
-        LOGE("curl init fail");
+    CURL *curl = nullptr;
+    curl = curl_easy_init();
+    if (curl == nullptr) {
+        LOGD("curl init fail");
         return -1;
     }
 
+    struct curl_slist* header_list = nullptr;
     for (auto head_str : header_lst) {
-        header_list_ = curl_slist_append(header_list_, head_str.c_str());
+        header_list = curl_slist_append(header_list, head_str.c_str());
     }
-    header_list_ = curl_slist_append(header_list_, "Content-Type:multipart/form-data; boundary=something");
+    header_list = curl_slist_append(header_list, "Content-Type:multipart/form-data; boundary=something");
 
-    struct curl_httppost *last = NULL;
+    struct curl_httppost *last = nullptr;
+    struct curl_httppost* post = nullptr;
     for (const auto &iter : request_form) {
-        curl_formadd(&post_, &last, CURLFORM_PTRNAME, iter.first.c_str(), CURLFORM_PTRCONTENTS, iter.second.c_str(), CURLFORM_END);
+        curl_formadd(&post, &last, CURLFORM_PTRNAME, iter.first.c_str(), CURLFORM_PTRCONTENTS, iter.second.c_str(), CURLFORM_END);
     }
 
-    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_list_);
-    curl_easy_setopt(curl_, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl_, CURLOPT_POST, 1L);
-    curl_easy_setopt(curl_, CURLOPT_HTTPPOST, post_);
-    curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);
-    curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
-    curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &WriteCallback);
-    curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_POST, 1L);
+    curl_easy_setopt(curl, CURLOPT_HTTPPOST, post);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
 
-    CURLcode res = curl_easy_perform(curl_); // 同步阻塞
+    CURLcode res = curl_easy_perform(curl); // 同步阻塞
     if (res != CURLE_OK) {
         LOGE("curl_easy_perform() failed: %s", curl_easy_strerror(res));
         return -1;
     }
 
     long responseCode = 0;
-    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
     LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
     if (responseCode >= 200 && responseCode < 300) {
         response_str = response;
@@ -146,29 +143,29 @@ int HttpClient::SendPostFromRequest(const std::string &url, std::vector<std::str
 
 int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> header_lst, const char *data, long len, std::map<std::string, std::string> request_form,
                                std::string &response_str, int timeout, const std::string &cert_file) {
-    if (is_stop_) {
-        LOGD("is_stop_ is true");
-        return -1;
-    }
 
     LOGD("upload url: %s", url.c_str());
-    std::string response;
-    if (!curl_) {
-        LOGE("curl init fail");
-        return -1;
-    }
-
     if (len < 0) {
         LOGE("file size error: buff is empty");
         return -1;
     }
 
-    post_status_ = true;
-
-    for (auto head_str : header_lst) {
-        header_list_ = curl_slist_append(header_list_, head_str.c_str());
+    std::string response;
+    CURL *curl = nullptr;
+    curl = curl_easy_init();
+    if (curl == nullptr) {
+        LOGD("curl init fail");
+        return -1;
     }
-    header_list_ = curl_slist_append(header_list_, "Content-Type:multipart/form-data; boundary=something");
+
+    struct curl_slist* header_list = nullptr;
+    for (auto head_str : header_lst) {
+        header_list = curl_slist_append(header_list, head_str.c_str());
+    }
+    header_list = curl_slist_append(header_list, "Content-Type:multipart/form-data; boundary=something");
+
+    post_status_ = true;
+    is_stop_ = false;
 
     struct curl_httppost *post = NULL;
     struct curl_httppost *last = NULL;
@@ -184,35 +181,30 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
                  CURLFORM_BUFFERLENGTH, len,
                  CURLFORM_END);
 
-    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_list_);
-    curl_easy_setopt(curl_, CURLOPT_URL, url.c_str());
-    // // 设置最大上传速度
-    // curl_easy_setopt(curl_, CURLOPT_MAX_SEND_SPEED_LARGE, 1024L); // 限制为每秒1KB
-    curl_easy_setopt(curl_, CURLOPT_HTTPPOST, post);
-    curl_easy_setopt(curl_, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
-    curl_easy_setopt(curl_, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_HTTPPOST, post);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     if (timeout > 0) {
-        curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);
-        curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
+        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
     }
-    // 60s内每一秒传输数据都不超过10字节，则断开连接
-    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_LIMIT, 10);
-    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_TIME, 60);
-    curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &WriteCallback);
-    curl_easy_setopt(curl_, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper); // 无数据传输时，间隔1s调用一次，在回调中设置返回1，中止上传
-    curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);
-    curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper); // 无数据传输时，间隔1s调用一次，在回调中设置返回1，中止上传
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, this);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
 
     if (is_stop_) {
-        LOGD("is_stop_ is true");
+        LOGD("UploadFromFile is_stop_ is true");
         return -1;
     }
 
-    CURLcode res = curl_easy_perform(curl_); // 同步阻塞
+    CURLcode res = curl_easy_perform(curl); // 同步阻塞
     int ret = -1;
     long responseCode = 0;
     if (res == CURLE_OK) {
-        curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
         LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
         if (responseCode >= 200 && responseCode < 300) {
             response_str = response;
@@ -225,20 +217,19 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
     }
 
     post_status_ = false;
+    curl_easy_cleanup(curl);
     return ret;
 }
 
 int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> header_lst, const std::string &file_path, std::map<std::string, std::string> request_form,
                                std::string &response_str, int timeout, const std::string &cert_file) {
-    if (is_stop_) {
-        LOGD("is_stop_ is true");
-        return -1;
-    }
 
     LOGD("upload file: %s", file_path.c_str());
     std::string response;
-    if (curl_ == nullptr) {
-        LOGE("curl init fail");
+    CURL *curl = nullptr;
+    curl = curl_easy_init();
+    if (curl == nullptr) {
+        LOGD("curl init fail");
         return -1;
     }
 
@@ -248,11 +239,13 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
     }
 
     post_status_ = true;
+    is_stop_ = false;
 
+    struct curl_slist* header_list = nullptr;
     for (auto head_str : header_lst) {
-        header_list_ = curl_slist_append(header_list_, head_str.c_str());
+        header_list = curl_slist_append(header_list, head_str.c_str());
     }
-    header_list_ = curl_slist_append(header_list_, "Content-Type:multipart/form-data; boundary=something");
+    header_list = curl_slist_append(header_list, "Content-Type:multipart/form-data; boundary=something");
 
     struct curl_httppost *post = NULL;
     struct curl_httppost *last = NULL;
@@ -263,35 +256,30 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
     }
     curl_formadd(&post, &last, CURLFORM_COPYNAME, "file", CURLFORM_FILE, file_path.c_str(), CURLFORM_END);
 
-    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_list_);
-    curl_easy_setopt(curl_, CURLOPT_URL, url.c_str());
-    // // 设置最大上传速度
-    // curl_easy_setopt(curl_, CURLOPT_MAX_SEND_SPEED_LARGE, 1024L); // 限制为每秒1KB
-    curl_easy_setopt(curl_, CURLOPT_HTTPPOST, post);
-    curl_easy_setopt(curl_, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
-    curl_easy_setopt(curl_, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_HTTPPOST, post);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     if (timeout > 0) {
-        curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);
-        curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
+        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
     }
-    // 60s内每一秒传输数据都不超过10字节，则断开连接
-    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_LIMIT, 10);
-    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_TIME, 60);
-    curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &WriteCallback);
-    curl_easy_setopt(curl_, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper);
-    curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);
-    curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, this);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
 
     if (is_stop_) {
-        LOGD("is_stop_ is true");
+        LOGD("UploadFromFile is_stop_ is true");
         return -1;
     }
 
-    CURLcode res = curl_easy_perform(curl_); // 同步阻塞
+    CURLcode res = curl_easy_perform(curl); // 同步阻塞
     int ret = -1;
     long responseCode = 0;
     if (res == CURLE_OK) {
-        curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
         LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
         if (responseCode >= 200 && responseCode < 300) {
             response_str = response;
@@ -304,62 +292,75 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
     }
 
     post_status_ = false;
+    curl_easy_cleanup(curl);
     return ret;
+}
+
+static curl_off_t get_downloaded_file_size(const char *filename) {
+    FILE *fp = fopen(filename, "rb");
+    if (!fp) {
+        return 0; // 文件不存在或无法打开
+    }
+
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fclose(fp);
+        return 0; // fseek 失败
+    }
+
+    curl_off_t size = ftello(fp);
+    fclose(fp);
+    return size;
 }
 
 int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> header_lst, const std::string &file_path, int timeout,
                              const std::string &cert_file) {
-    if (is_stop_) {
-        LOGD("is_stop_ is true");
+    LOGD("url:%s, download file: %s", url.c_str(), file_path.c_str());
+
+    CURL *curl = nullptr;
+    curl = curl_easy_init();
+    if (curl == nullptr) {
+        LOGE("curl init fail");
         return -1;
     }
 
-    LOGD("download file: %s", file_path.c_str());
-    if (!curl_) {
-        LOGD("curl init fail");
-        return -1;
-    }
-
-    if (access(file_path.c_str(), F_OK | R_OK) != 0) {
-        LOGD("file not exist: %s", file_path.c_str());
-        return -1;
-    }
+    offset_ = get_downloaded_file_size(file_path.c_str());
+    LOGD("offset_:%d", (int)offset_);
 
     down_status_ = true;
 
     ftp_file_stu_.filename = file_path;
 
+    struct curl_slist* header_list = nullptr;
     for (auto head_str : header_lst) {
-        header_list_ = curl_slist_append(header_list_, head_str.c_str());
+        header_list = curl_slist_append(header_list, head_str.c_str());
     }
 
-    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, header_list_);
-    curl_easy_setopt(curl_, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl_, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
-    curl_easy_setopt(curl_, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     if (timeout > 0) {
-        curl_easy_setopt(curl_, CURLOPT_NOSIGNAL, 1L);
-        curl_easy_setopt(curl_, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
+        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
     }
-    // 60s内每一秒传输数据都不超过10字节，则断开连接
-    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_LIMIT, 10);
-    // curl_easy_setopt(curl_, CURLOPT_LOW_SPEED_TIME, 60);
-    curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, &writeFileData);
-    curl_easy_setopt(curl_, CURLOPT_XFERINFOFUNCTION, &downloadProgressCallbackWrapper);
-    curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, this);
-    curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &ftp_file_stu_);
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1);
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &writeFileData);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, &downloadProgressCallbackWrapper);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, this);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &ftp_file_stu_);
+    curl_easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, offset_);     // 断点续传
 
     if (is_stop_) {
-        LOGD("is_stop_ is true");
+        LOGD("DownloadFile is_stop_ is true");
         return -1;
     }
 
-    LOGD("curl_easy_perform: %s", file_path.c_str());
-    CURLcode res = curl_easy_perform(curl_); // 同步阻塞
+    CURLcode res = curl_easy_perform(curl); // 同步阻塞
     int ret = -1;
     long responseCode = 0;
     if (res == CURLE_OK) {
-        curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
         LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
         if (responseCode >= 200 && responseCode < 300) {
             ret = 0;
@@ -372,5 +373,7 @@ int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> he
 
     down_status_ = false;
     ftp_file_stu_.stream.close();
+
+    curl_easy_cleanup(curl);
     return ret;
 }

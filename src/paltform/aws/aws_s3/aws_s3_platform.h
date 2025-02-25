@@ -66,6 +66,16 @@ public:
      * 
      */
     bool RequestDevEnv();
+
+    /**
+     * @brief 结束当前传输任务
+     */
+    void StopCurrentTask();
+
+    /**
+     * @brief 接触传输限制
+     */
+    void ResetCurlTask();
     
 private:
     // 获取与连接参数
@@ -101,12 +111,20 @@ private:
      */
     S3Param GetS3Param(const std::string& key) const;
 
+    /**
+     * @brief 判断文件类型
+     * @param key 
+     */
+    void UpdateType(const std::string& key);
+
 private:
     std::shared_ptr<S3HttpClient> s3_http_client_ptr_   {nullptr};
 
     std::map<std::string, S3Param> s3_param_map_;   // 映射 文件传输类型 S3欲链接参数
 
     std::mutex mutex_;
+
+    bool is_log_ {false};   // 在上传日志
 };
 
 class AwsS3Factory : public CloudStorageFactory

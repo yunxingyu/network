@@ -18,6 +18,7 @@
 #include <iostream>
 #include <mutex>
 #include <atomic>
+#include "ld_log.h"
 
 namespace Net
 {
@@ -114,11 +115,11 @@ public:
     /**
      * @brief 停止当前操作
      */
-    void StopCurlTask() {
+    void CurlStop() {
         is_stop_ = true;
     }
 
-    void RsetStop() {
+    void CurlStart() {
         is_stop_ = false;
     }
 
@@ -140,47 +141,44 @@ public:
      * @brief 注册下载进度回调函数
      * @param callback 
      */
-    void RegisterDownloadProgressCallback(std::function<void(int)>& callback)
-    {
+    void RegisterDownloadProgressCallback(std::function<void(int)> &callback) {
         download_progress_callback_ = std::move(callback);
     }
 
     /**
      * @brief 注册上传进度回调函数
-     * @param callback 
+     * @param callback
      */
-    void RegisterUploadProgressCallback(std::function<void(int)>& callback)
-    {
+    void RegisterUploadProgressCallback(std::function<void(int)> &callback) {
         upload_progress_callback_ = std::move(callback);
     }
 
 private:
-    static size_t WriteCallback(void* contents, size_t size, size_t nmemb, void* userp) {
+    static size_t WriteCallback(void *contents, size_t size, size_t nmemb, void *userp) {
         size_t real_size = size * nmemb;
-        std::string* str = static_cast<std::string*>(userp);
-        str->append(static_cast<char*>(contents), real_size);
+        std::string *str = static_cast<std::string *>(userp);
+        str->append(static_cast<char *>(contents), real_size);
 
         return real_size;
     }
 
-    static size_t writeFileData(void* buffer, size_t size, size_t nmemb, void* stream) {
+    static size_t writeFileData(void *buffer, size_t size, size_t nmemb, void *stream) {
         struct FtpFile *out = (struct FtpFile *)stream;
 
-        if(out){
-            out->stream.open(out->filename.c_str(), std::ios::out |std::ios::binary | std::ios::app);
-            if(out->stream){
-                out->stream.write((const char*)buffer,nmemb);
+        if (out) {
+            out->stream.open(out->filename.c_str(), std::ios::out | std::ios::binary | std::ios::app);
+            if (out->stream) {
+                out->stream.write((const char *)buffer, nmemb);
                 out->stream.close();
-            }else{
+            } else {
                 std::cout << "writeFileData fail" << std::endl;
             }
         }
         return nmemb;
     }
 
-    static int uploadProgressCallbackWrapper(void* client, curl_off_t dl_total, curl_off_t dl_now, curl_off_t ul_total, curl_off_t ul_now)
-    {
-        auto http_client = static_cast<HttpClient*>(client);
+    static int uploadProgressCallbackWrapper(void *client, curl_off_t dl_total, curl_off_t dl_now, curl_off_t ul_total, curl_off_t ul_now) {
+        auto http_client = static_cast<HttpClient *>(client);
         if (http_client->upload_progress_callback_) {
             if (ul_total > 0) {
                 uint32_t progress = 1 + ul_now * 100 / ul_total;
@@ -189,7 +187,7 @@ private:
                 http_client->upload_progress_callback_(progress);
             }
         }
-        if(http_client->is_stop_){
+        if (http_client->is_stop_) {
             return 1;
         }
 
@@ -199,25 +197,26 @@ private:
     static int downloadProgressCallbackWrapper(void* client, curl_off_t dl_total, curl_off_t dl_now, curl_off_t ul_total, curl_off_t ul_now)
     {
         auto http_client = static_cast<HttpClient*>(client);
-        if(http_client->download_progress_callback_){
+        if (http_client->download_progress_callback_) {
             if (dl_total > 0) {
-                uint32_t progress = 1 + dl_now * 100 / dl_total;
-                if (progress >= 100)
-                    progress = 99;
+                // TODO:offset偏移量，断点续传
+                int64_t dtotal = (int64_t)(dl_total + http_client->offset_);
+                int64_t dnow = (int64_t)(dl_now + http_client->offset_);
+                uint32_t progress = dnow * 100 / dtotal;
+                progress = progress >= 100 ? 100 : progress;
+
+                // LOGD("download package progress [%ld]/[%ld], dl_total[%ld], dl_now[%ld], progress = %d%%", dnow, dtotal, dl_total, dl_now, progress);
                 http_client->download_progress_callback_(progress);
             }
         }
 
-        if(http_client->is_stop_){
+        if (http_client->is_stop_) {
             return 1;
         }
 
         return 0;
     }
 private:
-    CURL* curl_                         {nullptr};
-    struct curl_slist* header_list_     {nullptr};
-    struct curl_httppost* post_         {nullptr};
     std::mutex mutex_;
 
     std::atomic<bool> is_stop_          {false};
@@ -227,6 +226,8 @@ private:
 
     std::function<void(int)> download_progress_callback_;
     std::function<void(int)> upload_progress_callback_;
+
+    curl_off_t offset_ {0};
 };
 
 }
