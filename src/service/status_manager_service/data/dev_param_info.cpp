@@ -39,6 +39,7 @@ ParamMonitor<int> voice_progress       {0};
 
 FwVersion fw_version {"", 0, 0, 0};
 ParamMonitor<int> factory_reset {0};
+ParamMonitor<long long> start_factory_reset_ts_sec{0}; 
 
 void init_fw_version(); //获取设备版本信息
 

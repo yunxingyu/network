@@ -371,6 +371,7 @@ void EventBusService::ev_ui_cutter_done_handle(EvMsg &msg) {
 
 void EventBusService::ev_factory_reset_handle(EvMsg &msg) {
     LOGD("**********ev_factory_reset_handle");
+    DevParamInfo::start_factory_reset_ts_sec = GetCurrentTickSec();
     auto ctrl_handle = BusinessService::Instance()->GetCtrlHandle();
     if (ctrl_handle) {
         ctrl_handle->factory_reset();

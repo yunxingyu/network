@@ -46,6 +46,8 @@ extern ParamMonitor<int> voice_status_id;     //將要設置的語音ID
 extern ParamMonitor<std::string> voice_status ;// 语音下载状态 
 extern ParamMonitor<int> voice_progress; //    语音包下载进度 
 
+extern ParamMonitor<long long> start_factory_reset_ts_sec; // 开始恢复出厂设置的时间戳 
+
 void on_init();
 
 /**

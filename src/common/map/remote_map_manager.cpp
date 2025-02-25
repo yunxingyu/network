@@ -263,9 +263,10 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         int id = area.id;
         bool is_find_id = false;
 
-        for(auto target_element : map_area_info.forbid_areas){
+        for(auto& target_element : map_area_info.forbid_areas){
             if(target_element.id == id){
                 is_find_id = true;
+                target_element = area; // 这里进行更新。主要为了解决修改某个禁区的情况。
                 break;
             }
         }
@@ -273,7 +274,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         if(!is_find_id){
             map_area_info.forbid_areas.push_back(area);
         }else{
-            LOGE("forbid_areas id is exist, id = %d", id);
+            LOGI("forbid_areas id is exist, need update. id = %d", id);
         }
     }
 
@@ -281,9 +282,10 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         int id = area.id;
         bool is_find_id = false;
 
-        for(auto target_element : map_area_info.custom_areas){
+        for(auto &target_element : map_area_info.custom_areas){
             if(target_element.id == id){
                 is_find_id = true;
+                target_element = area; // 这里进行更新。
                 break;
             }
         }
@@ -291,7 +293,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         if(!is_find_id){
             map_area_info.custom_areas.push_back(area);
         }else{
-            LOGE("custom_areas id is exist, id = %d", id);
+            LOGI("custom_areas id is exist, need update.  id = %d", id);
         }
     }
 

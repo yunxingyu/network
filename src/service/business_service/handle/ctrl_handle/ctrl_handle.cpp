@@ -11,6 +11,7 @@
 #include "http_util.h"
 #include "ld_log.h"
 #include "md5.h"
+#include "date_time.h"
 #include "network_config.h"
 #include "remote_map_manager.h"
 #include "status_manager_service.h"
@@ -102,6 +103,13 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::PinInput &data) {
+    auto diff = GetCurrentTickSec() - DevParamInfo::start_factory_reset_ts_sec();
+    if ((GetCurrentTickSec() > 100) && (diff < 45)) { // 恢复出厂设置 45 秒内不校验pin
+        LOGE("Just restored to factory Settings. Uncheck pin. Diff:%lld  ", diff);
+        //DevParamInfo::start_factory_reset_ts_sec = 0;
+        return -1;
+    }
+
     int pin = DevParamInfo::dev_pin();
     LOGW("pin:%d, data.pin_code:%d", pin, data.pin_code);
     if (pin == data.pin_code) {

@@ -70,6 +70,11 @@ void get_all_status(nlohmann::json& root_json)
         anti_loss_radius.reset();
         root_json.merge_patch({ {"anti_loss_radius", anti_loss_radius()}});
     }
+
+    nlohmann::json rtk_move_sta_json;
+    rtk_move_sta_json["value"] = rtk_move_sta();
+    rtk_move_sta_json["time"] = GetCurrentTickSec();
+    root_json.merge_patch({ {"rtk_move_sta", rtk_move_sta_json} });
 }
 
 void get_changed_status(nlohmann::json& root_json) 
