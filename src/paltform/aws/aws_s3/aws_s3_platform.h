@@ -86,14 +86,22 @@ private:
     bool parse_s3_param(const std::string& param, S3Param& s3_data);
 
     /**
-     * @brief 获取预链接
-     * 
+     * @brief 获取上传预链接
      * @param s3_data 
      * @param upload_file_req 
      * @return true 
      * @return false 
      */
     bool RequestPostPresignUrl(S3Param &s3_data, const AwsS3::S3StsParam& upload_file_req);
+
+    /**
+     * @brief 获取下载欲链接
+     * @param s3_data 
+     * @param download_file_req 
+     * @return true 
+     * @return false 
+     */
+    bool RequestGetPresignUrl(S3Param &s3_data, const AwsS3::S3StsParam& download_file_req);
 
     /**
      * @brief 更新预链接参数

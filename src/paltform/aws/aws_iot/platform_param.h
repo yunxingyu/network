@@ -37,6 +37,7 @@ public:
 
     IOT_PROPERTY(std::string, WillTopic, will_topic_)
     IOT_PROPERTY(std::string, ServiceTopic, service_topic_)
+    IOT_PROPERTY(std::string, DocumentsTopic, documents_topic_)
     IOT_PROPERTY(std::string, ReplyTopic, reply_topic_)
     IOT_PROPERTY(std::string, PropertyTopic, property_topic_)
 
@@ -45,6 +46,7 @@ public:
 private:
     std::string will_topic_;
     std::string service_topic_;
+    std::string documents_topic_;
     std::string reply_topic_;
     std::string property_topic_;
 };

@@ -54,7 +54,7 @@ TaskExecute::~TaskExecute() {
 void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string &msg) {
     std::string str_cmd;
     std::string json_data;
-    auto [bRet, error_msg] = JsonParse::ParseServiceMessageToJson(msg, str_cmd, json_data);
+    auto [bRet, error_msg] = JsonParse::ParseServiceMessageToJson(topic, msg, str_cmd, json_data);
     if (!bRet) {
         LOGE("parse service message failed, topic:[%s] msg:[%s]", topic.c_str(), msg.c_str());
         return;
@@ -141,6 +141,12 @@ void TaskExecute::ConnectedCallBack(bool connected) {
     }
     ConnectedStatus::iot_state = connected ? 1 : 0;
     LOGI("mqtt connected status: %s", connected ? "true" : "false");
+}
+
+void TaskExecute::SubscribeCallBack(bool subscribed) {
+    if (subscribed) {
+        EventBusService::Instance()->SendEvent(EV_AWS_IOT_CONNECT_SUCCEED); // 发送成功事件
+    }
 }
 
 // TODO. 还需要做超时三次则重连。

@@ -20,7 +20,7 @@ struct DownLoadFileRequest {
     std::string sub_category;   //s3文件服务 子目录
     std::string file_name;      //s3文件服务 文件路径如 2024-08-24/test.log
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(DownLoadFileRequest, url, file_path)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(DownLoadFileRequest, url, file_path, is_silent, category, sub_category, file_name)
 
 struct SendDeviceCode {
     std::string type;       // 消息类型 事件码 错误码

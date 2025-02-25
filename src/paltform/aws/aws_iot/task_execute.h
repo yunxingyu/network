@@ -41,6 +41,12 @@ public:
      */
     void ConnectedCallBack(bool connected);
 
+    /**
+     * @brief MQTT订阅回调
+     * @param subscribed 
+     */
+    void SubscribeCallBack(bool subscribed);
+
     void MqttRecvErrorCode(int code);
 
     void ConnectedFailedCallBack(int code);

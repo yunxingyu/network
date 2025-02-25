@@ -12,6 +12,8 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <tuple>
+#include "aws_iot_define.h"
+#include "ld_log.h"
 
 namespace Aws {
 
@@ -27,7 +29,24 @@ namespace Aws {
              * @param data_json
              * @return std::tuple<bool, std::string>
              */
-            std::tuple<bool, std::string> ParseServiceMessageToJson(const std::string &message, std::string &cmd, std::string &data_json) {
+            std::tuple<bool, std::string> ParseServiceMessageToJson(const std::string &topic, const std::string &message, std::string &cmd, std::string &data_json) {
+                if (topic == PLATFORM_PARAM->DocumentsTopic()) {
+                    try {
+                        nlohmann::json message_json = nlohmann::json::parse(message);
+                        nlohmann::json desired_json = message_json["previous"]["state"]["desired"];
+                        if (desired_json.contains("silent_ota")) {
+                            data_json = desired_json["silent_ota"].dump();
+                            cmd = "silent_ota";
+                            LOGW("cmd:%s, data_json:%s\n", cmd.c_str(), data_json.c_str());
+                        } else {
+                            LOGW("there is no silent_ota");
+                        }
+                        return std::make_tuple(true, "");
+                    } catch (...) {
+                        return std::make_tuple(false, "parse message failed");
+                    }
+                }
+                
                 try {
                     nlohmann::json message_json = nlohmann::json::parse(message);
                     cmd = message_json["state"]["desired"]["cmd"].get<std::string>();

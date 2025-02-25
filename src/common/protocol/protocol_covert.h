@@ -62,6 +62,7 @@ public:
             {EU_IotCmd::IOT_CMD_MAP_DELETE_MAP, COVERT_FUN(DeleteMap)},
 
             {EU_IotCmd::IOT_CMD_CTRL_OTA_START, COVERT_FUN(OtaStart)},
+            {EU_IotCmd::IOT_CMD_CTRL_SILENT_OTA, COVERT_FUN(OtaStart)},
             {EU_IotCmd::IOT_CMD_CTRL_PIN_INPUT, COVERT_FUN(PinInput)},
             {EU_IotCmd::IOT_CMD_CTRL_PIN_RESET, COVERT_FUN(PinCodeReset)},
             {EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME, COVERT_FUN(LocalTime)},

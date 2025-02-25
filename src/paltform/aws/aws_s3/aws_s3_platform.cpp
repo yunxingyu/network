@@ -136,6 +136,45 @@ namespace AwsS3 {
         return true;
     }
 
+    bool AwsS3Platform::RequestGetPresignUrl(S3Param &s3_data, const AwsS3::S3StsParam& stru_sts_param) {
+        std::string category = stru_sts_param.category;
+        std::string sub_category = stru_sts_param.sub_category;
+        std::string file_name = stru_sts_param.file_name;
+
+        if (s3_data.expiration_time != 0 && 
+            (GetSystemTickSec() - s3_data.expiration_time < 60 * 60) && 
+            s3_data.url != "" && 
+            file_name == s3_data.filename) {
+            LOGI("no need to update %s PresignUrl GetSystemTickSec:%lld,expirtion_time:%lld", sub_category.c_str(), GetSystemTickSec(), s3_data.expiration_time);
+            return true;
+        }
+
+        Net::HttpClient client;
+        std::string url_prefix = MachineInfo::url_prefix;
+        std::string sn = MachineInfo::dev_sn;
+        std::string verification_token = HttpUtil::get_ld_token(sn);
+
+        std::string presign_url = url_prefix + "device/v2/presigned_url" + "?filename=" + file_name + "&sn=" + sn + "&category=" + category + "&sub_category=" + sub_category + "&verification_token=" + verification_token;
+        std::string str_s3_param;
+
+        int ret = client.SendGetRequest(presign_url, {}, str_s3_param, 20, "");
+        LOGD("SendGetRequest: ret[%d], presign_url[%s], sn[%s], param[%s]", ret, presign_url.c_str(), sn.c_str(), str_s3_param.c_str());
+
+        if (ret != 0) {
+            return false;
+        }
+
+        if (parse_s3_param(str_s3_param, s3_data) == false) {
+            LOGE("parse_s3_param failed");
+            return false;
+        }
+
+        s3_data.filename = stru_sts_param.file_name;
+        s3_data.expiration_time = GetSystemTickSec();
+
+        return true;
+    }
+
     int AwsS3Platform::UploadFile(const std::string &param, const std::string &file_path, int timeout) {
         LOGD("AwsS3Platform::UploadFile");
         S3Protocol::UploadFileRequest upload_file_req;
@@ -249,29 +288,20 @@ namespace AwsS3 {
 
         std::lock_guard<std::mutex> lock(mutex_);
 
-        // 获取与连接
         if (download_file_req.is_silent == 1) {
-            // 获取预连接参数
-            LOGD("DownLoadFile get_sts_param");
+            // 获取预链接
             std::string str_s3_param;
-
             AwsS3::S3StsParam stru_sts_param;
             stru_sts_param.category = download_file_req.category;
             stru_sts_param.sub_category = download_file_req.sub_category;
             stru_sts_param.file_name = download_file_req.file_name;
-
-            if (get_sts_param(str_s3_param, stru_sts_param) == false) {
-                LOGD("DownLoadFile get_sts_param failed. str_s3_param = [%s]", str_s3_param.c_str());
-                return -1;
-            }
-
+            
             S3Param s3_data;
-            if (parse_s3_param(str_s3_param, s3_data) == false) {
-                LOGD("DownLoadFile parse_s3_param failed. str_s3_param = [%s]", str_s3_param.c_str());
+            if (RequestGetPresignUrl(s3_data, stru_sts_param) == false) {
                 return -1;
             }
 
-            download_file_req.url = s3_data.url;
+            download_file_req.url = s3_data.data;
         }
 
         // 下载文件
@@ -286,7 +316,7 @@ namespace AwsS3 {
         return bRet ? 0 : -1;
     }
 
-    // 获取与连接参数
+    // 获取预链接
     bool AwsS3Platform::get_sts_param(std::string &param, const AwsS3::S3StsParam &upload_file_req) {
         Net::HttpClient client;
         std::string url_prefix = MachineInfo::url_prefix;
@@ -332,8 +362,17 @@ namespace AwsS3 {
                 return false;
             }
 
-            if (json_param.contains("data") == false || json_param["data"].contains("fields") == false) {
+            if (json_param.contains("data") == false) {
                 LOGD("parse_s3_param failed param = [%s]", param.c_str());
+                return false;
+            }
+
+            if (json_param["data"].contains("presigned_url")) {
+                s3_data.data = json_param["data"]["presigned_url"].get<std::string>();
+                return true;
+            }
+
+            if (json_param["data"].contains("fields") == false) {
                 return false;
             }
 

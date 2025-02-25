@@ -65,6 +65,7 @@ void AwsIotPlatFrom::InitMqttClient()
 
     std::vector<std::string> suber_topics;
     suber_topics.push_back(PLATFORM_PARAM->ServiceTopic());
+    suber_topics.push_back(PLATFORM_PARAM->DocumentsTopic());
     aws_mqtt_param.suber_topics = suber_topics;
 
     if(!aws_mqtt_client_ptr_->OnInit(aws_mqtt_param))

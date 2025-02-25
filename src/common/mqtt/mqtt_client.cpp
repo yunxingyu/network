@@ -1,4 +1,5 @@
 #include "mqtt_client.h"
+#include "machine_info.h"
 extern "C" {
     #include <aws/common/error.h>
     #include <stdio.h>
@@ -235,6 +236,8 @@ void MqttClient::SubscriberTopic()
         }
         LOGI("MQTT5 Client Subscription success");
         is_subscribed_success_ = true;
+
+        // TODO:注册订阅成功回调函数
     };
 
     if(!mqtt5_client_ptr_->Subscribe(mqtt5_suber_topics_, onSubAck)) {
@@ -359,6 +362,7 @@ inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_o
     client_options.WithClientConnectionSuccessCallback( [&](const Mqtt5::OnConnectionSuccessEventData &eventData) {
         LOGI("Mqtt5 Client connection succeed, clientid: %s", eventData.negotiatedSettings->getClientId().c_str());
         SetConnected(true);
+        is_connect_first_msg_ = true;
     });
 
     client_options.WithClientConnectionFailureCallback([&](const Mqtt5::OnConnectionFailureEventData &eventData) {
@@ -384,9 +388,8 @@ inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_o
         SetConnected(false);
     });
 
-    client_options.WithPublishReceivedCallback(
-    [&](const Mqtt5::PublishReceivedEventData &eventData) {
-        if (eventData.publishPacket == nullptr){
+    client_options.WithPublishReceivedCallback([&](const Mqtt5::PublishReceivedEventData &eventData) {
+        if (eventData.publishPacket == nullptr) {
             LOGE("Mqtt5 Client publish received with null packet.");
             return;
         }
@@ -394,12 +397,17 @@ inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_o
         const std::string str_topic = eventData.publishPacket->getTopic().c_str();
         std::string message = std::string((char*)eventData.publishPacket->getPayload().ptr, eventData.publishPacket->getPayload().len);
         // LOGD("Mqtt5 received message: %s", message.c_str());
-        if(message_callback_){
-            message_callback_(str_topic, message);
+        if (message_callback_) {
+            if (str_topic == "$aws/things/" + MachineInfo::dev_sn + "/shadow/name/service/update/documents") {
+                if (is_connect_first_msg_) {
+                    is_connect_first_msg_ = false;
+                    message_callback_(str_topic, message);
+                }
+            } else {
+                message_callback_(str_topic, message);
+            }
         }
-        
     });
-
 }
 
 }

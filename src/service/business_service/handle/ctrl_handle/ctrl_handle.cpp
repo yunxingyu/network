@@ -16,11 +16,14 @@
 #include "remote_map_manager.h"
 #include "status_manager_service.h"
 #include <nlohmann/json.hpp>
+#include "jsoncpp/json/json.h"
+#include "jsoncpp/jsonparse.h"
 
 #include <filesystem>
 
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
 #define OTA_DIR_PATH "/tmp/mowpack_tmp"
+#define SILENT_OTA_VERSION_PATH "/tmp/mowpack_tmp/silent_version.json"
 
 #define OTA_DOWNLOAD_TIME_OUT 3600
 
@@ -35,10 +38,50 @@ CtrlHandle::~CtrlHandle() {
 void CtrlHandle::OnInit() {
 }
 
+static std::vector<std::string> Split(const std::string &str, char delimiter) {
+    std::vector<std::string> tokens;
+    std::string token;
+    std::istringstream tokenStream(str);
+
+    while (std::getline(tokenStream, token, delimiter)) {
+        tokens.push_back(token);
+    }
+
+    return tokens;
+}
+
+static bool CompareVersion(const std::string &ver, const std::string &ver2) {
+    LOGI("ver:%s, ver2:%s", ver.c_str(), ver2.c_str());
+    auto arr1 = Split(ver, '.');
+    auto arr2 = Split(ver2, '.');
+    int len1 = arr1.size();
+    int len2 = arr2.size();
+    int len = std::max(len1, len2);
+    for (int i = 0; i < len; i++) {
+        int num1 = i < len1 ? std::stoi(arr1[i]) : 0;
+        int num2 = i < len2 ? std::stoi(arr2[i]) : 0;
+        if (num1 < num2) {
+            LOGI("%s is smaller than %s", ver.c_str(), ver2.c_str());
+            return true;
+        } else if (num1 > num2) {
+            LOGI("%s is greater than %s", ver.c_str(), ver2.c_str());
+            return false;
+        }
+    }
+    LOGI("%s is equal to %s", ver.c_str(), ver2.c_str());
+    return true;
+}
+
 // TaskExecute::ReceiveAwsMessage 会开线程来处理 OtaStart
 int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
     LOGD("recv otastart. category:[%s] version:[%s] md5:[%s] silent_upgrade:[%d]",
          data.category.c_str(), data.version.c_str(), data.md5.c_str(), data.silent_upgrade);
+
+    std::string ota_version = data.version;
+    if (CompareVersion(ota_version, DevParamInfo::fw_version.system_version) == true) {
+        LOGD("version[%s], don`t need upgrade", ota_version.c_str());
+        return -1;
+    }
 
     std::unique_lock<std::mutex> lock(ota_mutex_, std::defer_lock);
     if (!lock.try_lock()) {
@@ -47,63 +90,66 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
     }
 
     ota_upgrade_type_ = data.silent_upgrade;
-    std::string ota_version = data.version;
     DevModelStatus::ota_upgrade_type = ota_upgrade_type_;
 
-    // 非静默升级
-    if (ota_upgrade_type_ != 1) {
+    if (ota_upgrade_type_ == 1) {
+        // 静默升级
+        if (FileUtils::FileExist(SILENT_OTA_VERSION_PATH)) {
+            Json::Value ver;
+            if (JsoncppParseRead().ReadFileToJson(SILENT_OTA_VERSION_PATH, ver)) {
+                if (ver.isMember("version") && ver["version"].isString()) {
+                    std::string download_version = ver["version"].asString().c_str();
+                    if (CompareVersion(download_version, ota_version) == true) {
+                        LOGD("has download bin[%s], don`t double download", download_version.c_str());
+                        return -1;
+                    }
+                }
+            }
+        }
+    } else {
         if(DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::IDLE &&
             DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::CHARGE){
             LOGE("not allow to ota when device is busy");
             return -1;
         }
 
-        if (ota_version == DevParamInfo::fw_version.system_version) {
-            LOGE("ota_version %s is same as current version, no need to upgrade", ota_version.c_str());
-            return -1;
-        }
         DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::WAIT_DOWNLOAD;
         DevModelStatus::change_ota_status();
 
-        // 下载固件包之前先删除之前的，由升级失败推送新升级，出现多个mcu固件产生
-        if (FileUtils::FileDirExists(UPDATE_PACKAGE_DIR) == true) {
-            FileUtils::RemoveDir(UPDATE_PACKAGE_DIR);
-        }
-        FileUtils::CreateDir(UPDATE_PACKAGE_DIR);
+        nlohmann::json json_data;
+        json_data["update_mode"] = "wait_download";
+        EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START, json_data.dump().c_str(), json_data.dump().size());
     }
 
-    nlohmann::json json_data;
-    json_data["update_mode"] = "wait_download";
-    EventBusService::Instance()->SendEvent(EV_OTA_FIRMWARE_START, json_data.dump().c_str(), json_data.dump().size());
+    // 下载固件包之前先删除之前的，由升级失败推送新升级，出现多个mcu固件产生
+    if (FileUtils::FileDirExists(UPDATE_PACKAGE_DIR) == true) {
+        FileUtils::RemoveDir(UPDATE_PACKAGE_DIR);
+    }
+    FileUtils::CreateDir(UPDATE_PACKAGE_DIR);
 
     auto tt0 = NowMs();
     LOGD("aws_s3_download_ota start ... ");
     int ret = aws_s3_download_ota(data);
     LOGD("aws_s3_download_ota end. ret:%d spend:%lld(s)", ret, static_cast<long long>((NowMs() - tt0) * 0.001f));
 
-    if (ret != 0) {
-        if (ret != -2 && ota_upgrade_type_ != 1) {
+    if (ota_upgrade_type_ == 1) {
+        // 静默升级
+        if (ret == 0) {
+            EventBusService::Instance()->SendEvent(EV_START_SILENT_UPGRADE_CMD);
+        }
+    } else {
+        if (ret == 0) {
+            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
+            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
+            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
+        } else if (ret == -2) {
             DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
             DevModelStatus::change_ota_status();
+            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         }
-        // 发送语音 “下载失败”
-        EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
-        LOGE("upgrade failed. ret:%d", ret);
-        return ret;
+        DevModelStatus::change_ota_status();
     }
-    DevModelStatus::change_ota_status();
 
-    // 发送UI “下载完成”屏显
-    EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
-
-    if (ota_upgrade_type_ == 1) { // 静默升级
-        EventBusService::Instance()->SendEvent(EV_START_SILENT_UPGRADE_CMD);
-    } else {
-        // 直接变成升级中
-        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
-        EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
-    }
-    LOGD("upgrade sucess. ota_upgrade_type_:%d ... ", ota_upgrade_type_);
     return ret;
 }
 
@@ -220,17 +266,13 @@ void CtrlHandle::factory_reset() {
 int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     std::string url = data.url;
     std::string ota_md5 = data.md5;
+    std::string category = data.category;
 
     std::string str_root_dir = OTA_DIR_PATH;
     std::string str_dest_file = OTA_FILE_DEST_PATH;
     std::string str_dest_temp_file = str_dest_file + "_tmp";
     if (!fs::exists(str_root_dir)) {
         fs::create_directories(str_root_dir);
-    }
-
-    if (!fs::exists(str_dest_file)) {
-        std::ofstream os(str_dest_file.c_str(), std::ios::binary);
-        os.close();
     }
 
     CloudDownloadInf cloud_download_inf;
@@ -242,8 +284,9 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     s3_download_file_request.is_silent = data.silent_upgrade;
     // 静默升级， 获取欲连接
     if (data.silent_upgrade == 1) {
-        s3_download_file_request.category = "firmware";
-        s3_download_file_request.sub_category = "firmware";
+        LOGW("silent_upgrade");
+        s3_download_file_request.category = category;
+        s3_download_file_request.sub_category = category;
         s3_download_file_request.file_name = url;
     }
 
@@ -286,7 +329,6 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
 
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
 
-    LOGD("ota download finished, is_download_success: %d", is_download_success);
     // 下载失败，删除临时文件
     fs::path dest_temp_path = str_dest_temp_file;
     if (!is_download_success) {
@@ -299,7 +341,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     char *md5out = md5_t.digestFile(str_dest_temp_file.c_str());
 
     if (strcmp(md5out, ota_md5.c_str()) != 0) {
-        LOGE("ota download md5 check failed");
+        LOGE("ota download md5 check failed, md5out:%s, ota_md5:%s", md5out, ota_md5.c_str());
         DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR; // MD5校验失败
         DevModelStatus::change_ota_status();
         return -2;
