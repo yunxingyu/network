@@ -86,11 +86,14 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
 #else
     nlohmann::json root_json_temp;
     for (const auto &element : root_json.items()) { // 分包发送
-        auto str_state = root_json[element.key()].dump(); 
+        nlohmann::json tttt;
+        tttt[element.key()] = element.value();
+        auto str_state = tttt.dump();
         if (str_state.size() > MAX_PACK_DATA_LEN) {
             LOGE("BleTask::UpdateStatus. too long.  str_state:%d str_state:%s",
                  str_state.size(), str_state.c_str()); // 单个元素太长，输出一句log
         }
+
         int sizeTemp = root_json_temp.dump().size() + str_state.size();
         if (sizeTemp > (MAX_PACK_DATA_LEN - 2)) {
             auto ret = send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED,
@@ -99,14 +102,17 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
             LOGD("BleTask::UpdateStatus. 0000 send ret:%d root_json_size:%d root_json:%s",
                  ret, root_json_temp.dump().size(), root_json_temp.dump(4).c_str());
             root_json_temp.clear();
-        } else {
-            root_json_temp[element.key()] = element.value();
+            root_json_temp[element.key()] = element.value(); // 发完后要赋值。
+            continue;
         }
+        root_json_temp[element.key()] = element.value();
     }
-    auto ret = send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED,
-                             (char *)root_json_temp.dump().c_str(), root_json_temp.dump().size());
-    LOGD("BleTask::UpdateStatus. 1111 send ret:%d root_json_size:%d root_json:%s",
-         ret, root_json_temp.dump().size(), root_json_temp.dump(4).c_str());
+    if (root_json_temp.dump().size() > 2) {
+        auto ret = send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED,
+                                 (char *)root_json_temp.dump().c_str(), root_json_temp.dump().size());
+        LOGD("BleTask::UpdateStatus. 1111 send ret:%d root_json_size:%d root_json:%s",
+             ret, root_json_temp.dump().size(), root_json_temp.dump(4).c_str());
+    }
     return;
 #endif
     return;

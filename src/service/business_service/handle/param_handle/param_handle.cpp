@@ -257,9 +257,9 @@ int ParamHandle::voice_file_config(int music_package, const std::string& downloa
         if (outfile.is_open()) {
             outfile << "{\"music_language\" : \"" << g_music_name[music_package] << "\"}";
             outfile.close();
-            LOGD("voice_file_config. write music_cfg success music_name:[%s] .... ", g_music_name[music_package]);
+            LOGD("voice_file_config. write music_cfg success music_name:[%s] .... ", g_music_name[music_package].c_str());
         } else {
-            LOGE("voice_file_config. write music_cfg error music_name:[%s] .... ", g_music_name[music_package]);
+            LOGE("voice_file_config. write music_cfg error music_name:[%s] .... ", g_music_name[music_package].c_str());
         }       
 
     }
