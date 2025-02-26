@@ -46,7 +46,7 @@ namespace Aws {
                         return std::make_tuple(false, "parse message failed");
                     }
                 }
-                
+
                 try {
                     nlohmann::json message_json = nlohmann::json::parse(message);
                     cmd = message_json["state"]["desired"]["cmd"].get<std::string>();
@@ -54,6 +54,15 @@ namespace Aws {
                     // printf("cmd:%s, data_json:%s\n", cmd.c_str(), data_json.c_str());
                     return std::make_tuple(true, "");
                 } catch (...) {
+                    try {
+                        nlohmann::json message_json = nlohmann::json::parse(message);
+                        if (message_json.contains("state") && message_json["state"].contains("desired") && message_json["state"]["desired"].contains("req_data")) {
+                            return std::make_tuple(false, "no need handle");
+                        }
+                    } catch(...) {
+                        return std::make_tuple(false, "parse message failed");
+                    }
+                    
                     return std::make_tuple(false, "parse message failed");
                 }
             }

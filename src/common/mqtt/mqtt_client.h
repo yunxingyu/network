@@ -39,6 +39,7 @@ struct MqttConfigParam{
 
 using MqttErrorCodeCallBack = std::function<void(int)>;
 using MqttConnectCallBack = std::function<void(bool)>;
+using MqttSubscribeCallBack = std::function<void(bool)>;
 using MqttConnectFailedCallBack = std::function<void(int)>;
 using MqttMessageCallBack = std::function<void(const std::string&, const std::string&)>;
 
@@ -63,6 +64,10 @@ public:
     void RegisterConnectionCallback(MqttConnectCallBack callback)
     {
         connection_callback_ = std::move(callback);
+    }
+
+    void RegisterSubscribeCallBack(MqttSubscribeCallBack callback) {
+        subscribe_callback_ = std::move(callback);
     }
 
     /**
@@ -138,11 +143,10 @@ private:
 
     inline void ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_options);
 
-    void SetConnected(bool connected)
-    {
+    void SetConnected(bool connected) {
         is_connected_ = connected;
         is_subscribed_success_ = false;
-        if(connection_callback_){
+        if (connection_callback_) {
             connection_callback_(connected);
         }
     }
@@ -159,11 +163,11 @@ private:
 
     std::atomic<int> is_pub_fail_cnt_ {0}; //可用来控制打印
 
-    MqttConnectCallBack           connection_callback_;
-    MqttMessageCallBack           message_callback_;
-
-    MqttErrorCodeCallBack  error_callback_;
-    MqttConnectFailedCallBack connect_failed_;
+    MqttConnectCallBack             connection_callback_;
+    MqttMessageCallBack             message_callback_;
+    MqttSubscribeCallBack           subscribe_callback_;
+    MqttErrorCodeCallBack           error_callback_;
+    MqttConnectFailedCallBack       connect_failed_;
 
     std::mutex client_mutex_;
     Aws::Crt::Allocator* g_allocator_ {nullptr};

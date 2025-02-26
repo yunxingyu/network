@@ -237,7 +237,10 @@ void MqttClient::SubscriberTopic()
         LOGI("MQTT5 Client Subscription success");
         is_subscribed_success_ = true;
 
-        // TODO:注册订阅成功回调函数
+        if (subscribe_callback_ && is_subscribed_success_) {
+            LOGW("subscribe_callback_");
+            subscribe_callback_(is_subscribed_success_);
+        }
     };
 
     if(!mqtt5_client_ptr_->Subscribe(mqtt5_suber_topics_, onSubAck)) {

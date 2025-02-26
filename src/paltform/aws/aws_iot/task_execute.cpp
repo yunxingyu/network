@@ -22,6 +22,10 @@ TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr) {
         ConnectedCallBack(isConnected);
     });
 
+    mqtt_client_ptr_->RegisterSubscribeCallBack([this](bool subscribed) {
+        SubscribeCallBack(subscribed);
+    });
+
     mqtt_client_ptr_->RegisterErrorCodeCallback([this](int code) {
         MqttRecvErrorCode(code);
     });
@@ -56,7 +60,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
     std::string json_data;
     auto [bRet, error_msg] = JsonParse::ParseServiceMessageToJson(topic, msg, str_cmd, json_data);
     if (!bRet) {
-        LOGE("parse service message failed, topic:[%s] msg:[%s]", topic.c_str(), msg.c_str());
+        LOGE("%s, topic:[%s] msg:[%s]", error_msg.c_str(), topic.c_str(), msg.c_str());
         return;
     }
     LOGD("msg:[%s] str_cmd[%s]:%s", msg.c_str(), str_cmd.c_str(), json_data.c_str());
@@ -136,8 +140,6 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
 void TaskExecute::ConnectedCallBack(bool connected) {
     if (!connected) {
         ConnectedStatus::app_active = 0;
-    } else {
-        EventBusService::Instance()->SendEvent(EV_AWS_IOT_CONNECT_SUCCEED); // 发送成功事件
     }
     ConnectedStatus::iot_state = connected ? 1 : 0;
     LOGI("mqtt connected status: %s", connected ? "true" : "false");
@@ -188,6 +190,12 @@ void TaskExecute::ConnectedFailedCallBack(int code) {
 }
 
 void TaskExecute::PubStatus(nlohmann::json &root_json) {
+    if (root_json.contains("state") && root_json["state"].contains("desired") && root_json["state"]["desired"].contains("req_data")) {
+        mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), root_json.dump());
+        LOGW("%s", root_json.dump(4).c_str());
+        return;
+    }
+
     if (mqtt_client_ptr_) {
         std::string str_state = JsonParse::ParseUpdateStatusMessage(root_json);
         if (root_json.contains("fw_version")) { // 包含这个才输出log。有个只有三个字段的消息，发送频繁。
