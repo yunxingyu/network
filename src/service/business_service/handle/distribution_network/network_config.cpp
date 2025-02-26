@@ -26,6 +26,20 @@ static void SendConnectSrting(int result) {
     }
 }
 
+// 处理字符串 '$' 字符转义处理
+static std::string EscapeSpecialChars(const std::string& input) {
+    std::string result;
+    for (char c : input) {
+        if (c == '$') {
+            result += '\\';
+        }
+        result += c;
+    }
+    return result;
+
+    return input;
+}
+
 NetworkConfig *NetworkConfig::instance_ = nullptr;
 std::mutex NetworkConfig::instance_mutex_;
 NetworkConfig::NetworkConfig() {}
@@ -128,8 +142,6 @@ int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& p
     ConnectedStatus::wifi_state = 0;
     is_distributing_net_ = true;
     is_distributing_Flag_ = true;
-    //BASECOMPONENT->Set("/state/reported/wifi_state/", 0);
-    //RECORD_HANDLER->SetwifiState(0);
     return 0;
 }
 
@@ -199,8 +211,9 @@ void NetworkConfig::DistributionNetCheck() {
 }
 
 int NetworkConfig::Connect2StaNet(const std::string& ssid, const std::string& pwd) {
+    std::string output = EscapeSpecialChars(pwd);
     char cmd[256] = {0};
-    snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid.c_str(), pwd.c_str());
+    snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid.c_str(), output.c_str());
     LOGD("====== generated bash script to reset wifi into STA mode:[%s]", cmd);
     system(cmd);
 
