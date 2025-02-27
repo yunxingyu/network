@@ -76,20 +76,23 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
     CURLcode res = curl_easy_perform(curl); // 同步阻塞
     if (res != CURLE_OK) {
         LOGE("curl_easy_perform() failed: %s", curl_easy_strerror(res));
+        curl_easy_cleanup(curl);
         return -1;
     }
 
+    int ret = -1;
     long responseCode = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
     LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
     if (responseCode >= 200 && responseCode < 300) {
         response_str = response;
-        return 0;
+        ret = 0;
     } else {
         LOGE("response code not 200 series, download failed");
-        return -1;
     }
-    return 0;
+    
+    curl_easy_cleanup(curl);
+    return ret;
 }
 
 int HttpClient::SendPostFromRequest(const std::string &url, std::vector<std::string> header_lst, std::map<std::string, std::string> request_form,
