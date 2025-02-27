@@ -48,6 +48,7 @@ void on_init()
     elec = bat.real_battery_level;
 
     anti_loss_radius.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_radius", 0));
+    rtk_move_sta.reset(DevShmObj::dev_cfg_shm.GetInt("is_rtk_move", 0));
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -73,7 +74,7 @@ void get_all_status(nlohmann::json& root_json)
 
     nlohmann::json rtk_move_sta_json;
     rtk_move_sta_json["value"] = rtk_move_sta();
-    rtk_move_sta_json["time"] = GetCurrentTickSec();
+    rtk_move_sta_json["time"] = GetSystemTickSec();
     root_json.merge_patch({ {"rtk_move_sta", rtk_move_sta_json} });
 }
 
@@ -109,7 +110,7 @@ void get_changed_status(nlohmann::json& root_json)
         rtk_move_sta.reset();
         nlohmann::json rtk_move_sta_json;
         rtk_move_sta_json["value"] = rtk_move_sta();
-        rtk_move_sta_json["time"] = GetCurrentTickSec();
+        rtk_move_sta_json["time"] = GetSystemTickSec();
         root_json.merge_patch({ {"rtk_move_sta", rtk_move_sta_json} });
     }
 }

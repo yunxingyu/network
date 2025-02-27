@@ -389,6 +389,9 @@ void EventBusService::ev_mow_start_handle(EvMsg &msg) {
 
 void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     LOGI("***********************ev_clear_navi_map_handle");
+
+    DevDataStatus::set_rtk_move_sta(0);
+
     // 重置配置文件地图信息
     RemoteMapManager::Instance()->DeleteMap();
     // 删除录制路径信息

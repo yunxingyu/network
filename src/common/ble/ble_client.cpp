@@ -76,6 +76,16 @@ void BleClient::WorkThread() {
                 LOGD("Broadcast btmg success");
                 broadcast_success_ = true; // 广播成功，等待连接
             }
+            else {
+                LOGD("Broadcast btmg failed");
+            }
+        }
+
+        static auto prevT0 = GetCurrentTickMs();
+        if (GetCurrentTickMs() - prevT0 > 30 * 1000) {
+            prevT0 = GetCurrentTickMs();
+            LOGD("BT WorkThread running. connect_flag_:%d  broadcast_success_:%d pinCheck:%d is_distribute_net_:%d",
+                 connect_flag_, broadcast_success_, pin_check_flag_, is_distribute_net_);
         }
 
         // 未连接继续监听
@@ -91,6 +101,9 @@ void BleClient::WorkThread() {
             if (cur_time_ms - connected_time_ms > 30000) {
                 LOGE("Pin check timeout, disconnect device");
                 bt_manager_le_disconnect();
+                connect_flag_ = false;
+                pin_check_flag_ = false;
+                EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(1000));
             continue;
@@ -103,6 +116,9 @@ void BleClient::WorkThread() {
                 // 心跳包超时，主动断开设备连接
                 LOGE("Heartbeat timeout, disconnect device");
                 bt_manager_le_disconnect();
+                connect_flag_ = false;
+                pin_check_flag_ = false;
+                EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
             }
 
             std::this_thread::sleep_for(std::chrono::milliseconds(500));

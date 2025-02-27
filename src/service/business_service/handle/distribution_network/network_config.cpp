@@ -30,7 +30,7 @@ static void SendConnectSrting(int result) {
 static std::string EscapeSpecialChars(const std::string& input) {
     std::string result;
     for (char c : input) {
-        if (c == '$') {
+        if (c == '$' || c == '"') {
             result += '\\';
         }
         result += c;
