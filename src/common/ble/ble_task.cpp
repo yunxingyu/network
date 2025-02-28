@@ -48,7 +48,11 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
             ReportCommandResult(package_type, byte_cmd, ret);
         };
         std::visit(exec_func, protocol_data);
+    }else{
+        /* code */
+        LOGE("ble cmd data error. byte_cmd:%d(0x%x)", byte_cmd, byte_cmd);
     }
+    
 }
 
 void BleTask::ReportCommandResult(uint8_t package_type, uint8_t package_cmd, int code) {

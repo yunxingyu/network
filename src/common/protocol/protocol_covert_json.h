@@ -165,6 +165,9 @@ public:
         case EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE:
             protocol_data.task_cmd = TaskCtrlCmd::CONTINUE_TASK;
             break;
+        case EU_IotCmd::IOT_CMD_TASK_MOW_STOP:
+            protocol_data.task_cmd = TaskCtrlCmd::STOP_MOW_TASK;
+            break;            
         case EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR:
             protocol_data.task_cmd = TaskCtrlCmd::MOW_REGULAR;
             try{

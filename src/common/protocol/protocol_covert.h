@@ -46,6 +46,7 @@ public:
             {EU_IotCmd::IOT_CMD_TASK_MOW_AREA_STOP, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_STOP, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_MOW_POINT, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_REQ_ALL_PATH, COVERT_FUN(MowTaskCtrl)},

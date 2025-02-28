@@ -43,6 +43,7 @@ enum class TaskCtrlCmd
     START_NAV_TASK,         // 开始定点导航
     START_CHARGE_TASK,      // 开始回充
     PAUSE_CHARGE_TASK,      // 暂停回充
+    STOP_MOW_TASK,         // 停止割草
 };
 
 /**

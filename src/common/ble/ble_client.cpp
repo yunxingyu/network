@@ -176,6 +176,12 @@ void BleClient::UpdateHeartTimems(uint64_t heartbeat_time_ms) {
 }
 
 int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const char *p_data, uint32_t p_data_len) {
+
+    if(!connect_flag_){
+        LOGE("BleClient::SendData error. connect_flag:%d", connect_flag_);
+        return 0;
+    }
+
     if (p_data == nullptr || p_data_len > MAX_PACK_DATA_LEN) {
         LOGE("Error. BleClient::SendData. p_data_len:%d max_len:%d", p_data_len, MAX_PACK_DATA_LEN);
         // printf("ble_limit cmd[0x%x],[%d]:%s", package_cmd, p_data_len, p_data);

@@ -71,11 +71,17 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
         }
         break;
     case LDCtrlCmd::TaskCtrlCmd::PAUSE_MOW_TASK:
-        ret = StopMowTask();
+        ret = PauseMowTask();
         break;
     case LDCtrlCmd::TaskCtrlCmd::CONTINUE_TASK:
-        ret = StopMowTask();
+        ret = StartMowTask();
         break;
+    case LDCtrlCmd::TaskCtrlCmd::STOP_AREA_MOW_TASK:
+        ret = StopAreaMowTask();
+        break;
+    case LDCtrlCmd::TaskCtrlCmd::STOP_MOW_TASK:
+        ret = StopMowTask();
+        break;   
     case LDCtrlCmd::TaskCtrlCmd::REQ_ALL_PATH:
         // wifi模式下上传文件
         if(ConnectedStatus::wifi_state() != 1){
@@ -99,7 +105,7 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
         ret = StopCharge();
         break;
     default:
-        LOGE("unknow task cmd");
+        LOGE("unknow task cmd:%d",(int)task_cmd);
         break;
     }
     return ret;
@@ -128,17 +134,31 @@ int TaskHandle::StartMowTask()
 
 int TaskHandle::StartMowAreaTask(std::string& data)
 {
-    LOGD("===========StartMowAreaTask===========");
+    LOGD("=========== StartMowAreaTask ===========");
     DevDataStatus::active_area = data;
     EventBusService::Instance()->SendEvent(EV_START_CUSTOM_AREA_MOW_CMD, data.c_str(), data.length());
     return 0;
 }
 
+int TaskHandle::PauseMowTask()
+{
+    LOGD("=========== PauseMowTask ===========");
+    EventBusService::Instance()->SendEvent(EV_PAUSE_MOW_CMD);
+    return 1;
+}
+
 int TaskHandle::StopMowTask()
 {
-    LOGD("===========StopMowTask===========");
-    EventBusService::Instance()->SendEvent(EV_PAUSE_MOW_CMD);
-    return 0;
+    LOGD("=========== StopMowTask ===========");
+    EventBusService::Instance()->SendEvent(EV_STOP_MOW_CMD);
+    return 1;
+}
+
+int TaskHandle::StopAreaMowTask()
+{
+    LOGD("=========== StopAreaMowTask ===========");
+    EventBusService::Instance()->SendEvent(EV_STOP_CUSTIOM_AREA_MOW_CMD);
+    return 1;
 }
 
 int TaskHandle::StartNavTask(LDCtrlCmd::MowPoint& data)

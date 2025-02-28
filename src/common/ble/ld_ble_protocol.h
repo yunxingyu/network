@@ -126,7 +126,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_MOW_START,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START}, // ok
     {LdBleByteCmd::LD_BLE_CMD_MOW_PAUSE,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE},
     {LdBleByteCmd::LD_BLE_CMD_MOW_CONTINUE,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE},
-   // {LdBleByteCmd::LD_BLE_CMD_MOW_STOP,           Protocol::EU_IotCmd::},
+    {LdBleByteCmd::LD_BLE_CMD_MOW_STOP,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_STOP},
     {LdBleByteCmd::LD_BLE_CMD_CHARGE_START,           Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_START}, // 能收到，
     {LdBleByteCmd::LD_BLE_CMD_CHARGE_PAUSE,           Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE},
     {LdBleByteCmd::LD_BLE_CMD_START_CUSTOM_AREA_MOW,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START},
