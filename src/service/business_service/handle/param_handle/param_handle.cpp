@@ -141,14 +141,17 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     }
 
     std::string str_voice_root_dir = VOICE_PACK_DEST_PATH;
-    if(fs::exists(str_voice_root_dir)){
-        fs::remove_all(str_voice_root_dir);
+    if (fs::exists(str_voice_root_dir) == false) {
+        // mowpack_tmp目录不存在 创建
+        fs::create_directories(str_voice_root_dir);
     }
-    fs::create_directories(str_voice_root_dir);
 
     std::string str_voice_down_file = str_voice_root_dir + "/voice_pack.bin";
     LOGD("str_voice_down_file: %s", str_voice_down_file.c_str());
-    FileUtils::CreateEmptyFile(str_voice_down_file.c_str());
+    if (fs::exists(str_voice_down_file)) {
+        // voice_pack.bin文件存在 删除
+        fs::remove_all(str_voice_down_file);
+    }
 
     CloudDownloadInf cloud_download_inf;
     std::string download_param = "";
