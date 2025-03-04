@@ -129,17 +129,17 @@ void get_all_status(nlohmann::json& root_json)
 
 void get_changed_status(nlohmann::json& root_json) 
 {
-    if(mow_count){
+    if (cutter_height || mow_count || mow_mode) {
         mow_count.reset();
-        root_json.merge_patch({ {"mow_count", mow_count()} });
-    }
-    if(mow_mode){
         mow_mode.reset();
-        root_json.merge_patch({ {"mow_mode", mow_mode()} });
-    }
-    if(cutter_height){
         cutter_height.reset();
-        root_json.merge_patch({ {"cutter_height", cutter_height()} });
+        nlohmann::json param_set;
+        param_set.merge_patch({
+            {"cutter_height", cutter_height()},
+            {"mow_count", mow_count()},
+            {"mow_mode", mow_mode()},
+        });
+        root_json.merge_patch({{"param_set", param_set}});
     }
     if(volume){
         volume.reset();
