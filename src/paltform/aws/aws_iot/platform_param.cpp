@@ -25,6 +25,8 @@ void PlatFormParam::OnInit()
     documents_topic_ =  "$aws/things/" + sn + "/shadow/name/service/update/documents";
 
     property_topic_ =   "$aws/things/"+sn+"/shadow/name/property/update";
+
+    will_topic_ = reply_topic_ = property_topic_;
 }
 
 }

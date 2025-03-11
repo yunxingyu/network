@@ -319,7 +319,7 @@ bool MqttClient::CheckParamValid()
 }
 
 bool MqttClient::TlsInit(Io::TlsContextOptions& tlsConnectionOptions, Aws::Crt::Allocator* allocator)
-{
+{    
     // 初始化tls
     tlsConnectionOptions = Io::TlsContextOptions::InitClientWithMtls(aws_mqtt_config_param_.cert_file.c_str(), aws_mqtt_config_param_.key_file.c_str(),allocator);
     if(!tlsConnectionOptions){
@@ -336,6 +336,7 @@ bool MqttClient::TlsInit(Io::TlsContextOptions& tlsConnectionOptions, Aws::Crt::
         return false;
     }
 
+    tlsConnectionOptions.SetMinimumTlsVersion(AWS_IO_TLSv1_2);
     return true;
 }
 

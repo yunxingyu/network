@@ -73,11 +73,13 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
             }
 #endif
     if (str_cmd == "app_state") {
-
         // xcy add. 把上面的注释掉。不回复。
         std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd);
-        if (!mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state)) {
-            LOGE("Reply error. str_state:[%s] topic:[%s]", str_state.c_str(), PLATFORM_PARAM->ReplyTopic().c_str());
+        if (!mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state)) {
+            LOGE("Reply error. str_state:[%s] topic:[%s]", str_state.c_str(), PLATFORM_PARAM->ServiceTopic().c_str());
+        }
+        else{
+            LOGI("recv app_state. Reply Success. str_state:[%s] topic:[%s]", str_state.c_str(), PLATFORM_PARAM->ServiceTopic().c_str());
         }
 
         is_app_online_ = true;
@@ -96,7 +98,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
         if (!bRet) {
             // 协议转换失败
             std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, 100);
-            mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
+            mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state);
             LOGE("protocol cmd[%s] covert failed", str_cmd.c_str());
             return;
         }
@@ -126,9 +128,9 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
             }
             // std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
             std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd, ret);
-            auto bret = mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state);
-            LOGD("publish end str_state:[%s] str_cmd:[%s] ReplyTopic:[%s] exec_handle_ret:%d PublishRet:%d",
-                 str_state.c_str(), str_cmd.c_str(), PLATFORM_PARAM->ReplyTopic().c_str(), ret, bret);
+            auto bret = mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state);
+            LOGD("publish end str_state:[%s] str_cmd:[%s] ServiceTopic:[%s] exec_handle_ret:%d PublishRet:%d",
+                 str_state.c_str(), str_cmd.c_str(), PLATFORM_PARAM->ServiceTopic().c_str(), ret, bret);
         };
 
         std::visit(exec_func, protocol_data);

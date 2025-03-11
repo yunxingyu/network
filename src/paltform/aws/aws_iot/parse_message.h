@@ -60,10 +60,10 @@ namespace Aws {
                             return std::make_tuple(false, "no need handle");
                         }
                     } catch(...) {
-                        return std::make_tuple(false, "parse message failed");
+                        return std::make_tuple(false, "parse message 000 failed");
                     }
                     
-                    return std::make_tuple(false, "parse message failed");
+                    return std::make_tuple(false, "parse message 111 failed");
                 }
             }
 
