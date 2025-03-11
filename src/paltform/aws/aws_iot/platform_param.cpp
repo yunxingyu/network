@@ -10,19 +10,21 @@ PlatFormParam::PlatFormParam()
 {
 }
 
+
+/**
+ * @brief service_topic_:app下发的指令及设备回复指令的topic
+ *        property_topic_:设备更新影子属性的topic
+ *        documents_topic_:设备回复完成后影子属性返回的当前影子文档
+ */
 void PlatFormParam::OnInit()
 {
     std::string sn = MachineInfo::dev_sn;
 
     // 订阅话题
-    will_topic_ =       "$aws/things/"+sn+"/shadow/name/property/update"; 
     service_topic_ =    "$aws/things/"+sn+"/shadow/name/service/update";
     documents_topic_ =  "$aws/things/" + sn + "/shadow/name/service/update/documents";
 
-    reply_topic_ =      "$aws/things/"+sn+"/shadow/name/reply/update";
     property_topic_ =   "$aws/things/"+sn+"/shadow/name/property/update";
-
-    reply_topic_ =      "$aws/things/"+sn+"/shadow/name/property/update";  // xcy add. 
 }
 
 }
