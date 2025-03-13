@@ -136,10 +136,15 @@ void PathUtil::ParseHistoryPath(MowPath& mow_path, uint32_t start_pos, std::vect
     buffer_len = total_len;
 }
 
-bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
+bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time, int mode)
 {
     ModMowRecordFb mow_record_fb;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
+    if (mode == 1) {
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &mow_record_fb);
+    } else {
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_GLOBAL_MOW_STATUS_FB, &mow_record_fb);
+    }
+    //DevShmObj::dev_mod_shm.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
     ModFusionPoseFb fusion_pose_fb;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_FUSION_POSE_FB, &fusion_pose_fb);
 
@@ -184,6 +189,18 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
     rtc["sec"]      = mow_record.rtc.Seconds;
     rtc["rtc"]      = mow_record.rtc.power;
 
+    // 记录结束时间
+    nlohmann::json end_tm;
+    if (mow_record_fb.end_time > 1) {
+        auto utc_end_tm = gmtime((const time_t *)&mow_record_fb.end_time);
+        end_tm["year"] = utc_end_tm->tm_year + 1900 - 2000;
+        end_tm["month"] = utc_end_tm->tm_mon + 1;
+        end_tm["date"] = utc_end_tm->tm_mday;
+        end_tm["hour"] = utc_end_tm->tm_hour;
+        end_tm["min"] = utc_end_tm->tm_min;
+        end_tm["sec"] = utc_end_tm->tm_sec;
+    }
+
     // 为mow_record_data创建一个子对象
     nlohmann::json mow_record_data;
     mow_record_data["mow_cnt"]          = mow_record.mow_cnt;
@@ -200,6 +217,7 @@ bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time)
     mow_record_data["area_name"]        = mow_record.area_name.c_str();
     mow_record_data["pos"]              = pos;
     mow_record_data["tm"]               = rtc;
+    mow_record_data["end_tm"]           = end_tm;
 
     // 将mow_record_data添加到根对象中
     root_json["mow_record_data"] = mow_record_data;

@@ -59,16 +59,16 @@ void RecordCloudHandle::StopUploadThread()
 }
 
 
-void RecordCloudHandle::SaveMowRecord()
+void RecordCloudHandle::SaveMowRecord(int mode)
 {
-    LOGD("RecordCloudHandle::SaveMowRecord +++++ ");
+    LOGD("RecordCloudHandle::SaveMowRecord +++++ mode:%d", mode);
     uint64_t now = GetSystemTick();
     tm *t = GetSystemLocalTime(now);
     char mow_report_time[128] = {0};
     snprintf(mow_report_time, sizeof(mow_report_time), "%02d%02d%02d_%02d%02d%02d",
                  t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
     
-    record_file_manager_ptr_->SaveRecordFile(mow_report_time);
+    record_file_manager_ptr_->SaveRecordFile(mow_report_time, mode);
     LOGD("RecordCloudHandle::SaveMowRecord ----- mow_report_time:[%s]", mow_report_time);
 }
 

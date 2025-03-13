@@ -95,7 +95,7 @@ public:
      * @param len 
      * @return char* 
      */
-    bool GetMowRecordData(nlohmann::json& root_json, std::string str_time);
+    bool GetMowRecordData(nlohmann::json& root_json, std::string str_time, int mode);
 
 
     bool GetMapData(MapData& map_data);

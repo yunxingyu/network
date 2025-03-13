@@ -204,6 +204,15 @@ namespace DevModelStatus {
         mowing_status = mowing_info;
     }
 
+    void clean_mowing_status()
+    {
+        LOGI("clean_mowing_status() .......... ");
+        MowingStatus mowing_info;
+        mowing_info.mowing_time = 0;
+        mowing_info.mowing_area = 0;
+        mowing_status = mowing_info;
+    }
+
     void get_curPath(nlohmann::json &root_json) {
         static uint32_t pos = 0;
         if (need_send_cur_path ||

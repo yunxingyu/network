@@ -32,7 +32,7 @@ public:
         return is_thread_finish_;
     }
 
-    void SaveMowRecord();
+    void SaveMowRecord(int mode);
 
     void DeleteMowRecord();
 

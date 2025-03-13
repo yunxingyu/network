@@ -160,4 +160,6 @@ void get_changed_status(nlohmann::json& root_json);
 
 void get_pose(nlohmann::json& root_json);
 
+void clean_mowing_status();
+
 }

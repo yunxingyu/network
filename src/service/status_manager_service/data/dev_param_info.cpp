@@ -267,18 +267,21 @@ void changed_mow_count(int value)
 {
     LOGE("changed_mow_count: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("mow_count", value);
+    EventBusService::Instance()->SendEvent(EV_MOW_COUNT_CHANGE, &value, sizeof(value));
 }
 
 void changed_mow_mode(int value)
 {
     LOGE("changed_mow_mode: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("mow_mode", value);
+    EventBusService::Instance()->SendEvent(EV_MOW_MODE_CHANGE, &value, sizeof(value));
 }
 
 void changed_cutter_height(int value)
 {
     LOGE("changed_cutter_height: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("cutter_height", value);
+    EventBusService::Instance()->SendEvent(EV_CUTTER_HIGH_CHANGE, &value, sizeof(value));
 }
 
 void changed_rain_switch(int value)

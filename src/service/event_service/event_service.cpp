@@ -390,6 +390,7 @@ void EventBusService::ev_mow_start_handle(EvMsg &msg) {
 void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     LOGI("***********************ev_clear_navi_map_handle");
 
+    DevModelStatus::clean_mowing_status();
     DevDataStatus::set_rtk_move_sta(0);
 
     // 重置配置文件地图信息
@@ -523,10 +524,18 @@ void EventBusService::ev_stop_mapping_acc_handle(EvMsg &msg) {
 
 void EventBusService::ev_req_save_mow_record_handle(EvMsg &msg) {
     LOGI("ev_req_save_mow_record_handle");
-    auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
-    if (record_cloud_obj) {
-        record_cloud_obj->SaveMowRecord();
+    if (msg.data_len > 0){
+        uint8_t type = *(uint8_t *)(msg.data);
+        auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
+        if (record_cloud_obj) {
+            record_cloud_obj->SaveMowRecord(type);
+        }
     }
+    else
+    {
+        LOGE("ev_req_save_mow_record_handle error ...... ");
+    }
+
 }
 
 void EventBusService::EvRemoteClearPathDoneHandle(EvMsg &msg) {

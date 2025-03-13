@@ -33,7 +33,7 @@ void RecordFileManager::OnInit()
     }
 }
 
-void RecordFileManager::SaveRecordFile(const std::string& mow_report_time)
+void RecordFileManager::SaveRecordFile(const std::string& mow_report_time, int mode)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     // 超过10个删除
@@ -71,7 +71,7 @@ void RecordFileManager::SaveRecordFile(const std::string& mow_report_time)
     std::string mow_record_map_file = mow_record_root_dir + "/" + mow_report_time + "_map.txt";
     std::string mow_record_map_area_file = mow_record_root_dir + "/" + mow_report_time + "_area.txt";
 
-    SaveMowRecordFile(mow_record_file, mow_report_time);
+    SaveMowRecordFile(mow_record_file, mow_report_time, mode);
     SaveMapDataFile(mow_record_map_file, mow_record_path_file);
     SaveMapAreaFile(mow_record_map_area_file);
 
@@ -122,10 +122,10 @@ void RecordFileManager::DeleteAllRecordFile()
     }
 }
 
-void RecordFileManager::SaveMowRecordFile(const std::string& file_name, const std::string& mow_report_time)
+void RecordFileManager::SaveMowRecordFile(const std::string& file_name, const std::string& mow_report_time,int ntype)
 {
     nlohmann::json mow_record_json;
-    PathUtil::Instance()->GetMowRecordData(mow_record_json, mow_report_time); // 获取割草记录数据
+    PathUtil::Instance()->GetMowRecordData(mow_record_json, mow_report_time, ntype); // 获取割草记录数据
     std::string mow_data = mow_record_json.dump();
     if (FileUtils::FileExist(file_name.c_str()) == false) {
         FileUtils::CreateEmptyFile(file_name.c_str());
