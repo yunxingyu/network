@@ -71,11 +71,12 @@ namespace DevModelStatus {
             map_sta["time"] = GetSystemTickSec();
             root_json.merge_patch({{"map_sta", map_sta}});
         }
-
+#if 0
         if (dev_model() == EU_DevModel::ZONE_MOWING ||
             dev_model() == EU_DevModel::GLOBAL_MOWING ||
             dev_model() == EU_DevModel::POINT_MOWING) {
-
+#endif 
+        if(1){  // 直接获取。机器重启后，要清空割草信息。
             get_mowing_info(); // TODO: 获取割草机信息
             int32_t sec = GetSystemTickSec();
             nlohmann::json mowing_time_new_josn;

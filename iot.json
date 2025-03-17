@@ -5,8 +5,8 @@
             "elec": 0,
             "wifi_state": 0,
             "bt_state": 0,
-            "mode": "idle",
             "curpath": "",
+            "sta_ssid": "",
             "sta_ip_addr": "127.0.0.1",
             "4g_state":0,
             "rtk_state":0,
@@ -17,43 +17,39 @@
                 "exten_board": 0,
                 "rtk_base": 0
             },
-            "mowing_time": 0,
-            "mowing_area": 0,
+            "mowing_time_new": {
+                "value":0,
+                "time":0
+            },
+            "mowing_area_new": {
+                "value":0,
+                "time":0
+            },
             "event_code": 0,
             "err_code": 0,
             "sn": "sn",
             "ota_status": {
                 "ota_state": "",
-                "ota_progress": 0,
-                "ota_time_estimate": 0,
-                "ota_start_time": 0,
-                "ota_data_len": 0
+                "ota_progress": 0
             },
-            "pin_code": "0000",
+            "pin_code": 0,
             "rain_switch": 0,
             "rain_continue_time":10800,
-            "mowing_progress": 0,
             "appointment": {
                 "timezone": 0,
                 "timezone_sec": 0,
                 "value": []
-            },
-            "ctl_mapping": {
-                "state": "build_map_null",
-                "speed_v": 0,
-                "speed_w": 0,
-                "timestamp":0
             },
             "param_set":{
                 "mow_count":1,
                 "mow_mode":0,
                 "cutter_height":50
             },
-            "area":"",
-            "record_file_name":"",
-            "map_time":0,
-            "path_time":0,
+            "map_time":"",
+            "path_time":"",
+            "area_time":"",
             "anti_loss_switch":0,
+            "anti_loss_radius":5,
             "anti_loss_pose":{
                 "pose_type":1,
                 "pose2d":{
@@ -65,10 +61,53 @@
                     "lat":0.00
                 }
             },
-            "log_switch":1,
+            "log_switch":0,
+            "drc_switch":0,
             "indoor_switch":0,
             "volume":100,
-            "music_package":0
+            "music_package":0,
+            "factory_reset":0,
+            "heart_4g":1,
+            "mow_full":0,
+            "mow_zone":0,
+            "system_boot_time":"19700101000000",
+            "active_area":{
+                "id":[]
+            },
+            "4g_ccid":"",
+            "map_area":0,
+            "robot_sta": {
+                "value":"idle",
+                "time":0
+            },
+            "map_sta": {
+                "value":"idle",
+                "time":0
+            },
+            "acc_sta": {
+                "value":1,
+                "time":0
+            },
+            "voice_status": {
+                "id":0,
+                "state":"",
+                "progress":0,
+                "time":0
+            },
+            "rtk_move_sta": {
+                "value":0,
+                "time":0
+            },
+            "has_map": {
+                "value":0,
+                "time":0
+            },
+            "pose": {
+                "x":0,
+                "y":0,
+                "yaw":0
+            },
+            "edge_switch":0
         }
     }
 }

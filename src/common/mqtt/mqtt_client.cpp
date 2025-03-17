@@ -166,8 +166,8 @@ void MqttClient::ReconnectThread()
             std::this_thread::sleep_for(std::chrono::milliseconds(3000));
         }
 
-        if(cmd_stop_ && is_connected_){
-
+        if(cmd_stop_){
+        //if(cmd_stop_ && is_connected_){
             DisconnectClient();
         }
         else if(!cmd_stop_ && !is_connected_){
@@ -185,7 +185,7 @@ void MqttClient::ReconnectThread()
 
 void MqttClient::ConnectClient()
 {
-    LOGI("connect client");
+    LOGI("connect client. is_connected_:%d", (int)is_connected_);
     std::lock_guard<std::mutex> lock(client_mutex_);
     if(is_connected_){
         return;
@@ -193,6 +193,7 @@ void MqttClient::ConnectClient()
 
     if(mqtt5_client_ptr_){
         bool ret =  mqtt5_client_ptr_->Start();
+        LOGI("connect client. ret:%d", ret);
         std::string str_ret = ret ? "success" : "fail";
         std::cout << "start reconnected client result: " << str_ret << std::endl;
     }
@@ -200,13 +201,14 @@ void MqttClient::ConnectClient()
 
 void MqttClient::DisconnectClient()
 {
-    LOGI("disconnect client");
+    LOGI("disconnect client. is_connected_:%d", (int)is_connected_);
     std::lock_guard<std::mutex> lock(client_mutex_);
     if(!is_connected_){
         return;
     }
     if(mqtt5_client_ptr_){
         bool ret =  mqtt5_client_ptr_->Stop();
+        LOGI("disconnect client. ret:%d", ret);
         std::string str_ret = ret ? "success" : "fail";
         std::cout << "stop connected client result: " << ret << std::endl;
     }

@@ -185,6 +185,8 @@ EventBusService::EventBusService() {
         {EV_AWS_IOT_CONNECT_FAIL, std::bind(&EventBusService::ev_aws_connect_fail, this, std::placeholders::_1)},
         {EV_AWS_IOT_PUBLISH_TIMEOUT, std::bind(&EventBusService::ev_aws_publish_timeout, this, std::placeholders::_1)},     
 
+        {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
+
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -655,4 +657,14 @@ void EventBusService::ev_aws_connect_fail(EvMsg &msg) {
 
 void EventBusService::ev_aws_publish_timeout(EvMsg &msg) {
     // 失败三次重连。在 task_execute 已经处理了
+}
+
+void EventBusService::ev_ota_firmware_satrt(EvMsg &msg) {
+    LOGD("EventBusService::ev_ota_firmware_satrt ");
+    if (DevModelStatus::ota_status.ota_state != DevModelStatus::EU_OtaState::UPGRADING) {
+        // 测试手动拷贝升级包，直接运行 /oem/mowpack/bin/mpt -p EV_OTA_FIRMWARE_START 开始升级时，
+        // ota_state 不等于 UPGRADING
+        LOGD("EventBusService::ev_ota_firmware_satrt  ota_state to upgrading ");
+        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
+    }
 }

@@ -56,6 +56,7 @@ const int16_t iot_events_list[] = {
     EV_ERROR_CLEARCODE,
     EV_UI_SCREEN_ERROR_CLEAR,
     EV_FACTORY_RESET_SUCCESS,
+    EV_OTA_FIRMWARE_START,
 };
 
 /**
