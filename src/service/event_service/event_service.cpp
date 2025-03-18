@@ -661,10 +661,10 @@ void EventBusService::ev_aws_publish_timeout(EvMsg &msg) {
 
 void EventBusService::ev_ota_firmware_satrt(EvMsg &msg) {
     LOGD("EventBusService::ev_ota_firmware_satrt ");
-    if (DevModelStatus::ota_status.ota_state != DevModelStatus::EU_OtaState::UPGRADING) {
-        // 测试手动拷贝升级包，直接运行 /oem/mowpack/bin/mpt -p EV_OTA_FIRMWARE_START 开始升级时，
-        // ota_state 不等于 UPGRADING
-        LOGD("EventBusService::ev_ota_firmware_satrt  ota_state to upgrading ");
-        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
-    }
+    // if (DevModelStatus::ota_status.ota_state != DevModelStatus::EU_OtaState::UPGRADING) {
+    //     // 测试手动拷贝升级包，直接运行 /oem/mowpack/bin/mpt -p EV_OTA_FIRMWARE_START 开始升级时，
+    //     // ota_state 不等于 UPGRADING
+    //     LOGD("EventBusService::ev_ota_firmware_satrt  ota_state to upgrading ");
+    //     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
+    // }
 }
