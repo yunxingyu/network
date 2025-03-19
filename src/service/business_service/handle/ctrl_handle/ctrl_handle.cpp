@@ -142,9 +142,11 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
             DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
+        } else if (ret == -1) {
+            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_FAILED;
+            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         } else if (ret == -2) {
-            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
-            DevModelStatus::change_ota_status();
+            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR;
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         }
         DevModelStatus::change_ota_status();

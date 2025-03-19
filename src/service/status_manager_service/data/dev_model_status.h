@@ -66,6 +66,7 @@ enum class EU_OtaState {
     WAIT_DOWNLOAD,      // 等待下载
     DOWNLOADING,        // 下载中
     DOWNLOAD_SUCCESS,   // 下载成功
+    DOWNLOAD_FAILED,    // 下载失败
     MD5_ERROR,          // 固件校验失败
     UPGRADING,          // 升级中
     FAILED,             // 升级失败
@@ -75,6 +76,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_OtaState, {
     {EU_OtaState::WAIT_DOWNLOAD, "wait_download"},
     {EU_OtaState::DOWNLOADING, "downloading"},
     {EU_OtaState::DOWNLOAD_SUCCESS, "download_success"},
+    {EU_OtaState::DOWNLOAD_FAILED, "download_failed"},
     {EU_OtaState::MD5_ERROR, "md5_error"},
     {EU_OtaState::UPGRADING, "upgrading"},
     {EU_OtaState::FAILED, "failed"},
