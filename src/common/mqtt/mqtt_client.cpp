@@ -166,8 +166,7 @@ void MqttClient::ReconnectThread()
             std::this_thread::sleep_for(std::chrono::milliseconds(3000));
         }
 
-        if(cmd_stop_){
-        //if(cmd_stop_ && is_connected_){
+        if(cmd_stop_ && is_connected_){
             DisconnectClient();
         }
         else if(!cmd_stop_ && !is_connected_){
