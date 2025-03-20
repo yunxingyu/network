@@ -314,3 +314,195 @@ void PathUtil::ParseMapData()
     LOGD("id:%llu, width: %d, height: %d, x_min:%f, y_min:%f", map_param_1.GetId(), map_param_1.width_, map_param_1.height_, map_param_1.x_min_, map_param_1.y_min_);
         
 }
+
+bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
+    static uint32_t last_start_pos = 0;
+    static uint32_t last_send_pos = 0;
+    static MowPath mow_path_;
+    if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        return false;
+    }
+    uint32_t total_pos = mow_path_.path_len;
+    if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
+        return false;
+    }
+    uint32_t all_path_len = mow_path_.path_len;
+    if (last_start_pos + last_send_pos == total_pos) {
+        return false;
+    }
+    uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
+    if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
+        return false;
+    }
+    LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
+
+    int32_t head_len = sizeof(file_data_head_t);
+    int path_len = all_path_len * sizeof(Point2D);
+    file_data_head_t s3_file_head;
+    s3_file_head.header_len     = head_len;
+    s3_file_head.pack_index     = 0;
+    s3_file_head.pack_max       = all_path_len; // 有效路径点数
+    s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
+    s3_file_head.time_stamp     = NowMs();
+    s3_file_head.angle          = 0;
+    s3_file_head.start_pos      = cur_start_pos; // 起始点位 0[全部]
+    s3_file_head.path_id        = mow_path_.path_id;
+    last_start_pos = s3_file_head.start_pos;
+    last_send_pos = s3_file_head.pack_max;
+    // 使用std::vector来存储合并后的数据
+    size_t total_len = head_len + path_len;
+
+    std::vector<char> lz4_buffer;
+    std::vector<char> base64_buffer;
+    lz4_buffer.resize(total_len);
+    base64_buffer.resize(total_len * 2);
+    memcpy(lz4_buffer.data(), &s3_file_head, head_len);
+    memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), path_len);
+
+    LOGI("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d, path_id:%ld", head_len, all_path_len, path_len, total_len, s3_file_head.path_id);
+
+    base64_encode((const uint8_t *)lz4_buffer.data(), total_len, base64_buffer.data());
+    str_path = base64_buffer.data();
+    return true;
+}
+
+bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
+    static uint32_t last_start_pos = 0;
+    static uint32_t last_send_pos = 0;
+    static MowPath mow_path_;
+    if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        return false;
+    }
+    uint32_t total_pos = mow_path_.path_len;
+    if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
+        return false;
+    }
+    uint32_t all_path_len = mow_path_.path_len;
+    if (last_start_pos + last_send_pos == total_pos) {
+        return false;
+    }
+    uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
+    if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
+        return false;
+    }
+    LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
+
+    int32_t head_len = sizeof(file_data_head_t);
+    int path_len = all_path_len * sizeof(Point2D);
+    file_data_head_t s3_file_head;
+    s3_file_head.header_len     = head_len;
+    s3_file_head.pack_index     = 0;
+    s3_file_head.pack_max       = all_path_len; // 有效路径点数
+    s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
+    s3_file_head.time_stamp     = NowMs();
+    s3_file_head.angle          = 0;
+    s3_file_head.start_pos      = cur_start_pos; // 起始点位 0[全部]
+    s3_file_head.path_id        = mow_path_.path_id;
+    last_start_pos = s3_file_head.start_pos;
+    last_send_pos = s3_file_head.pack_max;
+    // 使用std::vector来存储合并后的数据
+    size_t total_len = head_len + path_len;
+
+    std::vector<char> lz4_buffer;
+    std::vector<char> base64_buffer;
+    lz4_buffer.resize(total_len);
+    base64_buffer.resize(total_len * 2);
+    memcpy(lz4_buffer.data(), &s3_file_head, head_len);
+    memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), path_len);
+
+    LOGI("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d, path_id:%ld", head_len, all_path_len, path_len, total_len, s3_file_head.path_id);
+
+    base64_encode((const uint8_t *)lz4_buffer.data(), total_len, base64_buffer.data());
+    str_path = base64_buffer.data();
+    return true;
+}
+
+
+bool PathUtil::GetBleMowPathData(uint32_t increment, std::string& str_path) {
+    static uint32_t last_start_pos = 0;
+    static uint32_t last_send_pos = 0;
+    static MowPath mow_path_;
+    if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        return false;
+    }
+    uint32_t total_pos = mow_path_.path_len;
+    if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
+        return false;
+    }
+    if (last_start_pos + last_send_pos == total_pos) {
+        return false;
+    }
+
+    uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
+    if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
+        return false;
+    }
+
+    uint32_t cur_send_pos       = mow_path_.path_len;
+    uint32_t headlen            = sizeof(mow_path_head);
+    uint32_t datalen            = cur_send_pos * sizeof(Point2D);
+    mow_path_head app_mow_head_;
+    app_mow_head_.header_len    = headlen;
+    app_mow_head_.data_len      = datalen;
+    app_mow_head_.total_pos     = cur_send_pos;
+    app_mow_head_.start_pos     = cur_start_pos;
+    app_mow_head_.path_id       = mow_path_.path_id;
+
+    LOGD("PushMowPath: path_id[%ld],last_start:%d,cur_start:%d,last_send:%d,cur_send:%d,headlen:%d,datalen:%d,totallen:%d",
+        mow_path_.path_id, last_start_pos, cur_start_pos, last_send_pos, cur_send_pos, headlen, datalen, headlen + datalen);
+
+    std::vector<char> global_buffer;
+    global_buffer.resize(headlen + datalen);
+    memcpy(global_buffer.data(), &app_mow_head_, headlen);
+    memcpy(global_buffer.data() + headlen, mow_path_.path_points.data(), datalen);
+
+    last_start_pos = cur_start_pos;
+    last_send_pos  = cur_send_pos;
+    str_path.assign(global_buffer.data(), global_buffer.size());
+    return true;
+}
+
+bool PathUtil::GetBleZonePathData(uint32_t increment, std::string& str_path) {
+    static uint32_t last_start_pos = 0;
+    static uint32_t last_send_pos = 0;
+    static MowPath mow_path_;
+    if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        return false;
+    }
+    uint32_t total_pos = mow_path_.path_len;
+    if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
+        return false;
+    }
+    if (last_start_pos + last_send_pos == total_pos) {
+        return false;
+    }
+
+    uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
+    if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
+        return false;
+    }
+
+    uint32_t cur_send_pos       = mow_path_.path_len;
+    uint32_t headlen            = sizeof(mow_path_head);
+    uint32_t datalen            = cur_send_pos * sizeof(Point2D);
+    mow_path_head app_mow_head_;
+    app_mow_head_.header_len    = headlen;
+    app_mow_head_.data_len      = datalen;
+    app_mow_head_.total_pos     = cur_send_pos;
+    app_mow_head_.start_pos     = cur_start_pos;
+    app_mow_head_.path_id       = mow_path_.path_id;
+
+    LOGD("PushMowPath: path_id[%ld],last_start:%d,cur_start:%d,last_send:%d,cur_send:%d,headlen:%d,datalen:%d,totallen:%d",
+        mow_path_.path_id, last_start_pos, cur_start_pos, last_send_pos, cur_send_pos, headlen, datalen, headlen + datalen);
+
+    std::vector<char> global_buffer;
+    global_buffer.resize(headlen + datalen);
+    memcpy(global_buffer.data(), &app_mow_head_, headlen);
+    memcpy(global_buffer.data() + headlen, mow_path_.path_points.data(), datalen);
+
+    last_start_pos = cur_start_pos;
+    last_send_pos  = cur_send_pos;
+    str_path.assign(global_buffer.data(), global_buffer.size());
+    return true;
+}
+

@@ -12,7 +12,7 @@
 
 #pragma pack(push, 1)
 
-// 实时路径
+// 影子属性实时路径
 typedef struct {           // 为了兼容一代的app尽量不修改一代的结构体，修改变量的含义
     int32_t header_len;    // sizeof(file_data_head_t)
     int32_t pack_index;    // 当前路径包
@@ -31,6 +31,18 @@ typedef struct {
     uint32_t total_pos;     // 本包数据全部路径点数
     uint32_t start_pos;     // 本包数据起始路径点位数
 } MappingPathDataHead;
+
+/**
+ * @brief 蓝牙割草路径协议头
+ * 
+ */
+typedef struct {
+    uint8_t header_len;     // 头部长度
+    uint8_t data_len;       // 有效数据长度
+    uint32_t total_pos;     // 本包数据全部路径点数
+    uint32_t start_pos;     // 本包数据起始路径点位数
+    uint64_t path_id;       // 与一次清扫id绑定
+} mow_path_head;
 
 #pragma pack(pop)
 
@@ -111,6 +123,30 @@ public:
 
     // 测试使用
     void ParseMapData();
+
+    /**
+     * @brief 网络发送路径接口
+     * 
+     * @param increment 
+     * @param str_path 
+     * @return true 
+     * @return false 
+     */
+    bool GetMowPathData(uint32_t increment, std::string& str_path);
+
+    bool GetZonePathData(uint32_t increment, std::string& str_path);
+
+    /**
+     * @brief 蓝牙发送割草路径获取接口
+     * 
+     * @param increment 
+     * @param str_path 
+     * @return true 
+     * @return false 
+     */
+    bool GetBleMowPathData(uint32_t increment, std::string& str_path);
+
+    bool GetBleZonePathData(uint32_t increment, std::string& str_path);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

@@ -84,6 +84,8 @@ typedef enum {
 
     LD_BLE_CMD_STOP_ALL_TASKS               = 0x4A,     // 结束当前任务
     LD_BLE_CMD_ALGORITHM_FACTORY_TEST       = 0x4B,     // 算法跑机测试
+    LD_BLE_CMD_MOW_REMOTE                   = 0x4C,     // 遥控割草指令
+    LD_BLE_CMD_MOW_CUR_PATH                 = 0x4D,     // 割草实时路径
 
     LD_BLE_CMD_STATUS_REPORTED              = 0xFF      // 设备状态上报
 
