@@ -1,419 +1,397 @@
 #include "mqtt_client.h"
 #include "machine_info.h"
 extern "C" {
-    #include <aws/common/error.h>
-    #include <stdio.h>
-    #include <unistd.h>
+#include <aws/common/error.h>
+#include <stdio.h>
+#include <unistd.h>
 }
-#include <iostream>
-#include <fstream>
 #include "ld_log.h"
+#include <fstream>
+#include <iostream>
 
 using namespace Aws::Crt;
 
-namespace Net{
+namespace Net {
 
-MqttClient::MqttClient() 
-{
-    g_allocator_ = Aws::Crt::DefaultAllocator();
-    aws_mqtt_library_init(g_allocator_);
-}
-
-MqttClient::~MqttClient() 
-{
-    stop_reconnect_thread_ = true;
-    DisconnectClient();
-
-    g_allocator_ = nullptr;
-    aws_mqtt_library_clean_up();
-}
-
-bool MqttClient::OnInit(MqttConfigParam aws_param) 
-{ 
-    aws_mqtt_config_param_ = aws_param;
-
-    mqtt5_suber_topics_ = std::make_shared<Mqtt5::SubscribePacket>();
-    int suber_count = aws_mqtt_config_param_.suber_topics.size();
-    if(suber_count > 0){
-        for(int i = 0; i < suber_count; i++){
-            Aws::Crt::String suber_topic = Aws::Crt::String(aws_mqtt_config_param_.suber_topics[i]);
-            Mqtt5::Subscription sub_option(suber_topic, Mqtt5::QOS::AWS_MQTT5_QOS_AT_LEAST_ONCE);
-            sub_option.WithNoLocal(true);
-            mqtt5_suber_topics_->WithSubscription(std::move(sub_option));
-        }
+    MqttClient::MqttClient() {
+        g_allocator_ = Aws::Crt::DefaultAllocator();
+        aws_mqtt_library_init(g_allocator_);
     }
 
-    if(!BuildMqtt()){
-        LOGE("mqtt client BuildMqtt failed");
-        return false;
+    MqttClient::~MqttClient() {
+        stop_reconnect_thread_ = true;
+        is_reconnect_thread_running_ = false;
+        DisconnectClient();
+
+        g_allocator_ = nullptr;
+        aws_mqtt_library_clean_up();
     }
 
-    return true; 
-}
+    bool MqttClient::OnInit(MqttConfigParam aws_param) {
+        aws_mqtt_config_param_ = aws_param;
 
-bool MqttClient::Publish(const std::string& topic, const std::string& payload)
-{
-    Aws::Crt::String topic_msg = Aws::Crt::String(payload);
-    Aws::Crt::String topic_crt = Aws::Crt::String(topic);
-    ByteCursor payload_crt = ByteCursorFromString(topic_msg);
-    std::shared_ptr<Mqtt5::PublishPacket> publish = std::make_shared<Mqtt5::PublishPacket>(
-        topic_crt, payload_crt, Mqtt5::QOS::AWS_MQTT5_QOS_AT_LEAST_ONCE);
-    
-    auto onPublishComplete = [this](int, std::shared_ptr<Aws::Crt::Mqtt5::PublishResult> result) {
-        std::string err_msg;
-        bool is_pub_fail = false;
-        if (!result->wasSuccessful()) {
-            is_pub_fail = true;
-            err_msg = "Publish failed with error_code: " + std::to_string(result->getErrorCode());
-            int error_code = result->getErrorCode();
-            if (error_callback_) {
-                error_callback_(error_code);
+        mqtt5_suber_topics_ = std::make_shared<Mqtt5::SubscribePacket>();
+        int suber_count = aws_mqtt_config_param_.suber_topics.size();
+        if (suber_count > 0) {
+            for (int i = 0; i < suber_count; i++) {
+                Aws::Crt::String suber_topic = Aws::Crt::String(aws_mqtt_config_param_.suber_topics[i]);
+                Mqtt5::Subscription sub_option(suber_topic, Mqtt5::QOS::AWS_MQTT5_QOS_AT_LEAST_ONCE);
+                sub_option.WithNoLocal(true);
+                mqtt5_suber_topics_->WithSubscription(std::move(sub_option));
             }
         }
-        else if (result != nullptr)  {
-            std::shared_ptr<Mqtt5::PubAckPacket> pubAck = std::dynamic_pointer_cast<Mqtt5::PubAckPacket>(result->getAck());
-            if (pubAck->getReasonCode() != 0) {
-                is_pub_fail = true;
-                err_msg = "Publish failed with PubACK reason code: " + std::to_string(pubAck->getReasonCode()) + ": " + pubAck->getReasonString()->c_str();
-                //LOGE("Publish failed with PubACK reason code:  %d : %s", result->getErrorCode(), pubAck->getReasonString()->c_str());
-            }else{
-                // LOGI("******************MQtt Publish success");
-            }
-        }else{
-            is_pub_fail = true;
-            err_msg = "get result is null";
-        }
 
-        if(is_pub_fail){
-            is_pub_fail_cnt_ += 1;
-            if (is_pub_fail_cnt_ > 10) {
-                is_pub_fail_cnt_ = 0;
-            }
-            if(is_pub_fail_cnt_ == 0){
-                LOGE("Publish failed: %s", err_msg.c_str());
-            }
-        }else{
-            if (is_pub_fail_cnt_ > 0) {
-                LOGD("Publish success, Resolve Error");
-            }
-            is_pub_fail_cnt_ = 0;
-        }
-    };
-
-    {
-        std::lock_guard<std::mutex> locker(client_mutex_);
-        if(mqtt5_client_ptr_ == nullptr || !is_connected_){
+        if (!BuildMqtt()) {
+            LOGE("mqtt client BuildMqtt failed");
             return false;
         }
-        if (!mqtt5_client_ptr_->Publish(publish, onPublishComplete)) {
-            LOGE("Publish failed for send cmd fail");
-            return false;
+
+        if (is_reconnect_thread_running_ == false) {
+            is_reconnect_thread_running_ = true;
+            std::thread(&MqttClient::ReconnectThread, this).detach();
         }
-    }
 
-    return true;
-}
-
-void MqttClient::Start()
-{
-    LOGI("Start ...");
-    if(!is_reconnect_thread_running_){
-        is_reconnect_thread_running_ = true;
-        std::thread(&MqttClient::ReconnectThread, this).detach();
-    }
-    cmd_stop_ = false;
-}
-
-void MqttClient::Stop()
-{
-    LOGI("Stop ...");
-    cmd_stop_ = true;
-}
-
-bool MqttClient::Reset(const std::string& host)
-{
-    LOGI("Reset mqtt client");
-    if(aws_mqtt_config_param_.host == host){
-        std::cout << "Same host, no need to reset" << std::endl;
         return true;
     }
 
-    {
-        std::lock_guard<std::mutex> lock(client_mutex_);
-        if(mqtt5_client_ptr_){
-            mqtt5_client_ptr_.reset();
-            mqtt5_client_ptr_ = nullptr;
-        }
-    }
+    bool MqttClient::Publish(const std::string &topic, const std::string &payload) {
+        Aws::Crt::String topic_msg = Aws::Crt::String(payload);
+        Aws::Crt::String topic_crt = Aws::Crt::String(topic);
+        ByteCursor payload_crt = ByteCursorFromString(topic_msg);
+        std::shared_ptr<Mqtt5::PublishPacket> publish = std::make_shared<Mqtt5::PublishPacket>(
+            topic_crt, payload_crt, Mqtt5::QOS::AWS_MQTT5_QOS_AT_LEAST_ONCE);
 
-    SetConnected(false);
-    aws_mqtt_config_param_.host = host;
-
-    if(!BuildMqtt()){
-       LOGE("mqtt client BuildMqtt failed");
-        return false;
-    }
-    Start();
-    return true;
-}
-
-void MqttClient::ReconnectThread()
-{
-    while (!stop_reconnect_thread_) {
-        
-        if(mqtt5_client_ptr_ == nullptr){
-            LOGE("mqtt5_client_ptr_ is null");
-            std::this_thread::sleep_for(std::chrono::milliseconds(3000));
-        }
-
-        //if(cmd_stop_ && is_connected_){
-        if(cmd_stop_){
-            DisconnectClient();
-        }
-        else if(!cmd_stop_ && !is_connected_){
-            ConnectClient();
-        }
-
-        if(is_connected_ && !is_subscribed_success_){
-            LOGI("subscribe topic");
-            SubscriberTopic();
-        }
-
-        std::this_thread::sleep_for(std::chrono::milliseconds(3000));
-    }
-}
-
-void MqttClient::ConnectClient()
-{
-    LOGI("connect client. is_connected_:%d", (int)is_connected_);
-    std::lock_guard<std::mutex> lock(client_mutex_);
-    if(is_connected_){
-        return;
-    }
-
-    if(mqtt5_client_ptr_){
-        bool ret =  mqtt5_client_ptr_->Start();
-        LOGI("connect client. ret:%d", ret);
-        std::string str_ret = ret ? "success" : "fail";
-        std::cout << "start reconnected client result: " << str_ret << std::endl;
-    }
-}
-
-void MqttClient::DisconnectClient()
-{
-    LOGI("disconnect client. is_connected_:%d", (int)is_connected_);
-    std::lock_guard<std::mutex> lock(client_mutex_);
-    if(!is_connected_){
-        return;
-    }
-    if(mqtt5_client_ptr_){
-        bool ret =  mqtt5_client_ptr_->Stop();
-        LOGI("disconnect client. ret:%d", ret);
-        std::string str_ret = ret ? "success" : "fail";
-        std::cout << "stop connected client result: " << ret << std::endl;
-    }
-}
-
-void MqttClient::SubscriberTopic()
-{
-    LOGI("subscribe topic");
-    std::lock_guard<std::mutex> locker(client_mutex_);
-    auto onSubAck = [&](int error_code, std::shared_ptr<Mqtt5::SubAckPacket> subAck) {
-        if (error_code != 0)
-        {
-            LOGE("MQTT5 Client Subscription failed with error code:(%d) %s", error_code, aws_error_str(error_code));
-            is_subscribed_success_ = false;
-        }
-        if (subAck != nullptr)
-        {
-            for (Mqtt5::SubAckReasonCode reasonCode : subAck->getReasonCodes())
-            {
-                if (reasonCode > Mqtt5::SubAckReasonCode::AWS_MQTT5_SARC_UNSPECIFIED_ERROR)
-                {
-                    LOGE("MQTT5 Client Subscription failed with server error code: (%d) %s", reasonCode, subAck->getReasonString()->c_str());
-                    is_subscribed_success_ = false;
-                    return;
+        auto onPublishComplete = [this, payload](int, std::shared_ptr<Aws::Crt::Mqtt5::PublishResult> result) {
+            std::string err_msg;
+            bool is_pub_fail = false;
+            if (!result->wasSuccessful()) {
+                is_pub_fail = true;
+                err_msg = "Publish failed with error_code: " + std::to_string(result->getErrorCode());
+                int error_code = result->getErrorCode();
+                if (error_callback_) {
+                    error_callback_(error_code);
                 }
+            } else if (result != nullptr) {
+                std::shared_ptr<Mqtt5::PubAckPacket> pubAck = std::dynamic_pointer_cast<Mqtt5::PubAckPacket>(result->getAck());
+                if (pubAck->getReasonCode() != 0) {
+                    is_pub_fail = true;
+                    err_msg = "Publish failed with PubACK reason code: " + std::to_string(pubAck->getReasonCode()) + ": " + pubAck->getReasonString()->c_str();
+                    // LOGE("Publish failed with PubACK reason code:  %d : %s", result->getErrorCode(), pubAck->getReasonString()->c_str());
+                } else {
+                    // LOGI("******************MQtt Publish success");
+                }
+            } else {
+                is_pub_fail = true;
+                err_msg = "get result is null";
+            }
+
+            if (is_pub_fail) {
+                is_pub_fail_cnt_ += 1;
+                if (is_pub_fail_cnt_ > 10) {
+                    is_pub_fail_cnt_ = 0;
+                }
+                if (is_pub_fail_cnt_ == 0) {
+                    LOGE("Publish failed: %s", err_msg.c_str());
+                }
+            } else {
+                if (is_pub_fail_cnt_ > 0) {
+                    LOGD("Publish success %s", payload.c_str());
+                }
+                is_pub_fail_cnt_ = 0;
+            }
+        };
+
+        {
+            std::lock_guard<std::mutex> locker(client_mutex_);
+            if (mqtt5_client_ptr_ == nullptr || !is_connected_) {
+                return false;
+            }
+            if (!mqtt5_client_ptr_->Publish(publish, onPublishComplete)) {
+                LOGE("Publish failed for send cmd fail");
+                return false;
             }
         }
-        LOGI("MQTT5 Client Subscription success");
-        is_subscribed_success_ = true;
 
-        if (subscribe_callback_ && is_subscribed_success_) {
-            LOGW("subscribe_callback_");
-            subscribe_callback_(is_subscribed_success_);
+        return true;
+    }
+
+    void MqttClient::Start() {
+        LOGI("Start ...");
+        cmd_stop_ = false;
+    }
+
+    void MqttClient::Stop() {
+        LOGI("Stop ...");
+        cmd_stop_ = true;
+    }
+
+    bool MqttClient::Reset(const std::string &host) {
+        LOGI("Reset mqtt client");
+        if (aws_mqtt_config_param_.host == host) {
+            std::cout << "Same host, no need to reset" << std::endl;
+            return true;
         }
-    };
 
-    if(!mqtt5_client_ptr_->Subscribe(mqtt5_suber_topics_, onSubAck)) {
-        LOGE("MQTT5 Client Subscription failed");
-    }
-}
+        {
+            std::lock_guard<std::mutex> lock(client_mutex_);
+            if (mqtt5_client_ptr_) {
+                mqtt5_client_ptr_.reset();
+                mqtt5_client_ptr_ = nullptr;
+            }
+        }
 
-bool MqttClient::BuildMqtt()
-{
-    // 验证参数是否有效
-    if(!CheckParamValid()){
-        LOGE("MQTT5 Client CheckParamValid failed");
-        return false;
-    }
+        SetConnected(false);
+        aws_mqtt_config_param_.host = host;
 
-    Aws::Crt::Allocator* allocator = Aws::Crt::ApiAllocator();
-
-    // 创建TLS连接选项
-    Io::TlsContextOptions tlsConnectionOptions;
-    if(!TlsInit(tlsConnectionOptions, allocator)){
-        allocator = nullptr;
-        LOGE("MQTT5 Client TlsContextOptions failed");
-        return false;
-    }
-
-    // 创建MQTT客户端选项
-    Mqtt5::Mqtt5ClientOptions client_options(allocator);
-    ConnectionOptionInit(client_options);
-
-    auto tlsContext = Io::TlsContext(tlsConnectionOptions, Io::TlsMode::CLIENT, allocator);
-    if (!tlsContext)
-    {
-        LOGE("Failed to create TLS context");
-        return false;
-    }
-    client_options.WithPort(8883).WithTlsConnectionOptions(tlsContext.NewConnectionOptions());
-
-    // 创建 MQTT客户端
-    {
-        std::lock_guard<std::mutex> lock(client_mutex_);
-        mqtt5_client_ptr_ = Mqtt5::Mqtt5Client::NewMqtt5Client(client_options, allocator);
-
-        if(mqtt5_client_ptr_ == nullptr){
-            LOGE("Failed to create MQTT client");
+        if (!BuildMqtt()) {
+            LOGE("mqtt client BuildMqtt failed");
             return false;
         }
+        Start();
+        return true;
     }
 
-    return true;
-}
+    void MqttClient::ReconnectThread() {
+        while (is_reconnect_thread_running_) {
+            if (mqtt5_client_ptr_ == nullptr) {
+                LOGE("mqtt5_client_ptr_ is null");
+                std::this_thread::sleep_for(std::chrono::milliseconds(200));
+                continue;
+            }
 
-bool MqttClient::CheckParamValid()
-{
-    // 验证
-    if(aws_mqtt_config_param_.host.empty()){
-        LOGE("host is empty");
-        return false;
-    }
+            if (cmd_stop_) {
+                DisconnectClient();
+            } else if (!cmd_stop_ && !is_connected_) {
+                ConnectClient();
+            }
 
-    if(access(aws_mqtt_config_param_.cert_file.c_str(), F_OK | R_OK) != 0){
-        LOGE("cert_file is empty or not readable");
-        return false;
-    }
+            if (is_connected_ && !is_subscribed_success_ && is_suber_finish_ == false) {
+                LOGI("subscribe topic");
+                is_suber_finish_ = SubscriberTopic();
+            }
 
-    if(access(aws_mqtt_config_param_.ca_file.c_str(), F_OK | R_OK) != 0){
-        LOGE("ca_file is empty or not readable");
-        return false;
-    }
-
-    if(access(aws_mqtt_config_param_.key_file.c_str(), F_OK | R_OK) != 0){
-        LOGE("key_file is empty or not readable");
-        return false;
-    }
-
-    return true;
-}
-
-bool MqttClient::TlsInit(Io::TlsContextOptions& tlsConnectionOptions, Aws::Crt::Allocator* allocator)
-{    
-    // 初始化tls
-    tlsConnectionOptions = Io::TlsContextOptions::InitClientWithMtls(aws_mqtt_config_param_.cert_file.c_str(), aws_mqtt_config_param_.key_file.c_str(),allocator);
-    if(!tlsConnectionOptions){
-        int error_code = tlsConnectionOptions.LastError();
-        LOGE("TLS_CERT_KEY: Failed to setup TLS connection options with error %d:%s", error_code, aws_error_str(error_code));
-        return false;
-    }
-
-    // tls证书
-    if (!tlsConnectionOptions.OverrideDefaultTrustStore(nullptr, aws_mqtt_config_param_.ca_file.c_str()))
-    {
-        int error_code = tlsConnectionOptions.LastError();
-        LOGE("TLS_CA: Failed to setup TLS connection options with error %d:%s", error_code, aws_error_str(error_code));
-        return false;
-    }
-
-    tlsConnectionOptions.SetMinimumTlsVersion(AWS_IO_TLSv1_2);
-    return true;
-}
-
-inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions& client_options)
-{
-    client_options.WithHostName(Aws::Crt::String(aws_mqtt_config_param_.host));
-    client_options.WithPort(aws_mqtt_config_param_.host_port);
-    /**MQTT 无数据时会发送Ping码去确认通信 */
-    // client_options.WithPingTimeoutMs(60);  
-    
-    std::shared_ptr<Mqtt5::ConnectPacket> connectOptions_ptr = std::make_shared<Mqtt5::ConnectPacket>();
-    connectOptions_ptr->WithClientId(Aws::Crt::String(aws_mqtt_config_param_.sn));
-    /**Mqtt 无数据通信最大保持时间，超过会断开连接 */
-    // connectOptions_ptr->WithKeepAliveIntervalSec(90)
-
-    const Aws::Crt::String topic = Aws::Crt::String(aws_mqtt_config_param_.will_topic);
-    ByteBuf will_payload = Aws::Crt::ByteBufFromCString(aws_mqtt_config_param_.will_payload.c_str());
-    std::shared_ptr<Mqtt5::PublishPacket> will = std::make_shared<Mqtt5::PublishPacket>(
-        topic, ByteCursorFromByteBuf(will_payload), Mqtt5::QOS::AWS_MQTT5_QOS_AT_LEAST_ONCE);
-
-    connectOptions_ptr->WithWill(will);
-    connectOptions_ptr->WithWillDelayIntervalSec(1000);
-
-    client_options.WithConnectOptions(connectOptions_ptr);
-
-    //回调注册
-    client_options.WithClientConnectionSuccessCallback( [&](const Mqtt5::OnConnectionSuccessEventData &eventData) {
-        LOGI("Mqtt5 Client connection succeed, clientid: %s", eventData.negotiatedSettings->getClientId().c_str());
-        SetConnected(true);
-        is_connect_first_msg_ = true;
-    });
-
-    client_options.WithClientConnectionFailureCallback([&](const Mqtt5::OnConnectionFailureEventData &eventData) {
-        LOGE("Mqtt5 Client connection failed with error: %s", aws_error_str(eventData.errorCode));
-        SetConnected(false);
-        if(connect_failed_)
-        {
-            connect_failed_(eventData.errorCode);
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
         }
-    });
+    }
 
-    client_options.WithClientStoppedCallback([&](const Mqtt5::OnStoppedEventData &) {
-        LOGI("Mqtt5 Client stopped.");
-        SetConnected(false);
-    });
-
-   client_options.WithClientAttemptingConnectCallback([](const Mqtt5::OnAttemptingConnectEventData &) {
-        LOGI("Mqtt5 Client attempting connection...");
-    });
-
-    client_options.WithClientDisconnectionCallback([&](const Mqtt5::OnDisconnectionEventData &eventData) {
-        LOGI("Mqtt5 Client disconnection with reason: %s", aws_error_str(eventData.errorCode));
-        SetConnected(false);
-    });
-
-    client_options.WithPublishReceivedCallback([&](const Mqtt5::PublishReceivedEventData &eventData) {
-        if (eventData.publishPacket == nullptr) {
-            LOGE("Mqtt5 Client publish received with null packet.");
+    void MqttClient::ConnectClient() {
+        LOGI("connect client. is_connected_:%d", (int)is_connected_);
+        std::lock_guard<std::mutex> lock(client_mutex_);
+        if (is_connected_) {
             return;
         }
 
-        const std::string str_topic = eventData.publishPacket->getTopic().c_str();
-        std::string message = std::string((char*)eventData.publishPacket->getPayload().ptr, eventData.publishPacket->getPayload().len);
-        // LOGD("Mqtt5 received message: %s", message.c_str());
-        if (message_callback_) {
-            if (str_topic == "$aws/things/" + MachineInfo::dev_sn + "/shadow/name/service/update/documents") {
-                if (is_connect_first_msg_) {
-                    is_connect_first_msg_ = false;
-                    message_callback_(str_topic, message);
+        if (mqtt5_client_ptr_) {
+            bool ret = mqtt5_client_ptr_->Start();
+            std::string str_ret = ret ? "success" : "fail";
+            LOGD("start reconnected client result: %s", str_ret.c_str());
+        }
+    }
+
+    void MqttClient::DisconnectClient() {
+        LOGI("disconnect client. is_connected_:%d", (int)is_connected_);
+        std::lock_guard<std::mutex> lock(client_mutex_);
+        if (!is_connected_) {
+            return;
+        }
+        if (mqtt5_client_ptr_) {
+            bool ret = mqtt5_client_ptr_->Stop();
+            LOGI("disconnect client. ret:%d", ret);
+            std::string str_ret = ret ? "success" : "fail";
+            std::cout << "stop connected client result: " << ret << std::endl;
+        }
+    }
+
+    bool MqttClient::SubscriberTopic() {
+        LOGI("subscribe topic");
+        std::lock_guard<std::mutex> locker(client_mutex_);
+        auto onSubAck = [&](int error_code, std::shared_ptr<Mqtt5::SubAckPacket> subAck) {
+            if (error_code != 0) {
+                LOGE("MQTT5 Client Subscription failed with error code:(%d) %s", error_code, aws_error_str(error_code));
+                is_subscribed_success_ = false;
+            }
+            if (subAck != nullptr) {
+                for (Mqtt5::SubAckReasonCode reasonCode : subAck->getReasonCodes()) {
+                    if (reasonCode > Mqtt5::SubAckReasonCode::AWS_MQTT5_SARC_UNSPECIFIED_ERROR) {
+                        LOGE("MQTT5 Client Subscription failed with server error code: (%d) %s", reasonCode, subAck->getReasonString()->c_str());
+                        is_subscribed_success_ = false;
+                        return;
+                    }
                 }
-            } else {
-                message_callback_(str_topic, message);
+            }
+            LOGI("MQTT5 Client Subscription success");
+            is_subscribed_success_ = true;
+
+            if (subscribe_callback_ && is_subscribed_success_) {
+                LOGW("subscribe_callback_");
+                subscribe_callback_(is_subscribed_success_);
+            }
+        };
+
+        if (!mqtt5_client_ptr_->Subscribe(mqtt5_suber_topics_, onSubAck)) {
+            LOGE("MQTT5 Client Subscription failed");
+            return false;
+        }
+        return true;
+    }
+
+    bool MqttClient::BuildMqtt() {
+        // 验证参数是否有效
+        if (!CheckParamValid()) {
+            LOGE("MQTT5 Client CheckParamValid failed");
+            return false;
+        }
+
+        Aws::Crt::Allocator *allocator = Aws::Crt::ApiAllocator();
+
+        // 创建TLS连接选项
+        Io::TlsContextOptions tlsConnectionOptions;
+        if (!TlsInit(tlsConnectionOptions, allocator)) {
+            allocator = nullptr;
+            LOGE("MQTT5 Client TlsContextOptions failed");
+            return false;
+        }
+
+        // 创建MQTT客户端选项
+        Mqtt5::Mqtt5ClientOptions client_options(allocator);
+        ConnectionOptionInit(client_options);
+
+        auto tlsContext = Io::TlsContext(tlsConnectionOptions, Io::TlsMode::CLIENT, allocator);
+        if (!tlsContext) {
+            LOGE("Failed to create TLS context");
+            return false;
+        }
+        client_options.WithPort(8883).WithTlsConnectionOptions(tlsContext.NewConnectionOptions());
+
+        // 创建 MQTT客户端
+        {
+            std::lock_guard<std::mutex> lock(client_mutex_);
+            mqtt5_client_ptr_ = Mqtt5::Mqtt5Client::NewMqtt5Client(client_options, allocator);
+
+            if (mqtt5_client_ptr_ == nullptr) {
+                LOGE("Failed to create MQTT client");
+                return false;
             }
         }
-    });
-}
+
+        return true;
+    }
+
+    bool MqttClient::CheckParamValid() {
+        // 验证
+        if (aws_mqtt_config_param_.host.empty()) {
+            LOGE("host is empty");
+            return false;
+        }
+
+        if (access(aws_mqtt_config_param_.cert_file.c_str(), F_OK | R_OK) != 0) {
+            LOGE("cert_file is empty or not readable");
+            return false;
+        }
+
+        if (access(aws_mqtt_config_param_.ca_file.c_str(), F_OK | R_OK) != 0) {
+            LOGE("ca_file is empty or not readable");
+            return false;
+        }
+
+        if (access(aws_mqtt_config_param_.key_file.c_str(), F_OK | R_OK) != 0) {
+            LOGE("key_file is empty or not readable");
+            return false;
+        }
+
+        return true;
+    }
+
+    bool MqttClient::TlsInit(Io::TlsContextOptions &tlsConnectionOptions, Aws::Crt::Allocator *allocator) {
+        // 初始化tls
+        tlsConnectionOptions = Io::TlsContextOptions::InitClientWithMtls(aws_mqtt_config_param_.cert_file.c_str(), aws_mqtt_config_param_.key_file.c_str(), allocator);
+        if (!tlsConnectionOptions) {
+            int error_code = tlsConnectionOptions.LastError();
+            LOGE("TLS_CERT_KEY: Failed to setup TLS connection options with error %d:%s", error_code, aws_error_str(error_code));
+            return false;
+        }
+
+        // tls证书
+        if (!tlsConnectionOptions.OverrideDefaultTrustStore(nullptr, aws_mqtt_config_param_.ca_file.c_str())) {
+            int error_code = tlsConnectionOptions.LastError();
+            LOGE("TLS_CA: Failed to setup TLS connection options with error %d:%s", error_code, aws_error_str(error_code));
+            return false;
+        }
+
+        tlsConnectionOptions.SetMinimumTlsVersion(AWS_IO_TLSv1_2);
+        return true;
+    }
+
+    inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions &client_options) {
+        client_options.WithHostName(Aws::Crt::String(aws_mqtt_config_param_.host));
+        client_options.WithPort(aws_mqtt_config_param_.host_port);
+        /**MQTT 无数据时会发送Ping码去确认通信 */
+        // client_options.WithPingTimeoutMs(60);
+
+        std::shared_ptr<Mqtt5::ConnectPacket> connectOptions_ptr = std::make_shared<Mqtt5::ConnectPacket>();
+        connectOptions_ptr->WithClientId(Aws::Crt::String(aws_mqtt_config_param_.sn));
+        /**Mqtt 无数据通信最大保持时间，超过会断开连接 */
+        // connectOptions_ptr->WithKeepAliveIntervalSec(90)
+
+        const Aws::Crt::String topic = Aws::Crt::String(aws_mqtt_config_param_.will_topic);
+        ByteBuf will_payload = Aws::Crt::ByteBufFromCString(aws_mqtt_config_param_.will_payload.c_str());
+        std::shared_ptr<Mqtt5::PublishPacket> will = std::make_shared<Mqtt5::PublishPacket>(
+            topic, ByteCursorFromByteBuf(will_payload), Mqtt5::QOS::AWS_MQTT5_QOS_AT_LEAST_ONCE);
+
+        connectOptions_ptr->WithWill(will);
+        connectOptions_ptr->WithWillDelayIntervalSec(1000);
+
+        client_options.WithConnectOptions(connectOptions_ptr);
+
+        // 回调注册
+        client_options.WithClientConnectionSuccessCallback([&](const Mqtt5::OnConnectionSuccessEventData &eventData) {
+            LOGI("Mqtt5 Client connection succeed, clientid: %s", eventData.negotiatedSettings->getClientId().c_str());
+            SetConnected(true);
+            is_connect_first_msg_ = true;
+        });
+
+        client_options.WithClientConnectionFailureCallback([&](const Mqtt5::OnConnectionFailureEventData &eventData) {
+            LOGE("Mqtt5 Client connection failed with error: %s", aws_error_str(eventData.errorCode));
+            SetConnected(false);
+            if (connect_failed_) {
+                connect_failed_(eventData.errorCode);
+            }
+        });
+
+        client_options.WithClientStoppedCallback([&](const Mqtt5::OnStoppedEventData &) {
+            LOGI("Mqtt5 Client stopped.");
+            SetConnected(false);
+        });
+
+        client_options.WithClientAttemptingConnectCallback([](const Mqtt5::OnAttemptingConnectEventData &) {
+            LOGI("Mqtt5 Client attempting connection...");
+        });
+
+        client_options.WithClientDisconnectionCallback([&](const Mqtt5::OnDisconnectionEventData &eventData) {
+            LOGI("Mqtt5 Client disconnection with reason: %s", aws_error_str(eventData.errorCode));
+            SetConnected(false);
+        });
+
+        client_options.WithPublishReceivedCallback([&](const Mqtt5::PublishReceivedEventData &eventData) {
+            if (eventData.publishPacket == nullptr) {
+                LOGE("Mqtt5 Client publish received with null packet.");
+                return;
+            }
+
+            const std::string str_topic = eventData.publishPacket->getTopic().c_str();
+            std::string message = std::string((char *)eventData.publishPacket->getPayload().ptr, eventData.publishPacket->getPayload().len);
+            // LOGD("Mqtt5 received message: %s", message.c_str());
+            if (message_callback_) {
+                if (str_topic == "$aws/things/" + MachineInfo::dev_sn + "/shadow/name/service/update/documents") {
+                    if (is_connect_first_msg_) {
+                        is_connect_first_msg_ = false;
+                        message_callback_(str_topic, message);
+                    }
+                } else {
+                    message_callback_(str_topic, message);
+                }
+            }
+        });
+    }
 
 }
