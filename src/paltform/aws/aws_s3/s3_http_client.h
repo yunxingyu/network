@@ -56,7 +56,7 @@ public:
      */
     bool UploadFile(S3Param s3_data, const std::string& file_path, std::string & response, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>());
 
-    bool DownloadFile(const std::string & url, const std::string& file_path, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>());
+    int DownloadFile(const std::string & url, const std::string& file_path, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>());
 
     /**
      * @brief 获取上传任务状态

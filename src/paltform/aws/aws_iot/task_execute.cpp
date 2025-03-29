@@ -10,6 +10,8 @@
 #include "status_manager_service.h"
 #include <ctime>
 #include <future>
+#include "jsoncpp/json/json.h"
+#include "jsoncpp/jsonparse.h"
 
 using namespace Aws::Iot;
 
@@ -59,8 +61,10 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
     std::string str_cmd;
     std::string json_data;
     auto [bRet, error_msg] = JsonParse::ParseServiceMessageToJson(topic, msg, str_cmd, json_data);
-    if (!bRet) {
+    if (bRet == -1) {
         LOGE("%s, topic:[%s] msg:[%s]", error_msg.c_str(), topic.c_str(), msg.c_str());
+        return;
+    } else if (bRet == 1) {
         return;
     }
     LOGD("msg:[%s] str_cmd[%s]:%s", msg.c_str(), str_cmd.c_str(), json_data.c_str());
@@ -200,10 +204,12 @@ void TaskExecute::PubStatus(nlohmann::json &root_json) {
 
     if (mqtt_client_ptr_) {
         std::string str_state = JsonParse::ParseUpdateStatusMessage(root_json);
-        if (root_json.contains("fw_version")) { // 包含这个才输出log。有个只有三个字段的消息，发送频繁。
-            LOGD("publish status: %s", root_json.dump(4).c_str());
-        }
-        // LOGD("publish status: %s", root_json.dump(4).c_str());
-        mqtt_client_ptr_->Publish(PLATFORM_PARAM->PropertyTopic(), str_state);
+        Json::Value data;
+        JsoncppParseRead::ReadStringToJson(str_state, data);
+        Json::FastWriter writer;
+        std::string json_string = writer.write(data);
+
+        LOGD("publish status: %s", json_string.c_str());
+        mqtt_client_ptr_->Publish(PLATFORM_PARAM->PropertyTopic(), json_string);
     }
 }

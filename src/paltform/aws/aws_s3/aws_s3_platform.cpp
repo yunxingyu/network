@@ -308,12 +308,11 @@ namespace AwsS3 {
         LOGD("download file %s, file %s", download_file_req.url.c_str(), download_file_req.file_path.c_str());
         std::string response;
 
-        bool bRet = false;
         if (s3_http_client_ptr_) {
-            bRet = s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path, timeout, call_back);
+            return s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path, timeout, call_back);
         }
 
-        return bRet ? 0 : -1;
+        return -1;
     }
 
     // 获取预链接

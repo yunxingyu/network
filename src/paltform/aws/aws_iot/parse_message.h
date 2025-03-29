@@ -27,9 +27,9 @@ namespace Aws {
              * @param userId
              * @param cmd
              * @param data_json
-             * @return std::tuple<bool, std::string>
+             * @return std::tuple<int, std::string>
              */
-            std::tuple<bool, std::string> ParseServiceMessageToJson(const std::string &topic, const std::string &message, std::string &cmd, std::string &data_json) {
+            std::tuple<int, std::string> ParseServiceMessageToJson(const std::string &topic, const std::string &message, std::string &cmd, std::string &data_json) {
                 if (topic == PLATFORM_PARAM->DocumentsTopic()) {
                     try {
                         nlohmann::json message_json = nlohmann::json::parse(message);
@@ -41,9 +41,9 @@ namespace Aws {
                         } else {
                             LOGW("there is no silent_ota");
                         }
-                        return std::make_tuple(true, "");
+                        return std::make_tuple(0, "");
                     } catch (...) {
-                        return std::make_tuple(false, "parse message failed");
+                        return std::make_tuple(-1, "parse message failed");
                     }
                 }
 
@@ -57,13 +57,16 @@ namespace Aws {
                     try {
                         nlohmann::json message_json = nlohmann::json::parse(message);
                         if (message_json.contains("state") && message_json["state"].contains("desired") && message_json["state"]["desired"].contains("req_data")) {
-                            return std::make_tuple(false, "no need handle");
+                            return std::make_tuple(1, "no need handle");
+                        }
+                        if (message_json.contains("state") && message_json["state"].contains("reported")) {
+                            return std::make_tuple(1, "no need handle");
                         }
                     } catch(...) {
-                        return std::make_tuple(false, "parse message 000 failed");
+                        return std::make_tuple(-1, "parse message failed");
                     }
                     
-                    return std::make_tuple(false, "parse message 111 failed");
+                    return std::make_tuple(-1, "parse message failed");
                 }
             }
 

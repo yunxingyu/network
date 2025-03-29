@@ -204,8 +204,12 @@ private:
                 int64_t dnow = (int64_t)(dl_now + http_client->offset_);
                 uint32_t progress = dnow * 100 / dtotal;
                 progress = progress >= 100 ? 100 : progress;
-
-                // LOGD("download package progress [%ld]/[%ld], dl_total[%ld], dl_now[%ld], progress = %d%%", dnow, dtotal, dl_total, dl_now, progress);
+                static int64_t last_dnow = 0;
+                
+                if (last_dnow != dnow) {
+                    last_dnow = dnow;
+                    LOGD("download package progress [%ld]/[%ld], dl_total[%ld], dl_now[%ld], progress = %d%%", dnow, dtotal, dl_total, dl_now, progress);
+                }
                 http_client->download_progress_callback_(progress);
             }
         }

@@ -25,7 +25,7 @@
 #define OTA_DIR_PATH "/tmp/mowpack_tmp"
 #define SILENT_OTA_VERSION_PATH "/tmp/mowpack_tmp/silent_version.json"
 
-#define OTA_DOWNLOAD_TIME_OUT 3600
+#define OTA_DOWNLOAD_TIME_OUT 30 * 60   // OTA超时时间 单位[s]
 
 namespace fs = std::filesystem;
 
@@ -127,32 +127,10 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
     }
     FileUtils::CreateDir(UPDATE_PACKAGE_DIR);
 
-    auto tt0 = NowMs();
-    LOGD("aws_s3_download_ota start ... ");
-    int ret = aws_s3_download_ota(data);
-    LOGD("aws_s3_download_ota end. ret:%d spend:%lld(s)", ret, static_cast<long long>((NowMs() - tt0) * 0.001f));
+    std::thread download_thread(std::bind(&CtrlHandle::aws_s3_download_ota, this, data));
+    download_thread.detach();
 
-    if (ota_upgrade_type_ == 1) {
-        // 静默升级
-        if (ret == 0) {
-            EventBusService::Instance()->SendEvent(EV_START_SILENT_UPGRADE_CMD);
-        }
-    } else {
-        if (ret == 0) {
-            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
-            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_START);
-            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
-        } else if (ret == -1) {
-            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_FAILED;
-            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
-        } else if (ret == -2) {
-            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR;
-            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
-        }
-        DevModelStatus::change_ota_status();
-    }
-
-    return ret;
+    return 0;
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::PinInput &data) {
@@ -307,36 +285,34 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     
     int download_times = 0;
     int total_times = 3;
-    bool is_download_finished = false;
-    bool is_download_success = false;
-    auto start_clock = std::chrono::steady_clock::now();
+    int is_download_success = -1;
+    uint64_t start_t = GetSystemTickSec();
 
-    while (is_download_success == false && download_times < total_times) {
-        cloud_download_inf.StartDownLoad(download_param, [this](int progress) { ota_download_progress(progress); }, download_time_out);
-
-        // 监听下载进度
-        while (is_download_finished == false) {
-            is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
-            std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
-            // 下载超时中断下载
-            if (diff.count() > download_time_out) {
-                cloud_download_inf.StopDownload();
-                LOGE("ota download timeout %2f> %d", diff.count(), download_time_out);
-                is_download_success = false;
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    while (is_download_success != 0 && download_times++ < total_times) {
+        int32_t consuming_t = GetSystemTickSec() - start_t;
+        if (download_time_out < consuming_t) {
+            LOGD("download timeout");
+            break;
         }
-        LOGW("is_download_finished[%d], is_download_success[%d]", is_download_finished, is_download_success);
+        is_download_success = cloud_download_inf.StartDownLoad(download_param, [this](int progress) { ota_download_progress(progress); }, download_time_out - consuming_t);
 
-        download_times++;
+        LOGW("download_times:%d, is_download_success[%d]",download_times, is_download_success);
+
+        SleepMs(2000);
     }
+    LOGD("aws_s3_download_ota end. spend:%lld(s)", GetSystemTickSec() - start_t);
 
     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_SUCCESS;
 
     // 下载失败，删除临时文件
     fs::path dest_temp_path = str_dest_temp_file;
-    if (!is_download_success) {
-        LOGE("ota download failed");
+    if (is_download_success != 0) {
+        LOGE("download failed");
+        if (ota_upgrade_type_ == 0) {
+            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_FAILED;
+            DevModelStatus::change_ota_status();
+            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+        }
         return -1;
     }
 
@@ -346,8 +322,11 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
 
     if (strcmp(md5out, ota_md5.c_str()) != 0) {
         LOGE("ota download md5 check failed, md5out:%s, ota_md5:%s", md5out, ota_md5.c_str());
-        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR; // MD5校验失败
-        DevModelStatus::change_ota_status();
+        if (ota_upgrade_type_ == 0) {
+            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::MD5_ERROR; // MD5校验失败
+            DevModelStatus::change_ota_status();
+            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+        }
         return -2;
     }
 
@@ -360,6 +339,11 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     } catch (const fs::filesystem_error &e) {
         std::cerr << e.what() << std::endl;
         LOGE("ota download copy file failed: %s", e.what());
+        if (ota_upgrade_type_ == 0) {
+            DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::DOWNLOAD_FAILED;
+            DevModelStatus::change_ota_status();
+            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
+        }
         return -1;
     }
 
@@ -372,13 +356,21 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
         std::cerr << e.what() << std::endl;
     }
 
+    if (ota_upgrade_type_ == 0) {
+        DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
+        DevModelStatus::change_ota_status();
+        LOGW("test success");
+        EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
+    } else {
+        EventBusService::Instance()->SendEvent(EV_START_SILENT_UPGRADE_CMD);
+    }
     return 0;
 }
 
 void CtrlHandle::ota_download_progress(int progress) {
     static int prevprogress = 0;
     if (prevprogress != progress /* && progress % 2 == 0 */) {
-        LOGD("ota download file progress: [%d] -> [%d] .... ", prevprogress, progress);
+        LOGD("download package progress: [%d] -> [%d] .... ", prevprogress, progress);
         prevprogress = progress;
         if (0 == ota_upgrade_type_) {
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_PROCESS, &progress, sizeof(progress));

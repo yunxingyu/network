@@ -161,6 +161,7 @@ namespace DevModelStatus {
             static int progress = 0;
             if (ota_status.ota_state == EU_OtaState::DOWNLOADING) {
                 if (progress != ota_status.ota_progress) {
+                    LOGD("progress:%d, ota_status.ota_progress:%d", progress, ota_status.ota_progress);
                     root_json.merge_patch({{"ota_status", ota_status}});
                     progress = ota_status.ota_progress;
                     if (progress == 100) {

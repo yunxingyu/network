@@ -94,20 +94,12 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
     }
 }
 
-bool S3HttpClient::DownloadFile(const std::string & url, const std::string& file_path, int timeout, std::function<void(int)> call_back) {
+int S3HttpClient::DownloadFile(const std::string & url, const std::string& file_path, int timeout, std::function<void(int)> call_back) {
     if (call_back) {
         http_client_.RegisterDownloadProgressCallback(call_back);
     }
     std::vector<std::string> headers;
-    int ret = http_client_.DownloadFile(url, headers, file_path, timeout);
-    if (ret == 0) {
-        std::cout << "download success" << std::endl;
-        return true;
-    } else {
-        std::cout << "download failed" << std::endl;
-        return false;
-    }
-    return false;
+    return http_client_.DownloadFile(url, headers, file_path, timeout);
 }
 
 }
