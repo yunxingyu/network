@@ -104,6 +104,11 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
     case LDCtrlCmd::TaskCtrlCmd::PAUSE_CHARGE_TASK:
         ret = StopCharge();
         break;
+    case LDCtrlCmd::TaskCtrlCmd::STOP_NAV_POINT_TASK:
+        ret =  1;
+        EventBusService::Instance()->SendEvent(EV_STOP_GO_TARGET_POINT_CMD);
+        break;
+        
     default:
         LOGE("unknow task cmd:%d",(int)task_cmd);
         break;

@@ -41,10 +41,14 @@ extern HasMap has_map;           // 是否有图
 
 extern bool need_upload_area;
 
+extern uint32_t map_area; // 地图大小    
+
 void on_init();
 
 void get_all_status(nlohmann::json& root_json);
 
 void get_changed_status(nlohmann::json& root_json);
+
+void get_map_area();
 
 }
