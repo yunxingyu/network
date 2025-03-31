@@ -240,3 +240,10 @@ int BusinessService::exec_handle(LDCtrlCmd::ExitRemote data){
     }
     return -1;
 }
+
+int BusinessService::exec_handle(LDCtrlCmd::ReqAllMappingPath data) {
+    if (map_handle_ptr_) {
+        return map_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}

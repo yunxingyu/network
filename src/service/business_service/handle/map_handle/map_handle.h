@@ -92,6 +92,8 @@ public:
 
     void SetMappingCloseStatus(bool status);
 
+    int exec_handle(LDCtrlCmd::ReqAllMappingPath& data);
+
 private:
     int StartMapping(LDCtrlCmd::MappingCtrl& data);  // 开始地图
 

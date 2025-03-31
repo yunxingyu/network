@@ -47,7 +47,8 @@ REGISTER_PROTOCOL (
     ClearErrCode,
     AlgorithmFactoryTest,
     AntiLossRadius,
-    ExitRemote
+    ExitRemote,
+    ReqAllMappingPath
 )
 
 } // namespace name
