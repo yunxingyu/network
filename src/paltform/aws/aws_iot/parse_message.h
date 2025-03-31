@@ -52,7 +52,7 @@ namespace Aws {
                     cmd = message_json["state"]["desired"]["cmd"].get<std::string>();
                     data_json = message_json["state"]["desired"]["data"].dump();
                     // printf("cmd:%s, data_json:%s\n", cmd.c_str(), data_json.c_str());
-                    return std::make_tuple(true, "");
+                    return std::make_tuple(0, "");
                 } catch (...) {
                     try {
                         nlohmann::json message_json = nlohmann::json::parse(message);
