@@ -40,8 +40,11 @@ void changed_upload_path_id_cb(std::string value);
 void changed_used_forbid_id_cb(std::string value);
 void changed_upload_forbid_id_cb(std::string value);
 
+uint32_t map_area = 0; // 地图大小    
+
 void on_init()
 {
+    get_map_area();
     cur_used_map_id.reset(      DevShmObj::dev_cfg_shm.GetString("used_map_id", ""));
     has_uploaded_map_id.reset(  DevShmObj::dev_cfg_shm.GetString("uploaded_map_id", ""));
 
@@ -103,13 +106,17 @@ void get_all_status(nlohmann::json& root_json)
     });
 
     root_json.merge_patch({{"has_map", has_map}});
+    root_json.merge_patch({{"map_area", map_area}});
+    
 }
 
 void get_changed_status(nlohmann::json& root_json)
 {
+    bool getMapArea = false;
     if(map_time){
         map_time.reset();
         root_json.merge_patch({ {"map_time", map_time()} });
+        getMapArea = true;
     }
 
     if(path_time){
@@ -127,6 +134,13 @@ void get_changed_status(nlohmann::json& root_json)
         has_map.value = has_map_changed();
         has_map.time = GetSystemTickSec();
         root_json.merge_patch({{"has_map", has_map}});
+        getMapArea = true;
+    }
+
+    if(getMapArea)
+    {
+        get_map_area();
+        root_json.merge_patch({{"map_area", map_area}});
     }
 }
 
@@ -161,5 +175,16 @@ void changed_upload_forbid_id_cb(std::string value)
 {
     DevShmObj::dev_cfg_shm.SetString("uploaded_area_id", value.c_str());
 }
+
+void get_map_area() {
+    uint32_t area;
+    if (PathUtil::Instance()->GetRemoteMapArea(area)) {
+        map_area = area;
+        LOGD("GetRemoteMapArea map_area = %d ...", map_area);
+    } else {
+        LOGE("GetRemoteMapArea failed ...");
+    }
+}
+
 
 }

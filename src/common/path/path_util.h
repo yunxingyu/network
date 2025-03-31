@@ -147,6 +147,9 @@ public:
     bool GetBleMowPathData(uint32_t increment, std::string& str_path);
 
     bool GetBleZonePathData(uint32_t increment, std::string& str_path);
+
+    
+    bool GetRemoteMapArea(uint32_t &area);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

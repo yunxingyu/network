@@ -229,6 +229,14 @@ bool PathUtil::GetMapData(MapData& map_data)
     return SHM_NAVIMAP->getRemoteMapFromShm(map_data);
 }
 
+bool PathUtil::GetRemoteMapArea(uint32_t &area)
+{
+    uint32_t map_area_temp = 0;
+    bool ret = SHM_NAVIMAP->GetRemoteMapArea(map_area_temp);
+    area = int(map_area_temp * 0.05f * 0.05f);
+    return ret;
+}
+
 void PathUtil::ParseMapData(MapData& map_data, uint64_t path_id, std::vector<char>& buffer, uint64_t& buffer_len)
 {
     uint32_t map_len = map_data.MapSize();
