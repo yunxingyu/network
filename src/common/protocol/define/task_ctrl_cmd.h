@@ -78,6 +78,12 @@ struct StopAllTasks
     /* data */
 };
 
+// 请求建图所有路径
+struct ReqAllMappingPath
+{
+    /* data */
+};
+
 }
 
 #pragma pack(pop)  // 1字节对齐

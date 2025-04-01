@@ -271,6 +271,13 @@ int MapHandle::GetAllPath(LDCtrlCmd::MappingCtrl &data) {
     return 0;
 }
 
+int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
+{
+    LOGD("MapHandle::ReqAllMappingPath =========");
+    is_upload_all_path = true;
+    return 1;
+}
+
 void MapHandle::UploadMappingPath() {
     LOGD("MapHandle::UploadMappingPath() =========");
     uint64_t last_send_path_time = GetCurrentTickMs();
@@ -291,10 +298,12 @@ void MapHandle::UploadMappingPath() {
                         is_upload_all_path = false;
                     }
                 }
-
+                LOGD("MapHandle::UploadMappingPath() send all path. cur_send_pos:%d pos:%d path_len:%d",
+                    cur_send_pos, pos, buff.path_len);
                 // 发送
                 if (buff.path_len != 0) {
-                    PackBlePath(buff, 0, cur_send_pos);
+                    PackBlePath(buff, cur_send_pos, buff.path_len);
+                    //PackBlePath(buff, 0, cur_send_pos);
                 }
 
                 if (!is_upload_all_path) {
