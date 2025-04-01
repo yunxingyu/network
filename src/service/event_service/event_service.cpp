@@ -610,22 +610,11 @@ void EventBusService::ev_factory_reset_success(EvMsg& msg){
 void EventBusService::ev_aws_iot_connect_succeed_handle(EvMsg &msg) {
 
     NET_MODE mode = NETWORK_CONFIG->GetNetMode();
-    LOGD("EventBusService::ev_aws_iot_connect_succeed_handle netMode:%d(1-STA 2-4G 3-AP)", (int)mode);
+    LOGD("aws-iot connect success, ev_aws_iot_connect_succeed_handle netMode:%d(1-STA 2-4G 3-AP)", (int)mode);
     if (mode == CNM_STA) {
-        SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
-        if (NETWORK_CONFIG->GetDistributionFlag()) {
-            NETWORK_CONFIG->CleanDistributionFlag();
-            SendEvent(EV_WIFI_CONFIG_SUCCESS);  // 发送配网成功
-            
-            nlohmann::json root;
-            root["state"] = (int)DISTRIBUT_NET_SUCCESS; // 再发送配网成功
-            auto ble_obj = ModelManager::Instance()->BleModel();
-            if (ble_obj) {
-                std::string json_string = root.dump();
-                ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_DISTRIBUTION_NETWORK, (char *)json_string.c_str(), json_string.size());
-            }
+        if (NETWORK_CONFIG->GetDistributionFlag() == false) {
+            SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
         }
-
     } else {
         SendEvent(EV_4G_CONNECTED);
     }

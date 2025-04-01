@@ -180,7 +180,7 @@ void TaskExecute::MqttRecvErrorCode(int code) {
 void TaskExecute::MqttTimeout() {
     static int timeoutCount = 0;
     LOGE("MqttTimeout: timeoutCount:%d", timeoutCount);
-    if (++timeoutCount > 3) {
+    if (++timeoutCount >= 3) {
         timeoutCount = 0;
         if (mqtt_client_ptr_) {
             mqtt_client_ptr_->Stop();

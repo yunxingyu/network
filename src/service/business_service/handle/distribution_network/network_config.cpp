@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <bits/types.h>
 #include <fstream>
+#include <regex>
 
 static std::string GetSn() {
     return MachineInfo::dev_sn;
@@ -26,18 +27,16 @@ static void SendConnectSrting(int result) {
     }
 }
 
-// 处理字符串 '$' 字符转义处理
+// 字符转义处理
 static std::string EscapeSpecialChars(const std::string& input) {
     std::string result;
     for (char c : input) {
-        if (c == '$' || c == '"') {
+        if (c == '$' || c == '"' || c == '\\' || c == '`') {
             result += '\\';
         }
         result += c;
     }
     return result;
-
-    return input;
 }
 
 NetworkConfig *NetworkConfig::instance_ = nullptr;
@@ -150,9 +149,9 @@ void NetworkConfig::DistributionNetCheck() {
 
     Connect2StaNet(net_sta_ssid_, net_sta_pwd_);
     char ip_address[16] = "";
-
-    check_times_ = 0;
-    wlan0_model_ = WM_NULL;
+    int check_times_ = 0;
+    bool is_connect_wifi = false;
+    uint64_t distribut_start_time_ms = GetSystemTickMs();
 
     while (true) {
         LOGI("this is %d reconnect", ++check_times_);
@@ -162,7 +161,7 @@ void NetworkConfig::DistributionNetCheck() {
             LOGI("ip:%s get wifi connect event\n", ip_address);
             if (ip_address[0] != 0 && strncmp(ip_address, "169.254", 7) != 0) {
                 SendConnectSrting(DISTRIBUT_NET_WIFI_CONFIG_OK);
-                //BLE_CLIENT->SendConnectSrting(DISTRIBUT_NET_WIFI_CONFIG_OK, "sn", iot_->GetSn().c_str());
+                is_connect_wifi = true;
                 break;
             }
         }
@@ -177,8 +176,8 @@ void NetworkConfig::DistributionNetCheck() {
                     if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
                         LOGI("ip:%s get wifi connect event\n", ip_address);
                         if (ip_address[0] != 0 && strncmp(ip_address, "169.254", 7) != 0) {
-                            //BLE_CLIENT->SendConnectSrting(DISTRIBUT_NET_WIFI_CONFIG_OK, "sn", iot_->GetSn().c_str());
                             SendConnectSrting(DISTRIBUT_NET_WIFI_CONFIG_OK);
+                            is_connect_wifi = true;
                             break;
                         }
                     }
@@ -186,7 +185,6 @@ void NetworkConfig::DistributionNetCheck() {
                     LOGE("WIFI Connected passwd incorrect");
                     EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_FAIL);
                     EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_ERROR);
-                    //BLE_CLIENT->SendConnectSrting(DISTRIBUT_NET_ROUTE_ERROR, "sn", iot_->GetSn().c_str());
                     SendConnectSrting(DISTRIBUT_NET_ROUTE_ERROR);
                     break;
                 } else if (ret == 2) {
@@ -198,26 +196,41 @@ void NetworkConfig::DistributionNetCheck() {
         if (is_distributing_net_ && check_times_ >= 20) {
             EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_FAIL);
             EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_ERROR);
-            //BLE_CLIENT->SendConnectSrting(DISTRIBUT_NET_CONFIG_TIMEOT, "sn", iot_->GetSn().c_str());
             SendConnectSrting(DISTRIBUT_NET_CONFIG_TIMEOT);
-            
             break;
         }
 
-        SleepMs(2000);
+        SleepMs(3000);
+    }
+
+    if (is_connect_wifi) {
+        ResetMqtt();
+        while (GetSystemTickMs() - distribut_start_time_ms < 3 * 60 * 1000) {
+            if (ConnectedStatus::iot_state() == 1) {
+                LOGI("loop time[%.2fs], distribut network success", (float) (GetSystemTickMs() - distribut_start_time_ms) / 1000);
+                ConnectedStatus::wifi_state = 1;
+                ConnectedStatus::wifi_sta_ipaddr = ip_address;
+                ConnectedStatus::wifi_sta_ssid = net_sta_ssid_;
+                EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+                EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_SUCCESS);
+                SendConnectSrting(DISTRIBUT_NET_SUCCESS);
+                wlan0_model_ = WM_STA;
+                break;
+            }
+        }
     }
 
     is_distributing_net_ = false;
 }
 
 int NetworkConfig::Connect2StaNet(const std::string& ssid, const std::string& pwd) {
-    std::string output = EscapeSpecialChars(pwd);
+    std::string ssid_out = EscapeSpecialChars(ssid);
+    std::string pwd_out = EscapeSpecialChars(pwd);
     char cmd[256] = {0};
-    snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid.c_str(), output.c_str());
+    snprintf(cmd, sizeof(cmd), "/data/bin/wifi_config -m sta -s \"%s\" -p \"%s\"", ssid_out.c_str(), pwd_out.c_str());
     LOGD("====== generated bash script to reset wifi into STA mode:[%s]", cmd);
     system(cmd);
 
-    //sleep(3);
     SleepMs(3000);
     Close4G();
 
@@ -271,19 +284,54 @@ void NetworkConfig::CheckNetworkState() {
     char ip_address[16] = "";
     WLAN0_MODE new_wlan0_mode = WM_NULL;
     USB0_MODE new_usb0_mode = UM_NULL;
+    static int poor_signal_nums = 0;
+    static int good_signal_nums = 0;
     if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true && ip_address[0] != 0) {
         if (strcmp(ip_address, "192.168.78.1") == 0) {
             new_wlan0_mode = WM_AP;
         } else if (strncmp(ip_address, "169.254", 7) != 0) {
-            new_wlan0_mode = WM_STA;
+            int wifi_rssi = GetWifiRssi();
+            if (wifi_rssi < -58) {
+                if (wlan0_model_ == WM_STA) {
+                    poor_signal_nums++;
+                    if (poor_signal_nums > 60 && PingAwsIotHost(WIFI_NETWORK_INTERFACE) == false) {
+                        LOGD("current wifi quality is poor, need switch 4G, poor_signal_nums:%d,good_signal_nums:%d", poor_signal_nums,good_signal_nums);
+                        new_wlan0_mode = WM_STA_POOR;
+                        poor_signal_nums = 0;
+                        good_signal_nums = 0;
+                    } else {
+                        new_wlan0_mode = WM_STA;
+                    }
+                    LOGD("wifi_rssi:%d, poor_signal_nums:%d,good_signal_nums:%d", wifi_rssi, poor_signal_nums, good_signal_nums);
+                } else {
+                    new_wlan0_mode = WM_STA_POOR;
+                }
+            } else {
+                if (wlan0_model_ == WM_STA_POOR) {
+                    good_signal_nums++;
+                    if (good_signal_nums > 10 && PingAwsIotHost(WIFI_NETWORK_INTERFACE) == true) {
+                        LOGD("current wifi quality is good, need switch wifi, poor_signal_nums:%d,good_signal_nums:%d", poor_signal_nums,good_signal_nums);
+                        new_wlan0_mode = WM_STA;
+                        poor_signal_nums = 0;
+                        good_signal_nums = 0;
+                    } else {
+                        new_wlan0_mode = WM_STA_POOR;
+                    }
+                    LOGD("wifi_rssi:%d, poor_signal_nums:%d,good_signal_nums:%d", wifi_rssi, poor_signal_nums, good_signal_nums);
+                } else {
+                    new_wlan0_mode = WM_STA;
+                }
+            }
+            // LOGD("wifi_rssi:%d, poor_signal_nums:%d", wifi_rssi, poor_signal_nums);
         }
     }
 
     switch (wlan0_model_) {
     case WM_NULL:
-    case WM_AP: {
+    case WM_AP:
+    case WM_STA_POOR: {
         if (new_wlan0_mode == WM_STA) {
-            // 连接到路由器
+            // 连接到路由器 或弱网恢复
             LOGD("wlan0_model_ from %d to %d, ip:%s", wlan0_model_.load(), new_wlan0_mode, ip_address);
             Close4G();
             ResetMqtt();
@@ -299,7 +347,7 @@ void NetworkConfig::CheckNetworkState() {
         break;
     }
     case WM_STA: {
-        if (new_wlan0_mode == WM_NULL || new_wlan0_mode == WM_AP) {
+        if (new_wlan0_mode == WM_NULL || new_wlan0_mode == WM_AP || new_wlan0_mode == WM_STA_POOR) {
             LOGD("wlan0_model_ from %d to %d, need open 4G", wlan0_model_.load(), new_wlan0_mode);
             if (Connect24GNet() == 0) {
                 ResetMqtt();
@@ -315,23 +363,14 @@ void NetworkConfig::CheckNetworkState() {
     if (wlan0_model_ != new_wlan0_mode) {
         LOGD("wlan0_model_ from %d to %d, ip:%s", wlan0_model_.load(), new_wlan0_mode, ip_address);
         if (wlan0_model_ == WM_STA) {
-            // 1 -> 0or2 有网络到无网络
+            // 1 -> 0/2/3 有网络到无网络或弱网
             EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
             ConnectedStatus::wifi_state = 0;
-           // BASECOMPONENT->Set("/state/reported/wifi_state/", 0);
-            //RECORD_HANDLER->SetwifiState(0);
         } else if (new_wlan0_mode == WM_STA) {
             // 0or2 -> 1 无网络到有网络
-
             ConnectedStatus::wifi_state = 1;
             ConnectedStatus::wifi_sta_ipaddr = ip_address;
             ConnectedStatus::wifi_sta_ssid = net_sta_ssid_;
-            
-            //BASECOMPONENT->Set("/state/reported/sta_ssid/", net_sta_ssid_.c_str());
-            //BASECOMPONENT->Set("/state/reported/sta_ip_addr/", ip_address);
-            //BASECOMPONENT->Set("/state/reported/wifi_state/", 1);
-            //mp_cfg_.SetString("wifi_sta_ssid", net_sta_ssid_.c_str());
-            //RECORD_HANDLER->SetwifiState(new_wlan0_mode);
         }
         wlan0_model_ = new_wlan0_mode;
     }
@@ -352,7 +391,6 @@ void NetworkConfig::CheckNetworkState() {
             EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
         }
         ConnectedStatus::net4g_state = new_usb0_mode;
-        //BASECOMPONENT->Set("/state/reported/4g_state/", new_usb0_mode);
         usb0_model_ = new_usb0_mode;
     }
 
@@ -381,9 +419,6 @@ void NetworkConfig::ResetMqtt() {
         SleepMs(500);
         iot_model_obj->Start();
     }
-    // iot_->Stop();
-    // SleepMs(500);
-    // iot_->Start();
 }
 
 void NetworkConfig::Close4G() {
@@ -432,3 +467,124 @@ bool NetworkConfig::IsExist4GNet() {
     return false;
 }
 
+int NetworkConfig::GetWifiRssi() {
+    std::string cmd = "iw dev wlan0 link";
+    std::regex regex("signal: -(\\d+) dBm");
+    FILE *fp;
+    char buf[128];
+
+    fp = popen(cmd.c_str(), "r");
+    if (fp == nullptr) {
+        LOGE("wlan0 popen failed");
+        return 0;
+    }
+
+    while (fgets(buf, sizeof(buf), fp) != nullptr) {
+        std::string line(buf);
+        std::smatch iw_match;
+        if (std::regex_search(line, iw_match, regex) && iw_match.size() > 1) {
+            int rssi = -(std::stoi(iw_match[1].str()));
+            pclose(fp);
+            return rssi;
+        }
+    }
+
+    pclose(fp);
+    return 0;
+}
+
+bool NetworkConfig::PingAwsIotHost(const std::string &type) {
+    if (MachineInfo::aws_iot_host() == "") {
+        return false;
+    }
+
+    std::string ping_cmd = "ping -I " + type + " -c 10 -w 20 " + MachineInfo::aws_iot_host() + " &";
+    LOGW("ping_cmd:%s", ping_cmd.c_str());
+
+    std::regex error_regex("ping: bad address");
+    std::smatch error_match;
+    FILE* pipe = popen(ping_cmd.c_str(), "r");
+    if (pipe == nullptr) {
+        LOGE("ping %s popen failed", type.c_str());
+        return false;
+    }
+
+    std::string output;
+    char buffer[1024];
+    while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
+        output += buffer;
+        LOGD("buffer:%s", buffer);
+    }
+    if (output == "") {
+        LOGE("ping no output, no result");
+        pclose(pipe);
+        return false;
+    }
+
+    if (std::regex_search(output, error_match, error_regex)) {
+        LOGE("Error: %s", error_match[0].str());
+        pclose(pipe);
+        return false;
+    }
+
+    int packets_transmitted = 0, packets_received = 0, duplicates = 0;
+    float packet_loss = 0.00, min_time = 0.00, avg_time = 0.00, max_time = 0.00;
+    float packet_loss_standard = 30.00;
+    if (ParsePingOutput(output, packets_transmitted, packets_received, duplicates, packet_loss, min_time, avg_time, max_time)) {
+        LOGI("packets_transmitted:%d, packets_received:%d, duplicates:%d, packet_loss:%.2f", packets_transmitted, packets_received, duplicates, packet_loss);
+        LOGI("round-trip times (min/avg/max):%.2fms,%.2fms,%.2fms", min_time, avg_time, max_time);
+        if (packets_transmitted == 10 && packets_received >= 7 && packet_loss <= packet_loss_standard) {
+            LOGD("network[%s] is ok", type.c_str());
+            pclose(pipe);
+            return true;
+        }
+    } else {
+        LOGE("Failed to parse ping output.");
+        pclose(pipe);
+        return false;
+    }
+
+    pclose(pipe);
+    return false;
+}
+
+bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_transmitted, int& packets_received, int& duplicates, float& packet_loss, float& min_time, float& avg_time, float& max_time) {
+    std::smatch packets_match;
+    size_t foundPos = output.find("duplicates");
+    if (foundPos != std::string::npos) {
+        std::regex packets_regex("([0-9]+) packets transmitted, ([0-9]+) packets received, ([0-9]+) duplicates, ([0-9]+)% packet loss");
+        if (std::regex_search(output, packets_match, packets_regex)) {
+            packets_transmitted = std::stoi(packets_match[1].str());
+            packets_received = std::stoi(packets_match[2].str());
+            duplicates = std::stof(packets_match[3].str());
+            packet_loss = std::stof(packets_match[4].str());
+        } else {
+            LOGD("packets_regex error");
+            return false;
+        }
+    } else {
+        std::regex packets_regex("([0-9]+) packets transmitted, ([0-9]+) packets received, ([0-9]+)% packet loss");
+        if (std::regex_search(output, packets_match, packets_regex)) {
+            packets_transmitted = std::stoi(packets_match[1].str());
+            packets_received = std::stoi(packets_match[2].str());
+            packet_loss = std::stof(packets_match[3].str());
+        } else {
+            LOGD("packets_regex error");
+            return false;
+        }
+    }
+
+    std::regex times_regex("min/avg/max = ([0-9]+(?:\\.[0-9]+)?)/([0-9]+(?:\\.[0-9]+)?)/([0-9]+(?:\\.[0-9]+)?) ms");
+    std::smatch times_match;
+
+    if (std::regex_search(output, times_match, times_regex)) {
+        min_time = std::stof(times_match[1].str());
+        avg_time = std::stof(times_match[2].str());
+        max_time = std::stof(times_match[3].str());
+    } else {
+        LOGD("times_regex error");
+        return false;
+    }
+
+    return true;
+}

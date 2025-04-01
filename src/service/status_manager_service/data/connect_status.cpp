@@ -23,6 +23,7 @@ std::string wifi_sta_ipaddr {""}; //获取ip地址
 ParamMonitor<std::string> wifi_sta_ssid {""};   //获取wifi名称
 
 std::string net_4g_ccid {""}; //获取 4g_ccid
+std::string system_boot_time {"19700101000000"};
 
 void get_ipaddr(std::string& str_net4g_ip_addr, std::string& str_sta_ip_addr); //获取ip地址
 
@@ -33,6 +34,7 @@ std::string get_system_boot_time();
 void on_init()
 {
     net_4g_ccid = get_4g_ccid();
+    system_boot_time = get_system_boot_time();
 }
 
 void get_all_status(nlohmann::json& root_json)
@@ -67,8 +69,7 @@ void get_all_status(nlohmann::json& root_json)
         net_4g_ccid = get_4g_ccid();
     }
     root_json.merge_patch({{"4g_ccid", net_4g_ccid}});
-    root_json.merge_patch({{"system_boot_time", get_system_boot_time()}});
-
+    root_json.merge_patch({{"system_boot_time", system_boot_time}});
     send_4g_heartbeat(root_json);
 }
 

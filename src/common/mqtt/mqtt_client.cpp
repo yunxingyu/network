@@ -6,10 +6,13 @@ extern "C" {
 #include <unistd.h>
 }
 #include "ld_log.h"
+#include "date_time.h"
 #include <fstream>
 #include <iostream>
 
 using namespace Aws::Crt;
+
+#define SEND_MSG_TIMEOUT    30000       // 发送消息超时时间
 
 namespace Net {
 
@@ -55,6 +58,10 @@ namespace Net {
     }
 
     bool MqttClient::Publish(const std::string &topic, const std::string &payload) {
+        if (send_msg_ms_ == 0) {
+            send_msg_ms_ = GetSystemTickMs();
+        }
+
         Aws::Crt::String topic_msg = Aws::Crt::String(payload);
         Aws::Crt::String topic_crt = Aws::Crt::String(topic);
         ByteCursor payload_crt = ByteCursorFromString(topic_msg);
@@ -62,11 +69,8 @@ namespace Net {
             topic_crt, payload_crt, Mqtt5::QOS::AWS_MQTT5_QOS_AT_LEAST_ONCE);
 
         auto onPublishComplete = [this, payload](int, std::shared_ptr<Aws::Crt::Mqtt5::PublishResult> result) {
-            std::string err_msg;
-            bool is_pub_fail = false;
-            if (!result->wasSuccessful()) {
-                is_pub_fail = true;
-                err_msg = "Publish failed with error_code: " + std::to_string(result->getErrorCode());
+            if (result->wasSuccessful() == false) {
+                LOGE("Publish failed with error_code:%d[%s]", result->getErrorCode(), aws_error_str(result->getErrorCode()));
                 int error_code = result->getErrorCode();
                 if (error_callback_) {
                     error_callback_(error_code);
@@ -74,30 +78,11 @@ namespace Net {
             } else if (result != nullptr) {
                 std::shared_ptr<Mqtt5::PubAckPacket> pubAck = std::dynamic_pointer_cast<Mqtt5::PubAckPacket>(result->getAck());
                 if (pubAck->getReasonCode() != 0) {
-                    is_pub_fail = true;
-                    err_msg = "Publish failed with PubACK reason code: " + std::to_string(pubAck->getReasonCode()) + ": " + pubAck->getReasonString()->c_str();
-                    // LOGE("Publish failed with PubACK reason code:  %d : %s", result->getErrorCode(), pubAck->getReasonString()->c_str());
+                    LOGE("PubACK reason code: %d : %s\n", pubAck->getReasonCode(), pubAck->getReasonString()->c_str());
                 } else {
-                    // LOGI("******************MQtt Publish success");
+                    LOGD("Publish successs %s", payload.c_str());
+                    publish_success_ms_ = GetSystemTickMs();
                 }
-            } else {
-                is_pub_fail = true;
-                err_msg = "get result is null";
-            }
-
-            if (is_pub_fail) {
-                is_pub_fail_cnt_ += 1;
-                if (is_pub_fail_cnt_ > 10) {
-                    is_pub_fail_cnt_ = 0;
-                }
-                if (is_pub_fail_cnt_ == 0) {
-                    LOGE("Publish failed: %s", err_msg.c_str());
-                }
-            } else {
-                if (is_pub_fail_cnt_ > 0) {
-                    LOGD("Publish success %s", payload.c_str());
-                }
-                is_pub_fail_cnt_ = 0;
             }
         };
 
@@ -166,8 +151,24 @@ namespace Net {
             }
 
             if (is_connected_ && !is_subscribed_success_ && is_suber_finish_ == false) {
-                LOGI("subscribe topic");
                 is_suber_finish_ = SubscriberTopic();
+            }
+
+            if (send_msg_ms_ != 0) {
+                if (send_msg_ms_ + SEND_MSG_TIMEOUT > GetSystemTickMs()) {
+                    if (send_msg_ms_ + SEND_MSG_TIMEOUT > publish_success_ms_) {
+                        send_msg_ms_ = 0;
+                    }
+                } else {
+                    // TODO:超时，重启服务
+                    LOGD("reboot mqtt");
+                    DisconnectClient();
+                    SleepMs(500);
+                    ConnectClient();
+                }
+            }
+            if (publish_success_ms_ != 0) {
+                publish_success_ms_ = 0;
             }
 
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -203,7 +204,6 @@ namespace Net {
     }
 
     bool MqttClient::SubscriberTopic() {
-        LOGI("subscribe topic");
         std::lock_guard<std::mutex> locker(client_mutex_);
         auto onSubAck = [&](int error_code, std::shared_ptr<Mqtt5::SubAckPacket> subAck) {
             if (error_code != 0) {

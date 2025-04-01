@@ -162,8 +162,6 @@ private:
     std::atomic<bool> is_connect_first_msg_         {false};
     std::atomic<bool> is_suber_finish_              {false};
 
-    std::atomic<int> is_pub_fail_cnt_ {0}; //可用来控制打印
-
     MqttConnectCallBack             connection_callback_;
     MqttMessageCallBack             message_callback_;
     MqttSubscribeCallBack           subscribe_callback_;
@@ -174,6 +172,9 @@ private:
     Aws::Crt::Allocator* g_allocator_ {nullptr};
     std::shared_ptr<Mqtt5::SubscribePacket> mqtt5_suber_topics_ {nullptr};
     std::shared_ptr<Mqtt5::Mqtt5Client> mqtt5_client_ptr_       {nullptr};
+
+    std::atomic<uint64_t> send_msg_ms_          {0};    // 发送消息时间
+    std::atomic<uint64_t> publish_success_ms_   {0};    // 消息发送成的时间
 };
 
 }

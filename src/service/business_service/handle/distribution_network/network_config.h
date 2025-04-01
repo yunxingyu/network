@@ -39,6 +39,7 @@ typedef enum {
     WM_NULL     = 0,    // 无效
     WM_STA      = 1,    // STA
     WM_AP       = 2,    // AP
+    WM_STA_POOR = 3,    // 弱网
 } WLAN0_MODE;
 
 typedef enum {
@@ -168,6 +169,37 @@ private:
      */
     std::string ParseStrToStaInfo(const std::string& str_line, const std::string& key);
 
+    /**
+     * @brief WiFi信号强度获取接口
+     * 
+     * @return int 信号强度 单位[dBm]
+     */
+    int GetWifiRssi();
+
+    /**
+     * @brief Ping iot域名
+     * 
+     * @param type 
+     * @return true 网络较好
+     * @return false 网络较弱
+     */
+    bool PingAwsIotHost(const std::string &type);
+
+    /**
+     * @brief 解析ping结果
+     * 
+     * @param output 
+     * @param packets_transmitted 
+     * @param packets_received 
+     * @param packet_loss 
+     * @param min_time 
+     * @param avg_time 
+     * @param max_time 
+     * @return true 
+     * @return false 
+     */
+    bool ParsePingOutput(const std::string& output, int& packets_transmitted, int& packets_received, int& duplicates, float& packet_loss, float& min_time, float& avg_time, float& max_time);
+
 public:
     //EventBus evb_;
     //ShmCfg mp_cfg_;
@@ -179,7 +211,6 @@ public:
     bool thread_running_                    {false};
     bool is_has_4g_                         {false};            // 是否有4G
     std::atomic<bool> is_distributing_net_  {false};            // 配网标志位
-    std::atomic<int> check_times_           {0};                // 检测次数
     BaseIot *iot_                           {nullptr};
 
     std::atomic<int> wlan0_model_           {WM_NULL};          // 网络WLAN0 模式 
