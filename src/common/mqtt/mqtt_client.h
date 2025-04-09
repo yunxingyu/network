@@ -146,6 +146,7 @@ private:
     void SetConnected(bool connected) {
         is_connected_ = connected;
         is_subscribed_success_ = false;
+        is_suber_finish_ = false;
         if (connection_callback_) {
             connection_callback_(connected);
         }
