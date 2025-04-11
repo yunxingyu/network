@@ -16,6 +16,10 @@ namespace DevModelStatus {
     int mow_zone; // 割草划区任务状态
     int mow_full; // 割草全图任务状态
 
+    ParamMonitor<bool> mow_remote_flag(false); 
+    int mow_remote_cutter_height = 0;
+    int mow_remote_cutter_ctl = 0;
+
     ParamMonitor<bool> ota_status_changed{false};
     int ota_upgrade_type{0};
 
@@ -90,6 +94,11 @@ namespace DevModelStatus {
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_GLOBAL_MOW_STATUS_FB, &full_mow_st);
         mow_full = (int)full_mow_st.mow_status;
         root_json.merge_patch({{"mow_full", mow_full}});
+
+        nlohmann::json mow_remote_josn;
+        mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
+        mow_remote_josn["cutter_ctl"] = mow_remote_cutter_ctl;
+        root_json.merge_patch({{"mow_remote", mow_remote_josn}});
     }
 
     void get_changed_status(nlohmann::json &root_json) {
@@ -150,6 +159,14 @@ namespace DevModelStatus {
         get_mow_zone_status(root_json);
         get_mow_full_status(root_json);
         get_pose(root_json);
+
+        if(mow_remote_flag){
+            mow_remote_flag.reset();  
+            nlohmann::json mow_remote_josn;
+            mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
+            mow_remote_josn["cutter_ctl"] = mow_remote_cutter_ctl;
+            root_json.merge_patch({{"mow_remote", mow_remote_josn}});
+        }
     }
 
     void get_upgrading_status(nlohmann::json &root_json) {

@@ -133,6 +133,13 @@ struct ExitRemote
 };
 
 
+struct MowRemote
+{
+    int cutter_height = -1;
+    int cutter_ctl = -1;
+};
+//NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowRemote, cutter_height, cutter_ctl)
+
 }
 
 #pragma pack(pop)

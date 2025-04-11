@@ -84,6 +84,9 @@ static const char* modeToString(DevModelStatus::EU_DevModel model)
         case    DevModelStatus::EU_DevModel::GOTO_TARGET:
         return "goto_target";
         break;
+        case    DevModelStatus::EU_DevModel::MOW_BORDER:
+        return "mow_border";
+        break;
         case    DevModelStatus::EU_DevModel::MS_CNT:
         return "unknow mode";
         break;    
@@ -318,7 +321,14 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
         prev_mow_status.sub_status,  subModeToString((DevModelStatus::EU_MappingStatus)prev_mow_status.sub_status),
         mow_status.MowerStatus, modeToString(DevModelStatus::dev_model()), 
         mow_status.sub_status,  subModeToString(DevModelStatus::mapping_status()));
-
+    if(prev_mow_status.MowerStatus ==  (int)DevModelStatus::EU_DevModel::MOW_BORDER && 
+        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MOW_BORDER){
+        // 退出遥控割草
+        LOGI("********** quit mow_remote cutter");
+        DevModelStatus::mow_remote_cutter_ctl = 0;
+        DevModelStatus::mow_remote_cutter_height = 50;
+        DevModelStatus::mow_remote_flag = true;
+    }
     prev_mow_status = mow_status;
     if (DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();

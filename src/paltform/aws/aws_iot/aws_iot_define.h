@@ -75,6 +75,8 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"anti_loss_radius", Protocol::EU_IotCmd::IOT_CMD_CTRL_ANTO_LOSS_RADIUS},
     {"exit_remote", Protocol::EU_IotCmd::IOT_CMD_CTRL_EXIT_REMOTE},
 
+    {"mow_remote", Protocol::EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE},
+
 };
 
 }

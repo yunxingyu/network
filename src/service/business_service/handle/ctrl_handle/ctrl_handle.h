@@ -38,7 +38,8 @@ public:
     int exec_handle(LDCtrlCmd::AlgorithmFactoryTest data);
 
     int exec_handle(LDCtrlCmd::AntiLossRadius data);
-
+    int exec_handle(LDCtrlCmd::MowRemote data);
+    
     void factory_reset();
 
     bool Get_factory_test_flag() { return factory_test_flag_; }

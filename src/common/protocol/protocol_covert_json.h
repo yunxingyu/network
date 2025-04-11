@@ -370,6 +370,22 @@ public:
         LOGD("ReqAllMappingPath recv msg: %s", data);
         return true;
     }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRemote &protocol_data)
+    {
+        LOGD("MowRemote recv msg: %s", data);
+        nlohmann::json root_json = nlohmann::json::parse(data);
+        bool bret = false;
+        if (root_json.contains("cutter_height")) {
+            protocol_data.cutter_height = root_json["cutter_height"].get<int>();
+            bret = true;
+        }
+        if (root_json.contains("cutter_ctl")) {
+            protocol_data.cutter_ctl = root_json["cutter_ctl"].get<int>();
+            bret = true;
+        }
+        return bret;
+    }
 };
 
 }

@@ -78,8 +78,9 @@ public:
             {EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE, COVERT_FUN(ClearErrCode)},
             {EU_IotCmd::IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST, COVERT_FUN(AlgorithmFactoryTest)},
             {EU_IotCmd::IOT_CMD_CTRL_ANTO_LOSS_RADIUS, COVERT_FUN(AntiLossRadius)},
-            {EU_IotCmd::IOT_CMD_CTRL_EXIT_REMOTE, COVERT_FUN(ExitRemote)}
-            
+            {EU_IotCmd::IOT_CMD_CTRL_EXIT_REMOTE, COVERT_FUN(ExitRemote)},
+
+            {EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE, COVERT_FUN(MowRemote)}  
 
         };
     }
