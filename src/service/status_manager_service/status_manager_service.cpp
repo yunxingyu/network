@@ -46,19 +46,9 @@ void StatusManagerService::OnInit() {
     ConnectedStatus::bt_state.RegisterChangedCallback([this](int status) {
         LOGI("bt_state is changed: bt_state: %d", status);
         if (status == 1) {
-            // SendImportProps(EU_PlatformType::BLE_PLATFORM);  // 改为bt_login变化时才发送
+            SendImportProps(EU_PlatformType::BLE_PLATFORM);
             //nlohmann::json change_status_json;
             //PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
-        }
-    });
-
-    ConnectedStatus::bt_login_state.RegisterChangedCallback([this](int status) {
-        LOGI("bt_login_state is changed: bt_login_state: %d", status);
-        if (status == 1) {
-            SendImportProps(EU_PlatformType::BLE_PLATFORM);
-            // nlohmann::json change_status_json;
-            // PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
-            // ConnectedStatus::bt_state.reset();
         }
     });
 

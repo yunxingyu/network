@@ -51,6 +51,13 @@ public:
     
 private:
     /**
+     * @brief 更新连接状态
+     * 
+     * @param connect_flag 
+     */
+    void UpdateConnected(bool connect_flag);
+
+    /**
      * @brief 发送数据 蓝牙协议封装 数据加密
      * @param p_data 
      * @param p_data_len 

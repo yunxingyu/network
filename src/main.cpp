@@ -9,20 +9,20 @@
 
 bool g_running = false;
 
-static long long GetNow_Steady_Ms()
-{
-	return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
+// static long long GetNow_Steady_Ms()
+// {
+// 	return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+// }
 
-static long long GetNow_Steady_Sec()
-{
-	return static_cast<long long>(GetNow_Steady_Ms() * 0.001f);
-}
+// static long long GetNow_Steady_Sec()
+// {
+// 	return static_cast<long long>(GetNow_Steady_Ms() * 0.001f);
+// }
 
 int main(int argc, char *argv[]) {
     LOGD("hello. new iot. ...... ");
     g_running = true;
-    auto tt0 = GetNow_Steady_Sec();
+    // auto tt0 = GetNow_Steady_Sec();
     std::shared_ptr<ModelIotNetwork> iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
     std::shared_ptr<CloudStorageFactory> cloud_storage_factory_ptr = std::make_shared<AwsS3::AwsS3Factory>();
     std::shared_ptr<ModelBle> ble_model_ptr = std::make_shared<BleClient>();
@@ -36,8 +36,8 @@ int main(int argc, char *argv[]) {
 
     while (g_running) {
         SleepMs(1000 * 30);
-        LOGD("New iot. running. 20250218.  System boot:[%llds]. iot run:[%llds] ...... ", 
-            GetNow_Steady_Sec(), (GetNow_Steady_Sec() - tt0));
+        // LOGD("New iot. running. 20250218.  System boot:[%llds]. iot run:[%llds] ...... ", 
+        //     GetNow_Steady_Sec(), (GetNow_Steady_Sec() - tt0));
     }
 
     return 0; 
