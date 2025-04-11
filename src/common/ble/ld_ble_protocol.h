@@ -144,6 +144,8 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
    // {LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE_EXIT,           Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS}, // 退出遥控模式
     {LdBleByteCmd::LD_BLE_CMD_CTL_CLEAR_ERR_CODE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE},  // 清除错误码
 
+    {LdBleByteCmd::LD_BLE_CMD_MOW_REMOTE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE},  // 清除错误码
+
     // --------- xcy add ---------
 };
 

@@ -35,6 +35,7 @@ enum class EU_DevModel {
     DORMANT         = MowStatus::MS_DORMANT,        // 休眠模式
     CAMERA_CLEANING = MowStatus::MS_CAMERA_CLEAN,   // 相机清洁
     GOTO_TARGET     = MowStatus::MS_GO_TARGET_POINT, // 定点到达
+    MOW_BORDER     = MowStatus::MS_MOW_BORDER, // 遥控割草
     MS_CNT          = MowStatus::MS_CNT             // 状态数量
 };
 NLOHMANN_JSON_SERIALIZE_ENUM(EU_DevModel, {
@@ -56,6 +57,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_DevModel, {
     {EU_DevModel::DORMANT, "dormant"},
     {EU_DevModel::CAMERA_CLEANING, "camera_cleaning"},
     {EU_DevModel::GOTO_TARGET, "gototarget"},
+    {EU_DevModel::MOW_BORDER, "bordermowing"},
     {EU_DevModel::MS_CNT, ""}
 })
 
@@ -137,6 +139,12 @@ extern bool need_send_cur_path;  //是否需要发送当前路径
 
 extern ParamMonitor<bool> ota_status_changed; // ota状态是否变化
 extern int ota_upgrade_type; // ota升级类型 0-APP触发 1-静默升级
+
+
+extern ParamMonitor<bool> mow_remote_flag;  
+extern int mow_remote_cutter_height;
+extern int mow_remote_cutter_ctl;
+
 
 /**
  * OTA状态更新调用

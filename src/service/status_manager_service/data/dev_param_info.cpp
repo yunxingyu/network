@@ -65,6 +65,8 @@ void changed_music_package(int value); //音乐包变化回调
 
 void changed_factory_reset(int value); //恢复出厂设置变化回调
 
+void changed_anti_loss_switch_reset(int value);
+
 void Indoor_Test();
 
 void initMusicPackage();
@@ -85,6 +87,7 @@ void on_init()
     rain_continue_time.RegisterChangedCallback([](int value) { changed_rain_end_continue_mow_time(value); });
     music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
     factory_reset.RegisterChangedCallback([](int value) { changed_factory_reset(value); });
+    anti_loss_switch.RegisterChangedCallback([](int value) { changed_anti_loss_switch_reset(value); });
 
     initMusicPackage();
 }
@@ -316,6 +319,19 @@ void changed_factory_reset(int value)
         o_file.close();
     }
 }
+
+void changed_anti_loss_switch_reset(int value)
+{
+    LOGD("changed_anti_loss_switch_reset: %d", value);
+    if (value == 1) {
+        LOGD("recv app open anti_loss");
+        EventBusService::Instance()->SendEvent(EV_ANTI_LOSS_MODE_ON);
+    } else {
+        LOGD("recv app close anti_loss");
+        EventBusService::Instance()->SendEvent(EV_ANTI_LOSS_MODE_OFF);
+    }
+}
+
 
 void Indoor_Test() {
     // TODO. xcy add。 调试用的， 后面要去掉。强制设置成室内模式。

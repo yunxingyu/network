@@ -80,6 +80,9 @@ public:
     int exec_handle(LDCtrlCmd::ExitRemote data);
 
     int exec_handle(LDCtrlCmd::ReqAllMappingPath data);
+
+    int exec_handle(LDCtrlCmd::MowRemote data);
+    
     
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};

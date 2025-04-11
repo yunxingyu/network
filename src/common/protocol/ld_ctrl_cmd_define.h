@@ -48,7 +48,8 @@ REGISTER_PROTOCOL (
     AlgorithmFactoryTest,
     AntiLossRadius,
     ExitRemote,
-    ReqAllMappingPath
+    ReqAllMappingPath,
+    MowRemote
 )
 
 } // namespace name

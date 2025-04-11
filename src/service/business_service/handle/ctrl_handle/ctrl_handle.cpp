@@ -424,3 +424,27 @@ int CtrlHandle::exec_handle(LDCtrlCmd::ExitRemote data)
     EventBusService::Instance()->SendEvent(EV_STOP_REMOTE_CTRL_CMD);   
     return 1;
 }
+
+int CtrlHandle::exec_handle(LDCtrlCmd::MowRemote data) {
+    LOGD("CtrlHandle MowRemote Height:%d ctl:%d ... ", data.cutter_height, data.cutter_ctl);
+    bool bret = false;
+    int height = data.cutter_height;
+    if (-1 != height) {
+        // -1 表示不设置高度
+        bret = true;
+        DevModelStatus::mow_remote_cutter_height = height;
+        EventBusService::Instance()->SendEvent(EV_CHANGE_REMOTE_CTL_CUTTER_HEIGHT_CMD, &height, sizeof(height));
+    }
+    if (-1 != data.cutter_ctl) { // -1表示无效
+        bret = true;
+        DevModelStatus::mow_remote_cutter_ctl = data.cutter_ctl;
+        if (0 == data.cutter_ctl)
+            EventBusService::Instance()->SendEvent(EV_TURN_OFF_CUTTER_CMD);
+        else
+            EventBusService::Instance()->SendEvent(EV_TURN_ON_CUTTER_CMD);
+    }
+    if (bret) {
+        DevModelStatus::mow_remote_flag = true;
+    }
+    return 1;
+}
