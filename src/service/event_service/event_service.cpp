@@ -323,7 +323,6 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
         mow_status.sub_status,  subModeToString(DevModelStatus::mapping_status()));
     if(prev_mow_status.MowerStatus ==  (int)DevModelStatus::EU_DevModel::MOW_BORDER && 
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MOW_BORDER){
-        // 退出遥控割草
         LOGI("********** quit mow_remote cutter");
         DevModelStatus::mow_remote_cutter_ctl = 0;
         DevModelStatus::mow_remote_cutter_height = 50;

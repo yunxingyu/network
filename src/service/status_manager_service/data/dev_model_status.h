@@ -35,7 +35,7 @@ enum class EU_DevModel {
     DORMANT         = MowStatus::MS_DORMANT,        // 休眠模式
     CAMERA_CLEANING = MowStatus::MS_CAMERA_CLEAN,   // 相机清洁
     GOTO_TARGET     = MowStatus::MS_GO_TARGET_POINT, // 定点到达
-    MOW_BORDER     = MowStatus::MS_MOW_BORDER, // 遥控割草
+    MOW_BORDER     = MowStatus::MS_MOW_BORDER, // 骑线割草
     MS_CNT          = MowStatus::MS_CNT             // 状态数量
 };
 NLOHMANN_JSON_SERIALIZE_ENUM(EU_DevModel, {
@@ -171,5 +171,7 @@ void get_changed_status(nlohmann::json& root_json);
 void get_pose(nlohmann::json& root_json);
 
 void clean_mowing_status();
+
+void get_acc_status(nlohmann::json& root_json, bool focus);
 
 }

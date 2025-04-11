@@ -514,3 +514,8 @@ bool PathUtil::GetBleZonePathData(uint32_t increment, std::string& str_path) {
     return true;
 }
 
+bool PathUtil::GetIfAccAvailable(bool &can_acc)
+{
+    return SHM_NAVIMAP->GetIfAccAvailable(can_acc);
+}
+

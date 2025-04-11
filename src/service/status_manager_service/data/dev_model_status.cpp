@@ -26,6 +26,8 @@ namespace DevModelStatus {
     bool need_send_cur_path{false};
     int32_t last_send_path_time = GetCurrentTickMs();
 
+    bool curr_acc_aviable = false;
+
     void get_upgrading_status(nlohmann::json &root_json); // TODO: 获取固件升级进度
     void get_mowing_info();                               // TODO: 获取割草机信息
     void get_curPath(nlohmann::json &root_json);          // 更新当前路径
@@ -53,22 +55,7 @@ namespace DevModelStatus {
         robot_sta["time"] = GetSystemTickSec();
         root_json.merge_patch({{"robot_sta", robot_sta}});
         get_upgrading_status(root_json);
-
-        if (EU_MappingStatus::ACC_MAPPING == mapping_status()) // devlop分支协议
-        {
-            int32_t sec = GetSystemTickSec();
-            nlohmann::json acc_json;
-            acc_json["value"] = 1;
-            acc_json["time"] = sec;
-            root_json.merge_patch({{"acc_sta", acc_json}});
-        } else {
-            int32_t sec = GetSystemTickSec();
-            nlohmann::json acc_json;
-            acc_json["value"] = 0;
-            acc_json["time"] = sec;
-            root_json.merge_patch({{"acc_sta", acc_json}});
-        }
-
+        get_acc_status(root_json, true);
         nlohmann::json map_sta; // devlop分支协议
         map_sta["value"] = mapping_status();
         map_sta["time"] = GetSystemTickSec();
@@ -115,21 +102,7 @@ namespace DevModelStatus {
 
         if (mapping_status || bSendModel) {
             mapping_status.reset();
-            if (EU_MappingStatus::ACC_MAPPING == mapping_status()) // devlop分支协议
-            {
-                int32_t sec = GetSystemTickSec();
-                nlohmann::json acc_json;
-                acc_json["value"] = 1;
-                acc_json["time"] = sec;
-                root_json.merge_patch({{"acc_sta", acc_json}});
-            } else {
-                int32_t sec = GetSystemTickSec();
-                nlohmann::json acc_json;
-                acc_json["value"] = 0;
-                acc_json["time"] = sec;
-                root_json.merge_patch({{"acc_sta", acc_json}});
-            }
-
+            get_acc_status(root_json, false);
             nlohmann::json map_sta; // devlop分支协议
             map_sta["value"] = mapping_status();
             map_sta["time"] = GetSystemTickSec();
@@ -161,11 +134,13 @@ namespace DevModelStatus {
         get_pose(root_json);
 
         if(mow_remote_flag){
+            mow_remote_flag = false;
             mow_remote_flag.reset();  
             nlohmann::json mow_remote_josn;
             mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
             mow_remote_josn["cutter_ctl"] = mow_remote_cutter_ctl;
             root_json.merge_patch({{"mow_remote", mow_remote_josn}});
+            LOGI("mow_remote_flag true .......... ");
         }
     }
 
@@ -218,6 +193,27 @@ namespace DevModelStatus {
         mowing_info.mowing_time = 0;
         mowing_info.mowing_area = 0;
         mowing_status = mowing_info;
+    }
+
+    void get_acc_status(nlohmann::json &root_json, bool focus) {
+        bool is_acc_aviable = true;
+        if (dev_model() == EU_DevModel::MAPPING) {
+            if (!PathUtil::Instance()->GetIfAccAvailable(is_acc_aviable)) {
+                is_acc_aviable = false;
+            }
+        } else {
+            is_acc_aviable = false;
+        }
+
+        if ((is_acc_aviable != curr_acc_aviable) || focus) {
+            LOGI("focus:%d acc_aviable [%d] -> [%d]........ ", focus, curr_acc_aviable, is_acc_aviable);
+            int32_t sec = GetSystemTickSec();
+            nlohmann::json acc_json;
+            acc_json["value"] = (int)is_acc_aviable;
+            acc_json["time"] = sec;
+            root_json.merge_patch({{"acc_sta", acc_json}});
+        }
+        curr_acc_aviable = is_acc_aviable;
     }
 
     void get_curPath(nlohmann::json &root_json) {
