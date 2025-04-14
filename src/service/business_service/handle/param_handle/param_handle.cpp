@@ -10,9 +10,11 @@
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <dirent.h>
 
 #define MUSIC_PATH  "/userdata/user_cfg/music"
 #define MUSIC_DEFAULT_PATH "/userdata/user_cfg/music/default"
+#define MUSIC_CONFIG_PATH   "/userdata/user_cfg/music/music_cfg"
 #define TMP_MUSIC_PATH "/tmp/music"
 #define VOICE_PACK_DEST_PATH "/tmp/mowpack_tmp"
 
@@ -20,6 +22,29 @@
 const std::array<std::string, MAX_VOICE_FILE_NUM> g_music_name = {"null", "girl_zh", "girl_en", "girl_de", "girl_it", "girl_es", "girl_au", "girl_fr"};
 
 namespace fs = std::filesystem;
+
+bool ReadNlohmannJson(const std::string& file_path, nlohmann::json& json_data)
+{
+    std::ifstream infile(file_path);
+    if (!infile.is_open()) {
+        LOGE("ReadNlohmannJson open file[%s] error...", file_path.c_str());
+        return false;
+    }
+    infile >> json_data;
+    infile.close();
+    return true;    
+}
+bool WriteNlohmannJson(const std::string& file_path, const nlohmann::json& json_data)
+{
+    std::ofstream outfile(file_path);
+    if (!outfile.is_open()) {
+        LOGE("WriteNlohmannJson open file[%s] error...", file_path.c_str());
+        return false;
+    }
+    outfile << json_data;
+    outfile.close();
+    return true;
+}
 
 ParamHandle::ParamHandle()
 {
@@ -100,24 +125,110 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
     return nret;
 }
 
-int ParamHandle::exec_handle(LDCtrlCmd::VoiceSet& data)
-{
+int ParamHandle::exec_handle(LDCtrlCmd::VoiceSet &data) {
     int ret = -1;
 #if IOT_PLATFORM == AWS_IOT
     std::unique_lock<std::mutex> lock(voice_mutex_, std::defer_lock);
-    if(!lock.try_lock()){
+    if (!lock.try_lock()) {
         LOGE("voice_set is busy, operation not allow");
         return -1;
     }
-    
-    ret = aws_s3_download_voice(data);
+
+    if (VoiceVerCompare(data)) {
+        voice_file_config(data.english_name + '_' + data.sex); // 更新语音包
+        if (SwitchVoice(data)) // 版本相同则直接切换，
+        {
+            DevParamInfo::music_cfg_change = true;
+            return 1;
+        }
+        // 切失败则继续下载
+    }
+    ret = aws_s3_download_voice(data); // 可能会阻塞
 #endif
-    if(ret == 0){
-        // 发送UI “下载完成”屏显
-        EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
-        return 1;
+    if (ret == 0) {
+        voice_file_config(data.english_name + '_' + data.sex); // 更新语音包
+        EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS); // 发送UI “下载完成”屏显
+        if (SwitchVoice(data))  // 修改配置文件                                                    // 下载成功则切换
+        {
+            DevParamInfo::music_cfg_change = true;
+            return 1;
+        }
     }
     return -1;
+}
+
+bool ParamHandle::VoiceVerCompare(LDCtrlCmd::VoiceSet& newdata)
+{
+    LOGD("VoiceVerCompare. +++++++ ");
+    nlohmann::json j;
+    if(!ReadNlohmannJson(MUSIC_CONFIG_PATH, j)) {
+        return false;
+    }
+    std::string download_music_name = newdata.english_name + '_' + newdata.sex;
+    std::string cur_music_name("");
+    std::string cur_music_version("");
+    if (j.contains("music_language")) {
+        cur_music_name = j["music_language"].get<std::string>();
+        LOGD("VoiceVerCompare. cur_music_name: [%s] download_music_name: [%s]", cur_music_name.c_str(), download_music_name.c_str());
+    }
+
+    if (j.contains(download_music_name.c_str())) {
+        cur_music_version = j[download_music_name.c_str()].get<std::string>();
+        LOGD("VoiceVerCompare. cur_music_version:[%s]", cur_music_version.c_str());
+    }
+    else{
+        LOGD("VoiceVerCompare. no contains:[%s]", download_music_name.c_str());
+    }
+
+    bool bret = false;
+    if (cur_music_version == newdata.version) {
+        bret = true;
+    }
+    LOGD("VoiceVerCompare. bret:%d ------- ", bret);    
+    return bret;
+}
+
+bool ParamHandle::SwitchVoice(LDCtrlCmd::VoiceSet &newdata) {
+    LOGD("SwitchVoice. +++++++ ");
+    auto download_music_name = newdata.english_name + '_' + newdata.sex;
+    bool bret = false;
+    DIR *dir = opendir(MUSIC_PATH);
+    if (dir != nullptr) {
+        struct dirent *entry;
+        char file_path[512] = {0};
+        while ((entry = readdir(dir)) != NULL) {
+            if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+                continue;
+            }
+            if (strcmp(entry->d_name, download_music_name.c_str()) == 0) {
+                snprintf(file_path, sizeof(file_path), "%s/%s", MUSIC_PATH, entry->d_name);
+                LOGD("set_music_name:%s, file_path:%s", entry->d_name, file_path);
+
+                FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
+
+                char command[1024] = {0};
+                snprintf(command, sizeof(command), "tar -zxf %s -C %s", file_path, TMP_MUSIC_PATH);
+                LOGD("%s", command);
+                system(command);
+                bret = true;
+                break;
+            }
+        }
+        closedir(dir);
+    }
+    if (bret) {
+        LOGD("SwitchVoice music success ... ");
+        nlohmann::json j;
+        if (ReadNlohmannJson(MUSIC_CONFIG_PATH, j)) {
+            j["music_language"] = download_music_name;
+            j[download_music_name.c_str()] = newdata.version;
+            bret = WriteNlohmannJson(MUSIC_CONFIG_PATH, j);
+        } else {
+            bret = false;
+        }
+    }
+    LOGD("SwitchVoice. bret:%d ------- ", bret);
+    return bret;
 }
 
 int ParamHandle::exec_handle(LDCtrlCmd::GetAllProperty& data)
@@ -130,27 +241,15 @@ int ParamHandle::exec_handle(LDCtrlCmd::GetAllProperty& data)
 int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
 {
     int ret = 0;
-    LDCtrlCmd::Language language = data.music_package;
-    std::string category = data.category;
-    std::string music_url = data.music_url;
-    std::string music_md5 = data.music_md5;
-
-    if((int)language > MAX_VOICE_FILE_NUM){
-        LOGE("not support music_package[%d]", (int)language);
-        return -1;
-    }
-
     std::string str_voice_root_dir = VOICE_PACK_DEST_PATH;
-    if (fs::exists(str_voice_root_dir) == false) {
-        // mowpack_tmp目录不存在 创建
-        fs::create_directories(str_voice_root_dir);
+    if (fs::exists(str_voice_root_dir) == false) {       
+        fs::create_directories(str_voice_root_dir);  // mowpack_tmp目录不存在 创建
     }
 
     std::string str_voice_down_file = str_voice_root_dir + "/voice_pack.bin";
     LOGD("str_voice_down_file: %s", str_voice_down_file.c_str());
-    if (fs::exists(str_voice_down_file)) {
-        // voice_pack.bin文件存在 删除
-        fs::remove_all(str_voice_down_file);
+    if (fs::exists(str_voice_down_file)) {        
+        fs::remove_all(str_voice_down_file); // voice_pack.bin文件存在 删除
     }
 
     CloudDownloadInf cloud_download_inf;
@@ -158,37 +257,24 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
 
 #if IOT_PLATFORM == AWS_IOT
     S3Protocol::DownLoadFileRequest s3_download_file_request;
-    s3_download_file_request.url = music_url;
+    s3_download_file_request.url = data.music_url;
     s3_download_file_request.file_path = str_voice_down_file;
     s3_download_file_request.is_silent = 0;
-
+    s3_download_file_request.category = data.category;
     download_param = nlohmann::json(s3_download_file_request).dump();
-
 #endif
 
     DevParamInfo::voice_progress = 0;
     DevParamInfo::voice_status = "downloading";
-    DevParamInfo::voice_status_id = (int)language;
-    
+    DevParamInfo::download_music_name = data.english_name + '_' + data.sex;
     int down_load_timeout = 600 * 2;  // 超时时间改为20min
-    cloud_download_inf.StartDownLoad(download_param, [this](int progress){
-        voice_download_progress(progress);
-    }, down_load_timeout);
-
-    auto start_clock = std::chrono::steady_clock::now();
-    bool is_download_finished = false;
     bool is_download_success = false;
-    while (!is_download_finished)
+    // 注意：StartDownLoad 里返回false代表下载成功。 返回true代表返回失败。
+    if(!cloud_download_inf.StartDownLoad(download_param, [this](int progress){
+        voice_download_progress(progress);
+    }, down_load_timeout))
     {
-        is_download_finished = cloud_download_inf.IsDownloadFinished(is_download_success);
-        std::chrono::duration<double> diff = std::chrono::steady_clock::now() - start_clock;
-        if(diff.count() > down_load_timeout){
-            // cloud_download_inf.StopDownload();
-            LOGE("voice download timeout %2f> 600", diff.count());
-            is_download_success = false;
-            ret = -1;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+        is_download_success = true;
     }
     LOGD("voice download end");
     
@@ -202,37 +288,25 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     MD5 md5_t;
     char *md5out = md5_t.digestFile(str_voice_down_file.c_str());
 
-    if(strcmp(md5out, music_md5.c_str()) != 0){
+    if(strcmp(md5out, data.music_md5.c_str()) != 0){
         LOGE("voice download md5 check failed");
         DevParamInfo::voice_status = "md5_error";
         DevParamInfo::voice_progress = 0;
         return -1;
     }
-
-    ret = voice_file_config((int)language, str_voice_down_file);
     return ret;
 }
 
-int ParamHandle::voice_file_config(int music_package, const std::string& download_file_path)
+int ParamHandle::voice_file_config(const std::string& download_music_name)
 {
-    try{
-        std::string music_path = MUSIC_PATH;
-        std::string temp_music_path = TMP_MUSIC_PATH;
-        // std::string music_default_path = MUSIC_DEFAULT_PATH;
-
-        for(auto& p: fs::directory_iterator(music_path))
-        {
-            fs::path p_path = p.path();
-            std::string file_name = p_path.filename().string();
-
-            // 删除girl和boy开头文件
-            if(strncmp(file_name.c_str(), "girl", 4) == 0 || strncmp(file_name.c_str(), "boy", 3) == 0){
-                fs::remove(p_path);
-            }
+    try{ 
+        std::string strTTT = MUSIC_PATH + std::string("/") + download_music_name;
+        if(fs::exists(strTTT)){
+            fs::remove_all(strTTT);  // 移除老的语音包
         }
         FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
-        // FileUtils::RemoveAllFile(MUSIC_DEFAULT_PATH);
-
+        
+        const std::string download_file_path  = "/tmp/mowpack_tmp/voice_pack.bin";
         // 2. 更新语音包
         char command[512] = {0};
         snprintf(command, sizeof(command), "chmod -R 777 %s", download_file_path.c_str());
@@ -240,8 +314,8 @@ int ParamHandle::voice_file_config(int music_package, const std::string& downloa
         int rett = system(command);
         LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
         memset(command, 0, sizeof(command));
-        snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_PATH, g_music_name[music_package].c_str());
-        //LOGD("%s", command);
+        snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_PATH, download_music_name.c_str());
+        LOGD("%s", command);
         rett = system(command);
         LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
         // memset(command, 0, sizeof(command));
@@ -253,38 +327,25 @@ int ParamHandle::voice_file_config(int music_package, const std::string& downloa
         //LOGD("%s", command);
         rett = system(command);
         LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
-
-        // 更新 music_cfg
-        const std::string music_cfg = "/userdata/user_cfg/music/music_cfg"; 
-        std::ofstream outfile(music_cfg.c_str());
-        if (outfile.is_open()) {
-            outfile << "{\"music_language\" : \"" << g_music_name[music_package] << "\"}";
-            outfile.close();
-            LOGD("voice_file_config. write music_cfg success music_name:[%s] .... ", g_music_name[music_package].c_str());
-        } else {
-            LOGE("voice_file_config. write music_cfg error music_name:[%s] .... ", g_music_name[music_package].c_str());
-        }       
-
     }
     catch (const fs::filesystem_error& e)
     {
        DevParamInfo::voice_status = "failed";
        DevParamInfo::voice_progress = 0;
+       DevParamInfo::download_music_name = "";
        LOGE("voice file config file failed: %s", e.what());
        return -1;
     }
     DevParamInfo::voice_status = "success";
-    DevParamInfo::music_package = music_package;
+    DevParamInfo::download_music_name = download_music_name;
     return 0;
 }
 
-void ParamHandle::voice_download_progress(int progress)
-{
+void ParamHandle::voice_download_progress(int progress){
     if(cur_download_voice_progress_ != progress){
         cur_download_voice_progress_ = progress;
         LOGD("voice download progress[%d]", progress);
         DevParamInfo::voice_progress = progress;
-        //DevParamInfo::voice_status = "downloading";
     }
 }
 

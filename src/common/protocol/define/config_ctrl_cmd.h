@@ -65,12 +65,16 @@ enum class Language
 /*******S3服务有效 ******/
 struct VoiceSet
 {
-    Language music_package;       //
+    //Language music_package;       //
+    std::string version;
     std::string category;   // S3桶名称
     std::string music_url;
     std::string music_md5;
+    std::string english_name;
+    std::string sex;
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(VoiceSet, music_package, category, music_url, music_md5)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(VoiceSet, version, category, music_url, music_md5, english_name, sex)
+//NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(VoiceSet, music_package, category, music_url, music_md5)
 #else
 struct VoiceSet
 {

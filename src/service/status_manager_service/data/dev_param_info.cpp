@@ -36,6 +36,8 @@ ParamMonitor<int> rain_switch       {0};
 ParamMonitor<int> voice_status_id = 0;  
 ParamMonitor<std::string> voice_status       {""};
 ParamMonitor<int> voice_progress       {0};
+ParamMonitor<bool> music_cfg_change = false; 
+ParamMonitor<std::string> download_music_name ;// 下载语音包的名字
 
 FwVersion fw_version {"", 0, 0, 0};
 ParamMonitor<int> factory_reset {0};
@@ -67,9 +69,7 @@ void changed_factory_reset(int value); //恢复出厂设置变化回调
 
 void changed_anti_loss_switch_reset(int value);
 
-void Indoor_Test();
-
-void initMusicPackage();
+void get_music_cfg(nlohmann::json& root_json);
 
 void on_init()
 {
@@ -88,8 +88,6 @@ void on_init()
     music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
     factory_reset.RegisterChangedCallback([](int value) { changed_factory_reset(value); });
     anti_loss_switch.RegisterChangedCallback([](int value) { changed_anti_loss_switch_reset(value); });
-
-    initMusicPackage();
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -124,7 +122,7 @@ void get_all_status(nlohmann::json& root_json)
         nlohmann::json json_temp;
         json_temp["state"] = voice_status();
         json_temp["progress"] = voice_progress();
-        json_temp["id"] = voice_status_id();
+        json_temp["name"] = download_music_name();
         json_temp["time"] = GetSystemTickSec();
         root_json.merge_patch({ {"voice_status", json_temp} });
     }
@@ -187,12 +185,16 @@ void get_changed_status(nlohmann::json& root_json)
         nlohmann::json json_temp;
         json_temp["state"] = voice_status();
         json_temp["progress"] = voice_progress();
-        json_temp["id"] = voice_status_id();
+        json_temp["name"] = download_music_name();
         json_temp["time"] = GetSystemTickSec();
         root_json.merge_patch({ {"voice_status", json_temp} });
     }
 
-    Indoor_Test();
+    if (music_cfg_change) {
+        music_cfg_change = false;
+        music_cfg_change.reset();
+        get_music_cfg(root_json);
+    }
 }
 
 void init_fw_version()
@@ -332,51 +334,12 @@ void changed_anti_loss_switch_reset(int value)
     }
 }
 
-
-void Indoor_Test() {
-    // TODO. xcy add。 调试用的， 后面要去掉。强制设置成室内模式。
-    if (fs::exists("Indoor_Test.txt")) {
-        static uint64_t prevTs = 0;
-        auto curr = GetSystemTickSec();
-        if (curr - prevTs > 1000 * 60) {
-            prevTs = curr;
-            LOGD("Indoor_Test. set indoor ........ ");
-            DevParamInfo::indoor_switch = 1;
-            EventBusService::Instance()->SendEvent(EV_INDOOR_MODE_ENTER);
-        }
-    }
-}
-
-// 初始化语音包。理论上共享内存和 /userdata/user_cfg/music/music_cfg 一致的。
-// 升级的时候如果存在语音包，会覆盖掉上述目录的，但是不会改共享内存的值。
-// 所以这里保持两者统一，以目录中的语音包为准。
-void initMusicPackage() {
-    const std::string filename = "/userdata/user_cfg/music/music_cfg";
-    std::ifstream infile(filename.c_str());
-    if (!infile.is_open()) {
-        LOGE("initMusicPackage open file[%s] error ...", filename.c_str());
-        return;
-    }
-
+void get_music_cfg(nlohmann::json &root_json) {
     nlohmann::json j;
-    infile >> j;
-    infile.close();
-
-    if (j.contains("music_language")) {
-        std::string music_language = j["music_language"].get<std::string>();
-        int currIndex = 0;
-        for (auto ii : g_music_name) {
-            if (ii == music_language) {
-                music_package = currIndex;
-                LOGD("initMusicPackage. set value. currIndex:%d music_language:%s", currIndex, music_language.c_str());
-                return;
-            }
-            currIndex++;
-        }
-    } else {
-        LOGE("initMusicPackage. Could not find 'music_language' in file[%s] ...", filename.c_str());
+    if (!ReadNlohmannJson("/userdata/user_cfg/music/music_cfg", j)) {
+        LOGE("read music_cfg failed");
         return;
     }
-    LOGE("initMusicPackage. error ");
+    root_json["music_cfg"] = j;
 }
 }

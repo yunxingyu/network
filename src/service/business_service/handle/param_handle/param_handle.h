@@ -11,6 +11,11 @@
 #define MAX_VOICE_FILE_NUM 8
 extern const std::array<std::string, MAX_VOICE_FILE_NUM> g_music_name;
 
+
+bool ReadNlohmannJson(const std::string& file_path, nlohmann::json& json_data);
+bool WriteNlohmannJson(const std::string& file_path, const nlohmann::json& json_data);
+
+
 class ParamHandle
 {
 public:
@@ -27,9 +32,15 @@ public:
 private:
     int aws_s3_download_voice(LDCtrlCmd::VoiceSet& data);
 
-    int voice_file_config(int music_package, const std::string& download_file_path);
+    int voice_file_config(const std::string& download_music_name);
 
     void voice_download_progress(int progress);
+
+    // 语音包版本比较。 相同返回true
+    bool VoiceVerCompare(LDCtrlCmd::VoiceSet& newdata);
+
+    // 更改配置文件用的。成功返回true
+    bool SwitchVoice(LDCtrlCmd::VoiceSet& newdata); 
 
 private:
     int cur_download_voice_progress_    {0};
