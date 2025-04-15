@@ -23,8 +23,7 @@ const std::array<std::string, MAX_VOICE_FILE_NUM> g_music_name = {"null", "girl_
 
 namespace fs = std::filesystem;
 
-bool ReadNlohmannJson(const std::string& file_path, nlohmann::json& json_data)
-{
+bool ReadNlohmannJson(const std::string &file_path, nlohmann::json &json_data) {
     std::ifstream infile(file_path);
     if (!infile.is_open()) {
         LOGE("ReadNlohmannJson open file[%s] error...", file_path.c_str());
@@ -32,16 +31,18 @@ bool ReadNlohmannJson(const std::string& file_path, nlohmann::json& json_data)
     }
     infile >> json_data;
     infile.close();
-    return true;    
+    return true;
 }
-bool WriteNlohmannJson(const std::string& file_path, const nlohmann::json& json_data)
-{
+bool WriteNlohmannJson(const std::string &file_path, const nlohmann::json &json_data) {
+    // return (-1 == FileUtils::WriteBinaryFile(file_path, json_data.dump(4),json_data.dump(4).size()));
     std::ofstream outfile(file_path);
     if (!outfile.is_open()) {
         LOGE("WriteNlohmannJson open file[%s] error...", file_path.c_str());
         return false;
     }
-    outfile << json_data;
+    outfile << json_data.dump(4);
+    outfile << "\n";
+    outfile.flush();
     outfile.close();
     return true;
 }
@@ -300,12 +301,20 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
 int ParamHandle::voice_file_config(const std::string& download_music_name)
 {
     try{ 
-        std::string strTTT = MUSIC_PATH + std::string("/") + download_music_name;
-        if(fs::exists(strTTT)){
-            fs::remove_all(strTTT);  // 移除老的语音包
+        // std::string strTTT = MUSIC_PATH + std::string("/") + download_music_name;
+        // if(fs::exists(strTTT)){
+        //     fs::remove_all(strTTT);  // 移除老的语音包
+        // }
+        // FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
+
+        std::string fileToRemove = MUSIC_PATH + std::string("/") + download_music_name;
+        if (fs::exists(fileToRemove)) {
+            if (!fs::remove(fileToRemove)) {
+                LOGE("fs::remove:[%s] error ... ", fileToRemove.c_str());
+            }
         }
-        FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
-        
+        fs::remove_all(TMP_MUSIC_PATH);
+
         const std::string download_file_path  = "/tmp/mowpack_tmp/voice_pack.bin";
         // 2. 更新语音包
         char command[512] = {0};
