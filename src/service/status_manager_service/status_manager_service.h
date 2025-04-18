@@ -62,6 +62,8 @@ private:
 
     void IsUploadForbidData();
 
+    void IsUploadRidData();
+
     void IsUploadMowReport();
 
     /**

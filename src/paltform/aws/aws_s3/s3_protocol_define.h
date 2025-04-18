@@ -32,6 +32,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SendDeviceCode, type, code)
 #define S3_FILE_TYPE_MAP        "map"
 #define S3_FILE_TYPE_PATH       "path"
 #define S3_FILE_TYPE_AREA       "area"
+#define S3_FILE_TYPE_RID_AREA   "ridable_area"
 #define S3_FILE_TYPE_RECORD     "record"
 #define S3_FILE_TYPE_TXT_LOG    "txt_log"
 #define S3_FILE_TYPE_DRC_LOG    "drc_log"

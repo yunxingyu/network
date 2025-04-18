@@ -38,11 +38,6 @@ private:
     */
     void UploadThread();
 
-    /**
-     * @brief 上传地图数据
-     */
-    int UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len);
-
     bool MapInfoIsChanged();
 private:
     // std::string has_uploading_path_id_;

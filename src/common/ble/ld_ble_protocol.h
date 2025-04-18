@@ -86,6 +86,7 @@ typedef enum {
     LD_BLE_CMD_ALGORITHM_FACTORY_TEST       = 0x4B,     // 算法跑机测试
     LD_BLE_CMD_MOW_REMOTE                   = 0x4C,     // 遥控割草指令
     LD_BLE_CMD_MOW_CUR_PATH                 = 0x4D,     // 割草实时路径
+    LD_BLE_CMD_MOW_RID_START                = 0x4E,     // 开始骑线割草
 
     LD_BLE_CMD_STATUS_REPORTED              = 0xFF      // 设备状态上报
 
@@ -145,8 +146,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_CTL_CLEAR_ERR_CODE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE},  // 清除错误码
 
     {LdBleByteCmd::LD_BLE_CMD_MOW_REMOTE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE},  // 清除错误码
-
-    // --------- xcy add ---------
+    {LdBleByteCmd::LD_BLE_CMD_MOW_RID_START,        Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_RID_START},   // 开始骑线割草
 };
 
 struct LDBleData {

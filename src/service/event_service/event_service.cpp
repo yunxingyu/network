@@ -378,6 +378,8 @@ void EventBusService::ev_ui_cutter_done_handle(EvMsg &msg) {
     DevParamInfo::mow_count = DevShmObj::dev_cfg_shm.GetInt("mow_count", 1);
     DevParamInfo::mow_mode = DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0);
     DevParamInfo::cutter_height = DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50);
+    DevParamInfo::mow_head = DevShmObj::dev_cfg_shm.GetInt("mow_head", 0);
+    DevParamInfo::rid_switch = DevShmObj::dev_cfg_shm.GetInt("mow_ride_border", 0);
 }
 
 void EventBusService::ev_factory_reset_handle(EvMsg &msg) {
@@ -418,6 +420,7 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     FileParamInfo::map_time = "";
     FileParamInfo::path_time = "";
     FileParamInfo::area_time = "";
+    FileParamInfo::ridable_area_time = "";
 
     FileParamInfo::has_map_changed = 0;
 }

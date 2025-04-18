@@ -46,15 +46,17 @@ public:
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG == cmd)
             {
-                // {"mow_count":1,"mow_mode":0,"cutter_height":60}
                 if(root_json.contains("mow_count")){
                     protocol_data.mow_count = root_json["mow_count"].get<int>();
                 }
                 if(root_json.contains("mow_mode")){
                     protocol_data.mow_mode = root_json["mow_mode"].get<int>();
                 }
-                if(root_json.contains("cutter_height")){
-                    protocol_data.cutter_height = root_json["cutter_height"].get<int>();
+                if(root_json.contains("mow_head")){
+                    protocol_data.mow_head = root_json["mow_head"].get<int>();
+                }
+                if(root_json.contains("rid_switch")){
+                    protocol_data.rid_switch = root_json["rid_switch"].get<int>();
                 }
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG == cmd)
@@ -200,6 +202,9 @@ public:
         case EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE:
             protocol_data.task_cmd = TaskCtrlCmd::PAUSE_CHARGE_TASK;
             break;
+        case EU_IotCmd::IOT_CMD_TASK_MOW_RID_START:
+            protocol_data.task_cmd = TaskCtrlCmd::START_RID_MOW_TASK;
+            break;
         default:
             return false;
         }
@@ -264,6 +269,12 @@ public:
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSetCtrl& protocol_data)
+    {
+        LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        JSON_TO_PROTOCOL(protocol_data, data)
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, RidableAreaSetCtrl& protocol_data)
     {
         LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         JSON_TO_PROTOCOL(protocol_data, data)

@@ -100,6 +100,8 @@ void StatusManagerService::ParamMonitorThread() {
 
         IsUploadForbidData();
 
+        IsUploadRidData();
+
         IsUploadMowReport();
 
         IsStartUploadLog();
@@ -204,17 +206,6 @@ void StatusManagerService::IsUploadForbidData() {
 
     if ((ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) 
         /*&& DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING */) {
-        #if 0
-        if (FileParamInfo::cur_used_area_id().empty()) {
-            map_cloud_handle_obj->StopUploadMapAreaThread();
-            return;
-        }
-        
-        // TODO: 上传地图数据
-        if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {
-            map_cloud_handle_obj->StartUploadMapAreaThread();
-        }
-        #endif
 
         if(FileParamInfo::need_upload_area)
         {
@@ -224,6 +215,19 @@ void StatusManagerService::IsUploadForbidData() {
     } else {
         //LOGW(" StopUploadMapAreaThread ...... ");
         //map_cloud_handle_obj->StopUploadMapAreaThread();
+    }
+}
+
+void StatusManagerService::IsUploadRidData() {
+    auto map_cloud_handle_obj = CloudFileService::Instance()->GetMapCloudHandle();
+    if (map_cloud_handle_obj == nullptr) {
+        return;
+    }
+
+    if (ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) {
+        if (FileParamInfo::need_upload_rid_area) {
+            map_cloud_handle_obj->StartUploadMapRidAreaThread();
+        }
     }
 }
 

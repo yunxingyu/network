@@ -24,6 +24,8 @@ ParamMonitor<int> dev_pin {0};
 ParamMonitor<int> mow_count     {0};
 ParamMonitor<int> mow_mode      {0};
 ParamMonitor<int> cutter_height {0};
+ParamMonitor<int> mow_head      {0};
+ParamMonitor<int> rid_switch    {0};
 ParamMonitor<int> volume        {0};
 ParamMonitor<int> music_package {0};
 ParamMonitor<int> rain_continue_time {0};
@@ -59,6 +61,10 @@ void changed_mow_mode(int value); //割草模式变化回调
 
 void changed_cutter_height(int value); //割草高度变化回调
 
+void changed_mow_head(int value); //切割角度变化回调
+
+void changed_rid_switch(int value); //骑线开关变化回调
+
 void changed_rain_switch(int value); //雨天开关变化回调
 
 void changed_rain_end_continue_mow_time(int value); //雨天结束继续割草时间变化回调
@@ -83,6 +89,8 @@ void on_init()
     mow_count.RegisterChangedCallback([](int value) { changed_mow_count(value); });
     mow_mode.RegisterChangedCallback([](int value) { changed_mow_mode(value); });
     cutter_height.RegisterChangedCallback([](int value) { changed_cutter_height(value); });
+    mow_head.RegisterChangedCallback([](int value) { changed_mow_head(value); });
+    rid_switch.RegisterChangedCallback([](int value) { changed_rid_switch(value); });
     rain_switch.RegisterChangedCallback([](int value) { changed_rain_switch(value); });
     rain_continue_time.RegisterChangedCallback([](int value) { changed_rain_end_continue_mow_time(value); });
     music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
@@ -104,12 +112,13 @@ void get_all_status(nlohmann::json& root_json)
         {"factory_reset", factory_reset()},
     });
 
-    // "param_set":{"cutter_height":60,"mow_count":2,"mow_mode":0},  适配老协议
     nlohmann::json param_set;
     param_set.merge_patch({
         {"cutter_height", cutter_height()},
         {"mow_count", mow_count()},
         {"mow_mode", mow_mode()},
+        {"mow_head", mow_head()},
+        {"rid_switch", rid_switch()},
     });
     root_json.merge_patch({{"param_set", param_set}});
 
@@ -130,15 +139,19 @@ void get_all_status(nlohmann::json& root_json)
 
 void get_changed_status(nlohmann::json& root_json) 
 {
-    if (cutter_height || mow_count || mow_mode) {
+    if (cutter_height || mow_count || mow_mode || mow_head || rid_switch) {
         mow_count.reset();
         mow_mode.reset();
         cutter_height.reset();
+        mow_head.reset();
+        rid_switch.reset();
         nlohmann::json param_set;
         param_set.merge_patch({
             {"cutter_height", cutter_height()},
             {"mow_count", mow_count()},
             {"mow_mode", mow_mode()},
+            {"mow_head", mow_head()},
+            {"rid_switch", rid_switch()},
         });
         root_json.merge_patch({{"param_set", param_set}});
     }
@@ -225,6 +238,8 @@ void init_fw_version()
 void init_config()
 {
     cutter_height.reset(DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50));
+    mow_head.reset(DevShmObj::dev_cfg_shm.GetInt("mow_head", 0));
+    rid_switch.reset(DevShmObj::dev_cfg_shm.GetInt("mow_ride_border", 0));
     mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("mow_count", 1));
     mow_mode.reset(DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0));
     rain_switch.reset(DevShmObj::dev_cfg_shm.GetInt("rain_switch", 0));
@@ -287,6 +302,17 @@ void changed_cutter_height(int value)
     LOGE("changed_cutter_height: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("cutter_height", value);
     EventBusService::Instance()->SendEvent(EV_CUTTER_HIGH_CHANGE, &value, sizeof(value));
+}
+
+void changed_mow_head(int value) {
+    LOGI("changed_mow_head:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("mow_head", value);
+}
+
+void changed_rid_switch(int value) {
+    LOGI("changed_rid_switch:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("mow_ride_border", value);
+    EventBusService::Instance()->SendEvent(EV_SET_MOW_RIDE_BORDER_CMD, &value, sizeof(value));
 }
 
 void changed_rain_switch(int value)

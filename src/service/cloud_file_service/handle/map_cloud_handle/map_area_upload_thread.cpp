@@ -40,13 +40,6 @@ void MapAreaUploadThread::StopUploadThread()
 void MapAreaUploadThread::UploadThread()
 {
     LOGI("MapAreaUploadThread::UploadThread Start");
-#if 0
-    if(FileParamInfo::cur_used_area_id() == FileParamInfo::has_uploaded_area_id()){
-        LOGD("cur forbid id %s is same as has uploaded forbid id %s, no need to upload, MapAreaUploadThread::UploadThread End", 
-            FileParamInfo::cur_used_area_id().c_str(), FileParamInfo::has_uploaded_area_id().c_str());
-        return;
-    }
-#endif
     has_uploading_area_time_ = FileParamInfo::cur_used_area_id();
 
     std::string upload_param;
@@ -74,7 +67,7 @@ void MapAreaUploadThread::UploadThread()
     // 上传直到成功，或者被外界中断
     while(!stop_thread_){
         // 上传数据
-        if(UploadDataToCloud(upload_param, str_forbid_info.c_str(), str_forbid_info.length()) == 0){
+        if(upload_inf_ptr_->StartUpload(upload_param, str_forbid_info.c_str(), str_forbid_info.length()) == 0){
             //FileParamInfo::area_time = has_uploading_area_time_;
             //FileParamInfo::has_uploaded_area_id = has_uploading_area_time_;
             LOGI("MapAreaUploadThread::UploadThread success. update area_time ... "); 
@@ -90,34 +83,6 @@ void MapAreaUploadThread::UploadThread()
     LOGI("MapAreaUploadThread::UploadThread End"); 
 }
 
-
-int MapAreaUploadThread::UploadDataToCloud(const std::string& upload_param, const char* file_data, uint64_t len)
-{
-    bool upload_result = false; // 上传结果
-    
-    if(!upload_inf_ptr_->StartUpload(upload_param, file_data, len)){
-        LOGD("MapAreaUploadThread::UploadDataToCloud StartUpload Fail");
-        return -1;
-    }
-
-    while(!stop_thread_)
-    {
-        if(upload_inf_ptr_->IsUploadFinished(upload_result))
-        {
-            if(upload_result){
-                LOGD("MapAreaUploadThread::UploadDataToCloud Success");
-                return 0;
-            }else{
-                LOGD("MapAreaUploadThread::UploadDataToCloud Fail");
-                return -1;
-            }
-        }
-
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    }
-
-    return -1;
-}
 
 bool MapAreaUploadThread::SaveDataToForbidFile()
 {
@@ -189,3 +154,61 @@ void MapAreaUploadThread::ClearForbidFile()
         FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, area_info_json.c_str(), area_info_json.size());
     }
 }
+
+void MapAreaUploadThread::StartUploadRidAreaThread() {
+    std::lock_guard<std::mutex> lock(map_mutex_);
+    if (is_rid_uploading_ == false) {
+        LOGI("MapAreaUploadThread::StartUploadRidAreaThread()");
+        is_rid_uploading_ = true;
+        std::thread(&MapAreaUploadThread::UploadRidAreaThread, this).detach();
+    }
+}
+
+void MapAreaUploadThread::StopUploadRidAreaThread() {
+    LOGI("MapAreaUploadThread::StopUploadRidAreaThread()");
+
+    std::lock_guard<std::mutex> lock(map_mutex_);
+    is_rid_uploading_ = false;
+}
+
+void MapAreaUploadThread::UploadRidAreaThread() {
+    LOGI("MapAreaUploadThread::UploadRidAreaThread Start");
+
+    std::string upload_param;
+    S3Protocol::UploadFileRequest upload_req; // 上传文件请求
+    upload_req.category = "device";
+    upload_req.sub_category = "ridable_area";
+    upload_req.file_name = "ridable_area_" + MachineInfo::dev_sn+".txt";
+    upload_req.file_type = S3_FILE_TYPE_RID_AREA;
+    upload_param = nlohmann::json(upload_req).dump();
+
+    // 获取数据
+    std::string str_rid_area_info;
+    RemoteMapManager::Instance()->GetMapAllRidAreaInfo(str_rid_area_info);
+
+    if (str_rid_area_info.empty()) {
+        LOGE("MapAreaUploadThread::UploadRidAreaThread GetMapAllRidAreaInfo fail");
+        is_rid_uploading_ = false;
+        FileParamInfo::cur_used_area_id = "";
+        FileParamInfo::has_uploaded_area_id = "";
+        FileParamInfo::area_time = "";
+        return;
+    }
+
+    while (is_rid_uploading_) {
+        // 上传数据
+        if (upload_inf_ptr_->StartUpload(upload_param, str_rid_area_info.c_str(), str_rid_area_info.length()) == 0) {
+            LOGI("MapAreaUploadThread::UploadRidAreaThread success. update rid_area_time ... ");
+            FileParamInfo::need_upload_rid_area = false;
+            FileParamInfo::ridable_area_time = FileParamInfo::has_uploaded_rid_area_id = TimeUUID::generateUUID();
+            break;
+        } else {
+            LOGE("MapAreaUploadThread::UploadRidAreaThread upload fail");
+        }
+        SleepMs(10000);
+    }
+
+    is_rid_uploading_ = false;
+    LOGI("MapAreaUploadThread::UploadRidAreaThread End"); 
+}
+

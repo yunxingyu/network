@@ -57,15 +57,20 @@ void RemoteMapManager::OnInit()
         FileParamInfo::map_time = "";
         FileParamInfo::path_time = "";
         FileParamInfo::area_time = "";
+        FileParamInfo::ridable_area_time = "";
     }else{
         std::string str_map_id = std::to_string(map_id);
         FileParamInfo::cur_used_map_id = str_map_id;
 
-        // xcy add. 这里还要检查area_time
         MapAreaJson::MapAreaInfo map_area_info;
         GetMapAreaInfo(map_area_info);
         FileParamInfo::area_time = map_area_info.area_time;
         LOGD("RemoteMapManager::OnInit() area_time:[%s]", FileParamInfo::area_time().c_str());
+
+        MapAreaJson::MapRidAreaInfo map_rid_area_info;
+        GetMapRidAreaInfo(map_rid_area_info);
+        FileParamInfo::ridable_area_time = map_rid_area_info.area_time;
+        LOGD("RemoteMapManager::OnInit() ridable_area_time:[%s]", FileParamInfo::ridable_area_time().c_str());
     }
 
     LOGD("RemoteMapManager::OnInit() end, cur_map_id_ is %s", FileParamInfo::cur_used_map_id().c_str());
@@ -302,6 +307,48 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
     SaveMapAreaInfo(map_area_info);
 }
 
+void RemoteMapManager::LoadMapRidAreaToFile(std::vector<MapAreaJson::RidArea> &ridable_areas, std::vector<int>& delete_ridable_area) {
+    std::lock_guard<std::mutex> lock(area_mutex_);
+
+    MapAreaJson::MapRidAreaInfo rid_area_info;
+    GetMapRidAreaInfo(rid_area_info);
+
+    for (auto itor : delete_ridable_area) {
+        int delete_id = itor;
+        for (auto target_element = rid_area_info.ridable_areas.begin(); target_element != rid_area_info.ridable_areas.end();) {
+            auto target_id = target_element->id;
+            if (target_id == delete_id) {
+                LOGI("find delete rid_area id[%d]", delete_id);
+                target_element = rid_area_info.ridable_areas.erase(target_element);
+            } else {
+                ++target_element;
+            }
+        }
+    }
+
+    for (auto area : ridable_areas) {
+        int id = area.id;
+        bool is_find_id = false;
+
+        for (auto &target_element : rid_area_info.ridable_areas) {
+            if (target_element.id == id) {
+                is_find_id = true;
+                target_element = area;
+                break;
+            }
+        }
+
+        if (is_find_id == false) {
+            rid_area_info.ridable_areas.push_back(area);
+        }
+        LOGI("update ridable_areas id = %d", id);
+    }
+
+    rid_area_info.area_time = GetCurrTsStr();
+    nlohmann::json root_json = rid_area_info;
+    std::string buffer = root_json.dump();
+    FileUtils::WriteBinaryFile(RIDABLE_AREA_SETTING, buffer.c_str(), strlen(buffer.c_str()));
+}
 
 bool RemoteMapManager::GetPathAndMapInfo(std::string& str_path_data, std::vector<char>& map_buffer, uint64_t& map_buffer_len)
 {
@@ -386,4 +433,35 @@ void RemoteMapManager::SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
     nlohmann::json root_json = map_area_info;
     std::string buffer = root_json.dump();
     FileUtils::WriteBinaryFile(AREA_SETTING, buffer.c_str(), strlen(buffer.c_str()));
+}
+
+void RemoteMapManager::GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info) {
+    if (FileUtils::FileExist(RIDABLE_AREA_SETTING) == false) {
+        FileUtils::CreateEmptyFile(RIDABLE_AREA_SETTING);
+        nlohmann::json root_json = {{"ridable_areas", nlohmann::json::array()}};
+        std::string area_info_json = root_json.dump();
+        FileUtils::WriteBinaryFile(RIDABLE_AREA_SETTING, area_info_json.c_str(), area_info_json.size());
+    }
+
+    nlohmann::json root_json;
+    try {
+        std::ifstream area_file(RIDABLE_AREA_SETTING);
+        area_file >> root_json;
+        area_file.close();
+    } catch (nlohmann::json::parse_error &e) {
+        LOGE("parse get rid_area data error");
+        root_json = {{"ridable_areas", nlohmann::json::array()}};
+    }
+
+    rid_area_info = root_json;
+}
+
+void RemoteMapManager::GetMapAllRidAreaInfo(std::string& str_map_rid_area_info) {
+    std::lock_guard<std::mutex> lock(area_mutex_);
+
+    MapAreaJson::MapRidAreaInfo map_rid_area_info;
+    GetMapRidAreaInfo(map_rid_area_info);
+
+    nlohmann::json root_json = map_rid_area_info;
+    str_map_rid_area_info = root_json.dump();
 }

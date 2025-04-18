@@ -104,6 +104,9 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
         ret =  1;
         EventBusService::Instance()->SendEvent(EV_STOP_GO_TARGET_POINT_CMD);
         break;
+    case LDCtrlCmd::TaskCtrlCmd::START_RID_MOW_TASK:
+        ret = StartMowRidTask();
+        break;
         
     default:
         LOGE("unknow task cmd:%d",(int)task_cmd);
@@ -175,6 +178,12 @@ int TaskHandle::StartNavTask(LDCtrlCmd::MowPoint& data)
         return -1;
     }
     return 0;
+}
+
+int TaskHandle::StartMowRidTask() {
+    LOGD("===========StartMowRidTask===========");
+    EventBusService::Instance()->SendEvent(EV_START_BORDER_MOW_CMD);
+    return 1;
 }
 
 int TaskHandle::SendMowRegular(std::string& data)

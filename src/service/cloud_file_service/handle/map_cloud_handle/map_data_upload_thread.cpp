@@ -96,7 +96,7 @@ void MapDataUploadThread::UploadThread()
     if(is_need_upload_map){
 
         while(!stop_thread_){
-            if (UploadDataToCloud(map_data_upload_param, map_buffer.data(), map_buffer_len) != 0) {
+            if (upload_inf_ptr_->StartUpload(map_data_upload_param, map_buffer.data(), map_buffer_len) != 0) {
                 LOGE("upload map data is fail");
             } else {
                 uint64_t now = GetSystemTick();
@@ -123,61 +123,9 @@ void MapDataUploadThread::UploadThread()
         is_thread_finish_ = true;
         return;
     }
-
-    // //上传路径
-    // if(is_need_upload_path && !str_path_data.empty()){
-    //     while(!stop_thread_){
-    //         if(UploadDataToCloud(map_border_path_upload_param, str_path_data.c_str(), str_path_data.length()) != 0){
-    //             LOGE("upload map data is fail");
-    //         }else{
-    //             uint64_t now = GetSystemTick();
-    //             tm *t = GetSystemLocalTime(now);
-    //             char buffer[32] = {0};
-    //             snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d",
-    //                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-
-    //             FileParamInfo::path_time = buffer;
-    //             FileParamInfo::has_uploaded_path_id = has_uploading_path_id_;
-    //             break;
-    //         }
-    //         if(stop_thread_){
-    //             LOGI("MapDataUploadThread::UploadThread End, upload map path is fail, by other stop thread");
-    //             is_thread_finish_ = true;
-    //             return;
-    //         }
-    //     }
-    // }
     
     is_thread_finish_ = true;
     LOGI("MapDataUploadThread::UploadThread End");
-}
-
-
-int MapDataUploadThread::UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len)
-{
-    bool upload_result = false; // 上传结果
-    LOGD("MapDataUploadThread::UploadDataToCloud Start %s", upload_param.c_str());
-
-    if(!upload_inf_ptr_->StartUpload(upload_param, data, len)){
-        LOGD("MapDataUploadThread::UploadDataToCloud StartUpload Fail");
-    }
-    while(!stop_thread_)
-    {
-        if(upload_inf_ptr_->IsUploadFinished(upload_result))
-        {
-            if(upload_result){
-                LOGD("MapDataUploadThread::UploadDataToCloud Success");
-                return 0;
-            }else{
-                LOGE("MapDataUploadThread::UploadDataToCloud Fail");
-                return -1;
-            }
-        }
-
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    }
-
-    return -1;
 }
 
 bool MapDataUploadThread::MapInfoIsChanged()

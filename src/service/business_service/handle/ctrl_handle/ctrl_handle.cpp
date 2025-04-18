@@ -215,11 +215,13 @@ void CtrlHandle::factory_reset() {
     FileParamInfo::map_time = "";
     FileParamInfo::path_time = "";
     FileParamInfo::area_time = "";
+    FileParamInfo::ridable_area_time = "";
 
     nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()},
                                           {"map_time", ""},
                                           {"path_time", ""},
                                           {"area_time", ""},
+                                          {"ridable_area_time", ""},
                                           {"area", "{}"}};
 
     std::this_thread::sleep_for(std::chrono::seconds(10));

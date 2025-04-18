@@ -116,6 +116,11 @@ const std::map<EV_ID, int> event_map {
     {EV_CLEAN_NAVIMAP_DONE,                     1047},      // 删除地图完成
     {EV_NAVI_MAP_EXTEND_NEAR_LIMIT,             1048},      // 扩图接近距离限制
     {EV_NAVI_MAP_EXTEND_OUT_LIMIT,              1049},      // 扩图超过距离限制
+    {EV_LOW_BATTERY_REMOTE_CTRL,                1050},      // 低电不能遥控割草
+    {EV_PERCEP_FRONT_LEFT_DIRTY,                1051},      // 前视左侧摄像头脏污
+    {EV_PERCEP_FRONT_RIGHT_DIRTY,               1052},      // 前视右侧摄像头脏污
+    {EV_PERCEP_EDGE_LEFT_DIRTY,                 1053},      // 左延边摄像头脏污
+    {EV_PERCEP_EDGE_RIGHT_DIRTY,                1054},      // 右延边摄像头脏污
 };
 
 /**
@@ -177,6 +182,8 @@ const std::map<EV_ID, int> event_map {
     {EV_RECORD_REMOTE_FORBID_PATH_FAIL,         2054},      // 遥控禁区失败
     {EV_ERROR_RTK_NOT_PAIR,                     2059},      // Lora模块未配对
     {EV_ERROR_EMERGENCY_STOP_NOT_RECOVERY,      2060},      // 触发安规
+    {EV_ERROR_CAMERA_HARD,                      2070},      // 摄像头硬件异常
+    {EV_ERROR_LEAVE_CHARGER_FAIL,               2071},      // 下桩失败
 };
 
 // TODO. 还需要再发送这种事件给服务器。

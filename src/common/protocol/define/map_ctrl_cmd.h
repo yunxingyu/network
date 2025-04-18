@@ -72,6 +72,13 @@ struct AreaSetCtrl
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AreaSetCtrl, custom_areas, forbid_areas, delete_custom_areas, delete_forbid_areas, delete_remote_forbid_areas)
 
+struct RidableAreaSetCtrl
+{
+    std::vector<MapAreaJson::RidArea> ridable_areas;    // 骑线区域信息
+    std::vector<int> delete_ridable_area;               // 删除骑线区域
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RidableAreaSetCtrl, ridable_areas, delete_ridable_area)
+
 struct DeleteMap
 {};
 

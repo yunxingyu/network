@@ -18,7 +18,7 @@ struct CustomArea
 {   
     int  id;            // 禁区标识
     std::string name;   // 草地名称
-    int cutter_height;   // 切割高度
+    int cutter_height;  // 切割高度
     int mow_count;      // 割草次数
     int mow_mode;       // 割草模式
     int mow_order;      // 割草顺序
@@ -42,5 +42,24 @@ struct MapAreaInfo
     std::vector<RemoteForbidArea> remote_forbid_areas;  // 远程禁区
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapAreaInfo, area_time, forbid_areas, custom_areas, remote_forbid_areas)
+
+// 骑线区域
+struct RidArea
+{
+    int  id;            // 区域标识
+    std::string name;   // 区域名称
+    int cutter_height;  // 切割高度
+    int mow_order;      // 割草顺序
+    int ride_distance;  // 边界距离
+    std::vector<std::array<int, 2>> vertexs;       // 坐标
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RidArea, id, name, cutter_height, mow_order, ride_distance, vertexs)
+
+struct MapRidAreaInfo
+{
+    std::string area_time;                  // 文件修改时间戳
+    std::vector<RidArea> ridable_areas;     // 骑线区域
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapRidAreaInfo, area_time, ridable_areas)
 
 }

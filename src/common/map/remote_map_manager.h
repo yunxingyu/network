@@ -58,6 +58,14 @@ public:
      */
     void LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
         std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, std::vector<int>& delate_remote_forbid_areas);
+    
+    /**
+     * @brief 修改骑线区域
+     * 
+     * @param ridable_areas 
+     * @param delete_ridable_area 
+     */
+    void LoadMapRidAreaToFile(std::vector<MapAreaJson::RidArea> &ridable_areas, std::vector<int>& delete_ridable_area);
 
     /**
      * @brief 获取地图以及建图路径数据
@@ -73,11 +81,18 @@ public:
      * 获取地图区域数据
      */
     void GetMapAllAreaInfo(std::string& str_map_area_info);
+
+    /**'
+     * 获取骑线区域数据
+     */
+    void GetMapAllRidAreaInfo(std::string& str_map_rid_area_info);
     
 private:
     void GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
 
     void SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
+
+    void GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info);
 
 private:
     uint64_t cur_map_id_;

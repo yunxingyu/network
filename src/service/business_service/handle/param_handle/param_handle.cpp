@@ -88,6 +88,17 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
         DevParamInfo::cutter_height = value;
         nret = 1;
     }
+    if(data.mow_head){
+        int value = data.mow_head.value();
+        DevParamInfo::mow_head = value;
+        nret = 1;
+    }
+    if(data.rid_switch){
+        int value = data.rid_switch.value();
+        EventBusService::Instance()->SendEvent(EV_SET_MOW_RIDE_BORDER_CMD, &value, sizeof(value));
+        DevParamInfo::rid_switch = value;
+        nret = 1;
+    }
     if(data.rain_switch){
         int value = data.rain_switch.value();
         DevParamInfo::rain_switch = value;

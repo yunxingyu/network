@@ -53,6 +53,7 @@ public:
             {EU_IotCmd::IOT_CMD_TASK_CHARGE_START, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_STOP_MOW_POINT, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_MOW_RID_START, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS, COVERT_FUN(StopAllTasks)},
 
             {EU_IotCmd::IOT_CMD_MAPPING, COVERT_FUN(MappingCtrl)},
@@ -62,6 +63,7 @@ public:
             {EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH, COVERT_FUN(ReqAllMappingPath)},
             //{EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH, COVERT_FUN(ReqAllPath)},
             {EU_IotCmd::IOT_CMD_MAP_AREA_SET, COVERT_FUN(AreaSetCtrl)},
+            {EU_IotCmd::IOT_CMD_MAP_RID_SET, COVERT_FUN(RidableAreaSetCtrl)},
             {EU_IotCmd::IOT_CMD_MAP_DELETE_MAP, COVERT_FUN(DeleteMap)},
 
             {EU_IotCmd::IOT_CMD_CTRL_OTA_START, COVERT_FUN(OtaStart)},

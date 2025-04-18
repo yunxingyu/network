@@ -111,7 +111,8 @@ namespace DevModelStatus {
 
         if (dev_model() == EU_DevModel::ZONE_MOWING ||
             dev_model() == EU_DevModel::GLOBAL_MOWING ||
-            dev_model() == EU_DevModel::POINT_MOWING) {
+            dev_model() == EU_DevModel::POINT_MOWING ||
+            dev_model() == EU_DevModel::MOW_BORDER) {
 
             get_mowing_info(); // TODO: 获取割草机信息
             if (mowing_status) {

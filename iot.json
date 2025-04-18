@@ -43,13 +43,16 @@
             "param_set":{
                 "mow_count":1,
                 "mow_mode":0,
-                "cutter_height":50
+                "cutter_height":50,
+                "mow_head":0,
+                "rid_switch":0
             },
             "map_time":"",
             "path_time":"",
             "area_time":"",
+            "ridable_area_time":"",
             "anti_loss_switch":0,
-            "anti_loss_radius":5,
+            "anti_loss_radius":50,
             "anti_loss_pose":{
                 "pose_type":1,
                 "pose2d":{

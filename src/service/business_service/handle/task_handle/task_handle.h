@@ -32,6 +32,8 @@ private:
 
     int StartNavTask(LDCtrlCmd::MowPoint& data);
 
+    int StartMowRidTask();
+
     int SendMowRegular(std::string& data);
 
     void ReqAllPath(); // 请求所有路径

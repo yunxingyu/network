@@ -38,6 +38,8 @@ struct ParamSet
     std::optional<int> mow_count; // 割草次数
     std::optional<int> mow_mode; // 割草模式
     std::optional<int> cutter_height; // 割草高度
+    std::optional<int> mow_head;        // 切割角度
+    std::optional<int> rid_switch;      // 骑线开关
     std::optional<int> rain_switch; // 雨量回充开关
     std::optional<int> rain_continue_time; // 断点续割时间
     std::optional<int> anti_loss_switch; // 防丢开关

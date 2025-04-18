@@ -205,6 +205,16 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
     return 1;
 }
 
+int MapHandle::exec_handle(LDCtrlCmd::RidableAreaSetCtrl data) {
+    LOGD("MapHandle::RidableAreaSetCtrl=========");
+
+    RemoteMapManager::Instance()->LoadMapRidAreaToFile(data.ridable_areas, data.delete_ridable_area);
+
+    FileParamInfo::need_upload_rid_area = true;
+    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
+    return 1;
+}
+
 int MapHandle::exec_handle(LDCtrlCmd::DeleteMap data) {
     LOGD("MapHandle::DeleteMap========= %d", EV_DELETE_MAP);
     EventBusService::Instance()->SendEvent(EV_DELETE_MAP);

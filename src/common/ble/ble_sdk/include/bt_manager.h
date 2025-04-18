@@ -458,7 +458,7 @@ typedef struct {
 
 
 int bt_manager_le_set_random_address(void);
-int bt_manager_le_SetAdvParam(btmg_le_advertising_parameters_t *adv_param);
+int bt_manager_le_set_adv_param(btmg_le_advertising_parameters_t *adv_param);
 int bt_manager_le_set_adv_data(btmg_adv_data_t *adv_data);
 int bt_manager_le_enable_adv(bool enable);
 int bt_manager_le_set_scan_rsp_data(btmg_scan_rsp_data_t *rsp_data);

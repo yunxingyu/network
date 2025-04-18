@@ -11,9 +11,8 @@ namespace FileParamInfo
 
 ParamMonitor<std::string> map_time      {""};
 ParamMonitor<std::string> path_time     {""};
-
-// 理论上只在启动时赋值一次，或者上传area_xxx.json之后修改
 ParamMonitor<std::string> area_time   {""};
+ParamMonitor<std::string> ridable_area_time     {""};
 
 bool is_mapping     {false};
 uint64_t path_id {0};
@@ -27,9 +26,13 @@ ParamMonitor<std::string> has_uploaded_path_id    {""};
 ParamMonitor<std::string> cur_used_area_id       {""};    
 ParamMonitor<std::string> has_uploaded_area_id    {""};
 
+ParamMonitor<std::string> cur_used_rid_area_id          {""};    
+ParamMonitor<std::string> has_uploaded_rid_area_id      {""};
+
 ParamMonitor<int> has_map_changed   {-1};
 HasMap has_map {0, 0};
 bool need_upload_area = false;
+bool need_upload_rid_area = false;
 
 void changed_used_map_id_cb(std::string value);
 void changed_upload_map_id_cb(std::string value);
@@ -84,6 +87,12 @@ void on_init()
         area_time.reset("");
     }
 
+    if (cur_used_rid_area_id() == has_uploaded_rid_area_id() && (!cur_used_rid_area_id().empty())) {
+        ridable_area_time.reset(cur_used_rid_area_id());
+    } else {
+        ridable_area_time.reset("");
+    }
+
     if (SHM_NAVIMAP->ExistRemoteMap() == true) {
         has_map.value = 1;
         has_map.time = GetSystemTickSec();
@@ -103,6 +112,7 @@ void get_all_status(nlohmann::json& root_json)
         {"map_time", map_time()},
         {"path_time", path_time()},
         {"area_time", area_time()},
+        {"ridable_area_time", ridable_area_time()},
     });
 
     root_json.merge_patch({{"has_map", has_map}});
@@ -127,6 +137,11 @@ void get_changed_status(nlohmann::json& root_json)
     if(area_time){
         area_time.reset();
         root_json.merge_patch({ {"area_time", area_time()} });
+    }
+
+    if (ridable_area_time) {
+        ridable_area_time.reset();
+        root_json.merge_patch({ {"ridable_area_time", ridable_area_time()} });
     }
 
     if (has_map_changed) {

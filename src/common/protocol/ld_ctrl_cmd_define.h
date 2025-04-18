@@ -31,6 +31,7 @@ REGISTER_PROTOCOL (
     MowTaskCtrl,
     MappingCtrl,
     AreaSetCtrl,
+    RidableAreaSetCtrl,
     DeleteMap,
     OtaStart,
     PinInput,

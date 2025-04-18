@@ -31,6 +31,8 @@ extern ParamMonitor<int> dev_pin;           // 设备pin码
 extern ParamMonitor<int> mow_count;         //割草次数
 extern ParamMonitor<int> mow_mode;          //割草模式
 extern ParamMonitor<int> cutter_height;     //割草高度
+extern ParamMonitor<int> mow_head;          // 割草角度
+extern ParamMonitor<int> rid_switch;        // 骑线开关
 extern ParamMonitor<int> volume;            //语音音量
 extern ParamMonitor<int> music_package;     //语音包语言
 extern ParamMonitor<int> rain_continue_time;    //断点续割时间
