@@ -106,8 +106,7 @@ void BleClient::WorkThread() {
         // 连接成功，等待pin码验证
         if (connect_flag_ == true && broadcast_success_ == true && pin_check_flag_ == false && (connected_time_ms > 0 && GetCurrentTickMs() - connected_time_ms >= 30000)) {
             LOGW("app ble pin timeout");
-            uint16_t conn = 0;
-            int ble_close = bt_manager_le_disconnect(conn);
+            int ble_close = bt_manager_le_disconnect();
             LOGW("ble_close:%d", ble_close);
             UpdateConnected(false);
             EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
@@ -116,8 +115,7 @@ void BleClient::WorkThread() {
         // 连接成功，pin码验证成功，监听心跳包
         if (connect_flag_ == true && (last_heart_ms_ > 0 && GetCurrentTickMs() - last_heart_ms_ >= 31000)) {
             LOGW("app ble heart_beat timeout, last_heart_time_ms_:%llu, diff_time:%llu", last_heart_ms_, GetCurrentTickMs() - last_heart_ms_);
-            uint16_t conn = 0;
-            int ble_close = bt_manager_le_disconnect(conn);
+            int ble_close = bt_manager_le_disconnect();
             LOGW("ble_close:%d", ble_close);
             UpdateConnected(false);
             EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
