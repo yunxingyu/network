@@ -184,9 +184,16 @@ int CtrlHandle::exec_handle(LDCtrlCmd::FindDev &data) {
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl &data) {
-    // LOGD("LDCtrlCmd::RemoteControl, %d,  %d", data.speed_v, data.speed_w);
+// LOGD("LDCtrlCmd::RemoteControl, %d,  %d", data.speed_v, data.speed_w);
+#if 0
     CarrierIo::SetSpeed(data.speed_v, data.speed_w);
-    return 0;
+#else
+    nlohmann::json data_json;
+    data_json["speed_v"] = data.speed_v;
+    data_json["speed_w"] = data.speed_w;
+    EventBusService::Instance()->SendEvent(EV_REMOTE_CTRL_CMD, (const char *)data_json.dump().c_str(), data_json.dump().size());
+#endif
+    return 1;
 }
 
 void CtrlHandle::factory_reset() {
