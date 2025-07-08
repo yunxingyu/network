@@ -2,6 +2,8 @@
 #include "model_manager.h"
 #include "aws_iot_platform.h"
 #include "aws_s3_platform.h"
+#include "irobot_iot_platform.h"
+
 #include "ble_client.h"
 #include "date_time.h"
 
@@ -23,7 +25,8 @@ int main(int argc, char *argv[]) {
     LOGD("hello. new iot. ...... ");
     g_running = true;
     // auto tt0 = GetNow_Steady_Sec();
-    std::shared_ptr<ModelIotNetwork> iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
+    //std::shared_ptr<ModelIotNetwork> iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
+    std::shared_ptr<ModelIotNetwork> iot_network_ptr = std::make_shared<iRobot::Iot::iRobotIotPlatFrom>();
     std::shared_ptr<CloudStorageFactory> cloud_storage_factory_ptr = std::make_shared<AwsS3::AwsS3Factory>();
     std::shared_ptr<ModelBle> ble_model_ptr = std::make_shared<BleClient>();
 

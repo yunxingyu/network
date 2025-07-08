@@ -35,6 +35,11 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/*.cpp"
+
+    # TODO。 要包含iRobot相关代码 这里要研究要不要新建一个cmakelists
+    "${TOP_CMAKE_DIR}/network/src/paltform/iRobot/irobotsdkipc/src/*.c"
+    "${TOP_CMAKE_DIR}/network/src/paltform/iRobot/*.cpp"
+
     "${TOP_CMAKE_DIR}/network/src/service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/business_service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/distribution_network/*.cpp"
@@ -72,6 +77,11 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/common/protocol/define/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/
+
+    # TODO。 要包含iRobot相关代码 这里要研究要不要新建一个cmakelists
+    ${TOP_CMAKE_DIR}/network/src/paltform/iRobot/irobotsdkipc/inc/
+    ${TOP_CMAKE_DIR}/network/src/paltform/iRobot/
+
     ${TOP_CMAKE_DIR}/network/src/service/
     ${TOP_CMAKE_DIR}/network/src/service/business_service/
     ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/distribution_network/
