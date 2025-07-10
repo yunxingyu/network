@@ -1,15 +1,16 @@
 #include "irobot_iot_platform.h"
 #include "iRobotIPCWrapper.h"
 #include <iostream>
+#include <cstring>
 
 namespace iRobot {
 
     namespace Iot {
 
         int my_pdata_callback(const char *json_str) {
-            // if (json_str) {
-            //     std::cout << "[Callback] Received packet, length: [" << std::strlen(json_str) << "], content:" << json_str << std::endl;
-            // }
+            if (json_str) {
+                printf("[Callback] Received packet, length[%ld], content:%s", std::strlen(json_str), json_str);
+            }
             return 0;
         }
 
