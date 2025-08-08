@@ -2,6 +2,7 @@
 #include "iRobotIPCWrapper.h"
 #include <iostream>
 #include <cstring>
+#include "ld_log.h"
 
 namespace iRobot {
 
@@ -9,7 +10,7 @@ namespace iRobot {
 
         int my_pdata_callback(const char *json_str) {
             if (json_str) {
-                printf("[Callback] Received packet, length[%ld], content:%s", std::strlen(json_str), json_str);
+                LOGW("[Callback] Received packet, length[%ld], content:%s", std::strlen(json_str), json_str);
             }
             return 0;
         }

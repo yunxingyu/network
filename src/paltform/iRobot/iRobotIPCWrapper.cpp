@@ -2,6 +2,7 @@
 #include <iostream>
 #include <thread>
 #include <chrono>
+#include "ld_log.h"
 
 namespace LDSpace {
 
@@ -26,7 +27,7 @@ bool iRobotIPCWrapper::init(const std::string& send_path, const std::string& rec
     bool bret = true;
     int result = irobotsdk_init(&init_params_, callback);
     if (result != 0) {
-        std::cerr << "[ERROR] Failed to initialize iRobot SDK. Error code: " << result << std::endl;
+        LOGE("[ERROR] Failed to initialize iRobot SDK. Error code: %d", result);
         bret = false;
     }
     return bret;
@@ -39,14 +40,14 @@ void iRobotIPCWrapper::deinit() {
 int iRobotIPCWrapper::send(const std::string& json_str) {
     int result = irobotsdk_send_pdata(json_str.c_str());
     if (result != 0) {
-        std::cerr << "[ERROR] Failed to send data. Error code: " << result << std::endl;
+        LOGE("[ERROR] Failed to send data. Error code: %d", result);
     }
     return result;
 }
 
 void iRobotIPCWrapper::startReceiveLoop() {
     if (running_) {
-        std::cout << "[INFO] Receive loop is already running." << std::endl;
+        LOGW("[INFO] Receive loop is already running.");
         return;
     }
 
