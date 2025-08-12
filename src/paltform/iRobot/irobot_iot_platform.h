@@ -1,6 +1,6 @@
 /**
  * @file aws_iot.h
- * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
+ * @author zhoukanghua (zhoukanghua@ldrobot.com)
  * @brief 
  * @version 0.1
  * @date 2024-08-01
@@ -9,9 +9,12 @@
 #pragma once
 
 #include <memory>
+#include <string>
+#include <functional>
 
 #include "model_iot_network.h"
-#include "iRobotIPCWrapper.h"
+#include "irobot_ipc_wrapper.h"
+#include "irobot_task_execute.h"
 
 namespace iRobot{
 
@@ -34,15 +37,14 @@ public:
 
     virtual void PushData(const char *data, int len) override;
 
-    virtual bool IsConnected() override
-    {
-        return false;
-    }
+    virtual bool IsConnected() override;
+
 private:
+    void InitIpcClient();
 
-    int my_pdata_callback_ex(const char *json_str);
-
-    LDSpace::iRobotIPCWrapper m_ipc;
+private:
+    std::shared_ptr<LDSpace::iRobotIPCWrapper> ipc_wrapper_;
+    std::shared_ptr<iRobotTaskExecute> task_execute_;
 };
 
 } // namespace Iot

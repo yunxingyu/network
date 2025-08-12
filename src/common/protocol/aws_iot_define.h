@@ -1,35 +1,22 @@
-
+/**
+ * @file aws_iot_define.h
+ * @author zhoukanghua (zhoukanghua@ldrobot.com)
+ * @brief AWS IoT和iRobot IoT共享的协议定义
+ * @version 0.1
+ * @date 2025-08-12
+ * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
+ */
 #pragma once
 
-#include "platform_param.h"
 #include "protocol_covert.h"
 #include <map> 
 
-#define PLATFORM_PARAM PlatFormParam::GetInstance()
+using namespace LDCtrlCmd;
 
-namespace Aws{
-namespace Iot{
-
-/*
-dev分支有：
-    mow_point_stop
-    mow_stop
-    silent_ota
-    distribution_net
-    ctl_mapping
-    ctl_building_forbid
-    pin_input
-    req_dev_online
-    ble_state
-    pincode_reset
-    
-    user_unbind
-    req_history_mapping_path
-    ota_stop
-*/
+namespace Protocol{
 
 const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
-    {"distribute_net", Protocol::EU_IotCmd::IOT_CMD_CONFIG_DISTRIBUTE_NET},  //测试
+    {"distribute_net", Protocol::EU_IotCmd::IOT_CMD_CONFIG_DISTRIBUTE_NET},
     {"volume_ctl", Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET},
     {"param_set", Protocol::EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG},
     {"ctl_rainer", Protocol::EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG},
@@ -81,5 +68,4 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
 
 };
 
-}
-}
+} 

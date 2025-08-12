@@ -22,6 +22,8 @@ namespace Aws
 namespace Iot
 {
 
+#define PLATFORM_PARAM PlatFormParam::GetInstance()
+
 class PlatFormParam
 {
 private:

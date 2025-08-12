@@ -14,6 +14,7 @@
 #include <tuple>
 #include "aws_iot_define.h"
 #include "ld_log.h"
+#include "platform_param.h"
 
 namespace Aws {
 

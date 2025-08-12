@@ -92,8 +92,8 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
         return;
     }
 
-    auto itor = protocol_map.find(str_cmd);
-    if (itor != protocol_map.end()) {
+    auto itor = Protocol::protocol_map.find(str_cmd);
+    if (itor != Protocol::protocol_map.end()) {
         auto iot_cmd = itor->second;
         LDCtrlCmd::ProtocolAnyType protocol_data;
         bool bRet = protocol_covert_ptr_->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,
