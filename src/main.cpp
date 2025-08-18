@@ -25,8 +25,26 @@ int main(int argc, char *argv[]) {
     LOGD("hello. new iot. ...... ");
     g_running = true;
     // auto tt0 = GetNow_Steady_Sec();
-    //std::shared_ptr<ModelIotNetwork> iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
-    std::shared_ptr<ModelIotNetwork> iot_network_ptr = std::make_shared<iRobot::Iot::iRobotIotPlatFrom>();
+    
+    // 根据编译时定义的IOT_PLATFORM_NAME选择IoT平台
+    std::shared_ptr<ModelIotNetwork> iot_network_ptr;
+    
+#ifdef IOT_PLATFORM_NAME
+    #if IOT_PLATFORM_NAME == 1
+        LOGI("Using AWS IoT platform");
+        iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
+    #elif IOT_PLATFORM_NAME == 2
+        LOGI("Using iRobot IoT platform");
+        iot_network_ptr = std::make_shared<iRobot::Iot::iRobotIotPlatFrom>();
+    #else
+        LOGW("Unknown IOT_PLATFORM_NAME: %d, defaulting to AWS IoT", IOT_PLATFORM_NAME);
+        iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
+    #endif
+#else
+    LOGI("No IOT_PLATFORM_NAME defined, defaulting to AWS IoT");
+    iot_network_ptr = std::make_shared<Aws::Iot::AwsIotPlatFrom>();
+#endif
+    
     std::shared_ptr<CloudStorageFactory> cloud_storage_factory_ptr = std::make_shared<AwsS3::AwsS3Factory>();
     std::shared_ptr<ModelBle> ble_model_ptr = std::make_shared<BleClient>();
 
@@ -43,5 +61,5 @@ int main(int argc, char *argv[]) {
         //     GetNow_Steady_Sec(), (GetNow_Steady_Sec() - tt0));
     }
 
-    return 0; 
+    return 0;
 }

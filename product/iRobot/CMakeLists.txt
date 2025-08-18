@@ -1,0 +1,181 @@
+SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -pthread")
+
+# SET(CMAKE_BUILD_TYPE "Release")
+# SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack")
+# set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -march=native")
+# set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -march=native")
+SET(BUILD_TEST OFF)
+
+###########
+# aws-crt-cpp
+###########
+function(aws_use_package package_name)
+    set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/mr527/lib${package_name}.so PARENT_SCOPE)
+endfunction()
+
+aws_use_package(s2n)
+aws_use_package(aws-c-http)
+aws_use_package(aws-c-mqtt)
+aws_use_package(aws-c-cal)
+aws_use_package(aws-c-auth)
+aws_use_package(aws-c-common)
+aws_use_package(aws-c-compression)
+aws_use_package(aws-c-sdkutils)
+aws_use_package(aws-c-io)
+aws_use_package(aws-crt-cpp)
+
+FILE(GLOB_RECURSE SRC_LIST
+    "${TOP_CMAKE_DIR}/network/src/interface/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/mqtt/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/ble/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/shm/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/path/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/map/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/*.cpp"
+
+    # TODO:iRobot相关代码
+    "${TOP_CMAKE_DIR}/network/src/paltform/iRobot/irobotsdkipc/src/*.c"
+    "${TOP_CMAKE_DIR}/network/src/paltform/iRobot/*.cpp"
+
+    "${TOP_CMAKE_DIR}/network/src/service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/distribution_network/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/param_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/ctrl_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/task_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/business_service/handle/map_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/status_manager/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/log_cloud_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/map_cloud_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/record_cloud_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/event_service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/main.cpp"
+)
+
+ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST})
+
+# 添加IoT平台编译定义
+# 传参时不要传递字符串，直接传递数字，否则会报错（字符串在预处理器的条件表达式中是无效的）
+TARGET_COMPILE_DEFINITIONS(${PROJECT_NAME} PRIVATE IOT_PLATFORM_NAME=${IOT_PLATFORM_NAME})
+
+TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC 
+    ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
+    ${TOP_CMAKE_DIR}/network/src/utils/
+    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+    # ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/include/
+    ${TOP_CMAKE_DIR}/network/src/interface/
+    ${TOP_CMAKE_DIR}/network/src/common/http/
+    ${TOP_CMAKE_DIR}/network/src/common/mqtt/
+    ${TOP_CMAKE_DIR}/network/src/common/ble/
+    ${TOP_CMAKE_DIR}/network/src/common/shm/
+    ${TOP_CMAKE_DIR}/network/src/common/path/
+    ${TOP_CMAKE_DIR}/network/src/common/map/
+    ${TOP_CMAKE_DIR}/network/src/common/protocol/
+    ${TOP_CMAKE_DIR}/network/src/common/protocol/define/
+    ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/
+    ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/
+
+    # TODO:iRobot相关代码
+    ${TOP_CMAKE_DIR}/network/src/paltform/iRobot/irobotsdkipc/inc/
+    ${TOP_CMAKE_DIR}/network/src/paltform/iRobot/
+
+    ${TOP_CMAKE_DIR}/network/src/service/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/distribution_network/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/param_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/ctrl_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/task_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/business_service/handle/map_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/
+    ${TOP_CMAKE_DIR}/network/src/service/status_manager_service/data/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/log_cloud_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/map_cloud_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/record_cloud_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/
+    ${TOP_CMAKE_DIR}/network/src/service/event_service/
+)
+
+SET(BTMG_LIB z m gcc_s  c asound gio-2.0 glib-2.0.so.0 gobject-2.0.so.0 gmodule-2.0.so.0 ffi.so.7 json-c bluetooth dbus-1 wirelesscom resolv btmg)
+SET(BTMG_LIB_A libshared-mainloop.a bluetooth-internal.a)
+
+set(LIB_SOURCES ${BTMG_LIB} ${BTMG_LIB_A})
+
+TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS} )
+
+if(BUILD_TEST)
+#################################################
+##     TEST_MQTT
+##################################################
+FILE(GLOB_RECURSE TEST_SRC_LIST
+    "${TOP_CMAKE_DIR}/network/src/common/test/test_mqtt.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/mqtt/*.cpp"
+)
+
+ADD_EXECUTABLE(${PROJECT_NAME}_test_mqtt ${TEST_SRC_LIST})
+
+
+TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PUBLIC 
+    ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
+    ${TOP_CMAKE_DIR}/network/src/common/mqtt/
+)
+
+TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt mpc curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+
+##################################################
+### TEST_HTTP
+##################################################
+FILE(GLOB_RECURSE TEST_HTTP_SRC_LIST
+    "${TOP_CMAKE_DIR}/network/src/common/test/test_http.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
+)
+
+ADD_EXECUTABLE(${PROJECT_NAME}_test_http ${TEST_HTTP_SRC_LIST})
+
+
+TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC 
+    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+    ${TOP_CMAKE_DIR}/network/src/common/http/
+)
+
+TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_http mpc curl ${COMMON_LIB} ${LIB_SOURCES})
+
+##################################################
+### TEST_AES
+##################################################
+
+FILE(GLOB_RECURSE TEST_AES_SRC_LIST
+    "${TOP_CMAKE_DIR}/network/src/common/test/test_aes.cpp"
+)
+
+ADD_EXECUTABLE(${PROJECT_NAME}_test_aes ${TEST_AES_SRC_LIST})
+
+
+TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_aes PUBLIC 
+    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+    ${TOP_CMAKE_DIR}/network/src/common/ble/
+)
+
+TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_aes mpc ${COMMON_LIB} ${LIB_SOURCES})
+endif()
+
+set(PROJECTNAME "iot")
+IF (UNIX)
+    if(BUILD_DEBUG)
+        ADD_CUSTOM_COMMAND(TARGET ${PROJECTNAME}
+            POST_BUILD
+            # 原始文件保存为debug后缀文件
+            COMMAND cp ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME} ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME}.debug
+            # 压缩exe文件体积
+            COMMAND ${CMAKE_STRIP} ${EXECUTABLE_OUTPUT_PATH}/${PROJECTNAME}
+        )
+    endif(BUILD_DEBUG)
+ENDIF (UNIX)
