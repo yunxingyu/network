@@ -5,6 +5,7 @@
 #include "aws_iot_define.h"
 #include "protocol_covert.h"
 #include "business_service.h"
+#include "status_manager_service.h"
 
 namespace iRobot {
 namespace Iot {
@@ -30,6 +31,11 @@ iRobotTaskExecute::iRobotTaskExecute(std::shared_ptr<LDSpace::iRobotIPCWrapper> 
     , is_running_(false)
     , is_connected_(false)
     , last_heartbeat_time_(0) {
+
+    // TODO: 注册回调
+    StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::IOT_PLATFORM, [this](nlohmann::json &root_json) {
+        PubStatus(root_json);
+    });
     
     LOGI("iRobotTaskExecute created");
 }
@@ -231,6 +237,12 @@ void iRobotTaskExecute::InitIpcSdk() {
     }
 }
 
+void iRobotTaskExecute::PubStatus(nlohmann::json &root_json) {
+    if (ipc_wrapper_) {
+        LOGD("publish status (iRobot): %s", root_json.dump(4).c_str());
+        ipc_wrapper_->send(root_json.dump());
+    }
+}
 
 
 } // namespace Iot

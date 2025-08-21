@@ -3,8 +3,8 @@
  * @author zhoukanghua (zhoukanghua@ldrobot.com)
  * @brief iRobot消息处理任务执行器
  * @version 0.1
- * @date 2024-08-01
- * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
+ * @date 2025-08-20
+ * @copyright Copyright (c) {2025} 深圳乐动机器人版权所有
  */
 #pragma once
 
@@ -95,7 +95,12 @@ private:
      */
     void InitIpcSdk();
     
-
+    /**
+     * @brief 发布状态
+     * 
+     * @param root_json 
+     */
+    void PubStatus(nlohmann::json &root_json);
 
 private:
     std::shared_ptr<LDSpace::iRobotIPCWrapper> ipc_wrapper_;

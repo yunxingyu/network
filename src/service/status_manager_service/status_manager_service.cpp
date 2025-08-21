@@ -13,6 +13,7 @@
 #include "event_service.h"
 #include "ld_log.h"
 #include "model_manager.h"
+#include "platform_type.h"
 #include <chrono>
 
 StatusManagerService::StatusManagerService() {
@@ -157,7 +158,11 @@ void StatusManagerService::IsReportStatus() {
     // 重置更改状态
     nlohmann::json change_status_json;
 
-    if (ConnectedStatus::iot_state() == 1 || ConnectedStatus::bt_state() == 1) {
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        if (ConnectedStatus::iot_state() == 1 || ConnectedStatus::bt_state() == 1) {
+            ResetChangeStatus(change_status_json);
+        }
+    } else if (PlatformUtils::GetCurrentPlatformType() == PlatformType::IROBOT_IOT) {
         ResetChangeStatus(change_status_json);
     }
 
@@ -165,8 +170,14 @@ void StatusManagerService::IsReportStatus() {
         return;
     }
 
-    if (ConnectedStatus::iot_state() == 1) {
-        LOGD("IsReportStatus iot: %s", change_status_json.dump(4).c_str());
+    // 根据平台类型决定上报逻辑
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        if (ConnectedStatus::iot_state() == 1) {
+            LOGD("IsReportStatus iot: %s", change_status_json.dump(4).c_str());
+            PushStatus(false, EU_PlatformType::IOT_PLATFORM, change_status_json);
+        }
+    } else if (PlatformUtils::GetCurrentPlatformType() == PlatformType::IROBOT_IOT) {
+        LOGD("IsReportStatus iot (iRobot): %s", change_status_json.dump(4).c_str());
         PushStatus(false, EU_PlatformType::IOT_PLATFORM, change_status_json);
     }
 
@@ -255,15 +266,12 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
         }
     }
 
-    change_status_json.merge_patch({{"generation", 2}});
-
     auto itor = status_report_callbacks_.find(push_platform);
     if (itor != status_report_callbacks_.end()) {
         auto callback = itor->second;
         if (is_push_all) {
             nlohmann::json all_status_json;
             GetAllStatus(all_status_json);
-            all_status_json.merge_patch({{"generation", 2}});
             callback(all_status_json);
             // LOGD("pub status: %s", all_status_json.dump(4).c_str());
             // TODO. 蓝牙模块发全量，可能会因为数据量太大而发送失败。

@@ -6,6 +6,7 @@
 #include <functional>
 #include <nlohmann/json.hpp>
 #include "aws_s3_platform.h"
+#include "platform_type.h"
 
 enum class EU_PlatformType : std::uint8_t
 {
