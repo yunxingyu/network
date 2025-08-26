@@ -10,6 +10,7 @@
 #include "shm_path.h"
 #include "remote_map_manager.h"
 #include "time_uuid.h"
+#include "platform_type.h"
 
 MapAreaUploadThread::MapAreaUploadThread() 
 {
@@ -43,15 +44,15 @@ void MapAreaUploadThread::UploadThread()
     has_uploading_area_time_ = FileParamInfo::cur_used_area_id();
 
     std::string upload_param;
-#if IOT_PLATFORM == AWS_IOT
-    S3Protocol::UploadFileRequest upload_req; // 上传文件请求
-    upload_req.category = "device";
-    upload_req.sub_category = "area";
-    upload_req.file_name = "area_" + MachineInfo::dev_sn+".txt";
-    upload_req.file_type = S3_FILE_TYPE_AREA;
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        S3Protocol::UploadFileRequest upload_req; // 上传文件请求
+        upload_req.category = "device";
+        upload_req.sub_category = "area";
+        upload_req.file_name = "area_" + MachineInfo::dev_sn+".txt";
+        upload_req.file_type = S3_FILE_TYPE_AREA;
+        upload_param = nlohmann::json(upload_req).dump();
+    }
 
-    upload_param = nlohmann::json(upload_req).dump();
-#endif
     // 获取数据
     std::string str_forbid_info;
     RemoteMapManager::Instance()->GetMapAllAreaInfo(str_forbid_info);

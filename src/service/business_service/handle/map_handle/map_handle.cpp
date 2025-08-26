@@ -20,6 +20,7 @@
 #include <bits/types.h>
 #include "shm_path.h"
 #include "dev_model_status.h"
+#include "platform_type.h"
 
 #if IOT_PLATFORM == AWS_IOT
 #include "ld_aws_push_data_define.h"
@@ -259,20 +260,20 @@ void MapHandle::SendMappingPathClosed(uint8_t data) {
         std::string str_data = root_json.dump();
         ble_obj->PubData((uint8_t)0x12, str_data.c_str(), str_data.length());
     }
-#if IOT_PLATFORM == AWS_IOT
-    auto iot_obj = ModelManager::Instance()->IotNetWorkModel();
-    if (iot_obj) {
-        LdAwsPushData::DataInfo ld_aws_data_info;
-        ld_aws_data_info.cmd = LdAwsPushData::EU_CtrlCmd::MAPPING_CLOSED;
-        ld_aws_data_info.code = 0;
-        ld_aws_data_info.data = {{"mapping_type", (int)data}};
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        auto iot_obj = ModelManager::Instance()->IotNetWorkModel();
+        if (iot_obj) {
+            LdAwsPushData::DataInfo ld_aws_data_info;
+            ld_aws_data_info.cmd = LdAwsPushData::EU_CtrlCmd::MAPPING_CLOSED;
+            ld_aws_data_info.code = 0;
+            ld_aws_data_info.data = {{"mapping_type", (int)data}};
 
-        nlohmann::json root_json = ld_aws_data_info;
-        std::string str_data = root_json.dump();
+            nlohmann::json root_json = ld_aws_data_info;
+            std::string str_data = root_json.dump();
 
-        iot_obj->PushData(str_data.c_str(), str_data.length());
+            iot_obj->PushData(str_data.c_str(), str_data.length());
+        }
     }
-#endif
 }
 
 int MapHandle::GetAllPath(LDCtrlCmd::MappingCtrl &data) {

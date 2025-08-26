@@ -9,8 +9,12 @@
 #include <navi_stat.h>
 #include "map_data.h"
 
-
 #pragma pack(push, 1)
+
+#define MNT_UDISK_MP_DATA           "/mnt/UDISK/mp_data/"
+#define IOT_MAP_FILE_DIR            "/mnt/UDISK/mp_data/map.txt"
+#define IOT_MAP_ZIP_FILE_DIR        "/mnt/UDISK/mp_data/map.tar.gz"
+#define IOT_PATH_FILE_DIR           "/mnt/UDISK/mp_data/path.txt"
 
 // 影子属性实时路径
 typedef struct {           // 为了兼容一代的app尽量不修改一代的结构体，修改变量的含义

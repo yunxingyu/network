@@ -4,6 +4,7 @@
 #include "ld_log.h"
 #include <nlohmann/json.hpp>
 #include <iostream>
+#include "platform_type.h"
 
 using namespace LDCtrlCmd;
 
@@ -126,11 +127,11 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VoiceSet& protocol_data)
     {
         LOGD("VoiceSet. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-#if IOT_PLATFORM == AWS_IOT
-        JSON_TO_PROTOCOL(protocol_data, data)
-#else
-        return true;
-#endif
+        if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+            JSON_TO_PROTOCOL(protocol_data, data)
+        } else {
+            return true;
+        }
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, GetAllProperty& protocol_data)
@@ -302,11 +303,11 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, OtaStart& protocol_data)
     {
         LOGD("OtaStart. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-#if IOT_PLATFORM == AWS_IOT
-        JSON_TO_PROTOCOL(protocol_data, data)
-#else
-        return true;
-#endif
+        if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+            JSON_TO_PROTOCOL(protocol_data, data)
+        } else {
+            return true;
+        }
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, PinInput& protocol_data)

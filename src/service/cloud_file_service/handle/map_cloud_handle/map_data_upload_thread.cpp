@@ -9,7 +9,9 @@
 #include "shm_navi_map.h"
 #include "map_data.h"
 #include "remote_map_manager.h"
+#include "dev_shm.h"
 #include <filesystem>
+#include "platform_type.h"
 
 MapDataUploadThread::MapDataUploadThread() 
 {
@@ -52,42 +54,27 @@ void MapDataUploadThread::UploadThread()
         is_need_upload_map = true;
         has_uploading_map_id_ = FileParamInfo::cur_used_map_id();
     }
-
-    // if(FileParamInfo::cur_used_path_id() != FileParamInfo::has_uploaded_path_id() && (!FileParamInfo::cur_used_path_id().empty())){
-    //     is_need_upload_path = true;
-    //     has_uploading_path_id_ = FileParamInfo::cur_used_path_id();
-    // }
     
     std::string map_data_upload_param;
-    std::string map_border_path_upload_param;
 
-#if IOT_PLATFORM == AWS_IOT
-    S3Protocol::UploadFileRequest map_data_upload_req; // 上传文件请求
-    map_data_upload_req.category = "device";
-    map_data_upload_req.sub_category = "map";
-    map_data_upload_req.file_name = "map_" + MachineInfo::dev_sn+".txt";
-    map_data_upload_req.file_type = S3_FILE_TYPE_MAP;
-    map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        S3Protocol::UploadFileRequest map_data_upload_req; // 上传文件请求
+        map_data_upload_req.category = "device";
+        map_data_upload_req.sub_category = "map";
+        map_data_upload_req.file_name = "map_manager_" + MachineInfo::dev_sn + ".tar.gz";
+        map_data_upload_req.file_type = S3_FILE_TYPE_MAP;
+        map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
 
-    S3Protocol::UploadFileRequest map_border_path_upload_req; // 上传文件请求
-    map_border_path_upload_req.category = "device";
-    map_border_path_upload_req.sub_category = "path";
-    map_border_path_upload_req.file_name = "path_" + MachineInfo::dev_sn+".txt";
-    map_border_path_upload_req.file_type = S3_FILE_TYPE_PATH;
-    map_border_path_upload_param = nlohmann::json(map_border_path_upload_req).dump();
-#endif
+    }
     std::string str_path_data;
     std::vector<char> map_buffer;
     uint64_t map_buffer_len;
-    if(RemoteMapManager::Instance()->GetPathAndMapInfo(str_path_data, map_buffer, map_buffer_len) == false){
+    if (RemoteMapManager::Instance()->GetPathAndMapInfo(str_path_data, map_buffer, map_buffer_len) == false) {
         LOGE("MapDataUploadThread::UploadThread End, get map data is fail");
         is_thread_finish_ = true;
         FileParamInfo::cur_used_map_id = "";
         FileParamInfo::has_uploaded_map_id = "";
-        FileParamInfo::cur_used_path_id = "";
-        FileParamInfo::has_uploaded_path_id = "";
-        FileParamInfo::map_time = "";
-        FileParamInfo::path_time = "";
+        FileParamInfo::map_tar_time = "";
         return;
     }
 
@@ -96,18 +83,15 @@ void MapDataUploadThread::UploadThread()
     if(is_need_upload_map){
 
         while(!stop_thread_){
-            if (upload_inf_ptr_->StartUpload(map_data_upload_param, map_buffer.data(), map_buffer_len) != 0) {
+            if (upload_inf_ptr_->StartUpload(map_data_upload_param, IOT_MAP_ZIP_FILE_DIR) != 0) {
                 LOGE("upload map data is fail");
             } else {
-                uint64_t now = GetSystemTick();
-                tm *t = GetSystemLocalTime(now);
-                char buffer[32] = {0};
-                snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d",
-                         t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+                uint64_t map_id = SHM_NAVIMAP->GetRemoteMapId();
 
-                FileParamInfo::map_time = buffer;
-                LOGD("MapDataUploadThread::UploadThread End, upload map data is success, %s", has_uploading_map_id_.c_str());
+                FileParamInfo::map_tar_time = std::to_string(map_id);
                 FileParamInfo::has_uploaded_map_id = has_uploading_map_id_;
+                FileParamInfo::has_map_changed = 3;
+                LOGD("MapDataUploadThread::UploadThread End, upload map data is success");
                 break;
             }
             if (stop_thread_) {
@@ -133,9 +117,5 @@ bool MapDataUploadThread::MapInfoIsChanged()
     if(FileParamInfo::cur_used_map_id() != has_uploading_map_id_){
         return true;
     }
-
-    // if(FileParamInfo::cur_used_path_id() != has_uploading_path_id_){
-    //     return true;
-    // }
     return false;
 }

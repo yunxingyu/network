@@ -45,9 +45,17 @@
                 "mow_mode":0,
                 "cutter_height":50,
                 "mow_head":0,
-                "rid_switch":0
+                "rid_switch":0,
+                "enable_adaptive_head":1,
+                "nest_switch":0
             },
-            "map_time":"",
+            "nest_param_set": {
+	            "mow_count": 1,
+	            "cutter_height": 50,
+                "pobctl_switch":1,
+                "pobctl_level":1
+            },
+            "map_tar_time":"",
             "path_time":"",
             "area_time":"",
             "ridable_area_time":"",
@@ -73,6 +81,15 @@
             "heart_4g":1,
             "mow_full":0,
             "mow_zone":0,
+            "mow_region":0,
+            "mow_border":{
+                "value":0,
+                "time":0
+            },
+            "mow_nest": {
+                "value":0,
+                "time":0
+            },
             "system_boot_time":"19700101000000",
             "active_area":{
                 "id":[]
@@ -110,7 +127,45 @@
                 "y":0,
                 "yaw":0
             },
-            "edge_switch":0
+            "mow_point": {
+                "x":0,
+                "y":0,
+                "sta":0
+            },
+            "music_cfg": {
+                "music_language":"girl_en",
+                "girl_en":"0.0.1"
+            },
+            "mow_remote":{
+                "cutter_height":50,
+                "cutter_ctl":0
+            },
+            "pobctl": {
+                "switch": 1,
+                "level": 1
+            },
+            "region_area": {
+                "points":[]
+            },
+            "bridge_start_sta": {
+                "value":0,
+                "time":0
+            },
+            "bridge_close_sta": {
+                "value":0,
+                "time":0
+            },
+            "border_start_sta": {
+                "value":0,
+                "time":0
+            },
+            "border_close_sta": {
+                "value":0,
+                "time":0
+            },
+            "multi_maps": {
+                "map_list":[]
+            }
         }
     }
 }

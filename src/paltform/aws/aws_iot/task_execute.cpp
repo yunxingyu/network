@@ -12,6 +12,7 @@
 #include <future>
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
+#include "platform_type.h"
 
 using namespace Aws::Iot;
 
@@ -39,6 +40,8 @@ TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr) {
     mqtt_client_ptr_->RegisterMessageCallback([this](const std::string &topic, const std::string &message) {
         ReceiveAwsMessage(topic, message);
     });
+
+    LOGW("EU_PlatformType::IOT_PLATFORM:%d,AWS_IOT:%d", EU_PlatformType::IOT_PLATFORM,PlatformType::AWS_IOT);
 
     // TODO: 注册回调
     StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::IOT_PLATFORM, [this](nlohmann::json &root_json) {

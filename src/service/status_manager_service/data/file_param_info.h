@@ -20,7 +20,7 @@ struct HasMap {
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(HasMap, value, time)
 
-extern ParamMonitor<std::string> map_time;      //时间戳：app根据时间戳从S3拉取地图
+extern ParamMonitor<std::string> map_tar_time;      //时间戳：app根据时间戳从S3拉取地图
 extern ParamMonitor<std::string> path_time;     //时间戳：app根据时间戳从S3拉取历史路径
 extern ParamMonitor<std::string> area_time;     //时间戳：app根据时间戳从S3拉取禁区信息
 extern ParamMonitor<std::string> ridable_area_time; // 骑线区域文件更新时间戳

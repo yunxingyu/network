@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <future>
 #include <nlohmann/json.hpp>
+#include "platform_type.h"
 
 namespace fs = std::filesystem;
 
@@ -36,7 +37,7 @@ void LogCloudHandle::StopUploadThread() {
 }
 
 void LogCloudHandle::UploadThread() {
-    LOGE("start LogUploadThread------------------------");
+    LOGD("start LogUploadThread------------------------");
 
     while (thread_status_) {
 
@@ -65,11 +66,9 @@ void LogCloudHandle::UploadThread() {
             break;
         }
 
-        if (DevParamInfo::drc_switch() == 1) {
-            SendOneFile(DRC_LOG_TYPE);
-            if (thread_status_ == false) {
-                break;
-            }
+        SendOneFile(DRC_LOG_TYPE);
+        if (thread_status_ == false) {
+            break;
         }
 
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
@@ -116,39 +115,39 @@ void LogCloudHandle::SendAllFile(int file_type) {
 
     std::string upload_file_path;
 
-#if IOT_PLATFORM == AWS_IOT
-    S3Protocol::UploadFileRequest upload_req; // 上传文件请求
-#endif
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        S3Protocol::UploadFileRequest upload_req; // 上传文件请求
 
-    int cnt = file.size();
-    if (cnt < 1) {
-        return;
-    }
-    if (cnt < 2 && (file_type == TXT_LOG_TYPE || file_type == IMAGE_LOG_TYPE || file_type == RTK_LOG_TYPE)) {
-        return;
-    }
-    std::sort(file.begin(), file.end(), compareTimestamps);
-
-    for (int i = 0; i < cnt; i++) {
-        if (thread_status_ == false) {
-            break;
+        int cnt = file.size();
+        if (cnt < 1) {
+            return;
         }
-        upload_file_path = root_dir + "/" + file.at(i);
-        std::string err_msg;
-        if (GetUploadLogInfo(file_type, root_dir, file.at(i), upload_req, err_msg) == false) {
-            continue;
+        if (cnt < 2 && (file_type == TXT_LOG_TYPE || file_type == IMAGE_LOG_TYPE || file_type == RTK_LOG_TYPE)) {
+            return;
         }
-        LOGW("upload_file_path:%s", upload_file_path.c_str());
+        std::sort(file.begin(), file.end(), compareTimestamps);
 
-        std::string upload_param = nlohmann::json(upload_req).dump();
-        if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path) == 0) {
-            FileUtils::RemoveFile(upload_file_path);
-            LOGD("upload log file %s success", upload_req.file_name.c_str());
-        } else {
-            LOGD("upload log file %s fail", upload_req.file_name.c_str());
+        for (int i = 0; i < cnt; i++) {
+            if (thread_status_ == false) {
+                break;
+            }
+            upload_file_path = root_dir + "/" + file.at(i);
+            std::string err_msg;
+            if (GetUploadLogInfo(file_type, root_dir, file.at(i), upload_req, err_msg) == false) {
+                continue;
+            }
+            LOGW("upload_file_path:%s", upload_file_path.c_str());
+
+            std::string upload_param = nlohmann::json(upload_req).dump();
+            if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path) == 0) {
+                FileUtils::RemoveFile(upload_file_path);
+                LOGD("upload log file %s success", upload_req.file_name.c_str());
+            } else {
+                LOGD("upload log file %s fail", upload_req.file_name.c_str());
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
         }
-
-        std::this_thread::sleep_for(std::chrono::milliseconds(200));
     }
 }
 
@@ -176,29 +175,26 @@ void LogCloudHandle::SendOneFile(int file_type) {
     std::string err_msg;
     std::string upload_file_path;
 
-#if IOT_PLATFORM == AWS_IOT
-    S3Protocol::UploadFileRequest upload_req; // 上传文件请求
-#endif
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        S3Protocol::UploadFileRequest upload_req; // 上传文件请求
 
-    std::sort(file.begin(), file.end(), compareTimestamps);
-    // for (int i = 0; i < static_cast<int>(file.size()); i++) {
-    //     LOGW("%d:%s", i, file[i].c_str());
-    // }
+        std::sort(file.begin(), file.end(), compareTimestamps);
 
-    for (int index = 0; index < cnt; index++) {
-        upload_file_path = root_dir + "/" + file.at(index);
-        if (GetUploadLogInfo(DRC_LOG_TYPE, root_dir, file.at(index), upload_req, err_msg) == false) {
-            continue;
-        }
+        for (int index = 0; index < cnt; index++) {
+            upload_file_path = root_dir + "/" + file.at(index);
+            if (GetUploadLogInfo(DRC_LOG_TYPE, root_dir, file.at(index), upload_req, err_msg) == false) {
+                continue;
+            }
 
-        LOGW("upload_file_path:%s", upload_file_path.c_str());
-        std::string upload_param = nlohmann::json(upload_req).dump();
-        if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path) == 0) {
-            FileUtils::RemoveFile(upload_file_path);
-            LOGD("upload log file %s success. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
-            break;
-        } else {
-            LOGE("upload log file %s fail. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
+            LOGW("upload_file_path:%s", upload_file_path.c_str());
+            std::string upload_param = nlohmann::json(upload_req).dump();
+            if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path) == 0) {
+                FileUtils::RemoveFile(upload_file_path);
+                LOGD("upload log file %s success. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
+                break;
+            } else {
+                LOGE("upload log file %s fail. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
+            }
         }
     }
 }

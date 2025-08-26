@@ -6,6 +6,7 @@
 #include "file_param_info.h"
 #include <ctime>
 #include <filesystem>
+#include "platform_type.h"
 
 #define  MOW_RECORD_PATH_DIR "/mnt/UDISK/mow_record"  //割草记录文件存储位置
 
@@ -102,15 +103,14 @@ int RecordCloudHandle::UploadRecord(std::string file_path)
 
     // 上传文件参数
     std::string upload_mow_record_param;
-#if IOT_PLATFORM == AWS_IOT
-    S3Protocol::UploadFileRequest upload_mow_record_req; // 上传文件请求
-    upload_mow_record_req.category = "record";
-    upload_mow_record_req.sub_category = "record";
-    upload_mow_record_req.file_name = file_name;
-    upload_mow_record_req.file_type = S3_FILE_TYPE_RECORD;
-
-    upload_mow_record_param = nlohmann::json(upload_mow_record_req).dump();
-#endif
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        S3Protocol::UploadFileRequest upload_mow_record_req; // 上传文件请求
+        upload_mow_record_req.category = "record";
+        upload_mow_record_req.sub_category = "record";
+        upload_mow_record_req.file_name = file_name;
+        upload_mow_record_req.file_type = S3_FILE_TYPE_RECORD;
+        upload_mow_record_param = nlohmann::json(upload_mow_record_req).dump();
+    }
 
     while(!stop_thread_)
     {

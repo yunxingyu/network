@@ -12,6 +12,9 @@
 #include "machine_info.h"
 #include <fstream>
 #include <filesystem>
+#include <cstring>
+#include <cstdint>
+#include <nlohmann/json.hpp>
 
 #define  MOW_RECORD_PATH_DIR "/mnt/UDISK/mow_record"  //割草记录文件存储位置
 #define  MOW_MAP_PATH_DIR "/mnt/UDISK/mow_map"  //割草记录文件存储位置
@@ -272,6 +275,26 @@ void PathUtil::ParseMapData(MapData& map_data, uint64_t path_id, std::vector<cha
 
     int32_t lz4_out_len = LZ4_compress_default((const char *)map_data.GetMapDataPtr(), (char *)(buffer.data() + head_len + info_len), map_len, new_size);
     buffer_len = lz4_out_len + head_len + info_len;
+
+    if (FileUtils::WriteBinaryFile(IOT_MAP_FILE_DIR, buffer.data(), static_cast<int32_t>(buffer_len)) == static_cast<int32_t>(buffer_len)) {
+        LOGW("GetRemoteMapArea save success");
+
+        // 压缩：地图和电子桥文件压缩，一块上传
+        if (FileUtils::FileExist(ELEC_BRIDGE_FILE_DIR)) {
+            char command[512] = {0};
+            snprintf(command, sizeof(command), "cp %s %s", ELEC_BRIDGE_FILE_DIR, MNT_UDISK_MP_DATA);
+            system(command);
+            memset(command, 0, sizeof(command));
+
+            snprintf(command, sizeof(command), "cd %s && tar -zcvf map.tar.gz map.txt elec_bridge.json", MNT_UDISK_MP_DATA);
+            system(command);
+        } else {
+            // iot兜底操作
+            char command[512] = {0};
+            snprintf(command, sizeof(command), "cd %s && tar -zcvf map.tar.gz map.txt", MNT_UDISK_MP_DATA);
+            system(command);
+        }
+    }
 }
 
 void PathUtil::ParseMapData()

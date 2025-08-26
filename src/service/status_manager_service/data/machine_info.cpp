@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <file_utils.h>
 #include "ld_log.h"
+#include "platform_type.h"
 
 namespace fs = std::filesystem;
 
@@ -16,7 +17,7 @@ std::string url_prefix  {""};
 
 #if IOT_PLATFORM == AWS_IOT
 ParamMonitor<std::string> aws_iot_host      {""};
-ParamMonitor<int> aws_iot_port      {8883};
+ParamMonitor<int> aws_iot_port              {8883};
 ParamMonitor<std::string> aws_cert_path     {""};  //aws_iot 证书路径
 ParamMonitor<std::string> aws_key_path      {""};  //aws_iot 密钥路径
 ParamMonitor<std::string> aws_ca_path       {""};  //aws_iot CA路径
@@ -37,7 +38,7 @@ void on_init()
         url_prefix = str_url_prefix;
         LOGI("dev_sn:%s, url_prefix:%s", dev_sn.c_str(), url_prefix.c_str());
 
-#if IOT_PLATFORM == AWS_IOT
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
         std::string str_aws_iot_host = root_json["aws_iot_host"].get<std::string>();
         std::string str_aws_port = root_json["aws_iot_port"].get<std::string>();
         std::string str_aws_cert_path = root_json["aws_iot_cert_file"].get<std::string>();
@@ -49,7 +50,7 @@ void on_init()
         aws_cert_path.reset(str_aws_cert_path);
         aws_key_path.reset(str_aws_key_path);
         aws_ca_path.reset(str_aws_ca_path);
-#endif
+    }
     } catch (nlohmann::json::parse_error &e) {
         std::cout << "parse aws param error: " << e.what() << std::endl;
     }

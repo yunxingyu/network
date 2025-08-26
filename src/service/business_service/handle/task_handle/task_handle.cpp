@@ -10,6 +10,7 @@
 #include "connect_status.h"
 #include "machine_info.h"
 #include <nlohmann/json.hpp>
+#include "platform_type.h"
 
 TaskHandle::TaskHandle()
 {
@@ -213,14 +214,14 @@ void TaskHandle::ReqAllPath()
     LOGD("has get all path data:%s", str_file_name.c_str());
 
     std::string upload_path_param;
-
-#if IOT_PLATFORM == AWS_IOT
-    S3Protocol::UploadFileRequest upload_path_req; // 上传文件请求
-    upload_path_req.category = "device";
-    upload_path_req.sub_category = "path";
-    upload_path_req.file_name = "path_" + MachineInfo::dev_sn + ".txt";
-    upload_path_param = nlohmann::json(upload_path_req).dump();
-#endif
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        S3Protocol::UploadFileRequest upload_path_req; // 上传文件请求
+        upload_path_req.category = "device";
+        upload_path_req.sub_category = "path";
+        upload_path_req.file_name = "path_" + MachineInfo::dev_sn + ".txt";
+        upload_path_req.file_type = S3_FILE_TYPE_PATH;
+        upload_path_param = nlohmann::json(upload_path_req).dump();
+    }
 
     //最多尝试3次
     int try_count = 0;
@@ -251,28 +252,13 @@ void TaskHandle::ReqAllPath()
 
 int TaskHandle::UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len)
 {
-    bool upload_result = false; // 上传结果
     LOGD("TaskHandle::UploadDataToCloud Start %s", upload_param.c_str());
 
-    if(!upload_inf_ptr_->StartUpload(upload_param, data, len)){
-        LOGE("TaskHandle::UploadDataToCloud Start Fail");
+    if (upload_inf_ptr_->StartUpload(upload_param, data, len) == 0) {
+        LOGD("TaskHandle::UploadDataToCloud Success");
+        return 0;
+    } else {
+        LOGE("TaskHandle::UploadDataToCloud Fail");
         return -1;
     }
-    while(!stop_thread_)
-    {
-        if(upload_inf_ptr_->IsUploadFinished(upload_result))
-        {
-            if(upload_result){
-                LOGD("TaskHandle::UploadDataToCloud Success");
-                return 0;
-            }else{
-                LOGE("TaskHandle::UploadDataToCloud Fail");
-                return -1;
-            }
-        }
-
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    }
-
-    return -1;
 }

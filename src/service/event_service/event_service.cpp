@@ -417,7 +417,7 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     FileParamInfo::cur_used_area_id = "";
     FileParamInfo::has_uploaded_area_id = "";
 
-    FileParamInfo::map_time = "";
+    FileParamInfo::map_tar_time = "";
     FileParamInfo::path_time = "";
     FileParamInfo::area_time = "";
     FileParamInfo::ridable_area_time = "";
@@ -498,7 +498,7 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
     if (map_handle) {
         map_handle->SendMappingPathClosed(1);
         //map_handle->SendMapSubComplete(); // xcy add.
-        FileParamInfo::has_map_changed = 1;
+        FileParamInfo::has_map_changed = 2;
     }
     // 保存建图边缘路径
     std::string map_id;
@@ -513,7 +513,7 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
         FileParamInfo::cur_used_area_id = "";
         FileParamInfo::has_uploaded_area_id = "";
 
-        FileParamInfo::map_time = "";
+        FileParamInfo::map_tar_time = "";
         FileParamInfo::path_time = "";
         FileParamInfo::area_time = "";
     }

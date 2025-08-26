@@ -9,9 +9,9 @@
 namespace FileParamInfo
 {
 
-ParamMonitor<std::string> map_time      {""};
-ParamMonitor<std::string> path_time     {""};
-ParamMonitor<std::string> area_time   {""};
+ParamMonitor<std::string> map_tar_time          {""};
+ParamMonitor<std::string> path_time             {""};
+ParamMonitor<std::string> area_time             {""};
 ParamMonitor<std::string> ridable_area_time     {""};
 
 bool is_mapping     {false};
@@ -68,11 +68,10 @@ void on_init()
     cur_used_area_id.RegisterChangedCallback( [](std::string value) { changed_used_forbid_id_cb(value); });
     has_uploaded_area_id.RegisterChangedCallback( [](std::string value) { changed_upload_forbid_id_cb(value); });
 
-    // map_time 
     if(cur_used_map_id() == has_uploaded_map_id() && (!cur_used_map_id().empty())){
-        map_time.reset(cur_used_map_id());
+        map_tar_time.reset(cur_used_map_id());
     }else{
-        map_time.reset("");
+        map_tar_time.reset("");
     }
     
     if(cur_used_path_id() == has_uploaded_path_id() && (!cur_used_path_id().empty())){
@@ -94,14 +93,16 @@ void on_init()
     }
 
     if (SHM_NAVIMAP->ExistRemoteMap() == true) {
-        has_map.value = 1;
-        has_map.time = GetSystemTickSec();
-        has_map_changed = 1;
-    } else{
-        has_map_changed = 0;
+        if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() && (!FileParamInfo::cur_used_map_id().empty())) {
+            has_map.value = 2;
+        } else {
+            has_map.value = 3;
+        }
+    } else {
         has_map.value = 0;
-        has_map.time = GetSystemTickSec();
     }
+    has_map.time = GetSystemTickSec();
+    has_map_changed = has_map.value;
 
     LOGD("file_param_info.cpp init end");
 }
@@ -109,7 +110,7 @@ void on_init()
 void get_all_status(nlohmann::json& root_json)
 {
     root_json.merge_patch({
-        {"map_time", map_time()},
+        {"map_tar_time", map_tar_time()},
         {"path_time", path_time()},
         {"area_time", area_time()},
         {"ridable_area_time", ridable_area_time()},
@@ -123,9 +124,9 @@ void get_all_status(nlohmann::json& root_json)
 void get_changed_status(nlohmann::json& root_json)
 {
     bool getMapArea = false;
-    if(map_time){
-        map_time.reset();
-        root_json.merge_patch({ {"map_time", map_time()} });
+    if (map_tar_time) {
+        map_tar_time.reset();
+        root_json.merge_patch({{"map_tar_time", map_tar_time()}});
         getMapArea = true;
     }
 

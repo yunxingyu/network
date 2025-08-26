@@ -219,13 +219,13 @@ void CtrlHandle::factory_reset() {
     FileParamInfo::cur_used_area_id = "";
     FileParamInfo::has_uploaded_area_id = "";
 
-    FileParamInfo::map_time = "";
+    FileParamInfo::map_tar_time = "";
     FileParamInfo::path_time = "";
     FileParamInfo::area_time = "";
     FileParamInfo::ridable_area_time = "";
 
     nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()},
-                                          {"map_time", ""},
+                                          {"map_tar_time", ""},
                                           {"path_time", ""},
                                           {"area_time", ""},
                                           {"ridable_area_time", ""},

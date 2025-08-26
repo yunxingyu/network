@@ -54,13 +54,14 @@ void RemoteMapManager::OnInit()
         FileParamInfo::cur_used_area_id = "";
         FileParamInfo::has_uploaded_area_id = "";
 
-        FileParamInfo::map_time = "";
+        FileParamInfo::map_tar_time = "";
         FileParamInfo::path_time = "";
         FileParamInfo::area_time = "";
         FileParamInfo::ridable_area_time = "";
     }else{
         std::string str_map_id = std::to_string(map_id);
         FileParamInfo::cur_used_map_id = str_map_id;
+        LOGD("RemoteMapManager::OnInit() cur_map_id_ is %s", FileParamInfo::cur_used_map_id().c_str());
 
         MapAreaJson::MapAreaInfo map_area_info;
         GetMapAreaInfo(map_area_info);

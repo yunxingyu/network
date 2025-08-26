@@ -139,24 +139,24 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
 
 int ParamHandle::exec_handle(LDCtrlCmd::VoiceSet &data) {
     int ret = -1;
-#if IOT_PLATFORM == AWS_IOT
-    std::unique_lock<std::mutex> lock(voice_mutex_, std::defer_lock);
-    if (!lock.try_lock()) {
-        LOGE("voice_set is busy, operation not allow");
-        return -1;
-    }
-
-    if (VoiceVerCompare(data)) {
-        voice_file_config(data.english_name + '_' + data.sex); // 更新语音包
-        if (SwitchVoice(data)) // 版本相同则直接切换，
-        {
-            DevParamInfo::music_cfg_change = true;
-            return 1;
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        std::unique_lock<std::mutex> lock(voice_mutex_, std::defer_lock);
+        if (!lock.try_lock()) {
+            LOGE("voice_set is busy, operation not allow");
+            return -1;
         }
-        // 切失败则继续下载
+
+        if (VoiceVerCompare(data)) {
+            voice_file_config(data.english_name + '_' + data.sex); // 更新语音包
+            if (SwitchVoice(data))                                 // 版本相同则直接切换，
+            {
+                DevParamInfo::music_cfg_change = true;
+                return 1;
+            }
+            // 切失败则继续下载
+        }
+        ret = aws_s3_download_voice(data); // 可能会阻塞
     }
-    ret = aws_s3_download_voice(data); // 可能会阻塞
-#endif
     if (ret == 0) {
         voice_file_config(data.english_name + '_' + data.sex); // 更新语音包
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS); // 发送UI “下载完成”屏显
@@ -267,14 +267,14 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     CloudDownloadInf cloud_download_inf;
     std::string download_param = "";
 
-#if IOT_PLATFORM == AWS_IOT
-    S3Protocol::DownLoadFileRequest s3_download_file_request;
-    s3_download_file_request.url = data.music_url;
-    s3_download_file_request.file_path = str_voice_down_file;
-    s3_download_file_request.is_silent = 0;
-    s3_download_file_request.category = data.category;
-    download_param = nlohmann::json(s3_download_file_request).dump();
-#endif
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        S3Protocol::DownLoadFileRequest s3_download_file_request;
+        s3_download_file_request.url = data.music_url;
+        s3_download_file_request.file_path = str_voice_down_file;
+        s3_download_file_request.is_silent = 0;
+        s3_download_file_request.category = data.category;
+        download_param = nlohmann::json(s3_download_file_request).dump();
+    }
 
     DevParamInfo::voice_progress = 0;
     DevParamInfo::voice_status = "downloading";

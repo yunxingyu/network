@@ -20,7 +20,7 @@
 namespace fs = std::filesystem;
 namespace DevParamInfo
 {
-ParamMonitor<int> dev_pin {0};
+ParamMonitor<int> dev_pin       {0};
 ParamMonitor<int> mow_count     {0};
 ParamMonitor<int> mow_mode      {0};
 ParamMonitor<int> cutter_height {0};
@@ -29,16 +29,16 @@ ParamMonitor<int> rid_switch    {0};
 ParamMonitor<int> volume        {0};
 ParamMonitor<int> music_package {0};
 ParamMonitor<int> rain_continue_time {0};
-ParamMonitor<int> log_switch    {1};
+ParamMonitor<int> log_switch    {0};
 ParamMonitor<int> indoor_switch {0};
-ParamMonitor<int> drc_switch    {1};
+ParamMonitor<int> drc_switch    {0};
 ParamMonitor<int> anti_loss_switch  {0};
 ParamMonitor<int> rain_switch       {0};
 
-ParamMonitor<int> voice_status_id = 0;  
-ParamMonitor<std::string> voice_status       {""};
-ParamMonitor<int> voice_progress       {0};
-ParamMonitor<bool> music_cfg_change = false; 
+ParamMonitor<int> voice_status_id           {0};  
+ParamMonitor<std::string> voice_status      {""};
+ParamMonitor<int> voice_progress            {0};
+ParamMonitor<bool> music_cfg_change         {false}; 
 ParamMonitor<std::string> download_music_name ;// 下载语音包的名字
 
 FwVersion fw_version {"", 0, 0, 0};
@@ -75,6 +75,8 @@ void changed_factory_reset(int value); //恢复出厂设置变化回调
 
 void changed_anti_loss_switch_reset(int value);
 
+void changed_log_switch(int value); //日志上传开关变化回调
+
 void get_music_cfg(nlohmann::json& root_json);
 
 void on_init()
@@ -96,6 +98,7 @@ void on_init()
     music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
     factory_reset.RegisterChangedCallback([](int value) { changed_factory_reset(value); });
     anti_loss_switch.RegisterChangedCallback([](int value) { changed_anti_loss_switch_reset(value); });
+    log_switch.RegisterChangedCallback([](int value) { changed_log_switch(value); });
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -247,6 +250,7 @@ void init_config()
     volume.reset(DevShmObj::dev_cfg_shm.GetInt("volume", 100));
     music_package.reset(DevShmObj::dev_cfg_shm.GetInt("music_package", 0));
     dev_pin.reset(DevShmObj::dev_cfg_shm.GetInt("pin_code", 0));
+    log_switch.reset(DevShmObj::dev_cfg_shm.GetInt("log_switch", 0));
 }
 
 void init_factory_reset()
@@ -331,6 +335,12 @@ void changed_music_package(int value)
 {
     LOGD("changed_music_package: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("music_package", value);
+}
+
+void changed_log_switch(int value)
+{
+    LOGD("changed_log_switch: %d", value);
+    DevShmObj::dev_cfg_shm.SetInt("log_switch", value);
 }
 
 void changed_factory_reset(int value)

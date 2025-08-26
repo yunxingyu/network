@@ -30,6 +30,8 @@ GattServer::GattServer() {}
 GattServer::~GattServer() {}
 
 void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
+    system("hciconfig hci0 reset");
+
     if (FileUtils::CreateEmptyFile(LD_BLE_LOG) == true) {   // 蓝牙日志
         LOGD("Create %s ble_log path", LD_BLE_LOG);
         btmg_set_log_file_path((char *)(LD_BLE_LOG));
