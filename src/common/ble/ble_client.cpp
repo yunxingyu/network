@@ -37,7 +37,6 @@ void BleClient::OnInit() {
         LOGD("BleClient::RegisterCtrlResultCallback pack_cmd:%02x, code:%d", pack_cmd, code);
         if (pack_cmd == LD_BLE_CMD_PIN_VERIFICATION) {
             if (code == 1) {
-                UpdateHeartTimems(NowMs());
                 pin_check_flag_ = true;
                 ConnectedStatus::bt_state = 1;
             } else {
@@ -112,14 +111,15 @@ void BleClient::WorkThread() {
             EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
         }
 
-        // 连接成功，pin码验证成功，监听心跳包
-        if (connect_flag_ == true && (last_heart_ms_ > 0 && GetCurrentTickMs() - last_heart_ms_ >= 31000)) {
-            LOGW("app ble heart_beat timeout, last_heart_time_ms_:%llu, diff_time:%llu", last_heart_ms_, GetCurrentTickMs() - last_heart_ms_);
-            int ble_close = bt_manager_le_disconnect();
-            LOGW("ble_close:%d", ble_close);
-            UpdateConnected(false);
-            EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
-        }
+        // TODO: 心跳包暂时关闭
+        // // 连接成功，pin码验证成功，监听心跳包
+        // if (connect_flag_ == true && (last_heart_ms_ > 0 && GetCurrentTickMs() - last_heart_ms_ >= 31000)) {
+        //     LOGW("app ble heart_beat timeout, last_heart_time_ms_:%llu, diff_time:%llu", last_heart_ms_, GetCurrentTickMs() - last_heart_ms_);
+        //     int ble_close = bt_manager_le_disconnect();
+        //     LOGW("ble_close:%d", ble_close);
+        //     UpdateConnected(false);
+        //     EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
+        // }
 
         SleepMs(200);
     }
@@ -256,7 +256,7 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
 
     // 心跳包处理
     if (recv_total_package.pack_cmd == LdBleByteCmd::LD_BLE_CMD_CHECK_ONLINE_HEARTBEAT) {
-        UpdateHeartTimems(NowMs());
+        // UpdateHeartTimems(NowMs());
         return;
     }
 
@@ -272,7 +272,6 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
 
     if (is_distribute_net_ == true) {
         LOGD("distribute_net done");
-        UpdateHeartTimems(NowMs());
         is_distribute_net_ = false;
     }
 
