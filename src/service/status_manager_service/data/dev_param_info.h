@@ -43,6 +43,12 @@ extern ParamMonitor<int> anti_loss_switch;  //防丢模式
 extern ParamMonitor<int> rain_switch;       //雨水检测
 extern FwVersion fw_version;                //固件版本
 extern ParamMonitor<int> factory_reset;    //恢复出厂设置
+extern ParamMonitor<int> enable_adaptive_head;      // 自适应角度开关
+extern ParamMonitor<int> nest_switch;               // 窝点割草开关
+extern ParamMonitor<int> nest_mow_count;            // 窝边割草次数
+extern ParamMonitor<int> nest_cutter_height;        // 窝边割草高度
+extern ParamMonitor<int> nest_pobctl_switch;        // 窝边割草避障开关
+extern ParamMonitor<int> nest_pobctl_level;         // 窝边割草避障等级
 
 extern ParamMonitor<bool> music_cfg_change; 
 extern ParamMonitor<std::string> voice_status ;// 语音下载状态 

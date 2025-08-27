@@ -1,3 +1,13 @@
+/**
+ * @file protocol_covert_base.h
+ * @author zhoukanghua(zhoukanghua@ldrobot.com)
+ * @brief 乐动Iot内部通用协议
+ * @version 0.1
+ * @date 2025-08-27
+ * 
+ * @copyright Copyright (c) 2025
+ * 
+ */
 #pragma once
 
 #include "ld_ctrl_cmd_define.h"
@@ -5,63 +15,63 @@
 using namespace LDCtrlCmd;
 namespace Protocol{
 
-enum class EU_IotCmd: std::uint8_t
-{
-    IOT_CMD_NONE = 0,       // 无效命令
+/**
+ * @brief 乐动Iot内部通用协议
+ * id 1~128:基础控制指令 129~256：任务控制指令
+ */
+enum class EU_IotCmd: std::uint8_t {
+    IOT_CMD_NONE = 0,                       // 无效命令
 
-    IOT_CMD_CONFIG_DISTRIBUTE_NET,         // 网络配置
-    IOT_CMD_CONFIG_VOLUME_SET,     // 音量设置
-    IOT_CMD_CONFIG_MOW_CONFIG,     // 割草参数配置
-    IOT_CMD_CONFIG_RAIN_CONFIG,    // 雨量回充配置
-    IOT_CMD_CONFIG_ANTI_LOSS,      // 防丢开关
-    IOT_CMD_CONFIG_LOG_SWITCH,     // 日志开关
-    IOT_CMD_CONFIG_INDOOR_SWITCH,  // 室内开关
-    IOT_CMD_CONFIG_VOICE_SET,      // 语音设置
-    IOT_CMD_CONFIG_DRC_SWITCH,     // DRC上传开关
-    IOT_CMD_CONFIG_REQ_ALL,        // 上报所有参数
+    IOT_CMD_CTRL_PIN_INPUT = 1,             // PIN码验证
+    IOT_CMD_CONFIG_DISTRIBUTE_NET,          // 网络配置
+    IOT_CMD_CTRL_LOCAL_TIME,                // 校正时钟
+    IOT_CMD_CTRL_PIN_RESET,                 // PIN码重置
+    IOT_CMD_TASK_MOW_REGULAR,               // 预约勿扰
+    IOT_CMD_CTRL_FACTORY_RESET,             // 恢复出厂设置
+    IOT_CMD_CTRL_FIND_DEV,                  // 查找设备
+    IOT_CMD_CONFIG_VOLUME_SET,              // 音量设置
+    IOT_CMD_CONFIG_MOW_CONFIG,              // 割草参数配置
+    IOT_CMD_CONFIG_RAIN_CONFIG,             // 雨量回充配置
+    IOT_CMD_CONFIG_ANTI_LOSS,               // 防丢开关
+    IOT_CMD_CONFIG_LOG_SWITCH,              // 日志开关
+    IOT_CMD_CONFIG_INDOOR_SWITCH,           // 室内开关
+    IOT_CMD_CONFIG_VOICE_SET,               // 语音设置
+    IOT_CMD_CONFIG_DRC_SWITCH,              // DRC上传开关
+    IOT_CMD_CONFIG_REQ_ALL,                 // 上报所有参数
+    IOT_CMD_CTRL_USER_UNBIND,               // 解绑
+    IOT_CMD_CTRL_CLEAR_RTK_MOVE,            // 清除RTK被移动状态
+    IOT_CMD_CTRL_CLEAR_ERR_CODE,            // 清除错误码
+    IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST,    // 算法产测
+    IOT_CMD_CTRL_ANTO_LOSS_RADIUS,          // 安全栅栏
+    IOT_CMD_CONFIG_NEST_MOW_CONFIG,         // 窝边割草参数配置
 
-    IOT_CMD_TASK_MOW_GLOBAL_START,    // 开始全局割草任务
-    IOT_CMD_TASK_MOW_AREA_START,      // 开始区域割草任务
-    IOT_CMD_TASK_MOW_AREA_STOP,       // 停止区域割草任务
-    IOT_CMD_TASK_MOW_PAUSE,      // 暂停割草任务
-    IOT_CMD_TASK_MOW_STOP,      // 停止割草任务
-    IOT_CMD_TASK_MOW_CONTINUE,   // 继续割草任务
-    IOT_CMD_TASK_MOW_REGULAR,    // 发布预约割草任务
-    IOT_CMD_TASK_MOW_POINT,      // 定点导航
-    IOT_CMD_TASK_REQ_ALL_PATH,   // 请求所有路径
-    IOT_CMD_TASK_CHARGE_START,        // 开始回充
-    IOT_CMD_TASK_CHARGE_PAUSE,        // 停止回充
-    IOT_CMD_TASK_STOP_ALL_TASKS, // 结束当前任务
-    IOT_CMD_TASK_STOP_MOW_POINT,      // 结束定点导航
-    IOT_CMD_TASK_MOW_RID_START,         // 开始骑线割草
-
-    IOT_CMD_MAPPING,            // 建图指令
-    IOT_CMD_FORBID_MAPPING,     // 禁区指令
-    IOT_CMD_MAPPING_STOP,       // 停止建图
-    IOT_CMD_MAPPING_SWITCH,     // 切换建图模式
-    IOT_CMD_MAPPING_ALL_PATH,   // 同步建图路径数据
-    IOT_CMD_MAP_AREA_SET,       // 设置地图区域
-    IOT_CMD_MAP_RID_SET,        // 设备骑线区域
-    IOT_CMD_MAP_DELETE_MAP,     // 删除地图
-
-    IOT_CMD_CTRL_OTA_START,     // 开始固件升级
-    IOT_CMD_CTRL_SILENT_OTA,    // 开始静默升级
-    IOT_CMD_CTRL_PIN_INPUT,     // PIN码验证
-    IOT_CMD_CTRL_PIN_RESET,     // PIN码重置
-    IOT_CMD_CTRL_LOCAL_TIME,    // 校正时钟
-    IOT_CMD_CTRL_FACTORY_RESET,     // 恢复出厂设置
-    IOT_CMD_CTRL_FIND_DEV,          // 查找设备
-    IOT_CMD_CTRL_REMOTE_CTRL,       // 远程控制
-
-    IOT_CMD_CTRL_USER_UNBIND,  // 解绑
-    IOT_CMD_CTRL_CLEAR_RTK_MOVE,  // 清除RTK被移动状态
-    IOT_CMD_CTRL_CLEAR_ERR_CODE, // 清除错误码
-    IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST,  // 算法产测
-
-    IOT_CMD_CTRL_ANTO_LOSS_RADIUS, // 安全栅栏
-    IOT_CMD_CTRL_EXIT_REMOTE, // 退出遥控模式
-
-    IOT_CMD_CTRL_MOW_REMOTE // 遥控割草
+    IOT_CMD_TASK_MOW_GLOBAL_START = 129,    // 开始全局割草任务
+    IOT_CMD_TASK_MOW_AREA_START,            // 开始区域割草任务
+    IOT_CMD_TASK_MOW_AREA_STOP,             // 停止区域割草任务
+    IOT_CMD_TASK_MOW_PAUSE,                 // 暂停割草任务
+    IOT_CMD_TASK_MOW_STOP,                  // 停止割草任务
+    IOT_CMD_TASK_MOW_CONTINUE,              // 继续割草任务
+    IOT_CMD_TASK_MOW_POINT,                 // 定点导航
+    IOT_CMD_TASK_REQ_ALL_PATH,              // 请求所有路径
+    IOT_CMD_TASK_CHARGE_START,              // 开始回充
+    IOT_CMD_TASK_CHARGE_PAUSE,              // 停止回充
+    IOT_CMD_TASK_STOP_ALL_TASKS,            // 结束当前任务
+    IOT_CMD_TASK_STOP_MOW_POINT,            // 结束定点导航
+    IOT_CMD_TASK_MOW_RID_START,             // 开始骑线割草
+    IOT_CMD_MAPPING,                        // 建图指令
+    IOT_CMD_FORBID_MAPPING,                 // 禁区指令
+    IOT_CMD_MAPPING_STOP,                   // 停止建图
+    IOT_CMD_MAPPING_SWITCH,                 // 切换建图模式
+    IOT_CMD_MAPPING_ALL_PATH,               // 同步建图路径数据
+    IOT_CMD_MAP_AREA_SET,                   // 设置地图区域
+    IOT_CMD_MAP_RID_SET,                    // 设备骑线区域
+    IOT_CMD_MAP_DELETE_MAP,                 // 删除地图
+    IOT_CMD_CTRL_OTA_START,                 // 开始固件升级
+    IOT_CMD_CTRL_SILENT_OTA,                // 开始静默升级
+    IOT_CMD_CTRL_REMOTE_CTRL,               // 远程控制
+    IOT_CMD_CTRL_EXIT_REMOTE,               // 退出遥控模式
+    IOT_CMD_CTRL_MOW_REMOTE,                // 遥控割草
+    IOT_CMD_CTRL_MOW_NEST,                  // 窝边割草
 };
 
 class ProtocolCovertBase
@@ -82,6 +92,8 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DistributionNet& protocol_data) = 0;
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ParamSet& protocol_data) = 0;
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, NestParamSet& protocol_data) = 0;
    
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VoiceSet& protocol_data) = 0;
 

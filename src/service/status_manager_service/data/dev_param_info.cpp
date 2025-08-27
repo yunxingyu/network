@@ -21,11 +21,13 @@ namespace fs = std::filesystem;
 namespace DevParamInfo
 {
 ParamMonitor<int> dev_pin       {0};
-ParamMonitor<int> mow_count     {0};
+ParamMonitor<int> mow_count     {1};
 ParamMonitor<int> mow_mode      {0};
-ParamMonitor<int> cutter_height {0};
+ParamMonitor<int> cutter_height {50};
 ParamMonitor<int> mow_head      {0};
 ParamMonitor<int> rid_switch    {0};
+ParamMonitor<int> enable_adaptive_head {1};
+ParamMonitor<int> nest_switch   {0};
 ParamMonitor<int> volume        {0};
 ParamMonitor<int> music_package {0};
 ParamMonitor<int> rain_continue_time {0};
@@ -33,7 +35,11 @@ ParamMonitor<int> log_switch    {0};
 ParamMonitor<int> indoor_switch {0};
 ParamMonitor<int> drc_switch    {0};
 ParamMonitor<int> anti_loss_switch  {0};
-ParamMonitor<int> rain_switch       {0};
+ParamMonitor<int> rain_switch           {0};
+ParamMonitor<int> nest_mow_count        {1};
+ParamMonitor<int> nest_cutter_height    {50};
+ParamMonitor<int> nest_pobctl_switch    {1};
+ParamMonitor<int> nest_pobctl_level     {1};
 
 ParamMonitor<int> voice_status_id           {0};  
 ParamMonitor<std::string> voice_status      {""};
@@ -77,6 +83,18 @@ void changed_anti_loss_switch_reset(int value);
 
 void changed_log_switch(int value); //日志上传开关变化回调
 
+void changed_enable_adaptive_head(int value); //自适应角度开关变化回调
+
+void changed_nest_switch(int value); //窝点开关变化回调
+
+void changed_nest_mow_count(int value); //窝边割草次数变化回调
+
+void changed_nest_cutter_height(int value); //窝边割草高度变化回调
+
+void changed_nest_pobctl_switch(int value); //窝边割草避障开关变化回调
+
+void changed_nest_pobctl_level(int value); //窝边割草避障等级变化回调
+
 void get_music_cfg(nlohmann::json& root_json);
 
 void on_init()
@@ -93,12 +111,18 @@ void on_init()
     cutter_height.RegisterChangedCallback([](int value) { changed_cutter_height(value); });
     mow_head.RegisterChangedCallback([](int value) { changed_mow_head(value); });
     rid_switch.RegisterChangedCallback([](int value) { changed_rid_switch(value); });
+    enable_adaptive_head.RegisterChangedCallback([](int value) { changed_enable_adaptive_head(value); });
+    nest_switch.RegisterChangedCallback([](int value) { changed_nest_switch(value); });
     rain_switch.RegisterChangedCallback([](int value) { changed_rain_switch(value); });
     rain_continue_time.RegisterChangedCallback([](int value) { changed_rain_end_continue_mow_time(value); });
     music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
     factory_reset.RegisterChangedCallback([](int value) { changed_factory_reset(value); });
     anti_loss_switch.RegisterChangedCallback([](int value) { changed_anti_loss_switch_reset(value); });
     log_switch.RegisterChangedCallback([](int value) { changed_log_switch(value); });
+    nest_mow_count.RegisterChangedCallback([](int value) { changed_nest_mow_count(value); });
+    nest_cutter_height.RegisterChangedCallback([](int value) { changed_nest_cutter_height(value); });
+    nest_pobctl_switch.RegisterChangedCallback([](int value) { changed_nest_pobctl_switch(value); });
+    nest_pobctl_level.RegisterChangedCallback([](int value) { changed_nest_pobctl_level(value); });
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -122,8 +146,19 @@ void get_all_status(nlohmann::json& root_json)
         {"mow_mode", mow_mode()},
         {"mow_head", mow_head()},
         {"rid_switch", rid_switch()},
+        {"enable_adaptive_head", enable_adaptive_head()},
+        {"nest_switch", nest_switch()},
     });
     root_json.merge_patch({{"param_set", param_set}});
+
+    nlohmann::json nest_param_set;
+    nest_param_set.merge_patch({
+        {"mow_count", nest_mow_count()},
+        {"cutter_height", nest_cutter_height()},
+        {"pobctl_switch", nest_pobctl_switch()},
+        {"pobctl_level", nest_pobctl_level()},
+    });
+    root_json.merge_patch({{"nest_param_set", nest_param_set}});
 
     root_json.merge_patch({{"pin_code", dev_pin()}});
 
@@ -142,12 +177,14 @@ void get_all_status(nlohmann::json& root_json)
 
 void get_changed_status(nlohmann::json& root_json) 
 {
-    if (cutter_height || mow_count || mow_mode || mow_head || rid_switch) {
+    if (cutter_height || mow_count || mow_mode || mow_head || rid_switch || enable_adaptive_head || nest_switch) {
         mow_count.reset();
         mow_mode.reset();
         cutter_height.reset();
         mow_head.reset();
         rid_switch.reset();
+        enable_adaptive_head.reset();
+        nest_switch.reset();
         nlohmann::json param_set;
         param_set.merge_patch({
             {"cutter_height", cutter_height()},
@@ -155,9 +192,27 @@ void get_changed_status(nlohmann::json& root_json)
             {"mow_mode", mow_mode()},
             {"mow_head", mow_head()},
             {"rid_switch", rid_switch()},
+            {"enable_adaptive_head", enable_adaptive_head()},
+            {"nest_switch", nest_switch()},
         });
         root_json.merge_patch({{"param_set", param_set}});
     }
+
+    if (nest_mow_count || nest_cutter_height || nest_pobctl_switch || nest_pobctl_level) {
+        nest_mow_count.reset();
+        nest_cutter_height.reset();
+        nest_pobctl_switch.reset();
+        nest_pobctl_level.reset();
+        nlohmann::json nest_param_set;
+        nest_param_set.merge_patch({
+            {"mow_count", nest_mow_count()},
+            {"cutter_height", nest_cutter_height()},
+            {"pobctl_switch", nest_pobctl_switch()},
+            {"pobctl_level", nest_pobctl_level()},
+        });
+        root_json.merge_patch({{"nest_param_set", nest_param_set}});
+    }
+
     if(volume){
         volume.reset();
         root_json.merge_patch({ {"volume", volume()} });
@@ -243,6 +298,8 @@ void init_config()
     cutter_height.reset(DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50));
     mow_head.reset(DevShmObj::dev_cfg_shm.GetInt("mow_head", 0));
     rid_switch.reset(DevShmObj::dev_cfg_shm.GetInt("mow_ride_border", 0));
+    enable_adaptive_head.reset(DevShmObj::dev_cfg_shm.GetInt("enable_adaptive_head", 0));
+    nest_switch.reset(DevShmObj::dev_cfg_shm.GetInt("mow_nest", 0));
     mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("mow_count", 1));
     mow_mode.reset(DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0));
     rain_switch.reset(DevShmObj::dev_cfg_shm.GetInt("rain_switch", 0));
@@ -251,6 +308,10 @@ void init_config()
     music_package.reset(DevShmObj::dev_cfg_shm.GetInt("music_package", 0));
     dev_pin.reset(DevShmObj::dev_cfg_shm.GetInt("pin_code", 0));
     log_switch.reset(DevShmObj::dev_cfg_shm.GetInt("log_switch", 0));
+    nest_mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("nest_mow_count", 1));
+    nest_cutter_height.reset(DevShmObj::dev_cfg_shm.GetInt("nest_cutter_height", 50));
+    nest_pobctl_switch.reset(DevShmObj::dev_cfg_shm.GetInt("nest_visual_ignore_obstacle_switch", 1));
+    nest_pobctl_level.reset(DevShmObj::dev_cfg_shm.GetInt("nest_obstacle_avoid_level", 1));
 }
 
 void init_factory_reset()
@@ -276,34 +337,34 @@ void init_factory_reset()
 
 void changed_pin(int pin)
 {
-    LOGE("changed_pin: %d", pin);
+    LOGI("changed_pin: %d", pin);
     // 写入配置文件
     DevShmObj::dev_cfg_shm.SetInt("pin_code", pin);
 }
 
 void changed_volume(int value)
 {
-    LOGE("changed_volume: %d", value);
+    LOGI("changed_volume: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("volume", value);
 }
 
 void changed_mow_count(int value)
 {
-    LOGE("changed_mow_count: %d", value);
+    LOGI("changed_mow_count: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("mow_count", value);
     EventBusService::Instance()->SendEvent(EV_MOW_COUNT_CHANGE, &value, sizeof(value));
 }
 
 void changed_mow_mode(int value)
 {
-    LOGE("changed_mow_mode: %d", value);
+    LOGI("changed_mow_mode: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("mow_mode", value);
     EventBusService::Instance()->SendEvent(EV_MOW_MODE_CHANGE, &value, sizeof(value));
 }
 
 void changed_cutter_height(int value)
 {
-    LOGE("changed_cutter_height: %d", value);
+    LOGI("changed_cutter_height: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("cutter_height", value);
     EventBusService::Instance()->SendEvent(EV_CUTTER_HIGH_CHANGE, &value, sizeof(value));
 }
@@ -319,33 +380,43 @@ void changed_rid_switch(int value) {
     EventBusService::Instance()->SendEvent(EV_SET_MOW_RIDE_BORDER_CMD, &value, sizeof(value));
 }
 
+void changed_enable_adaptive_head(int value) {
+    LOGI("changed_enable_adaptive_head:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("enable_adaptive_head", value);
+}
+
+void changed_nest_switch(int value) {
+    LOGI("changed_nest_switch:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("mow_nest", value);
+}
+
 void changed_rain_switch(int value)
 {
-    LOGE("changed_rain_switch: %d", value);
+    LOGI("changed_rain_switch: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("rain_switch", value);
 }
 
 void changed_rain_end_continue_mow_time(int value)
 {
-    LOGE("changed_rain_end_continue_mow_time: %d", value);
+    LOGI("changed_rain_end_continue_mow_time: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("rain_end_continue_mow_time", value);
 }
 
 void changed_music_package(int value)
 {
-    LOGD("changed_music_package: %d", value);
+    LOGI("changed_music_package: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("music_package", value);
 }
 
 void changed_log_switch(int value)
 {
-    LOGD("changed_log_switch: %d", value);
+    LOGI("changed_log_switch: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("log_switch", value);
 }
 
 void changed_factory_reset(int value)
 {
-    LOGD("changed_factory_reset: %d", value);
+    LOGI("changed_factory_reset: %d", value);
     std::cout << "======================factory_reset: " << factory_reset() <<std::endl;
 
     std::string factory_reset_file = MACHIN_FACTORTY_FILE;
@@ -360,7 +431,7 @@ void changed_factory_reset(int value)
 
 void changed_anti_loss_switch_reset(int value)
 {
-    LOGD("changed_anti_loss_switch_reset: %d", value);
+    LOGI("changed_anti_loss_switch_reset: %d", value);
     if (value == 1) {
         LOGD("recv app open anti_loss");
         EventBusService::Instance()->SendEvent(EV_ANTI_LOSS_MODE_ON);
@@ -378,4 +449,25 @@ void get_music_cfg(nlohmann::json &root_json) {
     }
     root_json["music_cfg"] = j;
 }
+
+void changed_nest_mow_count(int value) {
+    LOGI("changed_nest_mow_count:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("nest_mow_count", value);
+}
+
+void changed_nest_cutter_height(int value) {
+    LOGI("changed_nest_cutter_height:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("nest_cutter_height", value);
+}
+
+void changed_nest_pobctl_switch(int value) {
+    LOGI("changed_nest_pobctl_switch:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("nest_visual_ignore_obstacle_switch", value);
+}
+
+void changed_nest_pobctl_level(int value) {
+    LOGI("changed_nest_pobctl_level:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("nest_obstacle_avoid_level", value);
+}
+
 }

@@ -26,6 +26,8 @@ public:
 
     int exec_handle(LDCtrlCmd::ParamSet& data);
 
+    int exec_handle(LDCtrlCmd::NestParamSet& data);
+
     int exec_handle(LDCtrlCmd::VoiceSet& data);
 
     int exec_handle(LDCtrlCmd::GetAllProperty& data);

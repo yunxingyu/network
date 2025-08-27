@@ -380,6 +380,8 @@ void EventBusService::ev_ui_cutter_done_handle(EvMsg &msg) {
     DevParamInfo::cutter_height = DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50);
     DevParamInfo::mow_head = DevShmObj::dev_cfg_shm.GetInt("mow_head", 0);
     DevParamInfo::rid_switch = DevShmObj::dev_cfg_shm.GetInt("mow_ride_border", 0);
+    DevParamInfo::enable_adaptive_head = DevShmObj::dev_cfg_shm.GetInt("enable_adaptive_head", 0);
+    DevParamInfo::nest_switch = DevShmObj::dev_cfg_shm.GetInt("nest_switch", 0);
 }
 
 void EventBusService::ev_factory_reset_handle(EvMsg &msg) {

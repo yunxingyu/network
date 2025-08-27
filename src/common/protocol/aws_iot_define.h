@@ -65,6 +65,7 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"exit_remote", Protocol::EU_IotCmd::IOT_CMD_CTRL_EXIT_REMOTE},
 
     {"mow_remote", Protocol::EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE},
+    {"nest_param_set", Protocol::EU_IotCmd::IOT_CMD_CONFIG_NEST_MOW_CONFIG},
 
 };
 

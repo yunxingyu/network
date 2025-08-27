@@ -66,74 +66,128 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
 {
     int nret = -1;
     LOGD("ParamHandle::exec_handle ParamSet");
-    if(data.volume){
+    if (data.volume) {
         int value = data.volume.value();
         EventBusService::Instance()->SendEvent(EV_VOLUME_CTRL, &value, sizeof(value));
         DevParamInfo::volume = value;
         nret = 1;
+        LOGD("volume:%d", value);
     }
-    if(data.mow_count){
+    if (data.mow_count) {
         int value = data.mow_count.value();
         DevParamInfo::mow_count = value;
         nret = 1;
+        LOGD("mow_count:%d", value);
     }
-    if(data.mow_mode){
+    if (data.mow_mode) {
         int value = data.mow_mode.value();
         DevParamInfo::mow_mode = value;
         nret = 1;
+        LOGD("mow_mode:%d", value);
     }
-    if(data.cutter_height){
+    if (data.cutter_height) {
         int value = data.cutter_height.value();
         EventBusService::Instance()->SendEvent(EV_CUTTER_HIGH_CHANGE, &value, sizeof(value));
         DevParamInfo::cutter_height = value;
         nret = 1;
+        LOGD("cutter_height:%d", value);
     }
-    if(data.mow_head){
+    if (data.mow_head) {
         int value = data.mow_head.value();
         DevParamInfo::mow_head = value;
         nret = 1;
+        LOGD("mow_head:%d", value);
     }
-    if(data.rid_switch){
+    if (data.rid_switch) {
         int value = data.rid_switch.value();
         EventBusService::Instance()->SendEvent(EV_SET_MOW_RIDE_BORDER_CMD, &value, sizeof(value));
         DevParamInfo::rid_switch = value;
         nret = 1;
+        LOGD("rid_switch:%d", value);
     }
-    if(data.rain_switch){
+    if (data.enable_adaptive_head) {
+        int value = data.enable_adaptive_head.value();
+        DevParamInfo::enable_adaptive_head = value;
+        nret = 1;
+        LOGD("enable_adaptive_head:%d", value);
+    }
+    if (data.nest_switch) {
+        int value = data.nest_switch.value();
+        EventBusService::Instance()->SendEvent(EV_SET_MOW_NEST_CMD, &value, sizeof(value));
+        DevParamInfo::nest_switch = value;
+        nret = 1;
+        LOGD("nest_switch:%d", value);
+    }
+    if (data.rain_switch) {
         int value = data.rain_switch.value();
         DevParamInfo::rain_switch = value;
         nret = 1;
+        LOGD("rain_switch:%d", value);
     }
-    if(data.rain_continue_time){
+    if (data.rain_continue_time) {
         int value = data.rain_continue_time.value();
         DevParamInfo::rain_continue_time = value;
         nret = 1;
+        LOGD("rain_continue_time:%d", value);
     }
-    if(data.anti_loss_switch){
+    if (data.anti_loss_switch) {
         int value = data.anti_loss_switch.value();
         DevParamInfo::anti_loss_switch = value;
         nret = 1;
+        LOGD("anti_loss_switch:%d", value);
     }
-    if(data.log_switch){
+    if (data.log_switch) {
         int value = data.log_switch.value();
         DevParamInfo::log_switch = value;
         nret = 1;
+        LOGD("log_switch:%d", value);
     }
-    if(data.indoor_switch){
+    if (data.indoor_switch) {
         int value = data.indoor_switch.value();
         DevParamInfo::indoor_switch = value;
-        if(value == 1){
+        if (value == 1) {
             EventBusService::Instance()->SendEvent(EV_INDOOR_MODE_ENTER);
-        }else{
+        } else {
             EventBusService::Instance()->SendEvent(EV_INDOOR_MODE_EXIT);
         }
         nret = 1;
+        LOGD("indoor_switch:%d", value);
     }
-    if(data.drc_switch){
+    if (data.drc_switch) {
         int value = data.drc_switch.value();
         DevParamInfo::drc_switch = value;
         nret = 1;
+        LOGD("drc_switch:%d", value);
     }
+    return nret;
+}
+
+int ParamHandle::exec_handle(LDCtrlCmd::NestParamSet& data)
+{
+    int nret = -1;
+    LOGD("ParamHandle::exec_handle NestParamSet");
+
+    if (data.mow_count) {
+        int value = data.mow_count.value();
+        DevParamInfo::nest_mow_count = value;
+        nret = 1;
+    }
+    if (data.cutter_height) {
+        int value = data.cutter_height.value();
+        DevParamInfo::nest_cutter_height = value;
+        nret = 1;
+    }
+    if (data.pobctl_switch) {
+        int value = data.pobctl_switch.value();
+        DevParamInfo::nest_pobctl_switch = value;
+        nret = 1;
+    }
+    if (data.pobctl_level) {
+        int value = data.pobctl_level.value();
+        DevParamInfo::nest_pobctl_level = value;
+        nret = 1;
+    }
+
     return nret;
 }
 

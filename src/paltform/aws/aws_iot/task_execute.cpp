@@ -80,7 +80,6 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
             }
 #endif
     if (str_cmd == "app_state") {
-        // xcy add. 把上面的注释掉。不回复。
         std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd);
         if (!mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state)) {
             LOGE("Reply error. str_state:[%s] topic:[%s]", str_state.c_str(), PLATFORM_PARAM->ServiceTopic().c_str());

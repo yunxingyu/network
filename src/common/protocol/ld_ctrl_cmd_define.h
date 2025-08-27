@@ -50,7 +50,8 @@ REGISTER_PROTOCOL (
     AntiLossRadius,
     ExitRemote,
     ReqAllMappingPath,
-    MowRemote
+    MowRemote,
+    NestParamSet
 )
 
 } // namespace name

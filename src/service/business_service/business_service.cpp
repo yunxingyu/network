@@ -40,6 +40,17 @@ int BusinessService::exec_handle(LDCtrlCmd::ParamSet data)
     return -1;
 }
 
+int BusinessService::exec_handle(LDCtrlCmd::NestParamSet data)
+{
+#ifdef TEST
+    return -1;
+#endif
+    if(param_handle_ptr_){
+        return param_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
 int BusinessService::exec_handle(LDCtrlCmd::VoiceSet data)
 {
 #ifdef TEST

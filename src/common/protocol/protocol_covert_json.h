@@ -53,11 +53,20 @@ public:
                 if(root_json.contains("mow_mode")){
                     protocol_data.mow_mode = root_json["mow_mode"].get<int>();
                 }
+                if(root_json.contains("cutter_height")){
+                    protocol_data.cutter_height = root_json["cutter_height"].get<int>();
+                }
                 if(root_json.contains("mow_head")){
                     protocol_data.mow_head = root_json["mow_head"].get<int>();
                 }
                 if(root_json.contains("rid_switch")){
                     protocol_data.rid_switch = root_json["rid_switch"].get<int>();
+                }
+                if(root_json.contains("enable_adaptive_head")){
+                    protocol_data.enable_adaptive_head = root_json["enable_adaptive_head"].get<int>();
+                }
+                if(root_json.contains("nest_switch")){
+                    protocol_data.nest_switch = root_json["nest_switch"].get<int>();
                 }
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG == cmd)
@@ -112,7 +121,7 @@ public:
                 else {
                     protocol_data.drc_switch = std::atoi(data);
                     LOGD("recv aws data. covert_to_protocol drc_switch: [%d]", std::atoi(data));
-                } 
+                }
             }
             return true;
         }
@@ -122,7 +131,33 @@ public:
         LOGE("covert_to_protocol error recv msg: [%s]", data);
         return false;
     }
-    
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, NestParamSet &protocol_data) {
+        LOGD("NestParamSet cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if (EU_IotCmd::IOT_CMD_CONFIG_NEST_MOW_CONFIG == cmd) {
+                if (root_json.contains("mow_count")) {
+                    protocol_data.mow_count = root_json["mow_count"].get<int>();
+                }
+                if (root_json.contains("cutter_height")) {
+                    protocol_data.cutter_height = root_json["cutter_height"].get<int>();
+                }
+                if (root_json.contains("pobctl_switch")) {
+                    protocol_data.pobctl_switch = root_json["pobctl_switch"].get<int>();
+                }
+                if (root_json.contains("pobctl_level")) {
+                    protocol_data.pobctl_level = root_json["pobctl_level"].get<int>();
+                }
+            }
+            return true;
+        } catch (nlohmann::json::parse_error &e) {
+            std::cout << "parse service param protocol error: " << e.what() << std::endl;
+        }
+        LOGE("covert_to_protocol error recv msg: [%s]", data);
+        return false;
+    }
+
     // 语音
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, VoiceSet& protocol_data)
     {
