@@ -2,7 +2,7 @@
  * @file protocol_covert_base.h
  * @author zhoukanghua(zhoukanghua@ldrobot.com)
  * @brief 乐动Iot内部通用协议
- * @version 0.1
+ * @version 0.2
  * @date 2025-08-27
  * 
  * @copyright Copyright (c) 2025
@@ -44,6 +44,8 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST,    // 算法产测
     IOT_CMD_CTRL_ANTO_LOSS_RADIUS,          // 安全栅栏
     IOT_CMD_CONFIG_NEST_MOW_CONFIG,         // 窝边割草参数配置
+    IOT_CMD_CTRL_DEVICE_CONFIG,             // 设备参数配置
+    IOT_CMD_CONFIG_NET_CONFIG,              // 网络参数配置
 
     IOT_CMD_TASK_MOW_GLOBAL_START = 129,    // 开始全局割草任务
     IOT_CMD_TASK_MOW_AREA_START,            // 开始区域割草任务
@@ -141,6 +143,9 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqAllMappingPath &protocol_data) = 0;
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRemote &protocol_data) = 0;
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, DeviceConfig &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, NetConfig &protocol_data) = 0;
 };
 
 }

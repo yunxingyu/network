@@ -4,7 +4,7 @@
  * @file dev_param_info.h
  * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
  * @brief 设备参数信息
- * @version 0.1
+ * @version 0.2
  * @date 2024-08-09
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
  */
@@ -20,29 +20,32 @@ struct FwVersion
 {
     /* data */
     std::string system_version; // 系统版本
+    std::string imgage_version; // 镜像版本
     int main_board;             // 主板
     int exten_board;            // 扩展板
-    int rtk_base;               // RTK基座
+    int rtk_base;               // RTK基站版本
+    int charger_board;          // 充电板
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FwVersion, system_version, main_board, exten_board, rtk_base)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FwVersion, system_version, imgage_version, main_board, exten_board, rtk_base, charger_board)
 
-
-extern ParamMonitor<int> dev_pin;           // 设备pin码
-extern ParamMonitor<int> mow_count;         //割草次数
-extern ParamMonitor<int> mow_mode;          //割草模式
-extern ParamMonitor<int> cutter_height;     //割草高度
-extern ParamMonitor<int> mow_head;          // 割草角度
-extern ParamMonitor<int> rid_switch;        // 骑线开关
-extern ParamMonitor<int> volume;            //语音音量
-extern ParamMonitor<int> music_package;     //语音包语言
-extern ParamMonitor<int> rain_continue_time;    //断点续割时间
-extern ParamMonitor<int> log_switch;        //日志上传
-extern ParamMonitor<int> indoor_switch;     //室内模式
-extern ParamMonitor<int> drc_switch;       //dir文件上传开启
-extern ParamMonitor<int> anti_loss_switch;  //防丢模式
-extern ParamMonitor<int> rain_switch;       //雨水检测
-extern FwVersion fw_version;                //固件版本
-extern ParamMonitor<int> factory_reset;    //恢复出厂设置
+extern FwVersion fw_version;                        // 固件版本
+extern ParamMonitor<int> dev_pin;                   // 设备pin码
+extern ParamMonitor<int> mow_count;                 // 全局割草次数
+extern ParamMonitor<int> mow_mode;                  // 全局割草模式
+extern ParamMonitor<int> cutter_height;             // 全局割草高度
+extern ParamMonitor<int> mow_head;                  // 全局割草角度
+extern ParamMonitor<int> rid_switch;                // 全局割草骑线开关
+extern ParamMonitor<int> pobctl_switch;             // 全局割草避障开关
+extern ParamMonitor<int> pobctl_level;              // 全局割草避障等级
+extern ParamMonitor<int> volume;                    // 音量
+extern ParamMonitor<int> music_package;             // 语音包语言
+extern ParamMonitor<int> rain_continue_time;        // 断点续割时间
+extern ParamMonitor<int> log_switch;                // 日志上传
+extern ParamMonitor<int> indoor_switch;             // 室内模式
+extern ParamMonitor<int> anti_loss_switch;          // 防丢模式
+extern ParamMonitor<int> anti_loss_radius;          // 防丢半径
+extern ParamMonitor<int> rain_switch;               // 雨水检测
+extern ParamMonitor<int> factory_reset;             // 恢复出厂设置
 extern ParamMonitor<int> enable_adaptive_head;      // 自适应角度开关
 extern ParamMonitor<int> nest_switch;               // 窝点割草开关
 extern ParamMonitor<int> nest_mow_count;            // 窝边割草次数

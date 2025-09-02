@@ -4,7 +4,7 @@
  * @file service_protocol.h
  * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
  * @brief 设备服务协议
- * @version 0.1
+ * @version 0.2
  * @date 2024-08-06
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
  */
@@ -48,6 +48,25 @@ struct ParamSet
     std::optional<int> drc_switch; // drc上传日志开启
     std::optional<int> enable_adaptive_head;    // 自适应角度开关
     std::optional<int> nest_switch;             // 窝边割草开关
+};
+
+struct DeviceConfig
+{
+    std::optional<int> log_switch;          // 日志开关
+    std::optional<int> indoor_switch;       // 室内开关
+    std::optional<int> rain_switch;         // 雨量回充开关
+    std::optional<int> rain_continue_time;  // 断点续割时间
+    std::optional<int> anti_loss_switch;    // 防丢开关
+    std::optional<int> anti_loss_radius;    // 防丢半径
+    std::optional<int> pobctl_switch;       // 窝边割草避障开关
+    std::optional<int> pobctl_level;        // 窝边割草避障等级
+    std::optional<int> volume;              // 音量
+};
+
+struct NetConfig
+{
+    std::optional<int> wifi_switch;         // wifi开关
+    std::optional<int> fourg_switch;        // 4g开关
 };
 
 struct NestParamSet

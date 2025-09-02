@@ -4,7 +4,7 @@
  * @file appointment_info.h
  * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
  * @brief 设备其他状态
- * @version 0.1
+ * @version 0.2
  * @date 2024-08-09
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
  */
@@ -47,9 +47,6 @@ extern ParamMonitor<int> event_code;    //事件码
 extern ModAntiLossPose anti_loss_pose;  //防丢位置信息
 extern ParamMonitor<std::string> active_area;         //当前任务活动区域
 
-extern ParamMonitor<int> anti_loss_radius;
-extern ParamMonitor<int> rtk_move_sta;
-
 void change_anti_loss_pose();
 
 void on_init();
@@ -57,8 +54,5 @@ void on_init();
 void get_all_status(nlohmann::json& root_json);
 
 void get_changed_status(nlohmann::json& root_json);
-
-void set_rtk_move_sta(int value);
-void set_anti_loss_radius(int value);
 
 }

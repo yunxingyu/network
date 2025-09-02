@@ -398,7 +398,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::UserUnbind data) {
 // 清除基站被移动过的状态
 int CtrlHandle::exec_handle(LDCtrlCmd::ClearRTKMove data) {
     LOGD("CtrlHandle ClearRTKMove ...");
-    DevDataStatus::set_rtk_move_sta(0);
+    ConnectedStatus::set_rtk_move_sta(0);
     return 1;
 }
 
@@ -420,11 +420,9 @@ int CtrlHandle::exec_handle(LDCtrlCmd::AlgorithmFactoryTest data) {
 int CtrlHandle::exec_handle(LDCtrlCmd::AntiLossRadius data)
 {
     LOGD("CtrlHandle AntiLossRadius ... data:%d", data.radius);
-    //DevShmObj::dev_cfg_shm.SetInt("anti_loss_radius", data.radius);
-    DevDataStatus::set_anti_loss_radius(data.radius);
+    DevParamInfo::anti_loss_radius = data.radius;
     EventBusService::Instance()->SendEvent(EV_APP_SAFETY_FENCE_SET);   
     return 1;
-
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::ExitRemote data)

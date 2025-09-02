@@ -406,7 +406,7 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     LOGI("***********************ev_clear_navi_map_handle");
 
     DevModelStatus::clean_mowing_status();
-    DevDataStatus::set_rtk_move_sta(0);
+    ConnectedStatus::set_rtk_move_sta(0);
 
     // 重置配置文件地图信息
     RemoteMapManager::Instance()->DeleteMap();
@@ -565,7 +565,7 @@ void EventBusService::EvRemoteClearPathDoneHandle(EvMsg &msg) {
 
 void EventBusService::ev_recv_rtk_base_handle(EvMsg &msg) {
     LOGD("ev_recv_rtk_base_handle");
-    DevDataStatus::set_rtk_move_sta(1);
+    ConnectedStatus::set_rtk_move_sta(1);
 }
 
 void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {

@@ -50,27 +50,27 @@ namespace DevModelStatus {
     }
 
     void get_all_status(nlohmann::json &root_json) {
-        nlohmann::json robot_sta; // devlop分支协议
-        robot_sta["value"] = dev_model();
-        robot_sta["time"] = GetSystemTickSec();
-        root_json.merge_patch({{"robot_sta", robot_sta}});
+        nlohmann::json mode; // devlop分支协议
+        mode["value"] = dev_model();
+        mode["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"mode", mode}});
         get_upgrading_status(root_json);
         get_acc_status(root_json, true);
         nlohmann::json map_sta; // devlop分支协议
         map_sta["value"] = mapping_status();
-        map_sta["time"] = GetSystemTickSec();
+        map_sta["time"] = GetSystemTickMs();
         root_json.merge_patch({{"map_sta", map_sta}});
         get_mowing_info(); // TODO: 获取割草机信息
-        int32_t sec = GetSystemTickSec();
-        nlohmann::json mowing_time_new_josn;
-        mowing_time_new_josn["value"] = mowing_status().mowing_time;
-        mowing_time_new_josn["time"] = sec;
-        nlohmann::json mowing_area_new_json;
-        mowing_area_new_json["value"] = mowing_status().mowing_area;
-        mowing_area_new_json["time"] = sec;
+        int32_t sec = GetSystemTickMs();
+        nlohmann::json mowing_time_josn;
+        mowing_time_josn["value"] = mowing_status().mowing_time;
+        mowing_time_josn["time"] = sec;
+        nlohmann::json mowing_area_json;
+        mowing_area_json["value"] = mowing_status().mowing_area;
+        mowing_area_json["time"] = sec;
 
-        root_json.merge_patch({{"mowing_time_new", mowing_time_new_josn}});
-        root_json.merge_patch({{"mowing_area_new", mowing_area_new_json}});
+        root_json.merge_patch({{"mowing_time", mowing_time_josn}});
+        root_json.merge_patch({{"mowing_area", mowing_area_json}});
 
         ModMowStatusFb zone_mow_st;
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &zone_mow_st);
@@ -92,10 +92,10 @@ namespace DevModelStatus {
         bool bSendModel = false;
         if (dev_model) {
             dev_model.reset();
-            nlohmann::json robot_sta; // devlop分支协议
-            robot_sta["value"] = dev_model();
-            robot_sta["time"] = GetSystemTickSec();
-            root_json.merge_patch({{"robot_sta", robot_sta}});
+            nlohmann::json mode; // devlop分支协议
+            mode["value"] = dev_model();
+            mode["time"] = GetSystemTickMs();
+            root_json.merge_patch({{"mode", mode}});
             bSendModel = true;
         }
         get_upgrading_status(root_json);
@@ -105,7 +105,7 @@ namespace DevModelStatus {
             get_acc_status(root_json, false);
             nlohmann::json map_sta; // devlop分支协议
             map_sta["value"] = mapping_status();
-            map_sta["time"] = GetSystemTickSec();
+            map_sta["time"] = GetSystemTickMs();
             root_json.merge_patch({{"map_sta", map_sta}});
         }
 
@@ -116,16 +116,16 @@ namespace DevModelStatus {
 
             get_mowing_info(); // TODO: 获取割草机信息
             if (mowing_status) {
-                int32_t sec = GetSystemTickSec();
-                nlohmann::json mowing_time_new_josn;
-                mowing_time_new_josn["value"] = mowing_status().mowing_time;
-                mowing_time_new_josn["time"] = sec;
-                nlohmann::json mowing_area_new_json;
-                mowing_area_new_json["value"] = mowing_status().mowing_area;
-                mowing_area_new_json["time"] = sec;
+                int32_t sec = GetSystemTickMs();
+                nlohmann::json mowing_time_josn;
+                mowing_time_josn["value"] = mowing_status().mowing_time;
+                mowing_time_josn["time"] = sec;
+                nlohmann::json mowing_area_json;
+                mowing_area_json["value"] = mowing_status().mowing_area;
+                mowing_area_json["time"] = sec;
 
-                root_json.merge_patch({{"mowing_time_new", mowing_time_new_josn}});
-                root_json.merge_patch({{"mowing_area_new", mowing_area_new_json}});
+                root_json.merge_patch({{"mowing_time", mowing_time_josn}});
+                root_json.merge_patch({{"mowing_area", mowing_area_json}});
             }
         }
 
@@ -208,7 +208,7 @@ namespace DevModelStatus {
 
         if ((is_acc_aviable != curr_acc_aviable) || focus) {
             LOGI("focus:%d acc_aviable [%d] -> [%d]........ ", focus, curr_acc_aviable, is_acc_aviable);
-            int32_t sec = GetSystemTickSec();
+            int32_t sec = GetSystemTickMs();
             nlohmann::json acc_json;
             acc_json["value"] = (int)is_acc_aviable;
             acc_json["time"] = sec;

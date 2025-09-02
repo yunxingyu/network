@@ -31,6 +31,10 @@ public:
     int exec_handle(LDCtrlCmd::VoiceSet& data);
 
     int exec_handle(LDCtrlCmd::GetAllProperty& data);
+
+    int exec_handle(LDCtrlCmd::DeviceConfig& data);
+
+    int exec_handle(LDCtrlCmd::NetConfig& data);
 private:
     int aws_s3_download_voice(LDCtrlCmd::VoiceSet& data);
 

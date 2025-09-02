@@ -52,7 +52,7 @@ TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr) {
     common_timer_ptr_ = std::make_shared<CommonTimer>([&]() {
         is_app_online_ = false;
         LOGE("====app offline");
-        ConnectedStatus::app_active = 0;
+        ConnectedStatus::app_online = 0;
     }, 30);
 }
 
@@ -89,7 +89,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
         }
 
         is_app_online_ = true;
-        ConnectedStatus::app_active = 1;
+        ConnectedStatus::app_online = 1;
         common_timer_ptr_->Start(60);
         return;
     }
@@ -147,7 +147,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
 
 void TaskExecute::ConnectedCallBack(bool connected) {
     if (!connected) {
-        ConnectedStatus::app_active = 0;
+        ConnectedStatus::app_online = 0;
     }
     ConnectedStatus::iot_state = connected ? 1 : 0;
     LOGI("mqtt connected status: %s", connected ? "true" : "false");

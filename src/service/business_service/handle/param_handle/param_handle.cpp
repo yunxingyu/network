@@ -1,4 +1,5 @@
 #include "param_handle.h"
+#include "connect_status.h"
 #include "event_service.h"
 #include "dev_param_info.h"
 #include "dev_shm.h"
@@ -152,12 +153,6 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
         }
         nret = 1;
         LOGD("indoor_switch:%d", value);
-    }
-    if (data.drc_switch) {
-        int value = data.drc_switch.value();
-        DevParamInfo::drc_switch = value;
-        nret = 1;
-        LOGD("drc_switch:%d", value);
     }
     return nret;
 }
@@ -423,4 +418,80 @@ void ParamHandle::voice_download_progress(int progress){
     }
 }
 
+int ParamHandle::exec_handle(LDCtrlCmd::DeviceConfig& data) {
+    int nret = -1;
+    LOGD("ParamHandle::exec_handle DeviceConfig");
+    if (data.log_switch) {
+        int value = data.log_switch.value();
+        DevParamInfo::log_switch = value;
+        nret = 1;
+        LOGD("log_switch:%d", value);
+    }
+    if (data.indoor_switch) {
+        int value = data.indoor_switch.value();
+        DevParamInfo::indoor_switch = value;
+        nret = 1;
+        LOGD("indoor_switch:%d", value);
+    }
+    if (data.rain_switch) {
+        int value = data.rain_switch.value();
+        DevParamInfo::rain_switch = value;
+        nret = 1;
+        LOGD("rain_switch:%d", value);
+    }
+    if (data.rain_continue_time) {
+        int value = data.rain_continue_time.value();
+        DevParamInfo::rain_continue_time = value;
+        nret = 1;
+        LOGD("rain_continue_time:%d", value);
+    }
+    if (data.anti_loss_switch) {
+        int value = data.anti_loss_switch.value();
+        DevParamInfo::anti_loss_switch = value;
+        nret = 1;
+        LOGD("anti_loss_switch:%d", value);
+    }
+    if (data.anti_loss_radius) {
+        int value = data.anti_loss_radius.value();
+        DevParamInfo::anti_loss_radius = value;
+        nret = 1;
+        LOGD("anti_loss_radius:%d", value);
+    }
+    if (data.pobctl_switch) {
+        int value = data.pobctl_switch.value();
+        DevParamInfo::pobctl_switch = value;
+        nret = 1;
+        LOGD("pobctl_switch:%d", value);
+    }
+    if (data.pobctl_level) {
+        int value = data.pobctl_level.value();
+        DevParamInfo::pobctl_level = value;
+        nret = 1;
+        LOGD("pobctl_level:%d", value);
+    }
+    if (data.volume) {
+        int value = data.volume.value();
+        DevParamInfo::volume = value;
+        nret = 1;
+        LOGD("volume:%d", value);
+    }
+    return nret;
+}
 
+int ParamHandle::exec_handle(LDCtrlCmd::NetConfig& data) {
+    int nret = -1;
+    LOGD("ParamHandle::exec_handle NetConfig");
+    if (data.wifi_switch) {
+        int value = data.wifi_switch.value();
+        nret = 1;
+        LOGD("wifi_switch:%d", value);
+        ConnectedStatus::wifi_switch = value;
+    }
+    if (data.fourg_switch) {
+        int value = data.fourg_switch.value();
+        nret = 1;
+        LOGD("fourg_switch:%d", value);
+        ConnectedStatus::net4g_switch = value;
+    }
+    return nret;
+}

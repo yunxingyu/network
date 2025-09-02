@@ -87,6 +87,9 @@ public:
 
     int exec_handle(LDCtrlCmd::MowRemote data);
     
+    int exec_handle(LDCtrlCmd::DeviceConfig data);
+
+    int exec_handle(LDCtrlCmd::NetConfig data);
     
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};

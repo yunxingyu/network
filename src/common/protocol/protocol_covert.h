@@ -83,7 +83,9 @@ public:
             {EU_IotCmd::IOT_CMD_CTRL_ANTO_LOSS_RADIUS, COVERT_FUN(AntiLossRadius)},
             {EU_IotCmd::IOT_CMD_CTRL_EXIT_REMOTE, COVERT_FUN(ExitRemote)},
 
-            {EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE, COVERT_FUN(MowRemote)}  
+            {EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE, COVERT_FUN(MowRemote)},
+            {EU_IotCmd::IOT_CMD_CTRL_DEVICE_CONFIG, COVERT_FUN(DeviceConfig)},
+            {EU_IotCmd::IOT_CMD_CONFIG_NET_CONFIG, COVERT_FUN(NetConfig)}
 
         };
     }

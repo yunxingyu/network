@@ -2,7 +2,7 @@
  * @file aws_iot_define.h
  * @author zhoukanghua (zhoukanghua@ldrobot.com)
  * @brief AWS IoT和iRobot IoT共享的协议定义
- * @version 0.1
+ * @version 0.2
  * @date 2025-08-12
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
  */
@@ -67,6 +67,8 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"mow_remote", Protocol::EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE},
     {"nest_param_set", Protocol::EU_IotCmd::IOT_CMD_CONFIG_NEST_MOW_CONFIG},
 
+    {"device_config", Protocol::EU_IotCmd::IOT_CMD_CTRL_DEVICE_CONFIG},
+    {"net_config", Protocol::EU_IotCmd::IOT_CMD_CONFIG_NET_CONFIG},
 };
 
 } 

@@ -16,6 +16,7 @@
 
 #define MACHIN_FACTORTY_FILE "/oem/bin/sys_data/factory/factory_reset.txt"
 #define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
+#define IMAGE_VERSION_FILE "/oem/bin/sys_data/sysversion"
 
 namespace fs = std::filesystem;
 namespace DevParamInfo
@@ -26,6 +27,8 @@ ParamMonitor<int> mow_mode      {0};
 ParamMonitor<int> cutter_height {50};
 ParamMonitor<int> mow_head      {0};
 ParamMonitor<int> rid_switch    {0};
+ParamMonitor<int> pobctl_switch {1};
+ParamMonitor<int> pobctl_level  {1};
 ParamMonitor<int> enable_adaptive_head {1};
 ParamMonitor<int> nest_switch   {0};
 ParamMonitor<int> volume        {0};
@@ -33,8 +36,8 @@ ParamMonitor<int> music_package {0};
 ParamMonitor<int> rain_continue_time {0};
 ParamMonitor<int> log_switch    {0};
 ParamMonitor<int> indoor_switch {0};
-ParamMonitor<int> drc_switch    {0};
 ParamMonitor<int> anti_loss_switch  {0};
+ParamMonitor<int> anti_loss_radius  {50};
 ParamMonitor<int> rain_switch           {0};
 ParamMonitor<int> nest_mow_count        {1};
 ParamMonitor<int> nest_cutter_height    {50};
@@ -47,7 +50,7 @@ ParamMonitor<int> voice_progress            {0};
 ParamMonitor<bool> music_cfg_change         {false}; 
 ParamMonitor<std::string> download_music_name ;// 下载语音包的名字
 
-FwVersion fw_version {"", 0, 0, 0};
+FwVersion fw_version {"", "", 0, 0, 0, 0};
 ParamMonitor<int> factory_reset {0};
 ParamMonitor<long long> start_factory_reset_ts_sec{0}; 
 
@@ -79,7 +82,9 @@ void changed_music_package(int value); //音乐包变化回调
 
 void changed_factory_reset(int value); //恢复出厂设置变化回调
 
-void changed_anti_loss_switch_reset(int value);
+void changed_anti_loss_switch_reset(int value); //防丢模式开关变化回调
+
+void changed_anti_loss_radius(int value); //防丢半径变化回调
 
 void changed_log_switch(int value); //日志上传开关变化回调
 
@@ -94,6 +99,10 @@ void changed_nest_cutter_height(int value); //窝边割草高度变化回调
 void changed_nest_pobctl_switch(int value); //窝边割草避障开关变化回调
 
 void changed_nest_pobctl_level(int value); //窝边割草避障等级变化回调
+
+void changed_pobctl_switch(int value); //全局割草避障开关变化回调
+
+void changed_pobctl_level(int value); //全局割草避障等级变化回调
 
 void get_music_cfg(nlohmann::json& root_json);
 
@@ -118,6 +127,7 @@ void on_init()
     music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
     factory_reset.RegisterChangedCallback([](int value) { changed_factory_reset(value); });
     anti_loss_switch.RegisterChangedCallback([](int value) { changed_anti_loss_switch_reset(value); });
+    anti_loss_radius.RegisterChangedCallback([](int value) { changed_anti_loss_radius(value); });
     log_switch.RegisterChangedCallback([](int value) { changed_log_switch(value); });
     nest_mow_count.RegisterChangedCallback([](int value) { changed_nest_mow_count(value); });
     nest_cutter_height.RegisterChangedCallback([](int value) { changed_nest_cutter_height(value); });
@@ -127,50 +137,57 @@ void on_init()
 
 void get_all_status(nlohmann::json& root_json) 
 {
-    root_json.merge_patch({
-        {"volume", volume()},
-        {"music_package", music_package()},
-        {"rain_continue_time", rain_continue_time()},
-        {"log_switch", log_switch()},
-        {"indoor_switch", indoor_switch()},
-        {"anti_loss_switch", anti_loss_switch()},
-        {"rain_switch", rain_switch()},
-        {"drc_switch", drc_switch()},
-        {"factory_reset", factory_reset()},
-    });
+    {
+        nlohmann::json json_temp;
+        json_temp["log_switch"]          = log_switch();
+        json_temp["indoor_switch"]       = indoor_switch();
+        json_temp["rain_switch"]         = rain_switch();
+        json_temp["rain_continue_time"]  = rain_continue_time();
+        json_temp["anti_loss_switch"]    = anti_loss_switch();
+        json_temp["anti_loss_radius"]    = anti_loss_radius();
+        json_temp["pobctl_switch"]       = pobctl_switch();
+        json_temp["pobctl_level"]        = pobctl_level();
+        json_temp["volume"]              = volume();
+        json_temp["pin_code"]            = dev_pin();
+        json_temp["time"]                = GetSystemTickMs();
+        root_json.merge_patch({ {"device_config", json_temp} });
+    }
 
-    nlohmann::json param_set;
-    param_set.merge_patch({
-        {"cutter_height", cutter_height()},
-        {"mow_count", mow_count()},
-        {"mow_mode", mow_mode()},
-        {"mow_head", mow_head()},
-        {"rid_switch", rid_switch()},
-        {"enable_adaptive_head", enable_adaptive_head()},
-        {"nest_switch", nest_switch()},
-    });
-    root_json.merge_patch({{"param_set", param_set}});
+    {
+        nlohmann::json json_temp;
+        json_temp["mow_count"]       = mow_count();
+        json_temp["mow_mode"]        = mow_mode();
+        json_temp["cutter_height"]   = cutter_height();
+        json_temp["mow_head"]        = mow_head();
+        json_temp["rid_switch"]      = rid_switch();
+        json_temp["enable_adaptive_head"] = enable_adaptive_head();
+        json_temp["nest_switch"]     = nest_switch();
+        json_temp["time"]            = GetSystemTickMs();
+        root_json.merge_patch({ {"param_set", json_temp} });
+    }
 
-    nlohmann::json nest_param_set;
-    nest_param_set.merge_patch({
-        {"mow_count", nest_mow_count()},
-        {"cutter_height", nest_cutter_height()},
-        {"pobctl_switch", nest_pobctl_switch()},
-        {"pobctl_level", nest_pobctl_level()},
-    });
-    root_json.merge_patch({{"nest_param_set", nest_param_set}});
+    {
+        nlohmann::json json_temp;
+        json_temp["mow_count"]       = nest_mow_count();
+        json_temp["cutter_height"]   = nest_cutter_height();
+        json_temp["pobctl_switch"]   = nest_pobctl_switch();
+        json_temp["pobctl_level"]    = nest_pobctl_level();
+        json_temp["time"]            = GetSystemTickMs();
+        root_json.merge_patch({ {"nest_param_set", json_temp} });
+    }
 
-    root_json.merge_patch({{"pin_code", dev_pin()}});
+    {
+        nlohmann::json json_temp = fw_version;
+        json_temp["time"]        = GetSystemTickMs();
+        root_json.merge_patch({{"fw_version", json_temp}});
+    }
 
-    nlohmann::json fw_version_json = fw_version;
-    root_json.merge_patch({{"fw_version", fw_version_json}});
-
-    if(1){
+    {
         nlohmann::json json_temp;
         json_temp["state"] = voice_status();
         json_temp["progress"] = voice_progress();
         json_temp["name"] = download_music_name();
-        json_temp["time"] = GetSystemTickSec();
+        json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"voice_status", json_temp} });
     }
 }
@@ -194,6 +211,7 @@ void get_changed_status(nlohmann::json& root_json)
             {"rid_switch", rid_switch()},
             {"enable_adaptive_head", enable_adaptive_head()},
             {"nest_switch", nest_switch()},
+            {"time", GetSystemTickMs()},
         });
         root_json.merge_patch({{"param_set", param_set}});
     }
@@ -209,45 +227,33 @@ void get_changed_status(nlohmann::json& root_json)
             {"cutter_height", nest_cutter_height()},
             {"pobctl_switch", nest_pobctl_switch()},
             {"pobctl_level", nest_pobctl_level()},
+            {"time", GetSystemTickMs()},
         });
         root_json.merge_patch({{"nest_param_set", nest_param_set}});
     }
 
-    if(volume){
-        volume.reset();
-        root_json.merge_patch({ {"volume", volume()} });
-    }
-    if(music_package){
-        music_package.reset();
-        root_json.merge_patch({ {"music_package", music_package()} });
-    }
-    if(rain_continue_time){
-        rain_continue_time.reset();
-        root_json.merge_patch({ {"rain_continue_time", rain_continue_time()} });
-    }
-    if(rain_switch){
-        rain_switch.reset();
-        root_json.merge_patch({ {"rain_switch", rain_switch()} });
-    }
-    if(log_switch){
+    if (log_switch || indoor_switch || rain_switch || rain_continue_time || anti_loss_switch || anti_loss_radius || pobctl_switch || pobctl_level) {
         log_switch.reset();
-        root_json.merge_patch({ {"log_switch", log_switch()} });
-    }
-    if(indoor_switch){
         indoor_switch.reset();
-        root_json.merge_patch({ {"indoor_switch", indoor_switch()} });
-    }
-    if(anti_loss_switch){
+        rain_switch.reset();
+        rain_continue_time.reset();
         anti_loss_switch.reset();
-        root_json.merge_patch({ {"anti_loss_switch", anti_loss_switch()} });
-    }
-    if(drc_switch){
-        drc_switch.reset();
-        root_json.merge_patch({ {"drc_switch", drc_switch()} });
-    }
-    if(factory_reset){
-        factory_reset.reset();
-        root_json.merge_patch({ {"factory_reset", factory_reset()} });
+        anti_loss_radius.reset();
+        pobctl_switch.reset();
+        pobctl_level.reset();
+        pobctl_switch.reset();
+        pobctl_level.reset();
+        nlohmann::json json_temp;
+        json_temp["log_switch"] = log_switch();
+        json_temp["indoor_switch"] = indoor_switch();
+        json_temp["rain_switch"] = rain_switch();
+        json_temp["rain_continue_time"] = rain_continue_time();
+        json_temp["anti_loss_switch"] = anti_loss_switch();
+        json_temp["anti_loss_radius"] = anti_loss_radius();
+        json_temp["pobctl_switch"] = pobctl_switch();
+        json_temp["pobctl_level"] = pobctl_level();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({ {"device_config", json_temp} });
     }
 
     if(voice_status || voice_progress){
@@ -257,7 +263,7 @@ void get_changed_status(nlohmann::json& root_json)
         json_temp["state"] = voice_status();
         json_temp["progress"] = voice_progress();
         json_temp["name"] = download_music_name();
-        json_temp["time"] = GetSystemTickSec();
+        json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"voice_status", json_temp} });
     }
 
@@ -280,6 +286,15 @@ void init_fw_version()
         snprintf(system_version, sizeof(system_version), version_number.c_str());
     }
 
+    // 读取镜像版本
+    char image_version[128] = {0};
+    FileUtils::ReadBinaryFile(IMAGE_VERSION_FILE, image_version, sizeof(image_version));
+    std::string img_ver(image_version);
+    size_t end_pos = img_ver.find_first_of("\r\n");
+    if (end_pos != std::string::npos) {
+        img_ver = img_ver.substr(0, end_pos);
+    }
+
     ModInfoFb main_board_info;
     ModInfoFb exten_board_info;
     ModRTKbase_heartbeat_data_st rtk_base;
@@ -288,6 +303,7 @@ void init_fw_version()
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_RTK_HEARTBEAT_FB, &rtk_base);
 
     fw_version.system_version = system_version;
+    fw_version.imgage_version = img_ver;
     fw_version.main_board = main_board_info.sw_board_ver;
     fw_version.exten_board = exten_board_info.sw_board_ver;
     fw_version.rtk_base = rtk_base.app_version;
@@ -312,6 +328,8 @@ void init_config()
     nest_cutter_height.reset(DevShmObj::dev_cfg_shm.GetInt("nest_cutter_height", 50));
     nest_pobctl_switch.reset(DevShmObj::dev_cfg_shm.GetInt("nest_visual_ignore_obstacle_switch", 1));
     nest_pobctl_level.reset(DevShmObj::dev_cfg_shm.GetInt("nest_obstacle_avoid_level", 1));
+    anti_loss_switch.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_mode", 0));
+    anti_loss_radius.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_radius", 50));
 }
 
 void init_factory_reset()
@@ -441,6 +459,12 @@ void changed_anti_loss_switch_reset(int value)
     }
 }
 
+void changed_anti_loss_radius(int value)
+{
+    LOGI("changed_anti_loss_radius: %d", value);
+    DevShmObj::dev_cfg_shm.SetInt("anti_loss_radius", value);
+}
+
 void get_music_cfg(nlohmann::json &root_json) {
     nlohmann::json j;
     if (!ReadNlohmannJson("/userdata/user_cfg/music/music_cfg", j)) {
@@ -468,6 +492,16 @@ void changed_nest_pobctl_switch(int value) {
 void changed_nest_pobctl_level(int value) {
     LOGI("changed_nest_pobctl_level:%d", value);
     DevShmObj::dev_cfg_shm.SetInt("nest_obstacle_avoid_level", value);
+}
+
+void changed_pobctl_switch(int value) {
+    LOGI("changed_pobctl_switch:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("visual_ignore_obstacle_switch", value);
+}
+
+void changed_pobctl_level(int value) {
+    LOGI("changed_pobctl_level:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("obstacle_avoid_level", value);
 }
 
 }

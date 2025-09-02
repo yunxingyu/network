@@ -4,7 +4,7 @@
  * @file service_protocol.h
  * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
  * @brief 设备服务协议
- * @version 0.1
+ * @version 0.2
  * @date 2024-08-06
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
  */
@@ -51,7 +51,9 @@ REGISTER_PROTOCOL (
     ExitRemote,
     ReqAllMappingPath,
     MowRemote,
-    NestParamSet
+    NestParamSet,
+    DeviceConfig,
+    NetConfig
 )
 
 } // namespace name

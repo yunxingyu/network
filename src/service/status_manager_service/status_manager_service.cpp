@@ -37,7 +37,7 @@ void StatusManagerService::OnInit() {
         }
     });
 
-    ConnectedStatus::app_active.RegisterChangedCallback([this](int status) {
+    ConnectedStatus::app_online.RegisterChangedCallback([this](int status) {
         if (status == 1) {
             nlohmann::json change_status_json;
             PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
@@ -78,7 +78,6 @@ void StatusManagerService::ReqUpdateAllStatus() {
 
 void StatusManagerService::ReqUpdateStatus(nlohmann::json root_json) {
     nlohmann::json tmp_root_json = root_json;
-    tmp_root_json.merge_patch({{"generation", 2}});
 
     LOGD("pub status: %s", tmp_root_json.dump(4).c_str());
 
@@ -330,7 +329,7 @@ void StatusManagerService::SendImportProps(EU_PlatformType platform_type)
     nlohmann::json all_status_json;
     GetAllStatus(all_status_json);
     std::vector<std::string> vecImport;
-    vecImport.push_back("robot_sta");
+    vecImport.push_back("mode");
     vecImport.push_back("map_sta");
     vecImport.push_back("acc_sta");
     vecImport.push_back("has_map");

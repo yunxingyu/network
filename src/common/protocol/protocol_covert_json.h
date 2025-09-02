@@ -433,6 +433,64 @@ public:
         }
         return bret;
     }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, DeviceConfig &protocol_data)
+    {
+        LOGD("DeviceConfig cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if (root_json.contains("log_switch")) {
+                protocol_data.log_switch = root_json["log_switch"].get<int>();
+            }
+            if (root_json.contains("indoor_switch")) {
+                protocol_data.indoor_switch = root_json["indoor_switch"].get<int>();
+            }
+            if (root_json.contains("rain_switch")) {
+                protocol_data.rain_switch = root_json["rain_switch"].get<int>();
+            }
+            if (root_json.contains("rain_continue_time")) {
+                protocol_data.rain_continue_time = root_json["rain_continue_time"].get<int>();
+            }
+            if (root_json.contains("anti_loss_switch")) {
+                protocol_data.anti_loss_switch = root_json["anti_loss_switch"].get<int>();
+            }
+            if (root_json.contains("anti_loss_radius")) {
+                protocol_data.anti_loss_radius = root_json["anti_loss_radius"].get<int>();
+            }
+
+            if (root_json.contains("pobctl_switch")) {
+                protocol_data.pobctl_switch = root_json["pobctl_switch"].get<int>();
+            }
+            if (root_json.contains("pobctl_level")) {
+                protocol_data.pobctl_level = root_json["pobctl_level"].get<int>();
+            }
+
+            if (root_json.contains("volume")) {
+                protocol_data.volume = root_json["volume"].get<int>();
+            }
+            return true;
+        } catch (nlohmann::json::parse_error &e) {
+            LOGE("covert_to_protocol recv DeviceConfig msg[%s], error[%s]", data, e.what());
+        }
+        return false;
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, NetConfig &protocol_data) {
+        LOGD("NetConfig recv msg: %s", data);
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if (root_json.contains("wifi_switch")) {
+                protocol_data.wifi_switch = root_json["wifi_switch"].get<int>();
+            }
+            if (root_json.contains("fourg_switch")) {
+                protocol_data.fourg_switch = root_json["fourg_switch"].get<int>();
+            }
+            return true;
+        } catch (nlohmann::json::parse_error &e) {
+            LOGE("covert_to_protocol recv NetConfig msg[%s], error[%s]", data, e.what());
+        }
+        return false;
+    }
 };
 
 }

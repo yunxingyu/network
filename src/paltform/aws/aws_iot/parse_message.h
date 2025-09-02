@@ -102,7 +102,7 @@ namespace Aws {
 
             std::string ParseReplyStateMessage(const std::string &cmd, int code) {
                 nlohmann::json root_json;
-                root_json = {{"state", {{"reported", {{"cmd", cmd}, {"state", code}, {"generation", 2}}}}}};
+                root_json = {{"state", {{"reported", {{"cmd", cmd}, {"state", code}}}}}};
                 return root_json.dump();
             }
 

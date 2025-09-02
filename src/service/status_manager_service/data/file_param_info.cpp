@@ -101,7 +101,7 @@ void on_init()
     } else {
         has_map.value = 0;
     }
-    has_map.time = GetSystemTickSec();
+    has_map.time = GetSystemTickMs();
     has_map_changed = has_map.value;
 
     LOGD("file_param_info.cpp init end");
@@ -148,7 +148,7 @@ void get_changed_status(nlohmann::json& root_json)
     if (has_map_changed) {
         has_map_changed.reset();
         has_map.value = has_map_changed();
-        has_map.time = GetSystemTickSec();
+        has_map.time = GetSystemTickMs();
         root_json.merge_patch({{"has_map", has_map}});
         getMapArea = true;
     }
