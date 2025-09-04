@@ -64,6 +64,10 @@ typedef enum {
     LD_BLE_CMD_CTL_SAFETY_FENCE_SET         = 0x15,     // 安全栅栏距离设置
     LD_BLE_CMD_CTL_REMOTE_EXIT              = 0x16,     // 退出遥控模式
     LD_BLE_CMD_CTL_CLEAR_ERR_CODE           = 0x17,     // 清除错误码
+    LD_BLE_CMD_CTL_CLEAR_EVE_CODE           = 0x18,     // 清除事件码
+    LD_BLE_CMD_REQ_CERT                     = 0x1A,     // 请求cert证书,app做绑定校验
+    LD_BLE_CMD_PERCEPTION_OBSTACLE          = 0x1B,     // 感知障碍物配置
+    Ld_Ble_CMD_CTL_NEST_PARAM               = 0x1C,     // 窝边草参数调节
 
     LD_BLE_CMD_BUILD_MAPPING                = 0x30,     // 建图指令
     LD_BLE_CMD_BUILD_FORBID                 = 0x31,     // 禁区指令

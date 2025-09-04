@@ -15,6 +15,7 @@ PlatFormParam::PlatFormParam()
  * @brief service_topic_:app下发的指令及设备回复指令的topic
  *        property_topic_:设备更新影子属性的topic
  *        documents_topic_:设备回复完成后影子属性返回的当前影子文档
+ *        will_topic_:设备遗嘱消息主题，这里只做mqtt连接断开时的遗嘱消息
  */
 void PlatFormParam::OnInit()
 {
@@ -26,7 +27,7 @@ void PlatFormParam::OnInit()
 
     property_topic_ =   "$aws/things/"+sn+"/shadow/name/property/update";
 
-    will_topic_ = reply_topic_ = property_topic_;
+    will_topic_ = "/lwt/things/" + sn + "/shadow/name/property/update";
 }
 
 }

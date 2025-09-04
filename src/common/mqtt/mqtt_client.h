@@ -162,6 +162,7 @@ private:
     std::atomic<bool> is_reconnect_thread_running_  {false};
     std::atomic<bool> is_connect_first_msg_         {false};
     std::atomic<bool> is_suber_finish_              {false};
+    std::atomic<bool> need_send_will_               {false};
 
     MqttConnectCallBack             connection_callback_;
     MqttMessageCallBack             message_callback_;

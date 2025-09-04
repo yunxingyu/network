@@ -9,6 +9,7 @@ extern "C" {
 #include "date_time.h"
 #include <fstream>
 #include <iostream>
+#include <nlohmann/json.hpp>
 
 using namespace Aws::Crt;
 
@@ -68,7 +69,7 @@ namespace Net {
         std::shared_ptr<Mqtt5::PublishPacket> publish = std::make_shared<Mqtt5::PublishPacket>(
             topic_crt, payload_crt, Mqtt5::QOS::AWS_MQTT5_QOS_AT_LEAST_ONCE);
 
-        auto onPublishComplete = [this, payload](int, std::shared_ptr<Aws::Crt::Mqtt5::PublishResult> result) {
+        auto onPublishComplete = [this, topic, payload](int, std::shared_ptr<Aws::Crt::Mqtt5::PublishResult> result) {
             if (result->wasSuccessful() == false) {
                 LOGE("Publish failed with error_code:%d[%s]", result->getErrorCode(), aws_error_str(result->getErrorCode()));
                 int error_code = result->getErrorCode();
@@ -82,6 +83,9 @@ namespace Net {
                 } else {
                     LOGD("Publish successs %s", payload.c_str());
                     publish_success_ms_ = GetSystemTickMs();
+                    if (topic == aws_mqtt_config_param_.will_topic) {
+                        need_send_will_ = false;
+                    }
                 }
             }
         };
@@ -137,7 +141,22 @@ namespace Net {
     }
 
     void MqttClient::ReconnectThread() {
+        LOGI("ReconnectThread start");
+        uint64_t will_send_time_ms = 0;
         while (is_reconnect_thread_running_) {
+            if (need_send_will_) {
+                if (will_send_time_ms == 0 || (will_send_time_ms + 60000) < GetSystemTickMs()) {
+                    will_send_time_ms = GetSystemTickMs();
+                    nlohmann::json root_json;
+                    nlohmann::json json_temp;
+                    json_temp["value"] = 1;
+                    json_temp["time"] = GetSystemTickMs();
+                    root_json.merge_patch({{"device_online", json_temp}});
+                    LOGI("ReconnectThread send will msg: %s", root_json.dump().c_str());
+                    Publish(aws_mqtt_config_param_.will_topic, root_json.dump());
+                }
+            }
+
             if (mqtt5_client_ptr_ == nullptr) {
                 LOGE("mqtt5_client_ptr_ is null");
                 std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -348,6 +367,7 @@ namespace Net {
             LOGI("Mqtt5 Client connection succeed, clientid: %s", eventData.negotiatedSettings->getClientId().c_str());
             SetConnected(true);
             is_connect_first_msg_ = true;
+            need_send_will_ = true;
         });
 
         client_options.WithClientConnectionFailureCallback([&](const Mqtt5::OnConnectionFailureEventData &eventData) {
