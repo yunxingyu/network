@@ -8,6 +8,7 @@
 #include "file_param_info.h"
 #include "machine_info.h"
 #include "connect_status.h"
+#include "map_status.h"
 
 #include "cloud_file_service.h"
 #include "event_service.h"
@@ -24,6 +25,7 @@ StatusManagerService::StatusManagerService() {
     DevParamInfo::on_init();
     MachineInfo::on_init();
     FileParamInfo::on_init();
+    MapStatus::on_init();
 }
 
 void StatusManagerService::OnInit() {
@@ -202,10 +204,6 @@ void StatusManagerService::IsUploadMapData() {
         if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id()) {
             map_cloud_handle_obj->StartUploadMapThread();
         }
-    } else {
-        if (FileParamInfo::is_mapping) {
-            map_cloud_handle_obj->StopUploadMapThread();
-        }
     }
 }
 
@@ -295,6 +293,7 @@ void StatusManagerService::ResetChangeStatus(nlohmann::json &status_json) {
     DevModelStatus::get_changed_status(status_json);
     DevParamInfo::get_changed_status(status_json);
     FileParamInfo::get_changed_status(status_json);
+    MapStatus::get_changed_status(status_json);
 }
 
 void StatusManagerService::GetAllStatus(nlohmann::json &status_json) {
@@ -304,6 +303,7 @@ void StatusManagerService::GetAllStatus(nlohmann::json &status_json) {
     DevModelStatus::get_all_status(status_json);
     DevParamInfo::get_all_status(status_json);
     FileParamInfo::get_all_status(status_json);
+    MapStatus::get_all_status(status_json);
 }
 
     // 主动推送service消息，订阅documents影子服务，获取最近的消息
@@ -332,7 +332,6 @@ void StatusManagerService::SendImportProps(EU_PlatformType platform_type)
     vecImport.push_back("mode");
     vecImport.push_back("map_sta");
     vecImport.push_back("acc_sta");
-    vecImport.push_back("has_map");
     vecImport.push_back("wifi_state");
     vecImport.push_back("4g_state");
     vecImport.push_back("rtk_state");

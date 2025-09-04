@@ -303,7 +303,7 @@ void init_fw_version()
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_RTK_HEARTBEAT_FB, &rtk_base);
 
     fw_version.system_version = system_version;
-    fw_version.imgage_version = img_ver;
+    fw_version.image_version = img_ver;
     fw_version.main_board = main_board_info.sw_board_ver;
     fw_version.exten_board = exten_board_info.sw_board_ver;
     fw_version.rtk_base = rtk_base.app_version;

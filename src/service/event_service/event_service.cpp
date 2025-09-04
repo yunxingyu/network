@@ -21,6 +21,7 @@
 #include "ld_ble_protocol.h"
 #include "model_manager.h"
 #include "network_config.h"
+#include "map_status.h"
 
 #include <filesystem>
 
@@ -174,7 +175,6 @@ EventBusService::EventBusService() {
         {EV_RECORD_REMOTE_CONTROL_PATH_CLOSE,       std::bind(&EventBusService::ev_mapping_remote_ctrl_colse_handle, this, std::placeholders::_1)},
         {EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH,  std::bind(&EventBusService::ev_mapping_remote_ctrl_continue_handle, this, std::placeholders::_1)},
         {EV_FINISH_RECORD_REMOTE_CONTROL_PATH, std::bind(&EventBusService::ev_mapping_remote_ctrl_finish_handle, this, std::placeholders::_1)},
-  
         {EV_ERROR_RTK_BASE_HAS_MOVED_OR_TILT,       std::bind(&EventBusService::ev_recv_rtk_base_handle, this, std::placeholders::_1)},
         {EV_ERROR_RTK_BASE_MOVE,  std::bind(&EventBusService::ev_recv_rtk_base_handle, this, std::placeholders::_1)},
         {EV_ERROR_RTK_BASE_SLOPE, std::bind(&EventBusService::ev_recv_rtk_base_handle, this, std::placeholders::_1)},
@@ -184,12 +184,9 @@ EventBusService::EventBusService() {
         {EV_ERROR_CLEARCODE, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
         {EV_UI_SCREEN_ERROR_CLEAR, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
         {EV_FACTORY_RESET_SUCCESS, std::bind(&EventBusService::ev_factory_reset_success, this, std::placeholders::_1)},
-
         {EV_AWS_IOT_CONNECT_FAIL, std::bind(&EventBusService::ev_aws_connect_fail, this, std::placeholders::_1)},
         {EV_AWS_IOT_PUBLISH_TIMEOUT, std::bind(&EventBusService::ev_aws_publish_timeout, this, std::placeholders::_1)},     
-
         {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
-
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -336,6 +333,16 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
             //map_handle->StopUploadMappingPathThread(); // 暂停的时候，dev_model是pause。这时候不能停止发送。
         }
     }
+
+    if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING) {
+        LOGD("**********ev_mow_status_update_handle");
+        MapStatus::MappingTask task = MapStatus::current_mapping_task();
+        task.mapping_type = MapStatus::MappingType::BUILD_MAP_MANUAL;
+        task.mapping_sub_state = (MOWER_SUB_STATUS)mow_status.sub_status;
+        task.mapping_task_id = GetSystemTickMs();
+        MapStatus::current_mapping_task = task;
+        LOGD("**********ev_mow_status_update_handle task:%d", task.mapping_type);
+    }
 }
 
 void EventBusService::ev_firmware_upgrade_done_handle(EvMsg &msg) {
@@ -424,7 +431,8 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     FileParamInfo::area_time = "";
     FileParamInfo::ridable_area_time = "";
 
-    FileParamInfo::has_map_changed = 0;
+    FileParamInfo::sub_map_state = UPLOAD_NOT_NEEDED;
+    FileParamInfo::sub_area_state = UPLOAD_NOT_NEEDED;
 }
 
 void EventBusService::ev_changer_location_handle(EvMsg &msg) {
@@ -432,8 +440,6 @@ void EventBusService::ev_changer_location_handle(EvMsg &msg) {
 }
 
 void EventBusService::ev_start_mapping_forbid_path_handle(EvMsg &msg) {
-    LOGI("EventBusService Mapping: ev_start_mapping_forbid_path_handle===========");
-    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::AREA_MAPPING;
 }
 
 void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
@@ -448,20 +454,15 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     RemoteMapManager::Instance()->LoadShmMapForbidToFile();
     FileParamInfo::need_upload_area = true;  // 加载完重新上传
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-
-    FileParamInfo::is_mapping = false;
 }
 
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_mapping_forbid_path_fail_handle=======");
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-    FileParamInfo::is_mapping = false;
-    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
 void EventBusService::ev_start_mapping_remote_ctrl_path_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_start_mapping_remote_ctrl_path_handle=========");
-    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::CTRL_MAPPING;
 }
 
     // 规控，建图时收到close
@@ -471,6 +472,12 @@ void EventBusService::ev_mapping_remote_ctrl_colse_handle(EvMsg& msg){
     if (map_handle) {
         map_handle->SendMapSubComplete(); // xcy add.
         map_handle->SetMappingCloseStatus(true);
+
+        LOGD("**********ev_mapping_remote_ctrl_colse_handle");
+        MapStatus::MappingTask task = MapStatus::current_mapping_task();
+        task.mapping_map_pending = 1;
+        MapStatus::current_mapping_task = task;
+        LOGD("**********ev_mapping_remote_ctrl_colse_handle task:%d,pending:%d,task_id:%llu", task.mapping_type, task.mapping_map_pending, task.mapping_task_id);
     }
 }
 
@@ -495,12 +502,10 @@ void EventBusService::ev_mapping_remote_ctrl_finish_handle(EvMsg& msg)
 
 void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_mapping_remote_ctrl_path_done_handle=========");
-    FileParamInfo::is_mapping = false;
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if (map_handle) {
         map_handle->SendMappingPathClosed(1);
-        //map_handle->SendMapSubComplete(); // xcy add.
-        FileParamInfo::has_map_changed = 2;
+        FileParamInfo::sub_map_state = UPLOAD_IN_PROGRESS;
     }
     // 保存建图边缘路径
     std::string map_id;
@@ -519,23 +524,15 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
         FileParamInfo::path_time = "";
         FileParamInfo::area_time = "";
     }
-
-    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
-    FileParamInfo::is_mapping = false;
 }
 
 void EventBusService::ev_mapping_remote_ctrl_path_fail_handle(EvMsg &msg) {
-    LOGI("EventBusService Mapping: ev_mapping_remote_ctrl_path_fail_handle===========");
-    FileParamInfo::is_mapping = false;
-    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
 void EventBusService::ev_start_mapping_acc_handle(EvMsg &msg) {
-    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::ACC_MAPPING;
 }
 
 void EventBusService::ev_stop_mapping_acc_handle(EvMsg &msg) {
-    //DevModelStatus::mapping_status = DevModelStatus::EU_MappingStatus::IDLE;
 }
 
 void EventBusService::ev_req_save_mow_record_handle(EvMsg &msg) {
@@ -559,7 +556,6 @@ void EventBusService::EvRemoteClearPathDoneHandle(EvMsg &msg) {
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if (map_handle) {
         map_handle->StartUploadMappingPathThread();
-        FileParamInfo::is_mapping = true;
     }
 }
 

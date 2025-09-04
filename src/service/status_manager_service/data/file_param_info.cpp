@@ -14,9 +14,6 @@ ParamMonitor<std::string> path_time             {""};
 ParamMonitor<std::string> area_time             {""};
 ParamMonitor<std::string> ridable_area_time     {""};
 
-bool is_mapping     {false};
-uint64_t path_id {0};
-
 ParamMonitor<std::string> cur_used_map_id     {""};
 ParamMonitor<std::string> has_uploaded_map_id {""};
 
@@ -29,10 +26,12 @@ ParamMonitor<std::string> has_uploaded_area_id    {""};
 ParamMonitor<std::string> cur_used_rid_area_id          {""};    
 ParamMonitor<std::string> has_uploaded_rid_area_id      {""};
 
-ParamMonitor<int> has_map_changed   {-1};
-HasMap has_map {0, 0};
 bool need_upload_area = false;
 bool need_upload_rid_area = false;
+
+ParamMonitor<int> map_state         {0};
+ParamMonitor<int> sub_map_state     {0};
+ParamMonitor<int> sub_area_state    {0};
 
 void changed_used_map_id_cb(std::string value);
 void changed_upload_map_id_cb(std::string value);
@@ -43,7 +42,78 @@ void changed_upload_path_id_cb(std::string value);
 void changed_used_forbid_id_cb(std::string value);
 void changed_upload_forbid_id_cb(std::string value);
 
+void changed_sub_map_state_cb(int value);
+void changed_sub_area_state_cb(int value);
+
 uint32_t map_area = 0; // 地图大小    
+
+// 辅助函数：根据文件类型计算位位置
+int get_file_bit_position(int file_type_bit) {
+    if (file_type_bit == MAP_FILE_BIT) {
+        return 0;  // 地图文件从第0位开始，占用 bit 0-1
+    } else if (file_type_bit == AREA_FILE_BIT) {
+        return 2;  // 区域文件从第2位开始，占用 bit 2-3
+    } else {
+        LOGE("Invalid file type: %d", file_type_bit);
+        return -1;
+    }
+}
+
+// 位操作辅助函数实现
+void set_file_upload_state(int file_type_bit, int state) {
+    int current_state = map_state();
+    
+    // 根据文件类型计算位位置
+    int bit_position = get_file_bit_position(file_type_bit);
+    if (bit_position == -1) {
+        return;
+    }
+    
+    // 清除对应文件的2位状态
+    current_state &= ~(0x3 << bit_position);
+    
+    // 设置新的状态
+    current_state |= (state << bit_position);
+    
+    map_state.reset(current_state);
+    LOGD("set_file_upload_state: file_type=%d, state=%d, bit_position=%d, map_state=0x%x", 
+         file_type_bit, state, bit_position, current_state);
+}
+
+int get_file_upload_state(int file_type_bit) {
+    // 根据文件类型计算位位置
+    int bit_position = get_file_bit_position(file_type_bit);
+    if (bit_position == -1) {
+        return -1;
+    }
+    
+    int state = (map_state() >> bit_position) & 0x3;
+    LOGD("get_file_upload_state: file_type=%d, bit_position=%d, state=%d", file_type_bit, bit_position, state);
+    return state;
+}
+
+bool is_all_files_uploaded() {
+    bool result = (map_state() & 0xF) == ALL_FILES_SUCCESS; // 只检查前4位
+    LOGD("is_all_files_uploaded: %s, map_state=0x%x", result ? "true" : "false", map_state());
+    return result;
+}
+
+bool is_any_file_uploading() {
+    int state = map_state();
+    bool result = ((state & 0x5) != 0); // 检查地图和区域文件的状态位
+    LOGD("is_any_file_uploading: %s, map_state=0x%x", state, result ? "true" : "false");
+    return result;
+}
+
+bool is_file_uploading(int file_type_bit) {
+    int state = get_file_upload_state(file_type_bit);
+    return (state == UPLOAD_IN_PROGRESS);
+}
+
+bool is_file_upload_success(int file_type_bit) {
+    int state = get_file_upload_state(file_type_bit);
+    return (state == UPLOAD_SUCCESS);
+}
 
 void on_init()
 {
@@ -67,23 +137,33 @@ void on_init()
 
     cur_used_area_id.RegisterChangedCallback( [](std::string value) { changed_used_forbid_id_cb(value); });
     has_uploaded_area_id.RegisterChangedCallback( [](std::string value) { changed_upload_forbid_id_cb(value); });
+    sub_map_state.RegisterChangedCallback( [](int value) { changed_sub_map_state_cb(value); });
+    sub_area_state.RegisterChangedCallback( [](int value) { changed_sub_area_state_cb(value); });
 
-    if(cur_used_map_id() == has_uploaded_map_id() && (!cur_used_map_id().empty())){
+    if (cur_used_map_id() == has_uploaded_map_id() && (!cur_used_map_id().empty())) {
         map_tar_time.reset(cur_used_map_id());
-    }else{
+        // 地图文件上传成功
+        set_file_upload_state(MAP_FILE_BIT, UPLOAD_SUCCESS);
+    } else {
         map_tar_time.reset("");
+        // 本地无对应文件
+        set_file_upload_state(MAP_FILE_BIT, UPLOAD_NOT_NEEDED);
     }
-    
-    if(cur_used_path_id() == has_uploaded_path_id() && (!cur_used_path_id().empty())){
+
+    if (cur_used_path_id() == has_uploaded_path_id() && (!cur_used_path_id().empty())) {
         path_time.reset(cur_used_path_id());
-    }else{
+    } else {
         path_time.reset("");
     }
 
-    if(cur_used_area_id() == has_uploaded_area_id() && (!cur_used_area_id().empty())){
+    if (cur_used_area_id() == has_uploaded_area_id() && (!cur_used_area_id().empty())) {
         area_time.reset(cur_used_area_id());
-    }else{
+        // 区域文件上传成功
+        set_file_upload_state(AREA_FILE_BIT, UPLOAD_SUCCESS);
+    } else {
         area_time.reset("");
+        // 本地无对应文件
+        set_file_upload_state(AREA_FILE_BIT, UPLOAD_NOT_NEEDED);
     }
 
     if (cur_used_rid_area_id() == has_uploaded_rid_area_id() && (!cur_used_rid_area_id().empty())) {
@@ -92,19 +172,7 @@ void on_init()
         ridable_area_time.reset("");
     }
 
-    if (SHM_NAVIMAP->ExistRemoteMap() == true) {
-        if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() && (!FileParamInfo::cur_used_map_id().empty())) {
-            has_map.value = 2;
-        } else {
-            has_map.value = 3;
-        }
-    } else {
-        has_map.value = 0;
-    }
-    has_map.time = GetSystemTickMs();
-    has_map_changed = has_map.value;
-
-    LOGD("file_param_info.cpp init end");
+    LOGD("file_param_info.cpp init end, map_state=0x%x", map_state());
 }
 
 void get_all_status(nlohmann::json& root_json)
@@ -116,18 +184,22 @@ void get_all_status(nlohmann::json& root_json)
         {"ridable_area_time", ridable_area_time()},
     });
 
-    root_json.merge_patch({{"has_map", has_map}});
-    root_json.merge_patch({{"map_area", map_area}});
-    
+    {
+        nlohmann::json json_temp;
+        json_temp["map_id"] = has_uploaded_map_id();
+        json_temp["area_id"] = has_uploaded_area_id();
+        json_temp["map_area"] = map_area;
+        json_temp["state"] = map_state();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"map", json_temp}});
+    }
 }
 
 void get_changed_status(nlohmann::json& root_json)
 {
-    bool getMapArea = false;
     if (map_tar_time) {
         map_tar_time.reset();
         root_json.merge_patch({{"map_tar_time", map_tar_time()}});
-        getMapArea = true;
     }
 
     if(path_time){
@@ -145,18 +217,48 @@ void get_changed_status(nlohmann::json& root_json)
         root_json.merge_patch({ {"ridable_area_time", ridable_area_time()} });
     }
 
-    if (has_map_changed) {
-        has_map_changed.reset();
-        has_map.value = has_map_changed();
-        has_map.time = GetSystemTickMs();
-        root_json.merge_patch({{"has_map", has_map}});
-        getMapArea = true;
-    }
 
-    if(getMapArea)
-    {
-        get_map_area();
-        root_json.merge_patch({{"map_area", map_area}});
+    if (sub_map_state || sub_area_state) {
+        sub_map_state.reset();
+        sub_area_state.reset();
+        nlohmann::json json_temp;
+        if (sub_area_state() == UPLOAD_NOT_NEEDED) {
+            // 本地无对应文件
+            json_temp["area_id"] = 0;
+        } else if (sub_area_state() == UPLOAD_IN_PROGRESS) {
+            // 本地有对应文件，正在上传
+            json_temp["area_id"] = has_uploaded_area_id();
+        } else if (sub_area_state() == UPLOAD_SUCCESS) {
+            // 本地有对应文件，上传成功
+            get_map_area();
+            json_temp["area_id"] = cur_used_area_id();
+        }
+        if (cur_used_map_id() == has_uploaded_map_id() && (!cur_used_map_id().empty())) {
+            set_file_upload_state(MAP_FILE_BIT, UPLOAD_SUCCESS);
+        }
+
+        if (sub_map_state() == UPLOAD_NOT_NEEDED) {
+            // 本地无对应文件
+            json_temp["map_id"] = 0;
+            json_temp["area_id"] = 0;
+            json_temp["map_area"] = 0;
+        } else if (sub_map_state() == UPLOAD_IN_PROGRESS) {
+            // 本地有对应文件，正在上传
+            json_temp["map_id"] = has_uploaded_map_id();
+            json_temp["map_area"] = map_area;
+        } else if (sub_map_state() == UPLOAD_SUCCESS) {
+            // 本地有对应文件，上传成功
+            get_map_area();
+            json_temp["map_id"] = cur_used_map_id();
+            json_temp["map_area"] = map_area;
+        }
+        if (cur_used_area_id() == has_uploaded_area_id() && (!cur_used_area_id().empty())) {
+            set_file_upload_state(AREA_FILE_BIT, UPLOAD_SUCCESS);
+        }
+
+        json_temp["state"] = map_state();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"map", json_temp}});
     }
 }
 
@@ -202,5 +304,14 @@ void get_map_area() {
     }
 }
 
+void changed_sub_map_state_cb(int value) {
+    set_file_upload_state(MAP_FILE_BIT, value);
+    LOGD("set sub_map_state = %d", value);
+}
+
+void changed_sub_area_state_cb(int value) {
+    set_file_upload_state(AREA_FILE_BIT, value);
+    LOGD("set sub_area_state = %d", value);
+}
 
 }

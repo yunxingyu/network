@@ -20,13 +20,13 @@ struct FwVersion
 {
     /* data */
     std::string system_version; // 系统版本
-    std::string imgage_version; // 镜像版本
+    std::string image_version;  // 镜像版本
     int main_board;             // 主板
     int exten_board;            // 扩展板
     int rtk_base;               // RTK基站版本
     int charger_board;          // 充电板
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FwVersion, system_version, imgage_version, main_board, exten_board, rtk_base, charger_board)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FwVersion, system_version, image_version, main_board, exten_board, rtk_base, charger_board)
 
 extern FwVersion fw_version;                        // 固件版本
 extern ParamMonitor<int> dev_pin;                   // 设备pin码

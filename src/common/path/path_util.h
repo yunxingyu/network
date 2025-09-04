@@ -156,6 +156,14 @@ public:
     bool GetRemoteMapArea(uint32_t &area);
 
     bool GetIfAccAvailable(bool &can_acc);
+
+    bool GetCreateElecBridgeStart(bool &is_bridge_start);
+
+    bool GetCreateElecBridgeDone(bool &is_bridge_close);
+
+    bool GetEditBorderStart(bool &is_border_start);
+
+    bool GetEditBorderEnd(bool &is_border_close);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

@@ -249,7 +249,7 @@ bool BlePackageProcessor::BuildAllPacket(const char *data, int len, uint8_t pack
         return false;
     }
 
-    uint8_t total_cnt = len / MAX_PACK_DATA_LEN + 1;
+    uint8_t total_cnt = (len / MAX_PACK_DATA_LEN) + ((len % MAX_PACK_DATA_LEN) == 0 ? 0 : 1);
     for (uint8_t i = 0; i < total_cnt; i++) {
 
         LDBleHeader pack_header;

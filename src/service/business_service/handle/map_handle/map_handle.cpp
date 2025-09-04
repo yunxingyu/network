@@ -21,6 +21,7 @@
 #include "shm_path.h"
 #include "dev_model_status.h"
 #include "platform_type.h"
+#include "map_status.h"
 
 #if IOT_PLATFORM == AWS_IOT
 #include "ld_aws_push_data_define.h"
@@ -71,6 +72,18 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl &data) {
             EventBusService::Instance()->SendEvent(EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH);
         }
         ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_CONTINUE]);
+
+        MapStatus::MappingTask task = MapStatus::current_mapping_task();
+        if (task.mapping_sub_state == MOWER_SUB_STATUS::MS_SUB_NULL) {
+            LOGD("recv continue mapping. map_sta is idle. start remote ctrl build map");
+            EventBusService::Instance()->SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
+        } else {
+            LOGD("recv continue mapping. send continue event. ");
+            EventBusService::Instance()->SendEvent(EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH);
+        }
+        task.mapping_map_pending = 0;
+        MapStatus::current_mapping_task = task;
+        LOGD("**********exec_handle task:%d,pending:%d,task_id:%llu", task.mapping_type, task.mapping_map_pending, task.mapping_task_id);
         return 1;
 
     } else if (data.state == MappingStr[REMOTE_BUILD_MAP_STOP]) {

@@ -90,7 +90,7 @@ void MapDataUploadThread::UploadThread()
 
                 FileParamInfo::map_tar_time = std::to_string(map_id);
                 FileParamInfo::has_uploaded_map_id = has_uploading_map_id_;
-                FileParamInfo::has_map_changed = 3;
+                FileParamInfo::sub_map_state = UPLOAD_SUCCESS;
                 LOGD("MapDataUploadThread::UploadThread End, upload map data is success");
                 break;
             }

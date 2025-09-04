@@ -537,8 +537,22 @@ bool PathUtil::GetBleZonePathData(uint32_t increment, std::string& str_path) {
     return true;
 }
 
-bool PathUtil::GetIfAccAvailable(bool &can_acc)
-{
+bool PathUtil::GetIfAccAvailable(bool &can_acc) {
     return SHM_NAVIMAP->GetIfAccAvailable(can_acc);
 }
 
+bool PathUtil::GetCreateElecBridgeStart(bool &is_bridge_start) {
+    return SHM_NAVIMAP->GetCreateElecBridgeStart(is_bridge_start);
+}
+
+bool PathUtil::GetCreateElecBridgeDone(bool &is_bridge_close) {
+    return SHM_NAVIMAP->GetCreateElecBridgeDone(is_bridge_close);
+}
+
+bool PathUtil::GetEditBorderStart(bool &is_border_start) {
+    return SHM_NAVIMAP->GetEditBorderStart(is_border_start);
+}
+
+bool PathUtil::GetEditBorderEnd(bool &is_border_close) {
+    return SHM_NAVIMAP->GetEditBorderEnd(is_border_close);
+}
