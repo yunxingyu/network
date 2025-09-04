@@ -95,6 +95,11 @@ private:
      */
     void UpdateHeartTimems(uint64_t heartbeat_time_ms);
 
+    /**
+     * @brief 后台要求机器绑定时做证书校验
+     */
+    void SendCert();
+
 private:
     // EventBus  evb;
     std::shared_ptr<BleTask> ble_task_ptr_  {nullptr};
