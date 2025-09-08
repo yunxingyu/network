@@ -2,7 +2,7 @@
 #ifdef _WIN32
 #include "DataFormat.h"
 #else
-#include "base_component.h"
+#include "path_util.h"
 #include "navi_stat.h"
 #endif
 

@@ -156,6 +156,8 @@ public:
     bool GetRemoteMapArea(uint32_t &area);
 
     bool GetIfAccAvailable(bool &can_acc);
+
+    bool GetHistoryPathData(void);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()
