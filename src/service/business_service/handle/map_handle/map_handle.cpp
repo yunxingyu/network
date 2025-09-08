@@ -63,16 +63,6 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl &data) {
         return 1;
 
     } else if (data.state == MappingStr[REMOTE_BUILD_MAP_CONTINUE]) {
-        if (DevModelStatus::mapping_status() == DevModelStatus::EU_MappingStatus::IDLE) {
-            // 建图状态为idle时，这里进行扩建。为了实现acc自动闭合后的continue。
-            LOGD("recv continue mapping. map_sta is idle. start remote ctrl build map");
-            EventBusService::Instance()->SendEvent(EV_START_REMOTE_CTRL_BUILD_MAP);
-        } else {
-            LOGD("recv continue mapping. send continue event. ");
-            EventBusService::Instance()->SendEvent(EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH);
-        }
-        ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_CONTINUE]);
-
         MapStatus::MappingTask task = MapStatus::current_mapping_task();
         if (task.mapping_sub_state == MOWER_SUB_STATUS::MS_SUB_NULL) {
             LOGD("recv continue mapping. map_sta is idle. start remote ctrl build map");
@@ -81,6 +71,8 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl &data) {
             LOGD("recv continue mapping. send continue event. ");
             EventBusService::Instance()->SendEvent(EV_CONTINUE_RECORD_REMOTE_CONTROL_PATH);
         }
+        ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_CONTINUE]);
+
         task.mapping_map_pending = 0;
         MapStatus::current_mapping_task = task;
         LOGD("**********exec_handle task:%d,pending:%d,task_id:%llu", task.mapping_type, task.mapping_map_pending, task.mapping_task_id);
@@ -98,6 +90,11 @@ int MapHandle::exec_handle(LDCtrlCmd::MappingCtrl &data) {
         ReplyBuildMapCmd("ctl_mapping", MappingStr[REMOTE_BUILD_MAP_DONE]);
         StopUploadMappingPathThread();
         LOGI("finish control mapping\n");
+
+        MapStatus::MappingTask task = MapStatus::current_mapping_task();
+        task.mapping_map_pending = 0;
+        MapStatus::current_mapping_task = task;
+        LOGD("**********exec_handle task:%d,pending:%d,task_id:%llu", task.mapping_type, task.mapping_map_pending, task.mapping_task_id);
         return 1;
 
     } else if (data.state == MappingStr[REMOTE_BUILD_MAP_ACC]) {

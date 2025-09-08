@@ -218,7 +218,8 @@ void get_changed_status(nlohmann::json& root_json)
     }
 
 
-    if (sub_map_state || sub_area_state) {
+    if (sub_map_state || sub_area_state || map_state) {
+        map_state.reset();
         sub_map_state.reset();
         sub_area_state.reset();
         nlohmann::json json_temp;
@@ -239,23 +240,22 @@ void get_changed_status(nlohmann::json& root_json)
 
         if (sub_map_state() == UPLOAD_NOT_NEEDED) {
             // 本地无对应文件
+            map_area = 0;
             json_temp["map_id"] = 0;
             json_temp["area_id"] = 0;
-            json_temp["map_area"] = 0;
         } else if (sub_map_state() == UPLOAD_IN_PROGRESS) {
             // 本地有对应文件，正在上传
             json_temp["map_id"] = has_uploaded_map_id();
-            json_temp["map_area"] = map_area;
         } else if (sub_map_state() == UPLOAD_SUCCESS) {
             // 本地有对应文件，上传成功
             get_map_area();
             json_temp["map_id"] = cur_used_map_id();
-            json_temp["map_area"] = map_area;
         }
         if (cur_used_area_id() == has_uploaded_area_id() && (!cur_used_area_id().empty())) {
             set_file_upload_state(AREA_FILE_BIT, UPLOAD_SUCCESS);
         }
 
+        json_temp["map_area"] = map_area;
         json_temp["state"] = map_state();
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({{"map", json_temp}});
@@ -305,13 +305,13 @@ void get_map_area() {
 }
 
 void changed_sub_map_state_cb(int value) {
-    set_file_upload_state(MAP_FILE_BIT, value);
     LOGD("set sub_map_state = %d", value);
+    set_file_upload_state(MAP_FILE_BIT, value);
 }
 
 void changed_sub_area_state_cb(int value) {
-    set_file_upload_state(AREA_FILE_BIT, value);
     LOGD("set sub_area_state = %d", value);
+    set_file_upload_state(AREA_FILE_BIT, value);
 }
 
 }

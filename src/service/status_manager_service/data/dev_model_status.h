@@ -9,6 +9,7 @@
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
  */
 #include <nlohmann/json.hpp>
+#include <cstdint>
 #include "param_monitor.h"
 #include "mower_def.h"
 #include "date_time.h"
@@ -106,6 +107,7 @@ struct MowingStatus {
         return mowing_time != other.mowing_time || mowing_area != other.mowing_area;
     }
 };
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowingStatus, mowing_time, mowing_area)
 
 /**
  * @brief 建图状态
@@ -129,22 +131,80 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_MappingStatus, {
 extern ParamMonitor<EU_DevModel> dev_model; // 设备模式
 extern ParamMonitor<std::string> curpath;   //当前路径
 extern ParamMonitor<std::string> mapping_path;   //当前路径
-extern ParamMonitor<EU_MappingStatus> mapping_status; // 建图状态
 extern OtaStatus ota_status;                // ota状态
 extern ParamMonitor<MowingStatus> mowing_status;          // 割草数据
-extern int mow_zone;           // 割草划区任务状态
-extern int mow_full;           // 割草区域任务状态
 
 extern bool need_send_cur_path;  //是否需要发送当前路径
 
 extern ParamMonitor<bool> ota_status_changed; // ota状态是否变化
 extern int ota_upgrade_type; // ota升级类型 0-APP触发 1-静默升级
 
-
 extern ParamMonitor<bool> mow_remote_flag;  
 extern int mow_remote_cutter_height;
 extern int mow_remote_cutter_ctl;
 
+struct SubMowStatus {
+    uint64_t path_id;
+    int state;
+    
+    // 添加比较操作符
+    bool operator!=(const SubMowStatus& other) const {
+        return path_id != other.path_id || state != other.state;
+    }
+    
+    bool operator==(const SubMowStatus& other) const {
+        return !(*this != other);
+    }
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SubMowStatus, path_id, state)
+
+struct MowTask {
+    SubMowStatus mow_full;
+    SubMowStatus mow_zone;
+    SubMowStatus mow_point;
+    SubMowStatus mow_border;
+    SubMowStatus mow_auto_zone;
+    SubMowStatus mow_charger_region;
+    
+    // 添加比较操作符
+    bool operator!=(const MowTask& other) const {
+        return mow_full != other.mow_full ||
+               mow_zone != other.mow_zone ||
+               mow_point != other.mow_point ||
+               mow_border != other.mow_border ||
+               mow_auto_zone != other.mow_auto_zone ||
+               mow_charger_region != other.mow_charger_region;
+    }
+    
+    bool operator==(const MowTask& other) const {
+        return !(*this != other);
+    }
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowTask, mow_full, mow_zone, mow_point, mow_border, mow_auto_zone, mow_charger_region)
+
+extern ParamMonitor<MowTask> mow_task;
+extern ParamMonitor<int> mow_task_changed;  // mow_task变化标志
+
+/**
+ * mow_task变化回调函数
+ */
+void on_mow_task_changed();
+
+/**
+ * 便捷的mow_task更新函数
+ */
+void update_mow_full_state(int state);
+void update_mow_full_path_id(uint64_t path_id);
+void update_mow_zone_state(int state);
+void update_mow_zone_path_id(uint64_t path_id);
+void update_mow_point_state(int state);
+void update_mow_point_path_id(uint64_t path_id);
+void update_mow_border_state(int state);
+void update_mow_border_path_id(uint64_t path_id);
+void update_mow_auto_zone_state(int state);
+void update_mow_auto_zone_path_id(uint64_t path_id);
+void update_mow_charger_region_state(int state);
+void update_mow_charger_region_path_id(uint64_t path_id);
 
 /**
  * OTA状态更新调用

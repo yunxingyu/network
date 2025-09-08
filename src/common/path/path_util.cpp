@@ -81,21 +81,19 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath &buffer, uint32_t &pos, b
 
 void PathUtil::ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string& str_path)
 {
-    int32_t head_len = sizeof(file_data_head_t);
+    int32_t head_len = sizeof(LdPathDataHead);
     int path_len = mow_path.path_len * sizeof(Point2D);
 
     // LOGD("ParsePathData path_len:%d", mow_path.path_len);
     // int end_id = mow_path.path_len - 1;
     // LOGD("ParsePathData point_x:%d, point_y:%d", mow_path.path_points[end_id].x, mow_path.path_points[end_id].y);
 
-    file_data_head_t s3_file_head;
-    s3_file_head.header_len     = head_len;
-    s3_file_head.pack_index     = 0;
-    s3_file_head.pack_max       = mow_path.path_len; // 有效路径点数
-    s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
-    s3_file_head.time_stamp     = NowMs();
-    s3_file_head.angle          = 0;
-    s3_file_head.start_pos      = start_pos; // 起始点位 0[全部]
+    LdPathDataHead s3_file_head;
+    s3_file_head.head_len       = head_len;
+    s3_file_head.version        = 1;
+    s3_file_head.point_size     = sizeof(Point2D);
+    s3_file_head.total_pos      = mow_path.path_len;
+    s3_file_head.start_pos      = start_pos;
     s3_file_head.path_id        = mow_path.path_id;
     // 使用std::vector来存储合并后的数据
     size_t total_len = head_len + path_len;
@@ -115,17 +113,15 @@ void PathUtil::ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string&
 
 void PathUtil::ParseHistoryPath(MowPath& mow_path, uint32_t start_pos, std::vector<char>& buffer, uint64_t& buffer_len)
 {
-    int32_t head_len = sizeof(file_data_head_t);
+    int32_t head_len = sizeof(LdPathDataHead);
     int path_len = mow_path.path_len * sizeof(Point2D);
 
-    file_data_head_t s3_file_head;
-    s3_file_head.header_len     = head_len;
-    s3_file_head.pack_index     = 0;
-    s3_file_head.pack_max       = mow_path.path_len; // 有效路径点数
-    s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
-    s3_file_head.time_stamp     = NowMs();
-    s3_file_head.angle          = 0;
-    s3_file_head.start_pos      = start_pos; // 起始点位 0[全部]
+    LdPathDataHead s3_file_head;
+    s3_file_head.head_len       = head_len;
+    s3_file_head.version        = 1;
+    s3_file_head.point_size     = sizeof(Point2D);
+    s3_file_head.total_pos      = mow_path.path_len;
+    s3_file_head.start_pos      = start_pos;
     s3_file_head.path_id        = mow_path.path_id;
     // 使用std::vector来存储合并后的数据
     size_t total_len = head_len + path_len;
@@ -367,19 +363,17 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     }
     LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
 
-    int32_t head_len = sizeof(file_data_head_t);
+    int32_t head_len = sizeof(LdPathDataHead);
     int path_len = all_path_len * sizeof(Point2D);
-    file_data_head_t s3_file_head;
-    s3_file_head.header_len     = head_len;
-    s3_file_head.pack_index     = 0;
-    s3_file_head.pack_max       = all_path_len; // 有效路径点数
-    s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
-    s3_file_head.time_stamp     = NowMs();
-    s3_file_head.angle          = 0;
-    s3_file_head.start_pos      = cur_start_pos; // 起始点位 0[全部]
+    LdPathDataHead s3_file_head;
+    s3_file_head.head_len       = head_len;
+    s3_file_head.version        = 1;
+    s3_file_head.point_size     = sizeof(Point2D);
+    s3_file_head.total_pos      = all_path_len;
+    s3_file_head.start_pos      = cur_start_pos;
     s3_file_head.path_id        = mow_path_.path_id;
     last_start_pos = s3_file_head.start_pos;
-    last_send_pos = s3_file_head.pack_max;
+    last_send_pos = s3_file_head.total_pos;
     // 使用std::vector来存储合并后的数据
     size_t total_len = head_len + path_len;
 
@@ -418,19 +412,17 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     }
     LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
 
-    int32_t head_len = sizeof(file_data_head_t);
+    int32_t head_len = sizeof(LdPathDataHead);
     int path_len = all_path_len * sizeof(Point2D);
-    file_data_head_t s3_file_head;
-    s3_file_head.header_len     = head_len;
-    s3_file_head.pack_index     = 0;
-    s3_file_head.pack_max       = all_path_len; // 有效路径点数
-    s3_file_head.data_len       = path_len;     // 有效点数所占字节数单位B
-    s3_file_head.time_stamp     = NowMs();
-    s3_file_head.angle          = 0;
-    s3_file_head.start_pos      = cur_start_pos; // 起始点位 0[全部]
+    LdPathDataHead s3_file_head;
+    s3_file_head.head_len       = head_len;
+    s3_file_head.version        = 1;
+    s3_file_head.point_size     = sizeof(Point2D);
+    s3_file_head.total_pos      = all_path_len;
+    s3_file_head.start_pos      = cur_start_pos;
     s3_file_head.path_id        = mow_path_.path_id;
     last_start_pos = s3_file_head.start_pos;
-    last_send_pos = s3_file_head.pack_max;
+    last_send_pos = s3_file_head.total_pos;
     // 使用std::vector来存储合并后的数据
     size_t total_len = head_len + path_len;
 

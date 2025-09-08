@@ -147,13 +147,9 @@ namespace Net {
             if (need_send_will_) {
                 if (will_send_time_ms == 0 || (will_send_time_ms + 60000) < GetSystemTickMs()) {
                     will_send_time_ms = GetSystemTickMs();
-                    nlohmann::json root_json;
-                    nlohmann::json json_temp;
-                    json_temp["value"] = 1;
-                    json_temp["time"] = GetSystemTickMs();
-                    root_json.merge_patch({{"device_online", json_temp}});
-                    LOGI("ReconnectThread send will msg: %s", root_json.dump().c_str());
-                    Publish(aws_mqtt_config_param_.will_topic, root_json.dump());
+                    std::string will_payload = "{\"state\":{\"reported\":{\"online\":{\"value\":1,\"time\":" + std::to_string(GetSystemTickMs()) + "}}}}";
+                    LOGI("ReconnectThread send will msg: %s", will_payload.c_str());
+                    Publish(aws_mqtt_config_param_.will_topic, will_payload);
                 }
             }
 

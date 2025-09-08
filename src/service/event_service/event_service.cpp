@@ -27,100 +27,6 @@
 
 namespace fs = std::filesystem;
 
-static const char* modeToString(DevModelStatus::EU_DevModel model)
-{
-    switch (model)
-    {
-    case DevModelStatus::EU_DevModel::IDLE:
-        return "idle";
-        break;
-        case    DevModelStatus::EU_DevModel::PAUSE:
-        return "pause";
-        break;
-        case    DevModelStatus::EU_DevModel::CHARGE:
-        return "charge";
-        break;
-        case    DevModelStatus::EU_DevModel::SLEEP:
-        return "sleep";
-        break;
-        case    DevModelStatus::EU_DevModel::OTA:
-        return "ota";
-        break;
-            case    DevModelStatus::EU_DevModel::POSITION:
-        return "position";
-        break;
-        case    DevModelStatus::EU_DevModel::GLOBAL_MOWING:
-        return "global_mowing";
-        break;
-        case    DevModelStatus::EU_DevModel::ZONE_MOWING:
-        return "zone_mowing";
-        break;
-        case    DevModelStatus::EU_DevModel::POINT_MOWING:
-        return "point_mowing";
-        break;
-        case    DevModelStatus::EU_DevModel::MAPPING:
-        return "mapping";
-        break;
-        case    DevModelStatus::EU_DevModel::BACK_TO_DOCK:
-        return "back_to_dock";
-        break;
-        case    DevModelStatus::EU_DevModel::RESUME_POINT:
-        return "resume_point";
-        break;
-        case    DevModelStatus::EU_DevModel::SHUTDOWN:
-        return "shutdown";
-        break;
-        case    DevModelStatus::EU_DevModel::REMOTE_CTRL:
-        return "remote_ctrl";
-        break;
-        case    DevModelStatus::EU_DevModel::FACTORY:
-        return "factory";
-        break;
-        case    DevModelStatus::EU_DevModel::DORMANT:
-        return "dormant";
-        break;
-        case    DevModelStatus::EU_DevModel::CAMERA_CLEANING:
-        return "camera_cleaning";
-        break;
-        case    DevModelStatus::EU_DevModel::GOTO_TARGET:
-        return "goto_target";
-        break;
-        case    DevModelStatus::EU_DevModel::MOW_BORDER:
-        return "mow_border";
-        break;
-        case    DevModelStatus::EU_DevModel::MS_CNT:
-        return "unknow mode";
-        break;    
-    default:
-        break;
-    }
-    return "unknow mode";
-}
-
-static const char* subModeToString(DevModelStatus::EU_MappingStatus model)
-{
-    switch (model)
-    {
-    case DevModelStatus::EU_MappingStatus::IDLE:
-        return "idle(no_mapping)";
-        break;
-        case DevModelStatus::EU_MappingStatus::ACC_MAPPING:
-        return "acc_mapping";
-        break;
-        case DevModelStatus::EU_MappingStatus::CTRL_MAPPING:
-        return "ctrl_mapping";
-        break;
-        case DevModelStatus::EU_MappingStatus::AREA_MAPPING:
-        return "forbid_mapping";
-        break;
-    default:
-        break;
-    }
-    return "unknow mode";
-}
-
-
-
 EventBusService::EventBusService() {
     // 初始化事件列表
     int32_t size_1 = sizeof(iot_events_list) / sizeof(int16_t);
@@ -187,6 +93,7 @@ EventBusService::EventBusService() {
         {EV_AWS_IOT_CONNECT_FAIL, std::bind(&EventBusService::ev_aws_connect_fail, this, std::placeholders::_1)},
         {EV_AWS_IOT_PUBLISH_TIMEOUT, std::bind(&EventBusService::ev_aws_publish_timeout, this, std::placeholders::_1)},     
         {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
+        {EV_MOW_STATUS_CHANGE, std::bind(&EventBusService::ev_mow_status_change_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -311,13 +218,12 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
     ModUIBoardStatusFb mow_status;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
     DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
-    DevModelStatus::mapping_status = (DevModelStatus::EU_MappingStatus)mow_status.sub_status;
 
-    LOGD("EV_MS_UPDATA. Prev mow_status:%d[%s] sub:%d[%s] ---> Curr mow_status:%d[%s] sub:%d[%s] ...  ", 
-        prev_mow_status.MowerStatus, modeToString((DevModelStatus::EU_DevModel)prev_mow_status.MowerStatus), 
-        prev_mow_status.sub_status,  subModeToString((DevModelStatus::EU_MappingStatus)prev_mow_status.sub_status),
-        mow_status.MowerStatus, modeToString(DevModelStatus::dev_model()), 
-        mow_status.sub_status,  subModeToString(DevModelStatus::mapping_status()));
+    // LOGD("EV_MS_UPDATA. Prev mow_status:%d[%s] sub:%d[%s] ---> Curr mow_status:%d[%s] sub:%d[%s] ...  ", 
+    //     prev_mow_status.MowerStatus, modeToString((DevModelStatus::EU_DevModel)prev_mow_status.MowerStatus), 
+    //     prev_mow_status.sub_status,  subModeToString((DevModelStatus::EU_MappingStatus)prev_mow_status.sub_status),
+    //     mow_status.MowerStatus, modeToString(DevModelStatus::dev_model()), 
+    //     mow_status.sub_status,  subModeToString(DevModelStatus::mapping_status()));
     if(prev_mow_status.MowerStatus ==  (int)DevModelStatus::EU_DevModel::MOW_BORDER && 
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MOW_BORDER){
         LOGI("********** quit mow_remote cutter");
@@ -325,7 +231,6 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
         DevModelStatus::mow_remote_cutter_height = 50;
         DevModelStatus::mow_remote_flag = true;
     }
-    prev_mow_status = mow_status;
     if (DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
         if (map_handle) {
@@ -334,15 +239,18 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
         }
     }
 
+    MapStatus::MappingTask task = MapStatus::current_mapping_task();
+    task.mapping_sub_state = (MOWER_SUB_STATUS)mow_status.sub_status;
     if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING) {
-        LOGD("**********ev_mow_status_update_handle");
-        MapStatus::MappingTask task = MapStatus::current_mapping_task();
         task.mapping_type = MapStatus::MappingType::BUILD_MAP_MANUAL;
-        task.mapping_sub_state = (MOWER_SUB_STATUS)mow_status.sub_status;
         task.mapping_task_id = GetSystemTickMs();
-        MapStatus::current_mapping_task = task;
-        LOGD("**********ev_mow_status_update_handle task:%d", task.mapping_type);
     }
+    if (prev_mow_status.MowerStatus == (int)DevModelStatus::EU_DevModel::MAPPING && 
+        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
+        task.mapping_map_pending = 0;
+    }
+    MapStatus::current_mapping_task = task;
+    prev_mow_status = mow_status;
 }
 
 void EventBusService::ev_firmware_upgrade_done_handle(EvMsg &msg) {
@@ -433,6 +341,7 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
 
     FileParamInfo::sub_map_state = UPLOAD_NOT_NEEDED;
     FileParamInfo::sub_area_state = UPLOAD_NOT_NEEDED;
+    LOGW("sub_map_state:%d,sub_area_state:%d", FileParamInfo::sub_map_state(), FileParamInfo::sub_area_state());
 }
 
 void EventBusService::ev_changer_location_handle(EvMsg &msg) {
@@ -666,4 +575,35 @@ void EventBusService::ev_ota_firmware_satrt(EvMsg &msg) {
     //     LOGD("EventBusService::ev_ota_firmware_satrt  ota_state to upgrading ");
     //     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
     // }
+}
+
+void EventBusService::ev_mow_status_change_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_mow_status_change_handle");
+    if (msg.data_len > 0) {
+        std::pair<int, int> mow_status_pair = *(std::pair<int, int> *)(msg.data);
+        int type = mow_status_pair.first;
+        switch (type)
+        {
+        case MOW_TOTAL:
+            DevModelStatus::update_mow_full_state(mow_status_pair.second);
+            break;
+        case MOW_AREA:
+            DevModelStatus::update_mow_zone_state(mow_status_pair.second);
+            break;
+        case MOW_POINT:
+            DevModelStatus::update_mow_point_state(mow_status_pair.second);
+            break;
+        case MOW_BORDER:
+            DevModelStatus::update_mow_border_state(mow_status_pair.second);
+            break;
+        case MOW_AUTO_ZONE:
+            DevModelStatus::update_mow_auto_zone_state(mow_status_pair.second);
+            break;
+        case MOW_CHARGER_REGION:
+            DevModelStatus::update_mow_charger_region_state(mow_status_pair.second);
+            break;
+        default:
+            break;
+        }
+    }
 }

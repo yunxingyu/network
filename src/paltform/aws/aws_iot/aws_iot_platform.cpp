@@ -61,7 +61,7 @@ void AwsIotPlatFrom::InitMqttClient()
     aws_mqtt_param.key_file = MachineInfo::aws_key_path();
 
     aws_mqtt_param.will_topic = PLATFORM_PARAM->WillTopic();
-    aws_mqtt_param.will_payload = "{\"state\":{\"reported\":{\"generation\": 2, \"iot_state\": 1}}}";
+    aws_mqtt_param.will_payload = "{\"state\":{\"reported\":{\"online\":{\"value\":0,\"time\":0}}}}";
 
     std::vector<std::string> suber_topics;
     suber_topics.push_back(PLATFORM_PARAM->ServiceTopic());
