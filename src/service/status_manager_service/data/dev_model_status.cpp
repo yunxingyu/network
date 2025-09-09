@@ -46,6 +46,12 @@ namespace DevModelStatus {
         LOGD("mow_task changed, triggering callback");
     }
 
+    // 实现 modeToString 函数
+    std::string modeToString(EU_DevModel mode) {
+        nlohmann::json mode_json = mode;
+        return mode_json.get<std::string>();
+    }
+
     // 便捷的mow_task更新函数实现
     void update_mow_full_state(int state) {
         MowTask task = mow_task();
@@ -95,27 +101,27 @@ namespace DevModelStatus {
         mow_task = task;
     }
 
-    void update_mow_auto_zone_state(int state) {
+    void update_mow_region_state(int state) {
         MowTask task = mow_task();
-        task.mow_auto_zone.state = state;
+        task.mow_region.state = state;
         mow_task = task;
     }
 
-    void update_mow_auto_zone_path_id(uint64_t path_id) {
+    void update_mow_region_path_id(uint64_t path_id) {
         MowTask task = mow_task();
-        task.mow_auto_zone.path_id = path_id;
+        task.mow_region.path_id = path_id;
         mow_task = task;
     }
 
-    void update_mow_charger_region_state(int state) {
+    void update_mow_nest_state(int state) {
         MowTask task = mow_task();
-        task.mow_charger_region.state = state;
+        task.mow_nest.state = state;
         mow_task = task;
     }
 
-    void update_mow_charger_region_path_id(uint64_t path_id) {
+    void update_mow_nest_path_id(uint64_t path_id) {
         MowTask task = mow_task();
-        task.mow_charger_region.path_id = path_id;
+        task.mow_nest.path_id = path_id;
         mow_task = task;
     }
 

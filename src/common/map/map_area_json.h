@@ -34,14 +34,21 @@ struct RemoteForbidArea
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RemoteForbidArea, id, vertexs)
 
-struct MapAreaInfo
-{
-    std::string area_time;  
+struct DumpArea {
+    int  id;            // 区域标识
+    std::string name;   // 区域名称
+    std::vector<std::array<int, 2>> vertexs;       // 坐标
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DumpArea, id, name, vertexs)
+
+struct MapAreaInfo {
+    std::string area_time;
     std::vector<ForbidArea> forbid_areas;          // 禁区
     std::vector<CustomArea> custom_areas;          // 自定义区域
     std::vector<RemoteForbidArea> remote_forbid_areas;  // 远程禁区
+    std::vector<DumpArea> dump_areas;                   // 倒草区域
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapAreaInfo, area_time, forbid_areas, custom_areas, remote_forbid_areas)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapAreaInfo, area_time, forbid_areas, custom_areas, remote_forbid_areas, dump_areas)
 
 // 骑线区域
 struct RidArea

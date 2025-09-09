@@ -62,6 +62,9 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_DevModel, {
     {EU_DevModel::MS_CNT, ""}
 })
 
+// 将 EU_DevModel 枚举转换为字符串
+std::string modeToString(EU_DevModel mode);
+
 /**
  * @brief OTA状态
  */
@@ -163,8 +166,8 @@ struct MowTask {
     SubMowStatus mow_zone;
     SubMowStatus mow_point;
     SubMowStatus mow_border;
-    SubMowStatus mow_auto_zone;
-    SubMowStatus mow_charger_region;
+    SubMowStatus mow_region;
+    SubMowStatus mow_nest;
     
     // 添加比较操作符
     bool operator!=(const MowTask& other) const {
@@ -172,15 +175,15 @@ struct MowTask {
                mow_zone != other.mow_zone ||
                mow_point != other.mow_point ||
                mow_border != other.mow_border ||
-               mow_auto_zone != other.mow_auto_zone ||
-               mow_charger_region != other.mow_charger_region;
+               mow_region != other.mow_region ||
+               mow_nest != other.mow_nest;
     }
     
     bool operator==(const MowTask& other) const {
         return !(*this != other);
     }
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowTask, mow_full, mow_zone, mow_point, mow_border, mow_auto_zone, mow_charger_region)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowTask, mow_full, mow_zone, mow_point, mow_border, mow_region, mow_nest)
 
 extern ParamMonitor<MowTask> mow_task;
 extern ParamMonitor<int> mow_task_changed;  // mow_task变化标志
@@ -201,10 +204,10 @@ void update_mow_point_state(int state);
 void update_mow_point_path_id(uint64_t path_id);
 void update_mow_border_state(int state);
 void update_mow_border_path_id(uint64_t path_id);
-void update_mow_auto_zone_state(int state);
-void update_mow_auto_zone_path_id(uint64_t path_id);
-void update_mow_charger_region_state(int state);
-void update_mow_charger_region_path_id(uint64_t path_id);
+void update_mow_region_state(int state);
+void update_mow_region_path_id(uint64_t path_id);
+void update_mow_nest_state(int state);
+void update_mow_nest_path_id(uint64_t path_id);
 
 /**
  * OTA状态更新调用

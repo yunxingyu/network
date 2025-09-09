@@ -57,7 +57,8 @@ public:
      * @param delate_remote_forbid_areas  删除的远程禁区信息
      */
     void LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
-        std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, std::vector<int>& delate_remote_forbid_areas);
+        std::vector<MapAreaJson::DumpArea>& dump_areas, std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, 
+        std::vector<int>& delate_remote_forbid_areas, std::vector<int>& delete_dump_areas);
     
     /**
      * @brief 修改骑线区域
@@ -87,6 +88,14 @@ public:
      */
     void GetMapAllRidAreaInfo(std::string& str_map_rid_area_info);
     
+    /**
+     * @brief 修改倒草区域
+     * 
+     * @param dump_areas 
+     * @param delete_dump_areas 
+     */
+    void LoadMapDumpAreaToFile(std::vector<MapAreaJson::DumpArea>& dump_areas, std::vector<int>& delete_dump_areas);
+
 private:
     void GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
 

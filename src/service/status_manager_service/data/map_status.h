@@ -19,23 +19,18 @@
 
 namespace MapStatus {
 
-// 建图任务类型枚举
-typedef enum {
-    BUILD_MAP_MANUAL = 0,       // 遥控建图
-    BUILD_MAP_AUTO = 1,         // ACC建图
-    BUILD_FORBOD = 2,           // 遥控建禁区
-    BUILD_BRIDGE = 3,           // 遥控建电子桥
-    BUILD_EDIT_MAP = 4,         // 遥控编辑地图
-    BUILD_UNKNOWN = 99,         // 未知类型
-} MappingType;
-
+/**
+ * @brief 建图任务子类型
+ * 
+ */
 const std::string MappingTypeStr[] = {
+    "mapping_null",
     "mapping_map",
     "mapping_map",
     "mapping_forbod",
     "mapping_bridge",
     "mapping_edit",
-    "mapping_unknown",
+    "mapping_dump",
 };
 
 const std::string MappingSubStateStr[] = {
@@ -53,7 +48,7 @@ const std::string MappingSubStateStr[] = {
 // 建图任务结构体
 struct MappingTask {
     uint64_t mapping_task_id;               // 任务ID，无任务为0
-    MappingType mapping_type;               // 建图类型
+    MS_SUB_TASK mapping_type;               // 建图类型
     MOWER_SUB_STATUS mapping_sub_state;     // 建图子状态
     int mapping_map_acc_sta;                // 是否ACC，0或1
     int mapping_map_pending;                // 路径闭合等待确认，0或1
@@ -61,17 +56,20 @@ struct MappingTask {
     int mapping_bridge_stopable;            // 是否可停止，0或1（电子桥专用）
     int mapping_border_startable;           // 边界编辑是否可开始，0或1
     int mapping_border_stopable;            // 边界编辑是否可停止，0或1
+    int mapping_dump_pending;               // 倒草区域等待确认，1成功，0失败
     
     MappingTask() : 
     mapping_task_id(0), 
-    mapping_type(MappingType::BUILD_UNKNOWN), 
+    mapping_type(MS_SUB_TASK::MSST_NULL), 
     mapping_sub_state(MOWER_SUB_STATUS::MS_SUB_MAX),
     mapping_map_acc_sta(0), 
     mapping_map_pending(0), 
     mapping_bridge_startable(0), 
     mapping_bridge_stopable(0), 
     mapping_border_startable(0), 
-    mapping_border_stopable(0) {}
+    mapping_border_stopable(0),
+    mapping_dump_pending(0)
+    {}
 
     // 添加比较操作符
     bool operator!=(const MappingTask& other) const {
@@ -83,7 +81,8 @@ struct MappingTask {
                mapping_bridge_startable != other.mapping_bridge_startable ||
                mapping_bridge_stopable != other.mapping_bridge_stopable ||
                mapping_border_startable != other.mapping_border_startable ||
-               mapping_border_stopable != other.mapping_border_stopable;
+               mapping_border_stopable != other.mapping_border_stopable ||
+               mapping_dump_pending != other.mapping_dump_pending;
     }
     
     bool operator==(const MappingTask& other) const {
@@ -102,7 +101,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     mapping_bridge_startable, 
     mapping_bridge_stopable, 
     mapping_border_startable, 
-    mapping_border_stopable
+    mapping_border_stopable,
+    mapping_dump_pending
 )
 
 // 建图任务相关

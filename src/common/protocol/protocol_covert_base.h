@@ -74,6 +74,7 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_CTRL_EXIT_REMOTE,               // 退出遥控模式
     IOT_CMD_CTRL_MOW_REMOTE,                // 遥控割草
     IOT_CMD_CTRL_MOW_NEST,                  // 窝边割草
+    IOT_CMD_MAPPING_DUMP,                   // 创建倒草区域
 };
 
 class ProtocolCovertBase

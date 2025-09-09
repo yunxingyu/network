@@ -84,23 +84,25 @@ void get_all_status(nlohmann::json& root_json) {
 
             switch (current_mapping_task().mapping_type)
             {
-            case MappingType::BUILD_MAP_MANUAL:
-            case MappingType::BUILD_MAP_AUTO:
+            case MS_SUB_TASK::MSST_BUILD_MAP_MANUAL:
+            case MS_SUB_TASK::MSST_BUILD_MAP_AUTO:
                 mapping_task_json["acc_sta"] = current_mapping_task().mapping_map_acc_sta;
                 mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
                 break;
-            case MappingType::BUILD_FORBOD:
+            case MS_SUB_TASK::MSST_BUILD_FORBOD:
                 mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
                 break;
-            case MappingType::BUILD_BRIDGE:
+            case MS_SUB_TASK::MSST_BUILD_BRIDGE:
                 mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
                 mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
                 break;
-            case MappingType::BUILD_EDIT_MAP:
+            case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
                 mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;
                 mapping_task_json["stopable"] = current_mapping_task().mapping_border_stopable;
                 break;
-            
+            case MS_SUB_TASK::MSST_BUILD_OUT_DUMP_ZONE:
+                mapping_task_json["pending"] = current_mapping_task().mapping_dump_pending;
+                break;
             default:
                 break;
             }
@@ -173,23 +175,25 @@ void get_changed_status(nlohmann::json& root_json) {
 
             switch (current_mapping_task().mapping_type)
             {
-            case MappingType::BUILD_MAP_MANUAL:
-            case MappingType::BUILD_MAP_AUTO:
+            case MS_SUB_TASK::MSST_BUILD_MAP_MANUAL:
+            case MS_SUB_TASK::MSST_BUILD_MAP_AUTO:
                 mapping_task_json["acc_sta"] = current_mapping_task().mapping_map_acc_sta;
                 mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
                 break;
-            case MappingType::BUILD_FORBOD:
+            case MS_SUB_TASK::MSST_BUILD_FORBOD:
                 mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
                 break;
-            case MappingType::BUILD_BRIDGE:
+            case MS_SUB_TASK::MSST_BUILD_BRIDGE:
                 mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
                 mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
                 break;
-            case MappingType::BUILD_EDIT_MAP:
+            case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
                 mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;
                 mapping_task_json["stopable"] = current_mapping_task().mapping_border_stopable;
                 break;
-            
+            case MS_SUB_TASK::MSST_BUILD_OUT_DUMP_ZONE:
+                mapping_task_json["pending"] = current_mapping_task().mapping_dump_pending;
+                break;
             default:
                 break;
             }

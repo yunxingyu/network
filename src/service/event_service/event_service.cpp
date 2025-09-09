@@ -219,11 +219,12 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
     DevModelStatus::dev_model = (DevModelStatus::EU_DevModel)mow_status.MowerStatus;
 
-    // LOGD("EV_MS_UPDATA. Prev mow_status:%d[%s] sub:%d[%s] ---> Curr mow_status:%d[%s] sub:%d[%s] ...  ", 
-    //     prev_mow_status.MowerStatus, modeToString((DevModelStatus::EU_DevModel)prev_mow_status.MowerStatus), 
-    //     prev_mow_status.sub_status,  subModeToString((DevModelStatus::EU_MappingStatus)prev_mow_status.sub_status),
-    //     mow_status.MowerStatus, modeToString(DevModelStatus::dev_model()), 
-    //     mow_status.sub_status,  subModeToString(DevModelStatus::mapping_status()));
+    LOGD("EV_MS_UPDATA. prev mow_status:%d[%s] sub:%d[%s] ---> curr mow_status:%d[%s] sub:%d[%s] ...  ", 
+        prev_mow_status.MowerStatus, DevModelStatus::modeToString((DevModelStatus::EU_DevModel)prev_mow_status.MowerStatus).c_str(), 
+        prev_mow_status.sub_status,  MapStatus::MappingSubStateStr[(MOWER_SUB_STATUS)prev_mow_status.sub_status],
+        mow_status.MowerStatus, DevModelStatus::modeToString(DevModelStatus::dev_model()).c_str(), 
+        mow_status.sub_status,  MapStatus::MappingSubStateStr[(MOWER_SUB_STATUS)mow_status.sub_status]);
+
     if(prev_mow_status.MowerStatus ==  (int)DevModelStatus::EU_DevModel::MOW_BORDER && 
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MOW_BORDER){
         LOGI("********** quit mow_remote cutter");
@@ -241,8 +242,10 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
 
     MapStatus::MappingTask task = MapStatus::current_mapping_task();
     task.mapping_sub_state = (MOWER_SUB_STATUS)mow_status.sub_status;
-    if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING) {
-        task.mapping_type = MapStatus::MappingType::BUILD_MAP_MANUAL;
+    task.mapping_type = (MS_SUB_TASK)mow_status.sub_status;
+    if (prev_mow_status.MowerStatus != (int)DevModelStatus::EU_DevModel::MAPPING && 
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING) {
+        // 其他任务切到建图任务，重新生成任务ID
         task.mapping_task_id = GetSystemTickMs();
     }
     if (prev_mow_status.MowerStatus == (int)DevModelStatus::EU_DevModel::MAPPING && 
@@ -597,10 +600,10 @@ void EventBusService::ev_mow_status_change_handle(EvMsg& msg) {
             DevModelStatus::update_mow_border_state(mow_status_pair.second);
             break;
         case MOW_AUTO_ZONE:
-            DevModelStatus::update_mow_auto_zone_state(mow_status_pair.second);
+            DevModelStatus::update_mow_region_state(mow_status_pair.second);
             break;
         case MOW_CHARGER_REGION:
-            DevModelStatus::update_mow_charger_region_state(mow_status_pair.second);
+            DevModelStatus::update_mow_nest_state(mow_status_pair.second);
             break;
         default:
             break;

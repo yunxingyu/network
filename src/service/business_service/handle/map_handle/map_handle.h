@@ -64,6 +64,25 @@ const std::string BuildMappingStr[ControlForbidStatus::REMOTE_BUILD_FORBID_CNT] 
     "build_remote_forbid_restart"
 };
 
+typedef enum {
+    REMOTE_BUILD_DUMP_INIT = 0,             // 创建倒草区域初始化 app->robot
+    REMOTE_BUILD_DUMP_PROCESS,              // 创建倒草区域过程中 app->robot
+    REMOTE_BUILD_DUMP_SET,                  // 设置倒草区域点 app->rebot
+    REMOTE_BUILD_DUMP_FAIL,                 // 创建倒草区域失败 robot->app
+    REMOTE_BUILD_DUMP_CONTINUE,             // 创建倒草区域继续 app->robot
+    REMOTE_BUILD_DUMP_FINSH,                // 创建倒草区域结束 app->robot
+    REMOTE_BUILD_DUMP_CNT
+} ControlDumpStatus;
+
+const std::string BuildDumpStr[ControlDumpStatus::REMOTE_BUILD_DUMP_CNT] = {
+    "build_dump_init", 
+    "build_dump_process", 
+    "build_dump_set", 
+    "build_dump_fail", 
+    "build_dump_continue", 
+    "build_dump_finsh"
+};
+
 class MapHandle
 {
 public:
@@ -82,6 +101,8 @@ public:
 
     int exec_handle(LDCtrlCmd::DeleteMap data);
 
+    int exec_handle(LDCtrlCmd::DumpMappingCtrl data);
+
     void StartUploadMappingPathThread();
 
     void StopUploadMappingPathThread();
@@ -97,11 +118,6 @@ public:
     int exec_handle(LDCtrlCmd::ReqAllMappingPath& data);
 
 private:
-    int StartMapping(LDCtrlCmd::MappingCtrl& data);  // 开始地图
-
-    int StopMapping(LDCtrlCmd::MappingCtrl& data);  // 停止地图
-
-    int SwitchMapping(LDCtrlCmd::MappingCtrl& data); // 切换地图
 
     int GetAllPath(LDCtrlCmd::MappingCtrl& data); // 获取所有路径
 
@@ -110,6 +126,13 @@ private:
     void PackBlePath(MowPath& mow_path, uint32_t cur_start_pos, uint32_t cur_send_pos);
 
     void ReplyBuildMapCmd(const std::string &cmd, const std::string &mapping_cmd);
+
+    /**
+     * @brief 检查倒草区域是否有效
+     * 
+     * @param data 
+     */
+    void CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data);
 
 private:
     std::atomic<bool> send_path_thread_status_  {false};
