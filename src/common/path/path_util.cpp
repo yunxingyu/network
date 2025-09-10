@@ -355,8 +355,8 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
         return false;
     }
 
-    uint32_t total_pos_old = mow_path_.path_len, total_pos_new = 0, cur_send_pos_old = 0, cur_send_pos_new = 0;
-    uint32_t total_pos = total_pos_old;
+    uint32_t total_pos = mow_path_.path_len;
+    LOGI("GetAllPathPoint mow_path_.path_len[%u]",mow_path_.path_len);
     if (last_start_pos + last_send_pos == total_pos) {
         return false;
     }
@@ -364,24 +364,19 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
         return false;
     }
-
+    LOGI("GetPathPoint mow_path_.path_len[%u] increment[%u]",mow_path_.path_len,increment);
     // 这里对路径进行降采样
     MowPath pathTemp;
     LDSpace::PathDownsamplingMowPath(mow_path_, pathTemp);
     {
         // std::lock_guard<std::mutex> lock(mMutexMowPath_);
         mow_path_ = pathTemp;
-        total_pos_new = mow_path_.path_len;
     }
-
-    cur_send_pos_old = mow_path_.path_len;
-    cur_send_pos_new = mow_path_.path_len;
-    uint32_t cur_send_pos = cur_send_pos_old;  
+    LOGI("PathDownsamplingMowPath mow_path_.path_len[%u]",mow_path_.path_len);
 
     uint32_t all_path_len = mow_path_.path_len;
     uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
-    LOGI("total_pos_old[%d]-total_pos_new[%d], cur_send_pos_old[%d]-cur_send_pos_new[%d], last_start_pos[%d],cur_start_pos[%d],cur_send_pos[%d]", 
-        total_pos_old, total_pos_new, cur_send_pos_old, cur_send_pos_new, last_start_pos, cur_start_pos, cur_send_pos);
+
 
     if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
         return false;
@@ -438,12 +433,13 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
         return false;
     }
+    LOGI("GetAllPathPoint mow_path_.path_len[%u]",mow_path_.path_len);
 
-    uint32_t total_pos_old = mow_path_.path_len, total_pos_new = 0, cur_send_pos_old = 0, cur_send_pos_new = 0; 
-    uint32_t total_pos = total_pos_old;
+    uint32_t total_pos = mow_path_.path_len;
     if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
         return false;
     }
+    LOGI("GetPathPoint mow_path_.path_len[%u] increment[%u]",mow_path_.path_len,increment);
 
     // 这里对路径进行降采样
     MowPath pathTemp;
@@ -451,20 +447,15 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     {
         // std::lock_guard<std::mutex> lock(mMutexMowPath_);
         mow_path_ = pathTemp;
-        total_pos_new = mow_path_.path_len;
-    }   
+    } 
+    LOGI("PathDownsamplingMowPath mow_path_.path_len[%u]",mow_path_.path_len);  
 
-    cur_send_pos_old = mow_path_.path_len;
-    cur_send_pos_new = mow_path_.path_len;
     uint32_t all_path_len = mow_path_.path_len;
     if (last_start_pos + last_send_pos == total_pos) {
         return false;
     }
 
     uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
-    LOGI("total_pos_old[%d]-total_pos_new[%d], cur_send_pos_old[%d]-cur_send_pos_new[%d], last_start_pos[%d],cur_start_pos[%d]", 
-        total_pos_old, total_pos_new, cur_send_pos_old, cur_send_pos_new, last_start_pos, cur_start_pos);
-  
     if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
         return false;
     }
@@ -511,7 +502,6 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     str_path = base64_buffer.data();
     return true;
 }
-
 
 bool PathUtil::GetBleMowPathData(uint32_t increment, std::string& str_path) {
     static uint32_t last_start_pos = 0;

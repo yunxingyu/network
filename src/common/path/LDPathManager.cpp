@@ -19,16 +19,23 @@ namespace LDSpace {
         double dist = std::sqrt(dx * dx + dy * dy);
         if (dist < 1e-6) return false;
 
-        double angle_rad = std::atan2(dy, dx);
-        double angle_deg = angle_rad * 180.0 / M_PI;
+        // double angle_rad = std::atan2(dy, dx);
+        double angle_deg = std::atan2(dy, dx) * 180.0 / M_PI;
 
         // 前一点的方向角（来自 phi）
-        double prev_angle_rad = prev.phi / 1000.0; // phi 是 3140 表示 π
-        double prev_angle_deg = prev_angle_rad * 180.0 / M_PI;
+        // double prev_angle_rad = prev.phi / 1000.0; // phi 是 3140 表示 π
+        // double prev_angle_deg = prev.phi / 1000.0 * 180.0 / M_PI;
+        static double prev_angle_deg = 0.0;
 
         double diff = std::abs(angle_deg - prev_angle_deg);
+        LOGI("angle_deg[%f] prev_angle_deg[%f] diff[%f]",\
+                angle_deg,prev_angle_deg,diff);
         diff = fmod(diff, 360.0); // 归一化到 [0, 360)
+        LOGI("fmod[%f]",diff);
         diff = std::min(diff, 360.0 - diff);
+        LOGI("std::min(diff, 360.0 - diff)[%f] threshold_deg[%f]",\
+            diff,threshold_deg);
+        prev_angle_deg = angle_deg;
 
         return diff > threshold_deg;
     }
@@ -44,7 +51,6 @@ namespace LDSpace {
         out_path.path_points.clear();
 
         const auto &in_points = original_path.path_points;
-
         if (in_points.empty()) {
             out_path.path_id = original_path.path_id;
             out_path.path_len = 0;
@@ -63,12 +69,16 @@ namespace LDSpace {
             double dx = curr.x - prev_save.x;
             double dy = curr.y - prev_save.y;
             double distance_cm = std::sqrt(dx * dx + dy * dy) / 10.0;
+            LOGI("curr.x[%lu] prev_save.x[%lu] dx[%f] curr.y[%lu] prev_save.y[%lu] dy[%f]",\
+                curr.x,prev_save.x,dx,curr.y,prev_save.y,dy);
 
             // 如果距离 >= 20 cm 或者是拐点 或者类型不一致，则保留该点
             // if ((distance_cm >= 10.0) || IsSharpTurn(prev, curr) || (prev.type != curr.type)) {
             //     out_path.path_points.push_back(curr);
             //     last_index = i;
             // }
+
+            // LOGI("------------------Young (distance_cm >= 10.0)[%d] IsSharpTurn(next, curr)[%d] (next.type != curr.type)[%d] ---------------------",(distance_cm >= 10.0)?1:0,IsSharpTurn(next, curr)?1:0,(next.type != curr.type)?1:0);   
 
             if ((distance_cm >= 10.0) || IsSharpTurn(next, curr) || (next.type != curr.type)) {
                 out_path.path_points.push_back(curr);
