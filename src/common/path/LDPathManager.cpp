@@ -121,9 +121,7 @@ namespace LDSpace {
             //     out_path.path_points.push_back(curr);
             //     last_index = i;
             // }
-
-            // LOGI("------------------Young (distance_cm >= 10.0)[%d] IsSharpTurn(next, curr)[%d] (next.type != curr.type)[%d] ---------------------",(distance_cm >= 10.0)?1:0,IsSharpTurn(next, curr)?1:0,(next.type != curr.type)?1:0);   
-
+s
             if ((distance_cm >= 10.0) || IsSharpTurn(next, curr) || (next.type != curr.type)) {
                 out_path.path_points.push_back(curr);
                 last_index = i;
