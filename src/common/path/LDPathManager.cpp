@@ -2,6 +2,7 @@
 #include "file_utils.h"
 #include <cmath>
 #include <vector>
+#include <atomic>
 
 namespace LDSpace {
 
@@ -9,6 +10,38 @@ namespace LDSpace {
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
+
+    // 将数据点以特定格式写入文本文件当中，方便调试；
+    void WirtePoint2File(const MowPath& original_point,const std::string& file_name)
+    {
+        char buf[128] = {0};
+        if (!FileUtils::FileExist(file_name))
+        {
+            FileUtils::CreateEmptyFile(file_name);
+            snprintf(buf, sizeof(buf), "[path_id]   [path_len]  [x] [y] [w] [type]\n");
+            FileUtils::AppendTextToFile(file_name.c_str(), buf, strlen(buf));
+        }
+
+        for (auto i = original_point.path_points.begin(); i != original_point.path_points.end(); i++)
+        {
+            memset(buf,0,sizeof(buf));
+            auto item = *i;
+            if (i == original_point.path_points.begin())
+            {
+                snprintf(buf, sizeof(buf), "%lu  %lu  %d  %d  %d  %d\n",\
+                        original_point.path_id, \
+                        original_point.path_points.size(), \
+                        item.x,item.y,item.phi,(int32_t)item.type);
+                FileUtils::AppendTextToFile(file_name.c_str(), buf, strlen(buf));
+                continue;
+            }
+            snprintf(buf, sizeof(buf), "%lu  %lu  %d  %d  %d  %d\n",\
+                    (uint64_t)0, \
+                    (uint64_t)0, \
+                    item.x,item.y,item.phi,(int32_t)item.type);
+            FileUtils::AppendTextToFile(file_name.c_str(), buf, strlen(buf));   
+        }    
+    }
 
     // 判断是否为拐点（基于方向变化）
     bool IsSharpTurn(const Point2D &prev, const Point2D &curr, double threshold_deg = 30) {
@@ -49,6 +82,17 @@ namespace LDSpace {
             return;
         }
         out_path.path_points.clear();
+        // 原路径数据与降采样后的路径数据记录，文件命名分开，方便调试；
+        static std::atomic<int> atomic_id(0);
+        atomic_id.fetch_add(1);
+        char buf[128] = {0};
+        snprintf(buf, sizeof(buf), "original_path_%d.txt",atomic_id.load());
+        std::string original_path_file_name(buf);
+        memset(buf,0, sizeof(buf));
+        snprintf(buf, sizeof(buf), "downsampling_path_%d.txt",atomic_id.load());
+        std::string downsampling_file_name(buf);
+        // 记录原路径数据；
+        WirtePoint2File(original_path,original_path_file_name);
 
         const auto &in_points = original_path.path_points;
         if (in_points.empty()) {
@@ -93,6 +137,8 @@ namespace LDSpace {
 
         out_path.path_id = original_path.path_id;
         out_path.path_len = static_cast<uint32_t>(out_path.path_points.size());
+        // 记录降采样之后的路径数据；
+        WirtePoint2File(out_path,downsampling_file_name);
     }
 
     // 路径转换
