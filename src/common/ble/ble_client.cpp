@@ -108,18 +108,7 @@ void BleClient::WorkThread() {
             int ble_close = bt_manager_le_disconnect();
             LOGW("ble_close:%d", ble_close);
             UpdateConnected(false);
-            EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
         }
-
-        // TODO: 心跳包暂时关闭
-        // // 连接成功，pin码验证成功，监听心跳包
-        // if (connect_flag_ == true && (last_heart_ms_ > 0 && GetCurrentTickMs() - last_heart_ms_ >= 31000)) {
-        //     LOGW("app ble heart_beat timeout, last_heart_time_ms_:%llu, diff_time:%llu", last_heart_ms_, GetCurrentTickMs() - last_heart_ms_);
-        //     int ble_close = bt_manager_le_disconnect();
-        //     LOGW("ble_close:%d", ble_close);
-        //     UpdateConnected(false);
-        //     EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
-        // }
 
         SleepMs(200);
     }
@@ -136,6 +125,7 @@ void BleClient::GatConnectCb(char *addr, gatts_connection_event_t event, int err
     } else if (event == BT_GATT_DISCONNECT) {
         LOGD("gatt server Disconnected: %s", addr);
         UpdateConnected(false);
+        EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
 
     } else {
         LOGD("gatt server event unkown.");

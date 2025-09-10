@@ -219,8 +219,8 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
 }
 
 void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
-    std::vector<MapAreaJson::DumpArea>& dump_areas, std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, 
-    std::vector<int>& delate_remote_forbid_areas, std::vector<int>& delete_dump_areas) {
+    std::vector<MapAreaJson::DumpArea>& dump_grass_areas, std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, 
+    std::vector<int>& delete_remote_forbid_areas, std::vector<int>& delete_dump_areas) {
     std::lock_guard<std::mutex> lock(area_mutex_);
 
     MapAreaJson::MapAreaInfo map_area_info;
@@ -251,7 +251,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
     }
 
-    for(auto itor : delate_remote_forbid_areas){
+    for(auto itor : delete_remote_forbid_areas){
         int delete_id = itor;
         for(auto target_element = map_area_info.remote_forbid_areas.begin(); target_element != map_area_info.remote_forbid_areas.end();){
             auto target_id = target_element->id;
@@ -303,11 +303,11 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
     }
 
-    for (auto itor : dump_areas) {
+    for (auto itor : dump_grass_areas) {
         int id = itor.id;
         bool is_find_id = false;
 
-        for (auto &target_element : map_area_info.dump_areas) {
+        for (auto &target_element : map_area_info.dump_grass_areas) {
             if (target_element.id == id) {
                 is_find_id = true;
                 target_element = itor;
@@ -316,18 +316,18 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
 
         if (is_find_id == false) {
-            map_area_info.dump_areas.push_back(itor);
+            map_area_info.dump_grass_areas.push_back(itor);
         }
 
-        LOGI("update dump_areas id = %d", id);
+        LOGI("update dump_grass_areas id = %d", id);
     }
 
     for (auto itor : delete_dump_areas) {
         int delete_id = itor;
-        for (auto target_element = map_area_info.dump_areas.begin(); target_element != map_area_info.dump_areas.end();) {
+        for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
             auto target_id = target_element->id;
             if (target_id == delete_id) {
-                target_element = map_area_info.dump_areas.erase(target_element);
+                target_element = map_area_info.dump_grass_areas.erase(target_element);
             } else {
                 ++target_element;
             }
@@ -446,7 +446,7 @@ void RemoteMapManager::GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
             {"remote_forbid_areas", nlohmann::json::array()}, 
             {"forbid_areas", nlohmann::json::array()}, 
             {"custom_areas", nlohmann::json::array()},
-            {"dump_areas", nlohmann::json::array()}
+            {"dump_grass_areas", nlohmann::json::array()}
         };
         std::string area_info_json = root_json.dump();
         FileUtils::WriteBinaryFile(AREA_SETTING, area_info_json.c_str(), area_info_json.size());
@@ -503,17 +503,17 @@ void RemoteMapManager::GetMapAllRidAreaInfo(std::string& str_map_rid_area_info) 
     str_map_rid_area_info = root_json.dump();
 }
 
-void RemoteMapManager::LoadMapDumpAreaToFile(std::vector<MapAreaJson::DumpArea>& dump_areas, std::vector<int>& delete_dump_areas) {
+void RemoteMapManager::LoadMapDumpAreaToFile(std::vector<MapAreaJson::DumpArea>& dump_grass_areas, std::vector<int>& delete_dump_areas) {
     std::lock_guard<std::mutex> lock(area_mutex_);
 
     MapAreaJson::MapAreaInfo map_area_info;
     GetMapAreaInfo(map_area_info);
 
-    for (auto itor : dump_areas) {
+    for (auto itor : dump_grass_areas) {
         int id = itor.id;
         bool is_find_id = false;
 
-        for (auto &target_element : map_area_info.dump_areas) {
+        for (auto &target_element : map_area_info.dump_grass_areas) {
             if (target_element.id == id) {
                 is_find_id = true;
                 target_element = itor;
@@ -522,18 +522,18 @@ void RemoteMapManager::LoadMapDumpAreaToFile(std::vector<MapAreaJson::DumpArea>&
         }
 
         if (is_find_id == false) {
-            map_area_info.dump_areas.push_back(itor);
+            map_area_info.dump_grass_areas.push_back(itor);
         }
 
-        LOGI("update dump_areas id = %d", id);
+        LOGI("update dump_grass_areas id = %d", id);
     }
 
     for (auto itor : delete_dump_areas) {
         int delete_id = itor;
-        for (auto target_element = map_area_info.dump_areas.begin(); target_element != map_area_info.dump_areas.end();) {
+        for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
             auto target_id = target_element->id;
             if (target_id == delete_id) {
-                target_element = map_area_info.dump_areas.erase(target_element);
+                target_element = map_area_info.dump_grass_areas.erase(target_element);
             } else {
                 ++target_element;
             }

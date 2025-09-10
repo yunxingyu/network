@@ -30,6 +30,7 @@ REGISTER_PROTOCOL (
     GetAllProperty,
     MowTaskCtrl,
     MappingCtrl,
+    DumpMappingCtrl,
     AreaSetCtrl,
     RidableAreaSetCtrl,
     DeleteMap,

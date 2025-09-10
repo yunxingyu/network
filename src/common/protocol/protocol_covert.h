@@ -58,6 +58,7 @@ public:
             {EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS, COVERT_FUN(StopAllTasks)},
 
             {EU_IotCmd::IOT_CMD_MAPPING, COVERT_FUN(MappingCtrl)},
+            {EU_IotCmd::IOT_CMD_MAPPING_DUMP, COVERT_FUN(DumpMappingCtrl)},
             {EU_IotCmd::IOT_CMD_FORBID_MAPPING, COVERT_FUN(ForbidMappingCtrl)},
             {EU_IotCmd::IOT_CMD_MAPPING_STOP, COVERT_FUN(MappingCtrl)},
             {EU_IotCmd::IOT_CMD_MAPPING_SWITCH, COVERT_FUN(MappingCtrl)},

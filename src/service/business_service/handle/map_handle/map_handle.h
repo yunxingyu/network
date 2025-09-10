@@ -80,7 +80,7 @@ const std::string BuildDumpStr[ControlDumpStatus::REMOTE_BUILD_DUMP_CNT] = {
     "build_dump_set", 
     "build_dump_fail", 
     "build_dump_continue", 
-    "build_dump_finsh"
+    "build_dump_finish"
 };
 
 class MapHandle

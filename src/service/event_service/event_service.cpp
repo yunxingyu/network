@@ -242,7 +242,7 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
 
     MapStatus::MappingTask task = MapStatus::current_mapping_task();
     task.mapping_sub_state = (MOWER_SUB_STATUS)mow_status.sub_status;
-    task.mapping_type = (MS_SUB_TASK)mow_status.sub_status;
+    task.mapping_type = (MS_SUB_TASK)mow_status.sub_task;
     if (prev_mow_status.MowerStatus != (int)DevModelStatus::EU_DevModel::MAPPING && 
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING) {
         // 其他任务切到建图任务，重新生成任务ID
@@ -365,6 +365,7 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     // 加载禁区数据到文件
     RemoteMapManager::Instance()->LoadShmMapForbidToFile();
     FileParamInfo::need_upload_area = true;  // 加载完重新上传
+    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
 }
 

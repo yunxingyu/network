@@ -41,7 +41,14 @@ void MapHandle::ReplyBuildMapCmd(const std::string &cmd, const std::string &mapp
     data["state"] = mapping_cmd;
     Json::FastWriter writer;
     std::string json_string = writer.write(data);
-    uint8_t package_cmd = cmd == "ctl_mapping" ? LdBleByteCmd::LD_BLE_CMD_BUILD_MAPPING : LdBleByteCmd::LD_BLE_CMD_BUILD_FORBID;
+    uint8_t package_cmd = 0;
+    if (cmd == "ctl_mapping") {
+        package_cmd = LdBleByteCmd::LD_BLE_CMD_BUILD_MAPPING;
+    } else if (cmd == "ctl_building_forbid") {
+        package_cmd = LdBleByteCmd::LD_BLE_CMD_BUILD_FORBID;
+    } else if (cmd == "ctl_building_dump") {
+        package_cmd = LdBleByteCmd::LD_BLE_CMD_BUILD_DUMP;
+    }
 
     auto ble_obj = ModelManager::Instance()->BleModel();
     if (ble_obj) {
@@ -209,14 +216,15 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
     RemoteMapManager::Instance()->LoadMapAreaToFile(
         data.forbid_areas, 
         data.custom_areas,
-        data.dump_areas,
+        data.dump_grass_areas,
         data.delete_custom_areas,
         data.delete_forbid_areas,
         data.delete_remote_forbid_areas,
         data.delete_dump_areas);
 
-    //FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
     FileParamInfo::need_upload_area = true;
+    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
     EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     return 1;
@@ -411,6 +419,10 @@ int MapHandle::exec_handle(LDCtrlCmd::DumpMappingCtrl data) {
     } else if (data.state == BuildDumpStr[REMOTE_BUILD_DUMP_CONTINUE]) {
         EventBusService::Instance()->SendEvent(EV_APP_BUILD_DUMP_CONTINUE);
         ReplyBuildMapCmd("ctl_building_dump", BuildDumpStr[REMOTE_BUILD_DUMP_CONTINUE]);
+
+        MapStatus::MappingTask task = MapStatus::current_mapping_task();
+        task.mapping_dump_pending = 0;
+        MapStatus::current_mapping_task = task;
         LOGI("continue dump mapping\n");
         return 1;
     } else if (data.state == BuildDumpStr[REMOTE_BUILD_DUMP_FINSH]) {
@@ -425,9 +437,14 @@ int MapHandle::exec_handle(LDCtrlCmd::DumpMappingCtrl data) {
 }
 
 void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
-    nlohmann::json dump_area = data.dump_areas;
-    std::string region_json = dump_area.dump();
+    LDCtrlCmd::AreaSetCtrl area_set_ctrl;
+    area_set_ctrl.dump_grass_areas = data.dump_grass_areas;
+    
+    // 转换为 JSON 对象
+    nlohmann::json area_set_json = area_set_ctrl;
+    std::string region_json = area_set_json.dump();
     EventBusService::Instance()->SendEvent(EV_APP_SET_CREATE_DUMP_REGION_END, (char *)region_json.c_str(), region_json.size());
+    LOGI("CheckDumpArea +++++ region_json:%s", region_json.c_str());
 
     int32_t recv_len = 0;
     uint8_t event_buffer[1024];
@@ -440,17 +457,26 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
             LOGD("receive event:%s, recv check", GetEventStr(ev_msg.id));
             if (ev_msg.id == EV_DUMP_AREA_CHECK_OK) {
                 if (ev_msg.data_len > 0) {
-                    nlohmann::json json_data = nlohmann::json::parse(std::string((char*)event_buffer, ev_msg.data_len));
+                    try {
+                        nlohmann::json json_data = nlohmann::json::parse(std::string((char*)ev_msg.data, ev_msg.data_len));
+                        LDCtrlCmd::AreaSetCtrl area_set_ctrl;
+                        
+                        if (json_data.contains("dump_grass_areas") && json_data["dump_grass_areas"].is_array()) {
+                            area_set_ctrl.dump_grass_areas = json_data["dump_grass_areas"].get<std::vector<MapAreaJson::DumpArea>>();
+                        }
                     
-                    // 直接转换为 AreaSetCtrl 结构
-                    LDCtrlCmd::AreaSetCtrl area_set_ctrl = json_data.get<LDCtrlCmd::AreaSetCtrl>();
-                    
-                    RemoteMapManager::Instance()->LoadMapDumpAreaToFile(area_set_ctrl.dump_areas, area_set_ctrl.delete_dump_areas);
-                    MapStatus::MappingTask task = MapStatus::current_mapping_task();
-                    task.mapping_dump_pending = 1;
-                    MapStatus::current_mapping_task = task;
-                    FileParamInfo::need_upload_area = true;
-                    LOGD("recv check dump area ok!!!");
+                        RemoteMapManager::Instance()->LoadMapDumpAreaToFile(area_set_ctrl.dump_grass_areas, area_set_ctrl.delete_dump_areas);
+                        MapStatus::MappingTask task = MapStatus::current_mapping_task();
+                        task.mapping_dump_pending = 1;
+                        MapStatus::current_mapping_task = task;
+                        FileParamInfo::need_upload_area = true;
+                        FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+                        EventBusService::Instance()->SendEvent(EV_NAVI_RELOAD_DUMP_AREA);
+                        LOGD("recv check dump area ok!!!");
+                    } catch (const nlohmann::json::exception& e) {
+                        LOGE("JSON parse error: %s", e.what());
+                        LOGE("Received data: %s", std::string((char*)ev_msg.data, ev_msg.data_len).c_str());
+                    }
                 }
             } else if (ev_msg.id == EV_DUMP_AREA_CHECK_FAIL) {
                 if (ev_msg.data_len > 0) {

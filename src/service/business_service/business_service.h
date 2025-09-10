@@ -46,6 +46,8 @@ public:
 
     int exec_handle(LDCtrlCmd::MappingCtrl data);
 
+    int exec_handle(LDCtrlCmd::DumpMappingCtrl data);
+
     int exec_handle(LDCtrlCmd::ReqAllPath data);
 
     int exec_handle(LDCtrlCmd::ForbidMappingCtrl data);

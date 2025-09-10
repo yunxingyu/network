@@ -275,6 +275,39 @@ public:
         }
         return bret;
     }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, DumpMappingCtrl &protocol_data) {
+        LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        bool bret = false;
+        if (len > 0) {
+            try {
+                protocol_data.state = "";
+                protocol_data.speed_v = protocol_data.speed_w  = protocol_data.timestamp  = 0;
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                if (root_json.contains("state")) {
+                    protocol_data.state = root_json["state"];
+                    bret = true;
+                }
+                if (root_json.contains("speed_v")) {
+                    protocol_data.speed_v = root_json["speed_v"].get<int>();
+                }
+                if (root_json.contains("speed_w")) {
+                    protocol_data.speed_w = root_json["speed_w"].get<int>();
+                }
+                if (root_json.contains("timestamp")) {
+                    protocol_data.timestamp = root_json["timestamp"].get<int>();
+                }
+                if (root_json.contains("dump_grass_areas")) {
+                    protocol_data.dump_grass_areas = root_json["dump_grass_areas"].get<std::vector<MapAreaJson::DumpArea>>();
+                }
+            } catch (nlohmann::json::parse_error &e) {
+                std::cout << "parse service ForbidMappingCtrl protocol error: " << e.what() << std::endl;
+                return false;
+            }
+        }
+        return bret;
+    }
+
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ForbidMappingCtrl &protocol_data) {
         LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         bool bret = false;
