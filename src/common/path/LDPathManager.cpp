@@ -10,20 +10,21 @@ namespace LDSpace {
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
+#define DOWNSAMPLING_FILE_DIR "downsampling"
 
     // 将数据点以特定格式写入文本文件当中，方便调试；
     void WirtePoint2File(const MowPath& original_point,const std::string& fn)
     {
         char buf[128] = {0};
         static std::atomic<bool> once(false);
-        if (FileUtils::FileDirExists("downsampling") && !once)
+        if (FileUtils::FileDirExists(DOWNSAMPLING_FILE_DIR) && !once)
         {
             once = true;
-            FileUtils::RemoveDir("downsampling");
+            FileUtils::RemoveDir(DOWNSAMPLING_FILE_DIR);
         }
-        FileUtils::CreateDir("downsampling");
+        FileUtils::CreateDir(DOWNSAMPLING_FILE_DIR);
         
-        std::string file_name = std::string("downsampling/") + fn;
+        std::string file_name = std::string(DOWNSAMPLING_FILE_DIR) + std::string("/") + fn;
         if (!FileUtils::FileExist(file_name))
         {
             FileUtils::CreateEmptyFile(file_name);
