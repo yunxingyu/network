@@ -12,9 +12,18 @@ namespace LDSpace {
 #endif
 
     // 将数据点以特定格式写入文本文件当中，方便调试；
-    void WirtePoint2File(const MowPath& original_point,const std::string& file_name)
+    void WirtePoint2File(const MowPath& original_point,const std::string& fn)
     {
         char buf[128] = {0};
+        static std::atomic<bool> once(false);
+        if (FileUtils::FileDirExists("downsampling") && !once)
+        {
+            once = true;
+            FileUtils::RemoveDir("downsampling");
+        }
+        FileUtils::CreateDir("downsampling");
+        
+        std::string file_name = std::string("downsampling/") + fn;
         if (!FileUtils::FileExist(file_name))
         {
             FileUtils::CreateEmptyFile(file_name);
@@ -121,7 +130,7 @@ namespace LDSpace {
             //     out_path.path_points.push_back(curr);
             //     last_index = i;
             // }
-s
+
             if ((distance_cm >= 10.0) || IsSharpTurn(next, curr) || (next.type != curr.type)) {
                 out_path.path_points.push_back(curr);
                 last_index = i;
