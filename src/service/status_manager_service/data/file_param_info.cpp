@@ -225,7 +225,9 @@ void get_all_status(nlohmann::json& root_json)
     }
 
     {
-        root_json.merge_patch({{"history_path_info", history_path_info()}});
+        nlohmann::json history_path_info_json = history_path_info();
+        history_path_info_json["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"history_path_info", history_path_info_json}});
     }
 }
 
@@ -299,7 +301,9 @@ void get_changed_status(nlohmann::json& root_json)
 
     if (history_path_info_changed) {
         history_path_info_changed.reset(0);
-        root_json.merge_patch({{"history_path_info", history_path_info()}});
+        nlohmann::json history_path_info_json = history_path_info();
+        history_path_info_json["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"history_path_info", history_path_info_json}});
     }
 }
 
