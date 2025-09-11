@@ -89,6 +89,9 @@ struct HistoryPathInfo {
     uint64_t path_id;
     std::string map_id;
     uint64_t time;
+
+    HistoryPathInfo() : path_id(0), map_id(""), time(0) {}
+
     bool operator!=(const HistoryPathInfo& other) const {
         return path_id != other.path_id || map_id != other.map_id || time != other.time;
     }
