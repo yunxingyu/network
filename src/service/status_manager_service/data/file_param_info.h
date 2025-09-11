@@ -11,6 +11,7 @@
 #include <nlohmann/json.hpp>
 #include "param_monitor.h"
 #include <cstdint>
+#include <nlohmann/detail/macro_scope.hpp>
 
 namespace FileParamInfo
 {
