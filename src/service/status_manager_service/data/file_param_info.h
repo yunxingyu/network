@@ -88,16 +88,18 @@ extern ParamMonitor<int> sub_area_state;        // 子区域文件上传状态
 struct HistoryPathInfo {
     uint64_t path_id;
     std::string map_id;
-    uint64_t time;
+
+    HistoryPathInfo() : path_id(0), map_id("") {}
+
     bool operator!=(const HistoryPathInfo& other) const {
-        return path_id != other.path_id || map_id != other.map_id || time != other.time;
+        return path_id != other.path_id || map_id != other.map_id;
     }
     
     bool operator==(const HistoryPathInfo& other) const {
         return !(*this != other);
     }
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(HistoryPathInfo, path_id, map_id, time)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(HistoryPathInfo, path_id, map_id)
 
 extern ParamMonitor<HistoryPathInfo> history_path_info;
 extern ParamMonitor<int> history_path_info_changed;
