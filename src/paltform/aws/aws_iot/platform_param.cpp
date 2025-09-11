@@ -27,7 +27,10 @@ void PlatFormParam::OnInit()
 
     property_topic_ =   "$aws/things/"+sn+"/shadow/name/property/update";
 
-    will_topic_ = "/lwt/things/" + sn + "/shadow/name/property/update";
+    // 目前MGS机器设置这个后无法连接iot，报错：Remote endpoint rejected the CONNECT attempt by returning an unsuccessful CONNACK
+    // will_topic_ = "/lwt/things/" + sn + "/shadow/name/property/update";
+
+    will_topic_ = reply_topic_ = property_topic_;
 }
 
 }
