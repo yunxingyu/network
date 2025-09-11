@@ -180,7 +180,7 @@ namespace DevModelStatus {
 
         // 检查mow_task变化
         if (mow_task_changed) {
-            mow_task_changed.reset();
+            mow_task_changed.reset(0);
             nlohmann::json mow_task_json = mow_task();
             mow_task_json["time"] = GetSystemTickMs();
             root_json.merge_patch({{"mow_task", mow_task_json}});

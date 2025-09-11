@@ -159,6 +159,8 @@ private:
 
     inline void ev_mow_status_change_handle(EvMsg& msg);
 
+    inline void ev_mow_path_id_change_handle(EvMsg& msg);
+
 private:
     bool is_monitor_thread_running_ {true};
     std::map<EV_ID, std::function<void(EvMsg&)>> event_map_handle_;

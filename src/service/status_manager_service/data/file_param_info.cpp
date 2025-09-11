@@ -33,6 +33,9 @@ ParamMonitor<int> map_state         {0};
 ParamMonitor<int> sub_map_state     {0};
 ParamMonitor<int> sub_area_state    {0};
 
+ParamMonitor<HistoryPathInfo> history_path_info{HistoryPathInfo{}};
+ParamMonitor<int> history_path_info_changed{0};
+
 void changed_used_map_id_cb(std::string value);
 void changed_upload_map_id_cb(std::string value);
 
@@ -46,6 +49,11 @@ void changed_sub_map_state_cb(int value);
 void changed_sub_area_state_cb(int value);
 
 uint32_t map_area = 0; // 地图大小    
+
+void on_history_path_info_changed() {
+    history_path_info_changed = 1;
+    LOGD("history_path_info changed, triggering callback");
+}
 
 // 辅助函数：根据文件类型计算位位置
 int get_file_bit_position(int file_type_bit) {
@@ -139,6 +147,7 @@ void on_init()
     has_uploaded_area_id.RegisterChangedCallback( [](std::string value) { changed_upload_forbid_id_cb(value); });
     sub_map_state.RegisterChangedCallback( [](int value) { changed_sub_map_state_cb(value); });
     sub_area_state.RegisterChangedCallback( [](int value) { changed_sub_area_state_cb(value); });
+    history_path_info.RegisterChangedCallback( [](HistoryPathInfo value) { on_history_path_info_changed(); });
 
     if (cur_used_map_id() == has_uploaded_map_id() && (!cur_used_map_id().empty())) {
         map_tar_time.reset(cur_used_map_id());
@@ -173,6 +182,25 @@ void on_init()
     }
 
     LOGD("file_param_info.cpp init end, map_state=0x%x", map_state());
+
+    // uint64_t map_id = 0;
+    // MapData map_data;
+    // if (PathUtil::Instance()->GetMapData(map_data) == true) {
+    //     map_id = map_data.GetId();
+
+    //     std::string str_map_id = std::to_string(map_id);
+
+    //     // 使用 std::stoull 来解析 uint64_t，并添加错误处理
+    //     try {
+    //         uint64_t map_id_to = std::stoull(str_map_id);
+    //         LOGW("map_id:%llu, map_id_to:%llu", map_id, map_id_to);
+    //     } catch (const std::invalid_argument& e) {
+    //         LOGE("Invalid map_id string: %s", str_map_id.c_str());
+    //     } catch (const std::out_of_range& e) {
+    //         LOGE("Map_id out of range: %s", str_map_id.c_str());
+    //     }
+        
+    // }
 }
 
 void get_all_status(nlohmann::json& root_json)
@@ -194,6 +222,10 @@ void get_all_status(nlohmann::json& root_json)
         root_json.merge_patch({{"map", json_temp}});
         LOGW("get_all_status map_id = %s, area_id = %s, map_area = %d, state = %d, time = %llu", 
             has_uploaded_map_id().c_str(), has_uploaded_area_id().c_str(), map_area, map_state(), GetSystemTickMs());
+    }
+
+    {
+        root_json.merge_patch({{"history_path_info", history_path_info()}});
     }
 }
 
@@ -263,6 +295,11 @@ void get_changed_status(nlohmann::json& root_json)
         json_temp["state"] = current_map_state;
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({{"map", json_temp}});
+    }
+
+    if (history_path_info_changed) {
+        history_path_info_changed.reset(0);
+        root_json.merge_patch({{"history_path_info", history_path_info()}});
     }
 }
 

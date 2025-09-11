@@ -193,6 +193,7 @@ const EV_ID iot_events_list[] = {
     EV_FIERD_NEED_HANDLE,                      // 触发打火累计次数提醒用户清理充电桩
     EV_NAVI_MAP_LOAD_SUCCESS,                  // 地图加载完成
     EV_ERROR_STOP_KEY,                         // 急停错误
+    EV_MOW_PATH_ID_CHANGE,                     // 割草path_id改变
 };
 
 /**

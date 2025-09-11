@@ -94,6 +94,7 @@ EventBusService::EventBusService() {
         {EV_AWS_IOT_PUBLISH_TIMEOUT, std::bind(&EventBusService::ev_aws_publish_timeout, this, std::placeholders::_1)},     
         {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
         {EV_MOW_STATUS_CHANGE, std::bind(&EventBusService::ev_mow_status_change_handle, this, std::placeholders::_1)},
+        {EV_MOW_PATH_ID_CHANGE, std::bind(&EventBusService::ev_mow_path_id_change_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -605,6 +606,38 @@ void EventBusService::ev_mow_status_change_handle(EvMsg& msg) {
             break;
         case MOW_CHARGER_REGION:
             DevModelStatus::update_mow_nest_state(mow_status_pair.second);
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_mow_path_id_change_handle");
+    if (msg.data_len > 0) {
+        std::pair<int, uint64_t> mow_path_id_pair = *(std::pair<int, uint64_t> *)(msg.data);
+        int type = mow_path_id_pair.first;
+        LOGD("EventBusService::ev_mow_path_id_change_handle type:%d, path_id:%llu", type, mow_path_id_pair.second);
+        switch (type)
+        {
+        case MOW_TOTAL:
+            DevModelStatus::update_mow_full_path_id(mow_path_id_pair.second);
+            break;
+        case MOW_AREA:
+            DevModelStatus::update_mow_zone_path_id(mow_path_id_pair.second);
+            break;
+        case MOW_POINT:
+            DevModelStatus::update_mow_point_path_id(mow_path_id_pair.second);
+            break;
+        case MOW_BORDER:
+            DevModelStatus::update_mow_border_path_id(mow_path_id_pair.second);
+            break;
+        case MOW_AUTO_ZONE:
+            DevModelStatus::update_mow_region_path_id(mow_path_id_pair.second);
+            break;
+        case MOW_CHARGER_REGION:
+            DevModelStatus::update_mow_nest_path_id(mow_path_id_pair.second);
             break;
         default:
             break;

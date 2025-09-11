@@ -448,14 +448,14 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
 
     int32_t recv_len = 0;
     uint8_t event_buffer[1024];
-    const EV_ID record_events_list[] = {EV_DUMP_AREA_CHECK_OK, EV_DUMP_AREA_CHECK_FAIL};
+    const EV_ID record_events_list[] = {EV_NAVI_SET_DUMP_AREA_SUCCESS, EV_NAVI_SET_DUMP_AREA_FAIL};
     EventBus evb(record_events_list, sizeof(record_events_list) / sizeof(EV_ID));
     recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 5000);
     if (recv_len > 0) {
         EvMsg ev_msg(event_buffer, recv_len);
         if (ev_msg.valid) {
             LOGD("receive event:%s, recv check", GetEventStr(ev_msg.id));
-            if (ev_msg.id == EV_DUMP_AREA_CHECK_OK) {
+            if (ev_msg.id == EV_NAVI_SET_DUMP_AREA_SUCCESS) {
                 if (ev_msg.data_len > 0) {
                     try {
                         nlohmann::json json_data = nlohmann::json::parse(std::string((char*)ev_msg.data, ev_msg.data_len));
@@ -471,14 +471,14 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                         MapStatus::current_mapping_task = task;
                         FileParamInfo::need_upload_area = true;
                         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-                        EventBusService::Instance()->SendEvent(EV_NAVI_RELOAD_DUMP_AREA);
+                        EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
                         LOGD("recv check dump area ok!!!");
                     } catch (const nlohmann::json::exception& e) {
                         LOGE("JSON parse error: %s", e.what());
                         LOGE("Received data: %s", std::string((char*)ev_msg.data, ev_msg.data_len).c_str());
                     }
                 }
-            } else if (ev_msg.id == EV_DUMP_AREA_CHECK_FAIL) {
+            } else if (ev_msg.id == EV_NAVI_SET_DUMP_AREA_FAIL) {
                 if (ev_msg.data_len > 0) {
                     MapStatus::MappingTask task = MapStatus::current_mapping_task();
                     task.mapping_dump_pending = 2;

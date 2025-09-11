@@ -240,6 +240,12 @@ void TaskHandle::ReqAllPath()
                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
 
             FileParamInfo::path_time = buffer;
+
+            FileParamInfo::HistoryPathInfo history_path = FileParamInfo::history_path_info();
+            history_path.time = GetSystemTickMs();
+            history_path.path_id = mow_path.path_id;
+            history_path.map_id = FileParamInfo::cur_used_map_id();
+            FileParamInfo::history_path_info = history_path;
             break;
         }
 

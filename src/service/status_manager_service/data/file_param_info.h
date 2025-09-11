@@ -81,6 +81,27 @@ extern ParamMonitor<int> map_state;             // 地图文件上传状态
 extern ParamMonitor<int> sub_map_state;         // 子地图文件上传状态
 extern ParamMonitor<int> sub_area_state;        // 子区域文件上传状态
 
+/**
+ * @brief 历史路径信息
+ * 
+ */
+struct HistoryPathInfo {
+    uint64_t path_id;
+    std::string map_id;
+    uint64_t time;
+    bool operator!=(const HistoryPathInfo& other) const {
+        return path_id != other.path_id || map_id != other.map_id || time != other.time;
+    }
+    
+    bool operator==(const HistoryPathInfo& other) const {
+        return !(*this != other);
+    }
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(HistoryPathInfo, path_id, map_id, time)
+
+extern ParamMonitor<HistoryPathInfo> history_path_info;
+extern ParamMonitor<int> history_path_info_changed;
+
 // 位操作辅助函数
 /**
  * @brief 根据文件类型计算位位置
@@ -141,5 +162,10 @@ void get_all_status(nlohmann::json& root_json);
 void get_changed_status(nlohmann::json& root_json);
 
 void get_map_area();
+
+/**
+ * history_path_info变化回调函数
+ */
+void on_history_path_info_changed();
 
 }
