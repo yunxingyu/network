@@ -10,7 +10,7 @@
 class RemoteMapManager
 {
 private:
-    RemoteMapManager() {}
+    RemoteMapManager() : cur_map_id_(0), cur_map_path_id_(0) {}
 
 public:
     static RemoteMapManager* Instance()
