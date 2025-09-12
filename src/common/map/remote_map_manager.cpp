@@ -7,6 +7,7 @@
 #include "file_utils.h"
 #include "ld_log.h"
 #include "file_param_info.h"
+#include "event_service.h"
 
 #define  MOW_MAP_PATH_DIR "/mnt/UDISK/mow_map"  //地图文件文件缓存存储位置
 
@@ -470,6 +471,8 @@ void RemoteMapManager::SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
     nlohmann::json root_json = map_area_info;
     std::string buffer = root_json.dump();
     FileUtils::WriteBinaryFile(AREA_SETTING, buffer.c_str(), strlen(buffer.c_str()));
+
+    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
 }
 
 void RemoteMapManager::GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info) {
