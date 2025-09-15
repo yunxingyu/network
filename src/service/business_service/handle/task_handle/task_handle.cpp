@@ -197,18 +197,25 @@ void TaskHandle::ReqAllPath()
 {
     LOGD("===========ReqAllPath===========");
     std::string str_path_data;
-
     MowPath mow_path;
-    uint32_t start_pos = 0;
     std::vector<char> buffer;
-    uint64_t buffer_len = 0;
-    if(PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
-        PathUtil::Instance()->ParseHistoryPath(mow_path, 0, buffer, buffer_len);
-    }else{
-        LOGE("GetPathData failed");
+    // uint32_t start_pos = 0;
+    // uint64_t buffer_len = 0;
+
+    if (!PathUtil::Instance()->GetHistoryPathData())
+    {
+        LOGE("GetHistoryPathData failed!");
         is_path_upload_thread_finish = true;
         return;
     }
+    
+    // if(PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
+    //     PathUtil::Instance()->ParseHistoryPath(mow_path, 0, buffer, buffer_len);
+    // }else{
+    //     LOGE("GetPathData failed");
+    //     is_path_upload_thread_finish = true;
+    //     return;
+    // }
 
     std::string str_file_name = TimeUUID::generateUUID();
     LOGD("has get all path data:%s", str_file_name.c_str());
@@ -230,7 +237,8 @@ void TaskHandle::ReqAllPath()
         if(stop_thread_){
             break;
         }
-        if(UploadDataToCloud(upload_path_param, buffer.data(), buffer_len) != 0){
+        // if(UploadDataToCloud(upload_path_param, buffer.data(), buffer_len) != 0){}
+        if(UploadDataToCloud(upload_path_param, std::string(IOT_PATH_FILE_DIR)) != 0){
             try_count ++;
         }else{
              uint64_t now = GetSystemTick();
@@ -260,6 +268,19 @@ int TaskHandle::UploadDataToCloud(const std::string& upload_param, const char* d
     LOGD("TaskHandle::UploadDataToCloud Start %s", upload_param.c_str());
 
     if (upload_inf_ptr_->StartUpload(upload_param, data, len) == 0) {
+        LOGD("TaskHandle::UploadDataToCloud Success");
+        return 0;
+    } else {
+        LOGE("TaskHandle::UploadDataToCloud Fail");
+        return -1;
+    }
+}
+
+int TaskHandle::UploadDataToCloud(const std::string& upload_param,const std::string& file_path)
+{
+    LOGD("TaskHandle::UploadDataToCloud Start %s,file_path[%s]", upload_param.c_str(),file_path.c_str());
+
+    if (upload_inf_ptr_->StartUpload(upload_param, file_path) == 0) {
         LOGD("TaskHandle::UploadDataToCloud Success");
         return 0;
     } else {

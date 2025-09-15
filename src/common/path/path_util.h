@@ -176,6 +176,7 @@ public:
     bool GetEditBorderStart(bool &is_border_start);
 
     bool GetEditBorderEnd(bool &is_border_close);
+    bool GetHistoryPathData(void);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()
