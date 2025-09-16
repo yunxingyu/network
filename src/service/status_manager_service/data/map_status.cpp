@@ -123,39 +123,50 @@ void get_all_status(nlohmann::json& root_json) {
 }
 
 void get_changed_status(nlohmann::json& root_json) {
+    // 通过ParamMonitor赋值来触发变化检测
     bool is_acc_aviable = true;
     if (PATH_UTIL_OBJ->GetIfAccAvailable(is_acc_aviable)) {
         if (current_mapping_task().mapping_map_acc_sta != is_acc_aviable) {
             LOGI("last_acc_flag[%d], cur_acc_flag[%d]", current_mapping_task().mapping_map_acc_sta, is_acc_aviable);
-            current_mapping_task().mapping_map_acc_sta = is_acc_aviable;
+            MappingTask task = current_mapping_task();
+            task.mapping_map_acc_sta = is_acc_aviable;
+            current_mapping_task = task;
         }
     }
     bool is_bridge_start = false;
     if (PATH_UTIL_OBJ->GetCreateElecBridgeStart(is_bridge_start)) {
         if (current_mapping_task().mapping_bridge_startable != is_bridge_start) {
             LOGI("last_bridge_start_flag[%d], cur_bridge_start_flag[%d]", current_mapping_task().mapping_bridge_startable, is_bridge_start);
-            current_mapping_task().mapping_bridge_startable = is_bridge_start;
+            MappingTask task = current_mapping_task();
+            task.mapping_bridge_startable = is_bridge_start;
+            current_mapping_task = task;
         }
     }
     bool is_bridge_close = false;
     if (PATH_UTIL_OBJ->GetCreateElecBridgeDone(is_bridge_close)) {
         if (current_mapping_task().mapping_bridge_stopable != is_bridge_close) {
             LOGI("last_bridge_close_flag[%d], cur_bridge_close_flag[%d]", current_mapping_task().mapping_bridge_stopable, is_bridge_close);
-            current_mapping_task().mapping_bridge_stopable = is_bridge_close;
+            MappingTask task = current_mapping_task();
+            task.mapping_bridge_stopable = is_bridge_close;
+            current_mapping_task = task;
         }
     }
     bool is_border_start = false;
     if (PATH_UTIL_OBJ->GetEditBorderStart(is_border_start)) {
         if (current_mapping_task().mapping_border_startable != is_border_start) {
             LOGI("last_border_start_flag[%d], cur_border_start_flag[%d]", current_mapping_task().mapping_border_startable, is_border_start);
-            current_mapping_task().mapping_border_startable = is_border_start;
+            MappingTask task = current_mapping_task();
+            task.mapping_border_startable = is_border_start;
+            current_mapping_task = task;
         }
     }
     bool is_border_close = false;
     if (PATH_UTIL_OBJ->GetEditBorderEnd(is_border_close)) {
         if (current_mapping_task().mapping_border_stopable != is_border_close) {
             LOGI("last_border_close_flag[%d], cur_border_close_flag[%d]", current_mapping_task().mapping_border_stopable, is_border_close);
-            current_mapping_task().mapping_border_stopable = is_border_close;
+            MappingTask task = current_mapping_task();
+            task.mapping_border_stopable = is_border_close;
+            current_mapping_task = task;
         }
     }
 
