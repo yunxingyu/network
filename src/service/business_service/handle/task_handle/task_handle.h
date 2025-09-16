@@ -36,6 +36,10 @@ private:
 
     int SendMowRegular(std::string& data);
 
+    int StartDumpGrassTask();
+    
+    int StopDumpGrassTask();
+
     void ReqAllPath(); // 请求所有路径
 
     int UploadDataToCloud(const std::string& upload_param, const char* data, uint64_t len);

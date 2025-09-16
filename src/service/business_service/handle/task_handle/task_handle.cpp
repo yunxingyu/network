@@ -107,7 +107,12 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
     case LDCtrlCmd::TaskCtrlCmd::START_RID_MOW_TASK:
         ret = StartMowRidTask();
         break;
-        
+    case LDCtrlCmd::TaskCtrlCmd::START_DUMP_GRASS_TASK:
+        ret = StartDumpGrassTask();
+        break;
+    case LDCtrlCmd::TaskCtrlCmd::STOP_DUMP_GRASS_TASK:
+        ret = StopDumpGrassTask();
+        break;
     default:
         LOGE("unknow task cmd:%d",(int)task_cmd);
         break;
@@ -190,6 +195,20 @@ int TaskHandle::SendMowRegular(std::string& data)
 {
     EventBusService::Instance()->SendEvent(EV_SET_TIMETACTICS, data.c_str(), data.length());
     return 0;
+}
+
+int TaskHandle::StartDumpGrassTask()
+{
+    LOGD("===========StartDumpGrassTask===========");
+    EventBusService::Instance()->SendEvent(EV_DUMP_GRASS_CMD);
+    return 1;
+}
+
+int TaskHandle::StopDumpGrassTask()
+{
+    LOGD("===========StopDumpGrassTask===========");
+    EventBusService::Instance()->SendEvent(EV_STOP_DUMP_GRASS_CMD);
+    return 1;
 }
 
 void TaskHandle::ReqAllPath()
