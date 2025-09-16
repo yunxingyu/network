@@ -16,6 +16,7 @@
 #include <cstdint>
 #include "param_monitor.h"
 #include "mower_def.h"
+#include <nlohmann/detail/macro_scope.hpp>
 
 namespace MapStatus {
 

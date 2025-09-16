@@ -136,7 +136,7 @@ void PathUtil::ParseHistoryPath(MowPath& mow_path, uint32_t start_pos, std::vect
     buffer_len = total_len;
 }
 
-bool PathUtil::GetMowRecordData(nlohmann::json& root_json, std::string str_time, int mode)
+bool PathUtil::GetMowRecordData(nlohmann::json& root_json, const std::string& str_time, int mode)
 {
     ModMowRecordFb mow_record_fb;
     if (mode == 1) {
