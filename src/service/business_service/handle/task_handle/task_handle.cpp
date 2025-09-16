@@ -12,9 +12,8 @@
 #include <nlohmann/json.hpp>
 #include "platform_type.h"
 
-TaskHandle::TaskHandle()
+TaskHandle::TaskHandle() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
-    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
 TaskHandle::~TaskHandle()
@@ -108,7 +107,12 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
     case LDCtrlCmd::TaskCtrlCmd::START_RID_MOW_TASK:
         ret = StartMowRidTask();
         break;
-        
+    case LDCtrlCmd::TaskCtrlCmd::START_DUMP_GRASS_TASK:
+        ret = StartDumpGrassTask();
+        break;
+    case LDCtrlCmd::TaskCtrlCmd::STOP_DUMP_GRASS_TASK:
+        ret = StopDumpGrassTask();
+        break;
     default:
         LOGE("unknow task cmd:%d",(int)task_cmd);
         break;
@@ -193,19 +197,30 @@ int TaskHandle::SendMowRegular(std::string& data)
     return 0;
 }
 
+int TaskHandle::StartDumpGrassTask()
+{
+    LOGD("===========StartDumpGrassTask===========");
+    EventBusService::Instance()->SendEvent(EV_DUMP_GRASS_CMD);
+    return 1;
+}
+
+int TaskHandle::StopDumpGrassTask()
+{
+    LOGD("===========StopDumpGrassTask===========");
+    EventBusService::Instance()->SendEvent(EV_STOP_DUMP_GRASS_CMD);
+    return 1;
+}
+
 void TaskHandle::ReqAllPath()
 {
     LOGD("===========ReqAllPath===========");
     std::string str_path_data;
-
     MowPath mow_path;
-    uint32_t start_pos = 0;
     std::vector<char> buffer;
-    uint64_t buffer_len = 0;
-    if(PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
-        PathUtil::Instance()->ParseHistoryPath(mow_path, 0, buffer, buffer_len);
-    }else{
-        LOGE("GetPathData failed");
+
+    if (!PathUtil::Instance()->GetHistoryPathData(mow_path))
+    {
+        LOGE("GetHistoryPathData failed!");
         is_path_upload_thread_finish = true;
         return;
     }
@@ -230,7 +245,8 @@ void TaskHandle::ReqAllPath()
         if(stop_thread_){
             break;
         }
-        if(UploadDataToCloud(upload_path_param, buffer.data(), buffer_len) != 0){
+        // if(UploadDataToCloud(upload_path_param, buffer.data(), buffer_len) != 0){}
+        if(UploadDataToCloud(upload_path_param, std::string(IOT_PATH_FILE_DIR)) != 0){
             try_count ++;
         }else{
              uint64_t now = GetSystemTick();
@@ -260,6 +276,19 @@ int TaskHandle::UploadDataToCloud(const std::string& upload_param, const char* d
     LOGD("TaskHandle::UploadDataToCloud Start %s", upload_param.c_str());
 
     if (upload_inf_ptr_->StartUpload(upload_param, data, len) == 0) {
+        LOGD("TaskHandle::UploadDataToCloud Success");
+        return 0;
+    } else {
+        LOGE("TaskHandle::UploadDataToCloud Fail");
+        return -1;
+    }
+}
+
+int TaskHandle::UploadDataToCloud(const std::string& upload_param,const std::string& file_path)
+{
+    LOGD("TaskHandle::UploadDataToCloud Start %s,file_path[%s]", upload_param.c_str(),file_path.c_str());
+
+    if (upload_inf_ptr_->StartUpload(upload_param, file_path) == 0) {
         LOGD("TaskHandle::UploadDataToCloud Success");
         return 0;
     } else {

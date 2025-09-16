@@ -359,6 +359,10 @@ void MapHandle::UploadMappingPath() {
                 continue;
             }
 
+            if (last_start_pos_ + last_send_pos_ >= cur_total_pos) {
+                continue;
+            }
+
             uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
                             ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
                             last_start_pos_ + last_send_pos_);
@@ -450,34 +454,45 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
     uint8_t event_buffer[1024];
     const EV_ID record_events_list[] = {EV_NAVI_SET_DUMP_AREA_SUCCESS, EV_NAVI_SET_DUMP_AREA_FAIL};
     EventBus evb(record_events_list, sizeof(record_events_list) / sizeof(EV_ID));
-    recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 5000);
+    recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 10000);
     if (recv_len > 0) {
         EvMsg ev_msg(event_buffer, recv_len);
         if (ev_msg.valid) {
             LOGD("receive event:%s, recv check", GetEventStr(ev_msg.id));
             if (ev_msg.id == EV_NAVI_SET_DUMP_AREA_SUCCESS) {
-                if (ev_msg.data_len > 0) {
-                    try {
-                        nlohmann::json json_data = nlohmann::json::parse(std::string((char*)ev_msg.data, ev_msg.data_len));
-                        LDCtrlCmd::AreaSetCtrl area_set_ctrl;
+                // if (ev_msg.data_len > 0) {
+                //     try {
+                //         nlohmann::json json_data = nlohmann::json::parse(std::string((char*)ev_msg.data, ev_msg.data_len));
+                //         LDCtrlCmd::AreaSetCtrl area_set_ctrl;
                         
-                        if (json_data.contains("dump_grass_areas") && json_data["dump_grass_areas"].is_array()) {
-                            area_set_ctrl.dump_grass_areas = json_data["dump_grass_areas"].get<std::vector<MapAreaJson::DumpArea>>();
-                        }
+                //         if (json_data.contains("dump_grass_areas") && json_data["dump_grass_areas"].is_array()) {
+                //             area_set_ctrl.dump_grass_areas = json_data["dump_grass_areas"].get<std::vector<MapAreaJson::DumpArea>>();
+                //         }
                     
-                        RemoteMapManager::Instance()->LoadMapDumpAreaToFile(area_set_ctrl.dump_grass_areas, area_set_ctrl.delete_dump_areas);
-                        MapStatus::MappingTask task = MapStatus::current_mapping_task();
-                        task.mapping_dump_pending = 1;
-                        MapStatus::current_mapping_task = task;
-                        FileParamInfo::need_upload_area = true;
-                        FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-                        EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
-                        LOGD("recv check dump area ok!!!");
-                    } catch (const nlohmann::json::exception& e) {
-                        LOGE("JSON parse error: %s", e.what());
-                        LOGE("Received data: %s", std::string((char*)ev_msg.data, ev_msg.data_len).c_str());
-                    }
-                }
+                //         RemoteMapManager::Instance()->LoadMapDumpAreaToFile(area_set_ctrl.dump_grass_areas, area_set_ctrl.delete_dump_areas);
+                //         MapStatus::MappingTask task = MapStatus::current_mapping_task();
+                //         task.mapping_dump_pending = 1;
+                //         MapStatus::current_mapping_task = task;
+                //         FileParamInfo::need_upload_area = true;
+                //         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+                //         EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
+                //         LOGD("recv check dump area ok!!!");
+                //     } catch (const nlohmann::json::exception& e) {
+                //         LOGE("JSON parse error: %s", e.what());
+                //         LOGE("Received data: %s", std::string((char*)ev_msg.data, ev_msg.data_len).c_str());
+                //     }
+                // }
+
+                RemoteMapManager::Instance()->LoadMapDumpAreaToFile(area_set_ctrl.dump_grass_areas, area_set_ctrl.delete_dump_areas);
+                MapStatus::MappingTask task = MapStatus::current_mapping_task();
+                task.mapping_dump_pending = 1;
+                MapStatus::current_mapping_task = task;
+                FileParamInfo::need_upload_area = true;
+                FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+                EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
+                FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+
+                LOGD("recv check dump area ok!!!");
             } else if (ev_msg.id == EV_NAVI_SET_DUMP_AREA_FAIL) {
                 if (ev_msg.data_len > 0) {
                     MapStatus::MappingTask task = MapStatus::current_mapping_task();

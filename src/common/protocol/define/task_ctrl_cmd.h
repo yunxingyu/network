@@ -46,6 +46,8 @@ enum class TaskCtrlCmd
     STOP_MOW_TASK,          // 停止割草
     STOP_NAV_POINT_TASK,    // 停止定点导航
     START_RID_MOW_TASK,     // 开始骑线割草
+    START_DUMP_GRASS_TASK,  // 开始倒草
+    STOP_DUMP_GRASS_TASK,   // 停止倒草
 };
 
 /**

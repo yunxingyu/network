@@ -73,6 +73,9 @@ void NetworkConfig::Init(/*BaseIot *iot*/) {
             case 'D':
             case 'E':
             case 'F':
+            case 'K':
+            case 'L':
+            case 'M':
                 is_has_4g_ = true;
                 break;
             case 'G':

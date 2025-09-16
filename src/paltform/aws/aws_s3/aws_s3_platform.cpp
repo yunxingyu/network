@@ -14,8 +14,7 @@
 namespace AwsS3 {
     std::shared_ptr<ModelCloudStorage> AwsS3Factory::aws_s3_ = nullptr;
 
-    AwsS3Platform::AwsS3Platform() {
-        s3_http_client_ptr_ = std::make_shared<S3HttpClient>();
+    AwsS3Platform::AwsS3Platform() : s3_http_client_ptr_(std::make_shared<S3HttpClient>()) {
 
         s3_param_map_[S3_FILE_TYPE_MAP]         = S3Param();
         s3_param_map_[S3_FILE_TYPE_PATH]        = S3Param();
@@ -408,7 +407,7 @@ namespace AwsS3 {
         nlohmann::json query_param = {{"code", code}, {"sn", sn}, {"code_type", code_type}, {"verification_token", verification_token}};
         LOGD("%s", query_param.dump().c_str());
 
-        std::string code_url = url_prefix + "device/code";
+        std::string code_url = url_prefix + "device/v3/code";
 
         std::string response_param;
         int ret = client.SendPostRequest(code_url, {}, query_param.dump(), response_param, 30, "");

@@ -36,11 +36,12 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RemoteForbidArea, id, vertexs)
 
 // 倒草区域
 struct DumpArea {
+    bool remote;        // 是否遥控创建的倒草区域
     int  id;            // 区域标识
     std::string name;   // 区域名称
     std::vector<std::array<int, 2>> vertexs;       // 坐标
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DumpArea, id, name, vertexs)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DumpArea, remote, id, name, vertexs)
 
 struct MapAreaInfo {
     std::string area_time;

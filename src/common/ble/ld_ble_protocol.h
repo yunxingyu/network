@@ -74,6 +74,9 @@ typedef enum {
     LD_BLE_CMD_MAPPING_REQ_ALL_PATH         = 0x32,     // 请求建图历史路径
     LD_BLE_CMD_MAPPING_CUR_PATH             = 0x33,     // 建图实时路径数据
     LD_BLE_CMD_DELETE_MAP                   = 0x34,     // 删除地图
+    LD_BLE_CMD_ECEL_BRIGE                   = 0x35,     // 电子桥相关
+    LD_BLE_CMD_BUILD_BORDER                 = 0x36,     // 边界编辑
+    LD_BLE_CMD_MULTI_MAP                    = 0x37,     // 多地图操作
     LD_BLE_CMD_BUILD_DUMP                   = 0x38,     // 创建倒草区域
 
     LD_BLE_CMD_MOW_START                    = 0x40,     // 开始割草
@@ -86,12 +89,20 @@ typedef enum {
     LD_BLE_CMD_STOP_CUSTOM_AREA_MOW         = 0x47,     // 结束划区割草
     LD_BLE_CMD_START_GO_TARGET_POINT        = 0x48,     // 定点到达
     LD_BLE_CMD_STOP_GO_TARGET_POINT         = 0x49,     // 结束定点到达
-
     LD_BLE_CMD_STOP_ALL_TASKS               = 0x4A,     // 结束当前任务
     LD_BLE_CMD_ALGORITHM_FACTORY_TEST       = 0x4B,     // 算法跑机测试
     LD_BLE_CMD_MOW_REMOTE                   = 0x4C,     // 遥控割草指令
     LD_BLE_CMD_MOW_CUR_PATH                 = 0x4D,     // 割草实时路径
     LD_BLE_CMD_MOW_RID_START                = 0x4E,     // 开始骑线割草
+    LD_BLE_CMD_START_REGION_MOW             = 0x4F,     // 开始自动分区割草
+    LD_BLE_CMD_STOP_REGION_MOW              = 0x50,     // 结束自动分区割草
+    LD_BLE_CMD_CLEAN_MODE_CMD               = 0x51,     // 进入清洁模式
+    LD_BLE_CMD_NEST_MOW_START               = 0x52,     // 开始窝边草
+    LD_BLE_CMD_NEST_MOW_STOP                = 0x53,     // 结束窝边草
+    LD_BLE_CMD_SEND_FILE                    = 0x54,     // 蓝牙文件上传
+    LD_BLE_CMD_REQ_SEND_FILE                = 0x55,     // 请求传输指定文件指令
+    LD_BLE_CMD_START_DUMP_GRASS             = 0x56,     // 开始倒草
+    LD_BLE_CMD_STOP_DUMP_GRASS              = 0x57,     // 结束倒草
 
     LD_BLE_CMD_STATUS_REPORTED              = 0xFF      // 设备状态上报
 
@@ -108,51 +119,42 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_DISTRIBUTION_NETWORK,     Protocol::EU_IotCmd::IOT_CMD_CONFIG_DISTRIBUTE_NET},
     {LdBleByteCmd::LD_BLE_CMD_PIN_RESET,                Protocol::EU_IotCmd::IOT_CMD_CTRL_PIN_RESET},
     {LdBleByteCmd::LD_BLE_CMD_SET_LOCAL_TIME,           Protocol::EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME},
-    // +++++++++ xcy add +++++++++
-
-    //{LdBleByteCmd::LD_BLE_CMD_SET_TIMETACTICS,           Protocol::EU_IotCmd::IOT_CMD_CTRL_LOCAL_TIME},
-    {LdBleByteCmd::LD_BLE_CMD_FACTORY_RESET,           Protocol::EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET}, // 没测
-    {LdBleByteCmd::LD_BLE_CMD_FIND_ROBOT,           Protocol::EU_IotCmd::IOT_CMD_CTRL_FIND_DEV},  // ok
-    {LdBleByteCmd::LD_BLE_CMD_FIRMWARE_UPGRADE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_OTA_START}, // 没测
-    {LdBleByteCmd::LD_BLE_CMD_CTL_RAINER,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG},
-    {LdBleByteCmd::LD_BLE_CMD_CTL_VOLUME,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET}, // 能收到指令，
-    {LdBleByteCmd::LD_BLE_CMD_CTL_VOICE,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOICE_SET},  // ok
-    {LdBleByteCmd::LD_BLE_CMD_CTL_PARAM,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG},  // ok
-    //{LdBleByteCmd::LD_BLE_CMD_GET_ALL_GROPS,           Protocol::EU_IotCmd::},
-    {LdBleByteCmd::LD_BLE_CMD_SWICH_ANTI_LOSS,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS}, // 
-    {LdBleByteCmd::LD_BLE_CMD_SWICH_LOG,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH}, // ok
-    {LdBleByteCmd::LD_BLE_CMD_SWICH_DRC,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_DRC_SWITCH}, // ok 
-    {LdBleByteCmd::LD_BLE_CMD_SWICH_INDOOR,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH}, // ok
-    {LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},  // ok
-
-    {LdBleByteCmd::LD_BLE_CMD_BUILD_MAPPING,           Protocol::EU_IotCmd::IOT_CMD_MAPPING},
-    {LdBleByteCmd::LD_BLE_CMD_BUILD_FORBID,           Protocol::EU_IotCmd::IOT_CMD_FORBID_MAPPING},
-    {LdBleByteCmd::LD_BLE_CMD_MAPPING_REQ_ALL_PATH,           Protocol::EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH},
-    //{LdBleByteCmd::LD_BLE_CMD_MAPPING_CUR_PATH,           Protocol::EU_IotCmd::},
-    {LdBleByteCmd::LD_BLE_CMD_DELETE_MAP,           Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_MAP},
-
-    {LdBleByteCmd::LD_BLE_CMD_MOW_START,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START}, // ok
-    {LdBleByteCmd::LD_BLE_CMD_MOW_PAUSE,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE},
-    {LdBleByteCmd::LD_BLE_CMD_MOW_CONTINUE,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE},
-    {LdBleByteCmd::LD_BLE_CMD_MOW_STOP,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_STOP},
-    {LdBleByteCmd::LD_BLE_CMD_CHARGE_START,           Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_START}, // 能收到，
-    {LdBleByteCmd::LD_BLE_CMD_CHARGE_PAUSE,           Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE},
-    {LdBleByteCmd::LD_BLE_CMD_START_CUSTOM_AREA_MOW,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START},
-    {LdBleByteCmd::LD_BLE_CMD_STOP_CUSTOM_AREA_MOW,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_AREA_STOP},
-    {LdBleByteCmd::LD_BLE_CMD_START_GO_TARGET_POINT,           Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_POINT},
-    {LdBleByteCmd::LD_BLE_CMD_STOP_GO_TARGET_POINT,           Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_MOW_POINT},
-
+    {LdBleByteCmd::LD_BLE_CMD_FACTORY_RESET,            Protocol::EU_IotCmd::IOT_CMD_CTRL_FACTORY_RESET},
+    {LdBleByteCmd::LD_BLE_CMD_FIND_ROBOT,               Protocol::EU_IotCmd::IOT_CMD_CTRL_FIND_DEV},
+    {LdBleByteCmd::LD_BLE_CMD_FIRMWARE_UPGRADE,         Protocol::EU_IotCmd::IOT_CMD_CTRL_OTA_START},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_RAINER,               Protocol::EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_VOLUME,               Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_VOICE,                Protocol::EU_IotCmd::IOT_CMD_CONFIG_VOICE_SET},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_PARAM,                Protocol::EU_IotCmd::IOT_CMD_CONFIG_MOW_CONFIG},
+    {LdBleByteCmd::LD_BLE_CMD_SWICH_ANTI_LOSS,          Protocol::EU_IotCmd::IOT_CMD_CONFIG_ANTI_LOSS},
+    {LdBleByteCmd::LD_BLE_CMD_SWICH_LOG,                Protocol::EU_IotCmd::IOT_CMD_CONFIG_LOG_SWITCH},
+    {LdBleByteCmd::LD_BLE_CMD_SWICH_DRC,                Protocol::EU_IotCmd::IOT_CMD_CONFIG_DRC_SWITCH},
+    {LdBleByteCmd::LD_BLE_CMD_SWICH_INDOOR,             Protocol::EU_IotCmd::IOT_CMD_CONFIG_INDOOR_SWITCH},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE,               Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_CTRL},
+    {LdBleByteCmd::LD_BLE_CMD_BUILD_MAPPING,            Protocol::EU_IotCmd::IOT_CMD_MAPPING},
+    {LdBleByteCmd::LD_BLE_CMD_BUILD_FORBID,             Protocol::EU_IotCmd::IOT_CMD_FORBID_MAPPING},
+    {LdBleByteCmd::LD_BLE_CMD_MAPPING_REQ_ALL_PATH,     Protocol::EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH},
+    {LdBleByteCmd::LD_BLE_CMD_DELETE_MAP,               Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_MAP},
+    {LdBleByteCmd::LD_BLE_CMD_MOW_START,                Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START},
+    {LdBleByteCmd::LD_BLE_CMD_MOW_PAUSE,                Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_PAUSE},
+    {LdBleByteCmd::LD_BLE_CMD_MOW_CONTINUE,             Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_CONTINUE},
+    {LdBleByteCmd::LD_BLE_CMD_MOW_STOP,                 Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_STOP},
+    {LdBleByteCmd::LD_BLE_CMD_CHARGE_START,             Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_START},
+    {LdBleByteCmd::LD_BLE_CMD_CHARGE_PAUSE,             Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE},
+    {LdBleByteCmd::LD_BLE_CMD_START_CUSTOM_AREA_MOW,    Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START},
+    {LdBleByteCmd::LD_BLE_CMD_STOP_CUSTOM_AREA_MOW,     Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_AREA_STOP},
+    {LdBleByteCmd::LD_BLE_CMD_START_GO_TARGET_POINT,    Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_POINT},
+    {LdBleByteCmd::LD_BLE_CMD_STOP_GO_TARGET_POINT,     Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_MOW_POINT},
     {LdBleByteCmd::LD_BLE_CMD_STOP_ALL_TASKS,           Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS},
-    {LdBleByteCmd::LD_BLE_CMD_ALGORITHM_FACTORY_TEST,           Protocol::EU_IotCmd::IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST},
-    
-    {LdBleByteCmd::LD_BLE_CMD_CTL_CLEAR_RTK_MOVE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_RTK_MOVE}, // 清除RTK基站移动标志位
-    {LdBleByteCmd::LD_BLE_CMD_CTL_SAFETY_FENCE_SET,           Protocol::EU_IotCmd::IOT_CMD_CTRL_ANTO_LOSS_RADIUS}, // 安全栅栏距离设置
-   // {LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE_EXIT,           Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS}, // 退出遥控模式
-    {LdBleByteCmd::LD_BLE_CMD_CTL_CLEAR_ERR_CODE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE},  // 清除错误码
-
-    {LdBleByteCmd::LD_BLE_CMD_MOW_REMOTE,           Protocol::EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE},  // 清除错误码
-    {LdBleByteCmd::LD_BLE_CMD_MOW_RID_START,        Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_RID_START},   // 开始骑线割草
-    {LdBleByteCmd::LD_BLE_CMD_BUILD_DUMP,           Protocol::EU_IotCmd::IOT_CMD_MAPPING_DUMP},          // 创建倒草区域
+    {LdBleByteCmd::LD_BLE_CMD_ALGORITHM_FACTORY_TEST,   Protocol::EU_IotCmd::IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_CLEAR_RTK_MOVE,       Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_RTK_MOVE},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_SAFETY_FENCE_SET,     Protocol::EU_IotCmd::IOT_CMD_CTRL_ANTO_LOSS_RADIUS},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_CLEAR_ERR_CODE,       Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE},
+    {LdBleByteCmd::LD_BLE_CMD_MOW_REMOTE,               Protocol::EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE},
+    {LdBleByteCmd::LD_BLE_CMD_MOW_RID_START,            Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_RID_START},
+    {LdBleByteCmd::LD_BLE_CMD_BUILD_DUMP,               Protocol::EU_IotCmd::IOT_CMD_MAPPING_DUMP},
+    {LdBleByteCmd::LD_BLE_CMD_START_DUMP_GRASS,         Protocol::EU_IotCmd::IOT_CMD_TASK_START_DUMP_GRASS},
+    {LdBleByteCmd::LD_BLE_CMD_STOP_DUMP_GRASS,          Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_DUMP_GRASS},
 };
 
 struct LDBleData {

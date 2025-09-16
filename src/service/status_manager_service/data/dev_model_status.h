@@ -37,6 +37,9 @@ enum class EU_DevModel {
     CAMERA_CLEANING = MowStatus::MS_CAMERA_CLEAN,   // 相机清洁
     GOTO_TARGET     = MowStatus::MS_GO_TARGET_POINT, // 定点到达
     MOW_BORDER      = MowStatus::MS_MOW_BORDER,     // 骑线割草
+    MOW_REGION      = MowStatus::MS_MOW_AUTO_ZONE,  // 区域割草
+    MOW_NEST        = MowStatus::MS_MOW_CHARGER_REGION, // 充电区域割草
+    MOW_DUMP_GRASS  = MowStatus::MS_MOW_DUMP_GRASS, // 倒草
     MS_CNT          = MowStatus::MS_CNT             // 状态数量
 };
 NLOHMANN_JSON_SERIALIZE_ENUM(EU_DevModel, {
@@ -59,6 +62,9 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_DevModel, {
     {EU_DevModel::CAMERA_CLEANING, "camera_cleaning"},
     {EU_DevModel::GOTO_TARGET, "gototarget"},
     {EU_DevModel::MOW_BORDER, "bordermowing"},
+    {EU_DevModel::MOW_REGION, "regionmowing"},
+    {EU_DevModel::MOW_NEST, "nestmowing"},
+    {EU_DevModel::MOW_DUMP_GRASS, "dumpgrass"},
     {EU_DevModel::MS_CNT, ""}
 })
 

@@ -13,9 +13,8 @@
 #include <filesystem>
 #include "platform_type.h"
 
-MapDataUploadThread::MapDataUploadThread() 
+MapDataUploadThread::MapDataUploadThread() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
-    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
 void MapDataUploadThread::OnInit()
@@ -64,13 +63,10 @@ void MapDataUploadThread::UploadThread()
         map_data_upload_req.file_name = "map_manager_" + MachineInfo::dev_sn + ".tar.gz";
         map_data_upload_req.file_type = S3_FILE_TYPE_MAP;
         map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
-
     }
-    std::string str_path_data;
-    std::vector<char> map_buffer;
-    uint64_t map_buffer_len;
-    if (RemoteMapManager::Instance()->GetPathAndMapInfo(str_path_data, map_buffer, map_buffer_len) == false) {
-        LOGE("MapDataUploadThread::UploadThread End, get map data is fail");
+
+    if (RemoteMapManager::Instance()->BuildIotMapTarGz() == false) {
+        LOGE("MapDataUploadThread::UploadThread End, build iot map tar gz failed");
         is_thread_finish_ = true;
         FileParamInfo::cur_used_map_id = "";
         FileParamInfo::has_uploaded_map_id = "";
@@ -78,7 +74,6 @@ void MapDataUploadThread::UploadThread()
         return;
     }
 
-    PathUtil::Instance()->ParseMapData();
     // 上传地图
     if(is_need_upload_map){
 

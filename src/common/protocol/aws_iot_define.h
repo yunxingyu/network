@@ -41,6 +41,8 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"charge_pause", Protocol::EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE},
     {"stop_all_tasks", Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS},
     {"ridable_mow_start", Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_RID_START},
+    {"start_dump", Protocol::EU_IotCmd::IOT_CMD_TASK_START_DUMP_GRASS},
+    {"stop_dump", Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_DUMP_GRASS},
 
     {"area_set", Protocol::EU_IotCmd::IOT_CMD_MAP_AREA_SET},
     {"ridable_area_set", Protocol::EU_IotCmd::IOT_CMD_MAP_RID_SET},

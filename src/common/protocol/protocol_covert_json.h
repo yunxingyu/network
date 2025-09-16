@@ -241,6 +241,12 @@ public:
         case EU_IotCmd::IOT_CMD_TASK_MOW_RID_START:
             protocol_data.task_cmd = TaskCtrlCmd::START_RID_MOW_TASK;
             break;
+        case EU_IotCmd::IOT_CMD_TASK_START_DUMP_GRASS:
+            protocol_data.task_cmd = TaskCtrlCmd::START_DUMP_GRASS_TASK;
+            break;
+        case EU_IotCmd::IOT_CMD_TASK_STOP_DUMP_GRASS:
+            protocol_data.task_cmd = TaskCtrlCmd::STOP_DUMP_GRASS_TASK;
+            break;
         default:
             return false;
         }

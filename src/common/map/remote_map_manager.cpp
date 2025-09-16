@@ -7,6 +7,7 @@
 #include "file_utils.h"
 #include "ld_log.h"
 #include "file_param_info.h"
+#include "event_service.h"
 
 #define  MOW_MAP_PATH_DIR "/mnt/UDISK/mow_map"  //地图文件文件缓存存储位置
 
@@ -470,6 +471,8 @@ void RemoteMapManager::SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
     nlohmann::json root_json = map_area_info;
     std::string buffer = root_json.dump();
     FileUtils::WriteBinaryFile(AREA_SETTING, buffer.c_str(), strlen(buffer.c_str()));
+
+    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
 }
 
 void RemoteMapManager::GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info) {
@@ -542,4 +545,141 @@ void RemoteMapManager::LoadMapDumpAreaToFile(std::vector<MapAreaJson::DumpArea>&
 
     map_area_info.area_time = GetCurrTsStr();
     SaveMapAreaInfo(map_area_info);
+}
+
+bool RemoteMapManager::BuildMapFilePacket() {
+    if (SHM_NAVIMAP->ExistRemoteMap() == false) {
+        LOGE("map don`t exist");
+        return false;
+    }
+
+    MapData map_data;
+    if (SHM_NAVIMAP->getRemoteMapFromShm(map_data) == false) {
+        LOGE("getRemoteMapFromShm failed");
+        return false;
+    }
+
+    std::string file_path = BLUETOOTH_MAP_DIR;
+    if (FileUtils::FileExist(file_path)== false) {
+        LOGE("map %s don`t exist", file_path.c_str());
+        return false;
+    }
+
+    int size = FileUtils::GetFileSize(file_path);
+
+    std::vector<uint8_t> source_buffer;
+    source_buffer.resize(size);
+
+    if (FileUtils::ReadBinaryFile(file_path.c_str(), (uint8_t *)source_buffer.data(), source_buffer.size()) < 0) {
+        LOGE("ReadBinaryFile %s failed", file_path.c_str());
+        return false;
+    }
+
+    LdBleMapProtocolHead map_head;
+    MapParam map_param      = map_data.GetMapParam();
+    uint8_t *data_ptr       = (uint8_t *)source_buffer.data();
+    uint16_t *data_ptr16    = (uint16_t *)(data_ptr + 1);
+    map_head.header_len     = sizeof(map_head);
+    map_head.version        = MAP_PROTOCOL_VERSION;
+    map_head.contour_count  = data_ptr[0];
+    map_head.total_pos      = data_ptr16[0];
+    map_head.total_size     = sizeof(map_head) + size - sizeof(uint8_t) - sizeof(uint16_t);
+    map_head.width          = map_data.Width();
+    map_head.height         = map_data.Height();
+    map_head.resolution     = map_param.resolution_;
+    map_head.x_min          = map_param.x_min_;
+    map_head.y_min          = map_param.y_min_;
+    map_head.map_id         = map_param.GetId();
+
+    std::vector<uint8_t> exten_buffer;
+    exten_buffer.resize(sizeof(map_head) + size - sizeof(uint8_t) - sizeof(uint16_t));
+    memcpy(exten_buffer.data(), &map_head, sizeof(map_head));
+    memcpy(exten_buffer.data() + sizeof(map_head), (uint8_t *)(source_buffer.data() + sizeof(uint8_t) + sizeof(uint16_t)), size - sizeof(uint8_t) - sizeof(uint16_t));
+
+    LOGD("map_head param:header_len[%d],version[%d],contour_count[%d],total_pos[%d],total_size[%d],map_id[%lld]", 
+        map_head.header_len,map_head.version,map_head.contour_count,map_head.total_pos,map_head.total_size,map_head.map_id);
+
+    if (FileUtils::WriteBinaryFile(EXTENSION_BLUETOOTH_MAP_DIR, exten_buffer.data(), static_cast<int32_t>(exten_buffer.size())) == static_cast<int32_t>(exten_buffer.size())) {
+        LOGW("map %s save success", EXTENSION_BLUETOOTH_MAP_DIR);
+        return true;
+    }
+
+    return false;
+}
+
+bool RemoteMapManager::BuildBridgeFilePacket() {
+    if (SHM_NAVIMAP->ExistRemoteMap() == false) {
+        LOGE("map don`t exist");
+        return false;
+    }
+
+    MapData map_data;
+    if (SHM_NAVIMAP->getRemoteMapFromShm(map_data) == false) {
+        LOGE("getRemoteMapFromShm failed");
+        return false;
+    }
+
+    std::string file_path = BLUETOOTH_BRIDGE_DIR;
+    if (FileUtils::FileExist(file_path)== false) {
+        LOGE("bridge %s don`t exist", file_path.c_str());
+        return false;
+    }
+
+    int size = FileUtils::GetFileSize(file_path);
+
+    std::vector<uint8_t> source_buffer;
+    source_buffer.resize(size);
+
+    if (FileUtils::ReadBinaryFile(file_path.c_str(), (uint8_t *)source_buffer.data(), source_buffer.size()) < 0) {
+        LOGE("ReadBinaryFile %s failed", file_path.c_str());
+        return false;
+    }
+
+    LdBleBridgeProtocolHead bridge_head;
+    MapParam map_param          = map_data.GetMapParam();
+    uint8_t *data_ptr           = (uint8_t *)source_buffer.data();
+    uint16_t *data_ptr16        = (uint16_t *)(data_ptr + 1);
+    int file_size               = sizeof(bridge_head) + size - sizeof(uint8_t) - sizeof(uint16_t);
+    bridge_head.header_len      = sizeof(bridge_head);
+    bridge_head.version         = BRIDGE_PROTOCOL_VERSION;
+    bridge_head.bridge_count    = data_ptr[0];
+    bridge_head.total_pos       = data_ptr16[0];
+    bridge_head.total_size      = file_size;
+    bridge_head.map_id          = map_param.GetId();
+
+    std::vector<uint8_t> exten_buffer;
+    exten_buffer.resize(file_size);
+    memcpy(exten_buffer.data(), &bridge_head, sizeof(bridge_head));
+    memcpy(exten_buffer.data() + sizeof(bridge_head), (uint8_t *)(source_buffer.data() + sizeof(uint8_t) + sizeof(uint16_t)), size - sizeof(uint8_t) - sizeof(uint16_t));
+
+    LOGD("bridge_head param:header_len[%d],version[%d],bridge_count[%d],total_pos[%d],total_size[%d],map_id[%lld]", 
+        bridge_head.header_len,bridge_head.version,bridge_head.bridge_count,bridge_head.total_pos,bridge_head.total_size,bridge_head.map_id);
+
+    if (FileUtils::WriteBinaryFile(EXTENSION_BLUETOOTH_BRIDGE_DIR, exten_buffer.data(), static_cast<int32_t>(exten_buffer.size())) == static_cast<int32_t>(exten_buffer.size())) {
+        LOGW("bridge %s save success", EXTENSION_BLUETOOTH_BRIDGE_DIR);
+        return true;
+    }
+
+    return false;
+}
+
+bool RemoteMapManager::BuildIotMapTarGz() {
+    std::scoped_lock lock(map_mutex_, area_mutex_);
+
+    if (BuildMapFilePacket() == false || BuildBridgeFilePacket() == false) {
+        LOGE("BuildMapFilePacket or BuildBridgeFilePacket failed");
+        return false;
+    }
+
+    if (FileUtils::FileExist(AREA_SETTING)) {
+        std::string command = "cp " + std::string(AREA_SETTING) + " " + USERDATA_MP_DATA_DIR;
+        system(command.c_str());
+    }
+
+    std::string build_command = "cd " + std::string(USERDATA_MP_DATA_DIR) + " && tar -zcvf map.tar.gz iot_map.bin iot_bridge.bin area_setting.json";
+    system(build_command.c_str());
+
+    LOGD("BuildIotMapTarGz success");
+
+    return true;
 }

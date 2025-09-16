@@ -55,6 +55,8 @@ public:
             {EU_IotCmd::IOT_CMD_TASK_CHARGE_PAUSE, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_STOP_MOW_POINT, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_MOW_RID_START, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_START_DUMP_GRASS, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_TASK_STOP_DUMP_GRASS, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS, COVERT_FUN(StopAllTasks)},
 
             {EU_IotCmd::IOT_CMD_MAPPING, COVERT_FUN(MappingCtrl)},
