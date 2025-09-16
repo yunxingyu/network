@@ -74,6 +74,9 @@ typedef enum {
     LD_BLE_CMD_MAPPING_REQ_ALL_PATH         = 0x32,     // 请求建图历史路径
     LD_BLE_CMD_MAPPING_CUR_PATH             = 0x33,     // 建图实时路径数据
     LD_BLE_CMD_DELETE_MAP                   = 0x34,     // 删除地图
+    LD_BLE_CMD_ECEL_BRIGE                   = 0x35,     // 电子桥相关
+    LD_BLE_CMD_BUILD_BORDER                 = 0x36,     // 边界编辑
+    LD_BLE_CMD_MULTI_MAP                    = 0x37,     // 多地图操作
     LD_BLE_CMD_BUILD_DUMP                   = 0x38,     // 创建倒草区域
 
     LD_BLE_CMD_MOW_START                    = 0x40,     // 开始割草
@@ -86,12 +89,20 @@ typedef enum {
     LD_BLE_CMD_STOP_CUSTOM_AREA_MOW         = 0x47,     // 结束划区割草
     LD_BLE_CMD_START_GO_TARGET_POINT        = 0x48,     // 定点到达
     LD_BLE_CMD_STOP_GO_TARGET_POINT         = 0x49,     // 结束定点到达
-
     LD_BLE_CMD_STOP_ALL_TASKS               = 0x4A,     // 结束当前任务
     LD_BLE_CMD_ALGORITHM_FACTORY_TEST       = 0x4B,     // 算法跑机测试
     LD_BLE_CMD_MOW_REMOTE                   = 0x4C,     // 遥控割草指令
     LD_BLE_CMD_MOW_CUR_PATH                 = 0x4D,     // 割草实时路径
     LD_BLE_CMD_MOW_RID_START                = 0x4E,     // 开始骑线割草
+    LD_BLE_CMD_START_REGION_MOW             = 0x4F,     // 开始自动分区割草
+    LD_BLE_CMD_STOP_REGION_MOW              = 0x50,     // 结束自动分区割草
+    LD_BLE_CMD_CLEAN_MODE_CMD               = 0x51,     // 进入清洁模式
+    LD_BLE_CMD_NEST_MOW_START               = 0x52,     // 开始窝边草
+    LD_BLE_CMD_NEST_MOW_STOP                = 0x53,     // 结束窝边草
+    LD_BLE_CMD_SEND_FILE                    = 0x54,     // 蓝牙文件上传
+    LD_BLE_CMD_REQ_SEND_FILE                = 0x55,     // 请求传输指定文件指令
+    LD_BLE_CMD_START_DUMP_GRASS             = 0x56,     // 开始倒草
+    LD_BLE_CMD_STOP_DUMP_GRASS              = 0x57,     // 结束倒草
 
     LD_BLE_CMD_STATUS_REPORTED              = 0xFF      // 设备状态上报
 
