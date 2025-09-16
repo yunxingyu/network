@@ -13,9 +13,8 @@
 #include <filesystem>
 #include "platform_type.h"
 
-MapDataUploadThread::MapDataUploadThread() 
+MapDataUploadThread::MapDataUploadThread() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
-    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
 void MapDataUploadThread::OnInit()

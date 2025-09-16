@@ -12,9 +12,8 @@
 #include <nlohmann/json.hpp>
 #include "platform_type.h"
 
-TaskHandle::TaskHandle()
+TaskHandle::TaskHandle() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
-    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
 TaskHandle::~TaskHandle()
