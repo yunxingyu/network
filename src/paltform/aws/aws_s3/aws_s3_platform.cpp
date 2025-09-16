@@ -408,7 +408,7 @@ namespace AwsS3 {
         nlohmann::json query_param = {{"code", code}, {"sn", sn}, {"code_type", code_type}, {"verification_token", verification_token}};
         LOGD("%s", query_param.dump().c_str());
 
-        std::string code_url = url_prefix + "device/code";
+        std::string code_url = url_prefix + "device/v3/code";
 
         std::string response_param;
         int ret = client.SendPostRequest(code_url, {}, query_param.dump(), response_param, 30, "");

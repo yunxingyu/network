@@ -13,7 +13,6 @@
 
 #define MNT_UDISK_MP_DATA           "/mnt/UDISK/mp_data/"
 #define IOT_MAP_FILE_DIR            "/mnt/UDISK/mp_data/map.txt"
-#define IOT_MAP_ZIP_FILE_DIR        "/mnt/UDISK/mp_data/map.tar.gz"
 #define IOT_PATH_FILE_DIR           "/mnt/UDISK/mp_data/path.txt"
 
 /**
@@ -24,6 +23,7 @@ typedef struct {
 	uint8_t head_len;     // 头部长度 sizeof(LdPathDataHead)
 	uint8_t version;      // 协议版本号 1->2->3...
 	uint8_t point_size;   // 单个路径点大小 sizeof(Point2D)
+    uint16_t phi;         // -3140 - 3140
     uint32_t total_pos;   // 本包路径点个数 历史路径为全部路径点个数
 	uint32_t start_pos;   // 当前包路径起始点数 0[全部]
 	uint64_t path_id;     // 与一次清扫id绑定
@@ -176,7 +176,7 @@ public:
     bool GetEditBorderStart(bool &is_border_start);
 
     bool GetEditBorderEnd(bool &is_border_close);
-    bool GetHistoryPathData(void);
+    bool GetHistoryPathData(MowPath &mow_path);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

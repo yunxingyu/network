@@ -199,23 +199,13 @@ void TaskHandle::ReqAllPath()
     std::string str_path_data;
     MowPath mow_path;
     std::vector<char> buffer;
-    // uint32_t start_pos = 0;
-    // uint64_t buffer_len = 0;
 
-    if (!PathUtil::Instance()->GetHistoryPathData())
+    if (!PathUtil::Instance()->GetHistoryPathData(mow_path))
     {
         LOGE("GetHistoryPathData failed!");
         is_path_upload_thread_finish = true;
         return;
     }
-    
-    // if(PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
-    //     PathUtil::Instance()->ParseHistoryPath(mow_path, 0, buffer, buffer_len);
-    // }else{
-    //     LOGE("GetPathData failed");
-    //     is_path_upload_thread_finish = true;
-    //     return;
-    // }
 
     std::string str_file_name = TimeUUID::generateUUID();
     LOGD("has get all path data:%s", str_file_name.c_str());

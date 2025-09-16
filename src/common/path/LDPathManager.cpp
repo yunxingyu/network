@@ -71,13 +71,11 @@ namespace LDSpace {
         static double prev_angle_deg = 0.0;
 
         double diff = std::abs(angle_deg - prev_angle_deg);
-        LOGI("angle_deg[%f] prev_angle_deg[%f] diff[%f]",\
-                angle_deg,prev_angle_deg,diff);
+        // LOGI("angle_deg[%f] prev_angle_deg[%f] diff[%f]", angle_deg,prev_angle_deg,diff);
         diff = fmod(diff, 360.0); // 归一化到 [0, 360)
-        LOGI("fmod[%f]",diff);
+        // LOGI("fmod[%f]",diff);
         diff = std::min(diff, 360.0 - diff);
-        LOGI("std::min(diff, 360.0 - diff)[%f] threshold_deg[%f]",\
-            diff,threshold_deg);
+        // LOGI("std::min(diff, 360.0 - diff)[%f] threshold_deg[%f]", diff,threshold_deg);
         prev_angle_deg = angle_deg;
 
         return diff > threshold_deg;
@@ -123,8 +121,8 @@ namespace LDSpace {
             double dx = curr.x - prev_save.x;
             double dy = curr.y - prev_save.y;
             double distance_cm = std::sqrt(dx * dx + dy * dy) / 10.0;
-            LOGI("curr.x[%lu] prev_save.x[%lu] dx[%f] curr.y[%lu] prev_save.y[%lu] dy[%f]",\
-                curr.x,prev_save.x,dx,curr.y,prev_save.y,dy);
+            // LOGI("curr.x[%lu] prev_save.x[%lu] dx[%f] curr.y[%lu] prev_save.y[%lu] dy[%f]",
+            //     curr.x,prev_save.x,dx,curr.y,prev_save.y,dy);
 
             // 如果距离 >= 20 cm 或者是拐点 或者类型不一致，则保留该点
             // if ((distance_cm >= 10.0) || IsSharpTurn(prev, curr) || (prev.type != curr.type)) {
@@ -150,7 +148,7 @@ namespace LDSpace {
     }
 
     // 路径转换
-    bool PathConversion(const file_data_head_t &original_head,
+    bool PathConversion(const LdPathDataHead &original_head,
                         const std::vector<Point2D> &original_point,
                         const uint8_t &task_type,
                         LDPath_v1 &out_path) {
@@ -162,10 +160,9 @@ namespace LDSpace {
 
         out_path.vecPt.clear();
         // 初始化新版 header
-        file_data_head_t_v1 &out_head = out_path.head;
-        out_head.header_len = sizeof(file_data_head_t_v1);
-        out_head.ver_info = 1;
-        out_head.task_type = task_type;
+        LdPathDataHead &out_head = out_path.head;
+        out_head.head_len = sizeof(LdPathDataHead);
+        out_head.version = original_head.version;
         out_head.start_pos = original_head.start_pos;
         out_head.path_id = original_head.path_id;
         out_head.phi = 0; // 后面更新
@@ -177,7 +174,7 @@ namespace LDSpace {
                                       curr.type});
         }
         // 更新 header 字段
-        out_head.path_point_count = static_cast<int32_t>(out_path.vecPt.size());
+        out_head.total_pos = static_cast<int32_t>(out_path.vecPt.size());
         out_head.point_size = sizeof(Point2D_v1);
         out_head.phi = static_cast<int16_t>(in_points.back().phi); // 更新最后一个角度
         return true;

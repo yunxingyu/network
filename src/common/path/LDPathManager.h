@@ -28,7 +28,7 @@ namespace LDSpace {
 #pragma pack(pop)
 
     struct LDPath_v1 {
-        file_data_head_t_v1 head;
+        LdPathDataHead head;
         std::vector<Point2D_v1> vecPt;
     };
 
@@ -36,7 +36,7 @@ namespace LDSpace {
     //  original_head：为原始路径头 。
     //  original_point：原始路径集合
     //  out_path：输出参数。
-    bool PathConversion(const file_data_head_t &original_head, const std::vector<Point2D> &original_point, const uint8_t &task_type,
+    bool PathConversion(const LdPathDataHead &original_head, const std::vector<Point2D> &original_point, const uint8_t &task_type,
                           LDPath_v1 &out_path);
 
     // 对MowPath降采样
