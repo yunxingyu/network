@@ -72,9 +72,6 @@ void MapDataUploadThread::UploadThread()
             if (upload_inf_ptr_->StartUpload(map_data_upload_param, IOT_MAP_ZIP_FILE_DIR) != 0) {
                 LOGE("upload map data is fail");
             } else {
-                uint64_t map_id = SHM_NAVIMAP->GetRemoteMapId();
-
-                FileParamInfo::map_tar_time = std::to_string(map_id);
                 FileParamInfo::has_uploaded_map_id = has_uploading_map_id_;
                 FileParamInfo::sub_map_state = UPLOAD_SUCCESS;
                 LOGD("MapDataUploadThread::UploadThread End, upload map data is success");

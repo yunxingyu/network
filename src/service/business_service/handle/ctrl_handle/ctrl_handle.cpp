@@ -219,17 +219,7 @@ void CtrlHandle::factory_reset() {
     FileParamInfo::cur_used_area_id = "";
     FileParamInfo::has_uploaded_area_id = "";
 
-    FileParamInfo::map_tar_time = "";
-    FileParamInfo::path_time = "";
-    FileParamInfo::area_time = "";
-    FileParamInfo::ridable_area_time = "";
-
-    nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()},
-                                          {"map_tar_time", ""},
-                                          {"path_time", ""},
-                                          {"area_time", ""},
-                                          {"ridable_area_time", ""},
-                                          {"area", "{}"}};
+    nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()}};
 
     std::this_thread::sleep_for(std::chrono::seconds(10));
     StatusManagerService::Instance()->ReqUpdateStatus(factory_status_json);

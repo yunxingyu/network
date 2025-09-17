@@ -62,17 +62,15 @@ void MapAreaUploadThread::UploadThread()
         is_thread_finish_ = true;
         FileParamInfo::cur_used_area_id = "";
         FileParamInfo::has_uploaded_area_id = "";
-        FileParamInfo::area_time = "";
         return;
     }
     // 上传直到成功，或者被外界中断
     while (!stop_thread_) {
         // 上传数据
         if (upload_inf_ptr_->StartUpload(upload_param, str_forbid_info.c_str(), str_forbid_info.length()) == 0) {
-            LOGI("MapAreaUploadThread::UploadThread success. update area_time ... ");
+            LOGI("MapAreaUploadThread::UploadThread success.");
             FileParamInfo::need_upload_area = false;
             FileParamInfo::sub_area_state = UPLOAD_SUCCESS;
-            FileParamInfo::area_time = has_uploading_area_time_;
             FileParamInfo::has_uploaded_area_id = has_uploading_area_time_;
             break;
         } else {
@@ -192,7 +190,6 @@ void MapAreaUploadThread::UploadRidAreaThread() {
         is_rid_uploading_ = false;
         FileParamInfo::cur_used_area_id = "";
         FileParamInfo::has_uploaded_area_id = "";
-        FileParamInfo::area_time = "";
         return;
     }
 
@@ -201,7 +198,6 @@ void MapAreaUploadThread::UploadRidAreaThread() {
         if (upload_inf_ptr_->StartUpload(upload_param, str_rid_area_info.c_str(), str_rid_area_info.length()) == 0) {
             LOGI("MapAreaUploadThread::UploadRidAreaThread success. update rid_area_time ... ");
             FileParamInfo::need_upload_rid_area = false;
-            FileParamInfo::ridable_area_time = FileParamInfo::has_uploaded_rid_area_id = TimeUUID::generateUUID();
             break;
         } else {
             LOGE("MapAreaUploadThread::UploadRidAreaThread upload fail");

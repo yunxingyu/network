@@ -17,13 +17,7 @@ public:
     }
 
     void OnInit();
-
-    /**
-     * @brief 开始上传地图等数据，先stop再start
-     * @param map_tar_time =="" 无需上传地图数据
-     * @param his_path_time  =="" 无需上传地图数据
-     * @param area_time   =="" 无需上传地图数据
-     */
+    
     void StartUploadMapThread();
 
     void StartUploadMapAreaThread();

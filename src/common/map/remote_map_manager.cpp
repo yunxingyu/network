@@ -54,11 +54,6 @@ void RemoteMapManager::OnInit()
         FileParamInfo::has_uploaded_path_id = "";
         FileParamInfo::cur_used_area_id = "";
         FileParamInfo::has_uploaded_area_id = "";
-
-        FileParamInfo::map_tar_time = "";
-        FileParamInfo::path_time = "";
-        FileParamInfo::area_time = "";
-        FileParamInfo::ridable_area_time = "";
     }else{
         std::string str_map_id = std::to_string(map_id);
         FileParamInfo::cur_used_map_id = str_map_id;
@@ -66,13 +61,11 @@ void RemoteMapManager::OnInit()
 
         MapAreaJson::MapAreaInfo map_area_info;
         GetMapAreaInfo(map_area_info);
-        FileParamInfo::area_time = map_area_info.area_time;
-        LOGD("RemoteMapManager::OnInit() area_time:[%s]", FileParamInfo::area_time().c_str());
+        LOGD("RemoteMapManager::OnInit() area_time:[%s]", map_area_info.area_time.c_str());
 
         MapAreaJson::MapRidAreaInfo map_rid_area_info;
         GetMapRidAreaInfo(map_rid_area_info);
-        FileParamInfo::ridable_area_time = map_rid_area_info.area_time;
-        LOGD("RemoteMapManager::OnInit() ridable_area_time:[%s]", FileParamInfo::ridable_area_time().c_str());
+        LOGD("RemoteMapManager::OnInit() ridable_area_time:[%s]", map_rid_area_info.area_time.c_str());
     }
 
     LOGD("RemoteMapManager::OnInit() end, cur_map_id_ is %s", FileParamInfo::cur_used_map_id().c_str());
@@ -213,7 +206,6 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
     map_area_info.remote_forbid_areas.push_back(remote_forbid_area);
 
     map_area_info.area_time = GetCurrTsStr();
-    //FileParamInfo::area_time = map_area_info.area_time;
     SaveMapAreaInfo(map_area_info);
 
     return true;
@@ -336,7 +328,6 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
     }
 
     map_area_info.area_time = GetCurrTsStr();
-    //FileParamInfo::area_time = map_area_info.area_time;
     SaveMapAreaInfo(map_area_info);
 }
 

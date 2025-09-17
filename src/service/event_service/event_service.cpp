@@ -339,11 +339,6 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     FileParamInfo::cur_used_area_id = "";
     FileParamInfo::has_uploaded_area_id = "";
 
-    FileParamInfo::map_tar_time = "";
-    FileParamInfo::path_time = "";
-    FileParamInfo::area_time = "";
-    FileParamInfo::ridable_area_time = "";
-
     FileParamInfo::sub_map_state = UPLOAD_NOT_NEEDED;
     FileParamInfo::sub_area_state = UPLOAD_NOT_NEEDED;
     LOGW("sub_map_state:%d,sub_area_state:%d", FileParamInfo::sub_map_state(), FileParamInfo::sub_area_state());
@@ -443,10 +438,6 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
         FileParamInfo::has_uploaded_path_id = "";
         FileParamInfo::cur_used_area_id = "";
         FileParamInfo::has_uploaded_area_id = "";
-
-        FileParamInfo::map_tar_time = "";
-        FileParamInfo::path_time = "";
-        FileParamInfo::area_time = "";
     }
 }
 
@@ -462,10 +453,10 @@ void EventBusService::ev_stop_mapping_acc_handle(EvMsg &msg) {
 void EventBusService::ev_req_save_mow_record_handle(EvMsg &msg) {
     LOGI("ev_req_save_mow_record_handle");
     if (msg.data_len > 0){
-        uint8_t type = *(uint8_t *)(msg.data);
+        ModMowRecordFb mow_record_fb = *(ModMowRecordFb *)(msg.data);
         auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
         if (record_cloud_obj) {
-            record_cloud_obj->SaveMowRecord(type);
+            record_cloud_obj->SaveMowRecord(mow_record_fb);
         }
     }
     else
