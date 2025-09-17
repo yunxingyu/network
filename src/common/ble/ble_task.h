@@ -69,6 +69,10 @@ private:
      */
     void UpdateStatus(nlohmann::json& root_json);
 
+    /**
+     * @brief 后台要求机器绑定时做证书校验
+     */
+    void SendCert();
 private:
 
     std::function<void(uint8_t, int)> ble_ctrl_rst_cb_; //结果回调函数

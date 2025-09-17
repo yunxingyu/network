@@ -1,0 +1,103 @@
+/**
+ * @file ble_file_transfer.h
+ * @author zhoukanghua (zhoukanghua@ldrobot.com)
+ * @brief 蓝牙传文件
+ * @version 0.1
+ * @date 2025-07-04
+ * 
+ * @copyright Copyright (c) 2025
+ * 
+ */
+#pragma once
+
+#include "ble_client.h"
+#include "ld_ble_protocol.h"
+#include <thread>
+#include <mutex>
+#include "remote_map_manager.h"
+
+#pragma pack(push, 1)
+
+#define BLE_FILE_PROTOCOL_VERSION   1   // 蓝牙传文件协议头
+
+typedef enum {
+    FILE_TYPE_MAP = 0,          // 地图
+    FILE_TYPE_ECEL_BRIDGE = 1,  // 电子桥
+
+    FILE_TYPE_NULL = 255,       // 无用
+} LdBleFileType;
+
+typedef struct {
+    uint8_t header_len;     // 头部长度 sizeof(LdBleFileProtocolHead)
+    uint8_t version;        // 协议版本号
+    uint8_t type;           // 文件类型
+    uint16_t pack_index;    // 包序号
+    uint16_t total_pack;    // 总包数
+    uint16_t file_id;       // 文件id，每次传输唯一，时间戳生成并通过哈希算法计算
+} LdBleFileProtocolHead;
+
+#pragma pack(pop)
+
+#define BLE_FILE_TRANSFER BleFileTransfer::GetInstance()
+
+class BleFileTransfer {
+public:
+    BleFileTransfer(const BleFileTransfer &p_BleFileTransfer) = delete;
+    BleFileTransfer &operator=(const BleFileTransfer &p_BleFileTransfer) = delete;
+    ~BleFileTransfer();
+    static BleFileTransfer *GetInstance();
+
+    void StartSendMapFile();
+    void StopSendMapFile();
+    void StartSendBridgeFile();
+    void StopSendBridgeFile();
+
+    /**
+     * @brief 文件子包处理
+     * 
+     * @param cmd_data 
+     * @param cmd_len 
+     */
+    void ReqSendFileHandle(const std::string &cmd_data, int cmd_len);
+
+private:
+    BleFileTransfer(/* args */);
+
+    /**
+     * @brief 发送地图文件线程
+     * 
+     */
+    void SendMapFileThread(void);
+
+    /**
+     * @brief 发送电子桥文件线程
+     * 
+     */
+    void SendBridgeFileThread(void);
+
+    /**
+     * @brief 地图子包处理
+     * 
+     * @param cmd_data 
+     * @param cmd_len 
+     */
+    void SendMapSubFile(const std::string &cmd_data, int cmd_len);
+
+    /**
+     * @brief 电子桥子包处理
+     * 
+     * @param cmd_data 
+     * @param cmd_len 
+     */
+    void SendBridgeSubFile(const std::string &cmd_data, int cmd_len);
+
+public:
+    static BleFileTransfer *instance_;
+    static std::mutex instance_mutex_;
+    std::mutex ble_mutex_;
+
+    std::thread send_map_thread_;
+    std::thread send_bridge_thread_;
+    bool map_thread_flag_                   {false};
+    bool bridge_thread_flag_                {false};
+};

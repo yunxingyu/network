@@ -65,15 +65,6 @@ void MapDataUploadThread::UploadThread()
         map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
     }
 
-    if (RemoteMapManager::Instance()->BuildIotMapTarGz() == false) {
-        LOGE("MapDataUploadThread::UploadThread End, build iot map tar gz failed");
-        is_thread_finish_ = true;
-        FileParamInfo::cur_used_map_id = "";
-        FileParamInfo::has_uploaded_map_id = "";
-        FileParamInfo::map_tar_time = "";
-        return;
-    }
-
     // 上传地图
     if(is_need_upload_map){
 

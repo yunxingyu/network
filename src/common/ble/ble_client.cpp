@@ -9,6 +9,7 @@
 #include "gatt_service.h"
 #include "ld_log.h"
 #include <cstdio>
+#include "ble_file_transfer.h"
 
 BleClient::BleClient() : ModelBle() {
 }
@@ -258,11 +259,6 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
     std::string str = std::string(recv_data.data(), buff_len);
     LOGD("recv_data:cmd[0x%x],len[%d],data:%s", recv_total_package.pack_cmd, buff_len, str.c_str());
 
-    if (recv_total_package.pack_cmd == LdBleByteCmd::LD_BLE_CMD_REQ_CERT) {
-        LOGD("start req_cert");
-        SendCert();
-    }
-
     ble_task_ptr_->RecvMessageProcessor(recv_total_package.pack_type, recv_total_package.pack_cmd, (uint8_t *)recv_data.data(), buff_len);
 
     if (is_distribute_net_ == true) {
@@ -271,31 +267,4 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
     }
 
     return;
-}
-
-void BleClient::SendCert() {
-    std::string file_path = "/oem/bin/sys_data/factory/machine_info.json";
-    Json::Value root;
-    if (FileUtils::FileExist(file_path) == false) {
-        LOGE("Production accident factory error!!!!");
-        return;
-    }
-    if (JsoncppParseRead().ReadFileToJson(file_path, root) == false) {
-        LOGE("Read json from file %s failed", file_path);
-        return;
-    }
-    
-    std::string aws_iot_cert_file;
-    if (root.isMember("aws_iot_cert_file") && root["aws_iot_cert_file"].isString()) {
-        aws_iot_cert_file = root["aws_iot_cert_file"].asString();
-        LOGI("aws_iot_cert_file:%s\n", aws_iot_cert_file.c_str());
-        char cert_str[2048] = {0};
-        int cert_len = FileUtils::GetFileSize(aws_iot_cert_file);
-        FileUtils::ReadBinaryFile(aws_iot_cert_file.c_str(), cert_str, cert_len);
-        char send_cert_factory_reset[33] = "";
-        memcpy(send_cert_factory_reset, cert_str + 31, 32);
-        Json::Value cert;
-        cert["cert"] = send_cert_factory_reset;
-        SendData(PACKAGE_TYPE_CMD_CTL, LdBleByteCmd::LD_BLE_CMD_REQ_CERT, (char *)cert.toStyledString().c_str(), cert.toStyledString().size());
-    }
 }

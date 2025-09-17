@@ -22,6 +22,7 @@
 #include "model_manager.h"
 #include "network_config.h"
 #include "map_status.h"
+#include "ble_file_transfer.h"
 
 #include <filesystem>
 
@@ -423,9 +424,18 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
     }
     // 保存建图边缘路径
     std::string map_id;
-    if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id)) {
+    if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id) && RemoteMapManager::Instance()->BuildIotMapTarGz()) {
         FileParamInfo::cur_used_map_id = map_id;
         FileParamInfo::cur_used_path_id = map_id;
+
+        LOGD("ev_mapping_remote_ctrl_path_done_handle, bt_state:%d", ConnectedStatus::bt_state());
+        if (ConnectedStatus::bt_state() == 1) {
+            BLE_FILE_TRANSFER->StopSendMapFile();
+            BLE_FILE_TRANSFER->StartSendMapFile();
+            SleepMs(50);
+            BLE_FILE_TRANSFER->StopSendBridgeFile();
+            BLE_FILE_TRANSFER->StartSendBridgeFile();
+        }
     } else {
         FileParamInfo::cur_used_map_id = "";
         FileParamInfo::has_uploaded_map_id = "";
