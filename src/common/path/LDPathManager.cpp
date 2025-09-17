@@ -100,7 +100,7 @@ namespace LDSpace {
         snprintf(buf, sizeof(buf), "downsampling_path_%d.txt",atomic_id.load());
         std::string downsampling_file_name(buf);
         // 记录原路径数据；
-        WirtePoint2File(original_path,original_path_file_name);
+        // WirtePoint2File(original_path,original_path_file_name);
 
         const auto &in_points = original_path.path_points;
         if (in_points.empty()) {
@@ -144,7 +144,7 @@ namespace LDSpace {
         out_path.path_id = original_path.path_id;
         out_path.path_len = static_cast<uint32_t>(out_path.path_points.size());
         // 记录降采样之后的路径数据；
-        WirtePoint2File(out_path,downsampling_file_name);
+        // WirtePoint2File(out_path,downsampling_file_name);
     }
 
     // 路径转换
