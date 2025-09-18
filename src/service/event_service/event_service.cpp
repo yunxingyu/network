@@ -260,19 +260,14 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
 
 void EventBusService::ev_firmware_upgrade_done_handle(EvMsg &msg) {
     LOGI("**********ota upgrade done handle");
-    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
-    DevModelStatus::ota_status.ota_progress = 100;
-    DevModelStatus::change_ota_status();
-    nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status}};
-    StatusManagerService::Instance()->ReqUpdateStatus(ota_status_json);
+    DevModelStatus::update_ota_status(DevModelStatus::EU_OtaState::SUCCESS, 100);
+    nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status()}};
 }
 
 void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg &msg) {
     LOGI("**********ota upgrade_fail handle");
-    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
-    DevModelStatus::change_ota_status();
-    nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status}};
-    StatusManagerService::Instance()->ReqUpdateStatus(ota_status_json);
+    DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::FAILED);
+    nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status()}};
 }
 
 void EventBusService::ev_appointment_task_change_handle(EvMsg &msg) {
@@ -575,12 +570,7 @@ void EventBusService::ev_aws_publish_timeout(EvMsg &msg) {
 
 void EventBusService::ev_ota_firmware_satrt(EvMsg &msg) {
     LOGD("EventBusService::ev_ota_firmware_satrt ");
-    // if (DevModelStatus::ota_status.ota_state != DevModelStatus::EU_OtaState::UPGRADING) {
-    //     // 测试手动拷贝升级包，直接运行 /oem/mowpack/bin/mpt -p EV_OTA_FIRMWARE_START 开始升级时，
-    //     // ota_state 不等于 UPGRADING
-    //     LOGD("EventBusService::ev_ota_firmware_satrt  ota_state to upgrading ");
-    //     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
-    // }
+    DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::UPGRADING);
 }
 
 void EventBusService::ev_mow_status_change_handle(EvMsg& msg) {

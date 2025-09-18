@@ -10,7 +10,7 @@
 namespace DevModelStatus {
     ParamMonitor<EU_DevModel> dev_model{EU_DevModel::IDLE};
     ParamMonitor<std::string> curpath{""};
-    OtaStatus ota_status{EU_OtaState::WAIT_DOWNLOAD, 0};
+    ParamMonitor<OtaStatus> ota_status{{EU_OtaState::NONE, 0}};
     ParamMonitor<MowingStatus> mowing_status{{0, 0}};
 
     ParamMonitor<bool> mow_remote_flag(false); 
@@ -44,6 +44,31 @@ namespace DevModelStatus {
     void on_mow_task_changed() {
         mow_task_changed = 1;
         LOGD("mow_task changed, triggering callback");
+    }
+
+    void on_ota_status_changed() {
+        ota_status_changed = true;
+        LOGD("ota_status changed, triggering callback");
+    }
+
+    // 便捷的ota_status更新函数
+    void update_ota_state(EU_OtaState state) {
+        OtaStatus status = ota_status();
+        status.states = state;
+        ota_status = status;
+    }
+
+    void update_ota_progress(int progress) {
+        OtaStatus status = ota_status();
+        status.progress = progress;
+        ota_status = status;
+    }
+
+    void update_ota_status(EU_OtaState state, int progress) {
+        OtaStatus status = ota_status();
+        status.states = state;
+        status.progress = progress;
+        ota_status = status;
     }
 
     // 实现 modeToString 函数
@@ -135,6 +160,11 @@ namespace DevModelStatus {
         mow_task.RegisterChangedCallback([](const MowTask& new_task) {
             on_mow_task_changed();
         });
+        
+        // 注册ota_status变化回调
+        ota_status.RegisterChangedCallback([](const OtaStatus& new_status) {
+            on_ota_status_changed();
+        });
     }
 
     void get_all_status(nlohmann::json &root_json) {
@@ -225,30 +255,25 @@ namespace DevModelStatus {
         if (ota_upgrade_type == 1) {
             return;
         }
+        
         if (dev_model() == EU_DevModel::OTA) {
-            static int progress = 0;
-            if (ota_status.ota_state == EU_OtaState::DOWNLOADING) {
-                if (progress != ota_status.ota_progress) {
-                    LOGD("progress:%d, ota_status.ota_progress:%d", progress, ota_status.ota_progress);
-                    root_json.merge_patch({{"ota_status", ota_status}});
-                    progress = ota_status.ota_progress;
-                    if (progress == 100) {
-                        ota_status.ota_state = EU_OtaState::UPGRADING;
-                    }
-                }
-            } else if (ota_status.ota_state == EU_OtaState::UPGRADING) {
-                ModOtaProgressFb ota_upgrade_progress;
-                DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
-                ota_status.ota_progress = (int)((ota_upgrade_progress.total_progress - 80) / 0.2);
-                root_json.merge_patch({{"ota_status", ota_status}});
-            } else if (ota_status.ota_state == EU_OtaState::MD5_ERROR ||
-                       ota_status.ota_state == EU_OtaState::FAILED ||
-                       ota_status.ota_state == EU_OtaState::SUCCESS) {
-                root_json.merge_patch({{"ota_status", ota_status}});
+            OtaStatus current_status = ota_status();
+            ModOtaProgressFb ota_upgrade_progress;
+            DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);
+            if (current_status.progress != ota_upgrade_progress.total_progress) {
+                LOGW("ota_status progress changed, progress:%d -> %d", current_status.progress, ota_upgrade_progress.total_progress);
+                current_status.progress = ota_upgrade_progress.total_progress;
+                ota_status = current_status; // 触发回调
             }
-        } else if (ota_status_changed) {
-            root_json.merge_patch({{"ota_status", ota_status}});
-            ota_status_changed.reset();
+        }
+
+        // 检查ota_status是否有变化
+        if (ota_status) {
+            ota_status.reset();
+            nlohmann::json ota_status_json = ota_status();
+            ota_status_json["time"] = GetSystemTickMs();
+            root_json.merge_patch({{"ota_status", ota_status_json}});
+            LOGD("ota_status changed, states:%d, progress:%d", static_cast<int>(ota_status().states), ota_status().progress);
         }
     }
 

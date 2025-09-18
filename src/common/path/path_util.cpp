@@ -266,12 +266,12 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d",total_pos, total_pos_old, total_pos_new, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos);
 
     int32_t head_len = sizeof(LdPathDataHead);
-    int path_len = all_path_len * sizeof(Point2D);
+    int path_len = cur_send_pos * sizeof(Point2D);
     LdPathDataHead s3_file_head;
     s3_file_head.head_len       = head_len;
     s3_file_head.version        = 1;
     s3_file_head.point_size     = sizeof(Point2D);
-    s3_file_head.total_pos      = all_path_len;
+    s3_file_head.total_pos      = cur_send_pos;
     s3_file_head.start_pos      = cur_start_pos;
     s3_file_head.path_id        = mow_path_.path_id;
     last_start_pos = s3_file_head.start_pos;

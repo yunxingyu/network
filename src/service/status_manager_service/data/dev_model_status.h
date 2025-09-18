@@ -75,7 +75,7 @@ std::string modeToString(EU_DevModel mode);
  * @brief OTA状态
  */
 enum class EU_OtaState {
-    WAIT_DOWNLOAD,      // 等待下载
+    NONE,               // 空闲
     DOWNLOADING,        // 下载中
     DOWNLOAD_SUCCESS,   // 下载成功
     DOWNLOAD_FAILED,    // 下载失败
@@ -85,7 +85,7 @@ enum class EU_OtaState {
     SUCCESS             // 升级成功
 };
 NLOHMANN_JSON_SERIALIZE_ENUM(EU_OtaState, {
-    {EU_OtaState::WAIT_DOWNLOAD, "wait_download"},
+    {EU_OtaState::NONE, "none"},
     {EU_OtaState::DOWNLOADING, "downloading"},
     {EU_OtaState::DOWNLOAD_SUCCESS, "download_success"},
     {EU_OtaState::DOWNLOAD_FAILED, "download_failed"},
@@ -96,10 +96,19 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_OtaState, {
 })
 
 struct OtaStatus {
-    EU_OtaState ota_state;
-    int ota_progress;
+    EU_OtaState states;
+    int progress;
+    
+    // 添加比较操作符
+    bool operator!=(const OtaStatus& other) const {
+        return states != other.states || progress != other.progress;
+    }
+    
+    bool operator==(const OtaStatus& other) const {
+        return !(*this != other);
+    }
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(OtaStatus, ota_state, ota_progress)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(OtaStatus, states, progress)
 
 /**
  * @brief 清扫面积
@@ -136,11 +145,10 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_MappingStatus, {
     {EU_MappingStatus::MAX_CNT, ""}
 })
 
-
 extern ParamMonitor<EU_DevModel> dev_model; // 设备模式
 extern ParamMonitor<std::string> curpath;   //当前路径
 extern ParamMonitor<std::string> mapping_path;   //当前路径
-extern OtaStatus ota_status;                // ota状态
+extern ParamMonitor<OtaStatus> ota_status;              // ota状态
 extern ParamMonitor<MowingStatus> mowing_status;          // 割草数据
 
 extern bool need_send_cur_path;  //是否需要发送当前路径
@@ -219,6 +227,11 @@ void update_mow_nest_path_id(uint64_t path_id);
  * OTA状态更新调用
  */
 void change_ota_status();
+
+// 便捷的ota_status更新函数
+void update_ota_state(EU_OtaState state);
+void update_ota_progress(int progress);
+void update_ota_status(EU_OtaState state, int progress);
 
 /**
  * @brief 参数初始化
