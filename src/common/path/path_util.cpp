@@ -136,94 +136,6 @@ void PathUtil::ParseHistoryPath(MowPath& mow_path, uint32_t start_pos, std::vect
     buffer_len = total_len;
 }
 
-bool PathUtil::GetMowRecordData(nlohmann::json& root_json, const std::string& str_time, int mode)
-{
-    ModMowRecordFb mow_record_fb;
-    if (mode == 1) {
-        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_ZONE_MOW_STATUS_FB, &mow_record_fb);
-    } else {
-        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_GLOBAL_MOW_STATUS_FB, &mow_record_fb);
-    }
-    //DevShmObj::dev_mod_shm.GetModByID(MOD_ID_MOW_RECORD, &mow_record_fb);
-    ModFusionPoseFb fusion_pose_fb;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_FUSION_POSE_FB, &fusion_pose_fb);
-
-    mow_record_data mow_record;
-    mow_record.pos              = Pose2D(fusion_pose_fb.trans_x / 1000.0f, fusion_pose_fb.trans_y / 1000.0f, fusion_pose_fb.yaw / 1000.0f);
-    mow_record.sn               = MachineInfo::dev_sn;
-   // mow_record.mow_cnt          = mow_record.mow_cnt + 1;
-    mow_record.mow_cnt          = mow_record_fb.recharge_times + 1; // devlop分支是这样的
-    mow_record.mowing_progress  = 100;
-    mow_record.charge_time      = 0;
-    mow_record.finish_cause     = 1;
-    mow_record.mow_time         = mow_record_fb.mow_time;
-    mow_record.mowing_area      = mow_record_fb.mow_area;
-    mow_record.charge_cnt       = mow_record_fb.recharge_times;
-    mow_record.start_cause      = mow_record_fb.start_reason;
-    mow_record.mow_mode         = mode;//mow_record_fb.mow_type;
-    mow_record.map_name         = str_time + "_map.txt";
-    mow_record.path_name        = str_time + "_path.txt";
-    mow_record.area_name        = str_time + "_area.txt";
-
-    uint64_t start_time     = mow_record_fb.start_time;
-    tm *utc_tm              = gmtime((const time_t *)&start_time); 
-
-    mow_record.rtc.Year     = utc_tm->tm_year + 1900 - 2000;
-    mow_record.rtc.Month    = utc_tm->tm_mon + 1;
-    mow_record.rtc.Date     = utc_tm->tm_mday;
-    mow_record.rtc.Hours    = utc_tm->tm_hour;
-    mow_record.rtc.Minutes  = utc_tm->tm_min;
-    mow_record.rtc.Seconds  = utc_tm->tm_sec;
-
-    nlohmann::json pos;
-    pos["x"]        = mow_record.pos.x;
-    pos["y"]        = mow_record.pos.y;
-    pos["angle"]    = 0;
-    nlohmann::json rtc;
-    rtc["year"]     = mow_record.rtc.Year;
-    rtc["month"]    = mow_record.rtc.Month;
-    rtc["date"]     = mow_record.rtc.Date;
-    rtc["weekday"]  = mow_record.rtc.WeekDay;
-    rtc["hour"]     = mow_record.rtc.Hours;
-    rtc["min"]      = mow_record.rtc.Minutes;
-    rtc["sec"]      = mow_record.rtc.Seconds;
-    rtc["rtc"]      = mow_record.rtc.power;
-
-    // 记录结束时间
-    nlohmann::json end_tm;
-    if (mow_record_fb.end_time > 1) {
-        auto utc_end_tm = gmtime((const time_t *)&mow_record_fb.end_time);
-        end_tm["year"] = utc_end_tm->tm_year + 1900 - 2000;
-        end_tm["month"] = utc_end_tm->tm_mon + 1;
-        end_tm["date"] = utc_end_tm->tm_mday;
-        end_tm["hour"] = utc_end_tm->tm_hour;
-        end_tm["min"] = utc_end_tm->tm_min;
-        end_tm["sec"] = utc_end_tm->tm_sec;
-    }
-
-    // 为mow_record_data创建一个子对象
-    nlohmann::json mow_record_data;
-    mow_record_data["mow_cnt"]          = mow_record.mow_cnt;
-    mow_record_data["charge_cnt"]       = mow_record.charge_cnt;
-    mow_record_data["mow_time"]         = mow_record.mow_time;
-    mow_record_data["mowing_area"]      = mow_record.mowing_area;
-    mow_record_data["mowing_progress"]  = mow_record.mowing_progress;
-    mow_record_data["start_cause"]      = mow_record.start_cause;
-    mow_record_data["finish_cause"]     = mow_record.finish_cause;
-    mow_record_data["mow_mode"]         = mow_record.mow_mode;
-    mow_record_data["sn"]               = mow_record.sn.c_str();
-    mow_record_data["map_name"]         = mow_record.map_name.c_str();
-    mow_record_data["path_name"]        = mow_record.path_name.c_str();
-    mow_record_data["area_name"]        = mow_record.area_name.c_str();
-    mow_record_data["pos"]              = pos;
-    mow_record_data["tm"]               = rtc;
-    mow_record_data["end_tm"]           = end_tm;
-
-    // 将mow_record_data添加到根对象中
-    root_json["mow_record_data"] = mow_record_data;
-    return true;
-}
-
 bool PathUtil::GetMapData(MapData& map_data)
 {
     return SHM_NAVIMAP->getRemoteMapFromShm(map_data);
@@ -235,112 +147,6 @@ bool PathUtil::GetRemoteMapArea(uint32_t &area)
     bool ret = SHM_NAVIMAP->GetRemoteMapArea(map_area_temp);
     area = int(map_area_temp * 0.05f * 0.05f);
     return ret;
-}
-
-void PathUtil::ParseMapData(MapData& map_data, uint64_t path_id, std::vector<char>& buffer, uint64_t& buffer_len)
-{
-    uint32_t map_len = map_data.MapSize();
-    MapParam map_param = map_data.GetMapParam();
-    uint32_t has_one = 0;
-    for (uint32_t i = 0; i < map_len; i++) {
-        if (map_data.GetMapDataPtr()[i] != 0) {
-            has_one++;
-        }
-    }
-    LOGD("one has:%u,map_len:%u,map_id:%lu,width:%u,height:%u,resolution::%f",has_one, map_len, map_data.GetId(), map_data.Width(), map_data.Height(), map_data.GetMapParam().resolution_);
-    LOGD("id:%d,x_min:%f,y_min:%f", map_param.GetId(), map_param.x_min_, map_param.y_min_);
-
-    int32_t head_len = sizeof(file_data_head_t);
-    int32_t info_len = sizeof(MapParam);
-    size_t new_size = (map_len + info_len + head_len);
-    file_data_head_t s3_file_head;
-    s3_file_head.header_len     = head_len + info_len;
-    s3_file_head.pack_index     = head_len;
-    s3_file_head.pack_max       = info_len;
-    s3_file_head.data_len       = map_len;
-    s3_file_head.time_stamp     = NowMs();
-    s3_file_head.angle          = 0;
-    s3_file_head.start_pos      = 0;
-    s3_file_head.path_id        = path_id;
-
-    // std::vector<char> map_buffer;
-    LOGD("head_len:%d,info_len:%d,map_len:%u,new_size:%d", head_len, info_len, map_len, new_size);
-    buffer.clear();
-    buffer.resize(new_size);
-    memcpy(buffer.data(), &s3_file_head, head_len);
-    memcpy(buffer.data() + head_len, &map_param, info_len);
-
-    int32_t lz4_out_len = LZ4_compress_default((const char *)map_data.GetMapDataPtr(), (char *)(buffer.data() + head_len + info_len), map_len, new_size);
-    buffer_len = lz4_out_len + head_len + info_len;
-
-    if (FileUtils::WriteBinaryFile(IOT_MAP_FILE_DIR, buffer.data(), static_cast<int32_t>(buffer_len)) == static_cast<int32_t>(buffer_len)) {
-        LOGW("GetRemoteMapArea save success");
-
-        // 压缩：地图和电子桥文件压缩，一块上传
-        if (FileUtils::FileExist(ELEC_BRIDGE_FILE_DIR)) {
-            char command[512] = {0};
-            snprintf(command, sizeof(command), "cp %s %s", ELEC_BRIDGE_FILE_DIR, MNT_UDISK_MP_DATA);
-            system(command);
-            memset(command, 0, sizeof(command));
-
-            snprintf(command, sizeof(command), "cd %s && tar -zcvf map.tar.gz map.txt elec_bridge.json", MNT_UDISK_MP_DATA);
-            system(command);
-        } else {
-            // iot兜底操作
-            char command[512] = {0};
-            snprintf(command, sizeof(command), "cd %s && tar -zcvf map.tar.gz map.txt", MNT_UDISK_MP_DATA);
-            system(command);
-        }
-    }
-}
-
-void PathUtil::ParseMapData()
-{
-    std::string map_file = "/oem/mowpack_2/bin/map_24217HGE001A0020.txt";
-
-    int data_len = FileUtils::GetFileSize(map_file.c_str());
-    if (data_len <= 0) {
-        LOGD("file size is 0");
-        return;
-    }
-
-    std::vector<char> buffer;
-    buffer.resize(data_len);
-    FileUtils::ReadBinaryFile(map_file.c_str(), buffer.data(), data_len);
-
-    int head_len = sizeof(file_data_head_t);
-    int info_len = sizeof(MapParam);
-
-    int lz4_out_len = data_len-head_len-info_len;
-    int new_size = 19804;
-
-    file_data_head_t s3_file_head_1;
-    memcpy(&s3_file_head_1, buffer.data(), head_len);
-
-    // s3_file_head.header_len     = head_len + info_len;
-    //     s3_file_head.pack_index     = head_len;
-    //     s3_file_head.pack_max       = info_len;
-    //     s3_file_head.data_len       = map_len;
-    //     s3_file_head.time_stamp     = NowMs();
-    //     s3_file_head.angle          = 0;
-    //     s3_file_head.start_pos      = 0;
-    //     s3_file_head.path_id        = path_id;
-    LOGD("head_len:%d,info_len:%d,map_len:%u,new_size:%d", s3_file_head_1.pack_index, s3_file_head_1.pack_max, s3_file_head_1.data_len, s3_file_head_1.header_len);
-
-    MapParam map_param_1;
-    memcpy((void*)(&map_param_1), buffer.data() + head_len, info_len);
-
-    uint8_t map_data_1[new_size] = {0};
-    int32_t map_len_1 = LZ4_decompress_safe((const char *)(buffer.data() + head_len + info_len), (char *)map_data_1, lz4_out_len, new_size);
-
-    LOGD("%d, %d", map_len_1, new_size);
-    //     int width_;
-    // int height_;
-    // float resolution_;
-    // float x_min_;
-    // float y_min_;
-    LOGD("id:%llu, width: %d, height: %d, x_min:%f, y_min:%f", map_param_1.GetId(), map_param_1.width_, map_param_1.height_, map_param_1.x_min_, map_param_1.y_min_);
-        
 }
 
 bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
@@ -361,27 +167,23 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     if (last_start_pos + last_send_pos == total_pos) {
         return false;
     }
-    LOGW("last_start_pos:%d,last_send_pos:%d,total_pos:%d",last_start_pos, last_send_pos, total_pos);
 
     if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
         return false;
     }
-    LOGI("GetPathPoint mow_path_.path_len[%u] increment[%u]",mow_path_.path_len,increment);
     LDSpace::PathDownsamplingMowPath(mow_path_, pathTemp);
     {
         // std::lock_guard<std::mutex> lock(mMutexMowPath_);
         mow_path_ = pathTemp;
     }
-    LOGI("PathDownsamplingMowPath mow_path_.path_len[%u]",mow_path_.path_len);
 
-    uint32_t all_path_len = mow_path_.path_len;
+    uint32_t cur_send_pos = mow_path_.path_len;
     uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
-
 
     if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
         return false;
     }
-    LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
+    LOGD("total_pos:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d",total_pos, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos);
 
     int32_t head_len = sizeof(LdPathDataHead);
     // int path_len = all_path_len * sizeof(Point2D);
@@ -389,7 +191,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     s3_file_head.head_len       = head_len;
     s3_file_head.version        = 1;
     s3_file_head.point_size     = sizeof(Point2D);
-    s3_file_head.total_pos      = all_path_len;
+    s3_file_head.total_pos      = cur_send_pos;
     s3_file_head.start_pos      = cur_start_pos;
     s3_file_head.path_id        = mow_path_.path_id;
     last_start_pos = s3_file_head.start_pos;

@@ -374,50 +374,6 @@ void RemoteMapManager::LoadMapRidAreaToFile(std::vector<MapAreaJson::RidArea> &r
     FileUtils::WriteBinaryFile(RIDABLE_AREA_SETTING, buffer.c_str(), strlen(buffer.c_str()));
 }
 
-bool RemoteMapManager::GetPathAndMapInfo(std::string& str_path_data, std::vector<char>& map_buffer, uint64_t& map_buffer_len)
-{
-    std::lock_guard<std::mutex> lock(map_mutex_);
-
-    uint64_t map_id = -1;
-    uint64_t path_id = 0;
-    MapData map_data;
-    if(PathUtil::Instance()->GetMapData(map_data) == false){
-        LOGE("form shm get map data failed!");
-    }
-    map_id = map_data.GetId();
-    if(map_id == 0){
-        return false;
-    }
-
-    // std::string root_dir = MOW_MAP_PATH_DIR;
-    // std::string map_path = root_dir + "/" + std::to_string(map_id);
-    // if(fs::exists(map_path)){
-
-    //     std::filesystem::directory_iterator dir_itor(map_path);
-    //     for (auto& ite : dir_itor)
-    //     {
-    //         if (ite.status().type() == std::filesystem::file_type::regular) //is file
-    //         {
-    //             std::string file_name = ite.path().extension().string();
-                
-    //             if(file_name.find("path_") == 0){
-    //                 std::string str_path_id = file_name.substr(5, file_name.length() - 5);
-    //                 path_id = std::stoull(str_path_id);
-
-    //                 std::ifstream file(ite.path().string().c_str());
-    //                 std::stringstream buffer;
-    //                 buffer << file.rdbuf(); // 读取整个文件内容到buffer
-    //                 str_path_data = buffer.str(); // 将读取的内容转换为字符串
-    //                 file.close();
-    //             }
-    //         }
-    //     }
-    // }
-
-    PathUtil::Instance()->ParseMapData(map_data, path_id, map_buffer, map_buffer_len);
-    return true;
-}
-
 void RemoteMapManager::GetMapAllAreaInfo(std::string& str_map_area_info)
 {
     std::lock_guard<std::mutex> lock(area_mutex_);
@@ -429,7 +385,6 @@ void RemoteMapManager::GetMapAllAreaInfo(std::string& str_map_area_info)
     str_map_area_info = root_json.dump();
 }
 
-
 void RemoteMapManager::GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
 {    
     if (FileUtils::FileExist(AREA_SETTING) == false) {
@@ -438,20 +393,21 @@ void RemoteMapManager::GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
             {"remote_forbid_areas", nlohmann::json::array()}, 
             {"forbid_areas", nlohmann::json::array()}, 
             {"custom_areas", nlohmann::json::array()},
-            {"dump_grass_areas", nlohmann::json::array()}
+            {"dump_grass_areas", nlohmann::json::array()},
+            {"ridable_areas", nlohmann::json::array()}
         };
         std::string area_info_json = root_json.dump();
         FileUtils::WriteBinaryFile(AREA_SETTING, area_info_json.c_str(), area_info_json.size());
     }
 
     nlohmann::json root_json;
-    try{
+    try {
         std::ifstream area_file(AREA_SETTING);
         area_file >> root_json;
         area_file.close();
-    }catch (nlohmann::json::parse_error& e){
+    } catch (nlohmann::json::parse_error &e) {
         LOGE("parse get remote forbid data error");
-        root_json = {{"remote_forbid_areas", nlohmann::json::array()}, {"forbid_areas", nlohmann::json::array()}, {"custom_areas", nlohmann::json::array()}};
+        root_json = {{"remote_forbid_areas", nlohmann::json::array()}, {"forbid_areas", nlohmann::json::array()}, {"custom_areas", nlohmann::json::array()}, {"dump_grass_areas", nlohmann::json::array()}, {"ridable_areas", nlohmann::json::array()}};
     }
 
     map_area_info = root_json;
@@ -539,6 +495,7 @@ void RemoteMapManager::LoadMapDumpAreaToFile(std::vector<MapAreaJson::DumpArea>&
 }
 
 bool RemoteMapManager::BuildMapFilePacket() {
+    std::scoped_lock lock(map_mutex_, area_mutex_);
     if (SHM_NAVIMAP->ExistRemoteMap() == false) {
         LOGE("map don`t exist");
         return false;
@@ -599,6 +556,7 @@ bool RemoteMapManager::BuildMapFilePacket() {
 }
 
 bool RemoteMapManager::BuildBridgeFilePacket() {
+    std::scoped_lock lock(map_mutex_, area_mutex_);
     if (SHM_NAVIMAP->ExistRemoteMap() == false) {
         LOGE("map don`t exist");
         return false;
@@ -655,8 +613,6 @@ bool RemoteMapManager::BuildBridgeFilePacket() {
 }
 
 bool RemoteMapManager::BuildIotMapTarGz() {
-    std::scoped_lock lock(map_mutex_, area_mutex_);
-
     if (BuildMapFilePacket() == false || BuildBridgeFilePacket() == false) {
         LOGE("BuildMapFilePacket or BuildBridgeFilePacket failed");
         return false;
@@ -667,6 +623,7 @@ bool RemoteMapManager::BuildIotMapTarGz() {
         system(command.c_str());
     }
 
+    std::scoped_lock lock(map_mutex_, area_mutex_);
     std::string build_command = "cd " + std::string(USERDATA_MP_DATA_DIR) + " && tar -zcvf map.tar.gz iot_map.bin iot_bridge.bin area_setting.json";
     system(build_command.c_str());
 

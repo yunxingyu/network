@@ -113,16 +113,6 @@ public:
      */
     void LoadMapRidAreaToFile(std::vector<MapAreaJson::RidArea> &ridable_areas, std::vector<int>& delete_ridable_area);
 
-    /**
-     * @brief 获取地图以及建图路径数据
-     * @param str_path_data 
-     * @param map_buffer 
-     * @param map_buffer_len 
-     * @return true 
-     * @return false 
-     */
-    bool GetPathAndMapInfo(std::string& str_path_data, std::vector<char>& map_buffer, uint64_t& map_buffer_len);
-
     /**'
      * 获取地图区域数据
      */

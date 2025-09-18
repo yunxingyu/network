@@ -1,5 +1,4 @@
 #include "aws_s3_platform.h"
-
 #include "dev_param_info.h"
 #include "http_util.h"
 #include "ld_log.h"
@@ -112,6 +111,17 @@ namespace AwsS3 {
         std::string verification_token = HttpUtil::get_ld_token(sn);
 
         nlohmann::json query_param = {{"filename", file_name}, {"sn", sn}, {"category", category}, {"sub_category", sub_category}, {"verification_token", verification_token}};
+        
+        if (sub_category == S3_FILE_TYPE_RECORD) {
+            MowRecordData mow_record_data;
+            if (ParseMowRecordData(file_name, mow_record_data) == false) {
+                LOGE("ParseMowRecordData failed");
+                return false;
+            }
+
+            query_param["mow_record_data"] = mow_record_data;
+        }
+
         LOGD("%s", query_param.dump().c_str());
 
         std::string presign_url = url_prefix + "device/v2/presigned_url";
@@ -477,6 +487,66 @@ namespace AwsS3 {
         }
 
         LOGD("parse_s3_param success ...... ");
+        return true;
+    }
+
+    bool AwsS3Platform::ParseMowRecordData(const std::string& file_name, MowRecordData& mow_record_data) {
+        if (FileUtils::FileDirExists(MOW_RECORD_FILE_TMP_DIR) == true) {
+            FileUtils::RemoveDir(MOW_RECORD_FILE_TMP_DIR);
+        }
+        FileUtils::CreateDir(MOW_RECORD_FILE_TMP_DIR);
+        std::string command = "cd " + std::string(MOW_RECORD_FILE_DIR) + " && tar -zxvf " + file_name + " -C " + std::string(MOW_RECORD_FILE_TMP_DIR);
+        system(command.c_str());
+        // TODO:从MOW_RECORD_FILE_TMP_DIR中找到record_data开头的的json文件，并读取文件内容到param中
+        std::string param;
+        std::vector<std::string> file_list;
+        FileUtils::GetRegFileListWaitoutDots(MOW_RECORD_FILE_TMP_DIR, file_list);
+        bool find_ok = false;
+        for (auto it = file_list.begin(); it != file_list.end(); it++) {
+            if (it->find("record_data") != std::string::npos) {
+                std::string file_path = std::string(MOW_RECORD_FILE_TMP_DIR) + "/" + *it;
+                if (FileUtils::ReadFileToStr(file_path.c_str(), param) == false) {
+                    LOGE("ReadFileToStr failed, file:%s", file_path.c_str());
+                } else {
+                    find_ok = true;
+                }
+                break;
+            }
+        }
+
+        if (FileUtils::FileDirExists(MOW_RECORD_FILE_TMP_DIR) == true) {
+            FileUtils::RemoveDir(MOW_RECORD_FILE_TMP_DIR);
+        }
+        
+        if (find_ok == false) {
+            LOGE("find record_data failed");
+            return false;
+        }
+
+        try {
+            LOGD("Parsing JSON param: %s", param.c_str());
+            nlohmann::json json_param = nlohmann::json::parse(param);
+            
+            // 检查是否有嵌套的 mow_record_data 结构
+            if (json_param.contains("mow_record_data")) {
+                LOGD("Found nested mow_record_data structure");
+                mow_record_data = json_param["mow_record_data"];
+            } else {
+                LOGD("No nested structure, parsing directly");
+                // 如果没有嵌套结构，直接解析
+                mow_record_data = json_param;
+            }
+            LOGD("Successfully parsed MowRecordData");
+        } catch (nlohmann::json::parse_error &e) {
+            LOGE("parse upload param failed: %s", e.what());
+            return false;
+        } catch (nlohmann::json::out_of_range &e) {
+            LOGE("JSON key not found: %s", e.what());
+            return false;
+        } catch (std::exception &e) {
+            LOGE("Unexpected error: %s", e.what());
+            return false;
+        }
         return true;
     }
 }
