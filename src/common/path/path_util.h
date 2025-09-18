@@ -57,6 +57,17 @@ class PathUtil
 {
 private:
     PathUtil(){}
+
+    /**
+     * @brief 从mow_path_src中获取path_num个路径点，并赋值给mow_path_dst
+     * 
+     * @param path_num 路径点个数
+     * @param mow_path_src 路径点赋值前的路径
+     * @param mow_path_dst 路径点赋值后的路径
+     * @return true 
+     * @return false 
+     */
+    bool GetPathPoint(uint32_t path_num, const MowPath &mow_path_src, MowPath &mow_path_dst);
 public:
     ~PathUtil(){}
 

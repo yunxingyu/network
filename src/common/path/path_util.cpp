@@ -156,6 +156,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
         return false;
     }
+    uint32_t total_pos_old = mow_path_.path_len;
 
     MowPath pathTemp;
     LDSpace::PathDownsamplingMowPath(mow_path_, pathTemp);
@@ -168,14 +169,13 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
         return false;
     }
 
-    if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
+    MowPath mow_path_new = mow_path_;
+    if (GetPathPoint(increment, mow_path_, mow_path_new) == false) {
         return false;
     }
-    LDSpace::PathDownsamplingMowPath(mow_path_, pathTemp);
-    {
-        // std::lock_guard<std::mutex> lock(mMutexMowPath_);
-        mow_path_ = pathTemp;
-    }
+    
+    uint32_t total_pos_new = mow_path_new.path_len;
+    mow_path_ = mow_path_new;
 
     uint32_t cur_send_pos = mow_path_.path_len;
     uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
@@ -183,7 +183,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
         return false;
     }
-    LOGD("total_pos:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d",total_pos, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos);
+    LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d",total_pos, total_pos_old, total_pos_new, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos);
 
     int32_t head_len = sizeof(LdPathDataHead);
     // int path_len = all_path_len * sizeof(Point2D);
@@ -236,33 +236,34 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
         return false;
     }
-    LOGI("GetAllPathPoint mow_path_.path_len[%u]",mow_path_.path_len);
+    uint32_t total_pos_old = mow_path_.path_len;
 
-    uint32_t total_pos = mow_path_.path_len;
-    if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
-        return false;
-    }
-    LOGI("GetPathPoint mow_path_.path_len[%u] increment[%u]",mow_path_.path_len,increment);
-
-    // 这里对路径进行降采样
     MowPath pathTemp;
     LDSpace::PathDownsamplingMowPath(mow_path_, pathTemp);
     {
-        // std::lock_guard<std::mutex> lock(mMutexMowPath_);
         mow_path_ = pathTemp;
-    } 
-    LOGI("PathDownsamplingMowPath mow_path_.path_len[%u]",mow_path_.path_len);  
+    }
 
-    uint32_t all_path_len = mow_path_.path_len;
+    uint32_t total_pos = mow_path_.path_len;
     if (last_start_pos + last_send_pos == total_pos) {
         return false;
     }
 
+    MowPath mow_path_new = mow_path_;
+    if (GetPathPoint(increment, mow_path_, mow_path_new) == false) {
+        return false;
+    }
+    
+    uint32_t total_pos_new = mow_path_new.path_len;
+    mow_path_ = mow_path_new;
+
+    uint32_t cur_send_pos = mow_path_.path_len;
     uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
+
     if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
         return false;
     }
-    LOGD("total_pos:%d,last_start_pos:%d,cur_start_pos:%d",total_pos, last_start_pos, cur_start_pos);
+    LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d",total_pos, total_pos_old, total_pos_new, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos);
 
     int32_t head_len = sizeof(LdPathDataHead);
     int path_len = all_path_len * sizeof(Point2D);
@@ -445,3 +446,28 @@ bool PathUtil::GetHistoryPathData(MowPath &mow_path) {
     return false;
 }
 
+bool PathUtil::GetPathPoint(uint32_t path_num, const MowPath &mow_path_src, MowPath &mow_path_dst) {
+    if (path_num == 0 || path_num > mow_path_src.path_len) {
+        path_num = mow_path_src.path_len;
+    }
+
+    uint32_t path_offset = mow_path_src.path_len - path_num;
+
+    if (mow_path_dst.path_id == mow_path_src.path_id) {
+        if (path_offset >= mow_path_src.path_len) {
+            LOGE("get path offset out of bounds");
+            return false;
+        }
+
+        mow_path_dst.path_points.resize(path_num);
+        memcpy(mow_path_dst.path_points.data(), (mow_path_src.path_points.data() + path_offset), path_num * sizeof(Point2D));
+        mow_path_dst.path_len = path_num;
+    } else { // path id change
+        mow_path_dst.path_points.resize(mow_path_src.path_len);
+        memcpy(mow_path_dst.path_points.data(), mow_path_src.path_points.data(), mow_path_src.path_len * sizeof(Point2D));
+        mow_path_dst.path_id = mow_path_src.path_id;
+        mow_path_dst.path_len = mow_path_src.path_len;
+    }
+
+    return true;
+}
