@@ -5,6 +5,7 @@
 #include "ld_log.h"
 #include "path_util.h"
 #include "platform_type.h"
+#include "model_manager.h"
 #include <ctime>
 #include <filesystem>
 
@@ -14,6 +15,8 @@ namespace fs = std::filesystem;
 
 RecordCloudHandle::RecordCloudHandle() : record_file_manager_ptr_(std::make_shared<RecordFileManager>()), upload_inf_ptr_(std::make_shared<CloudUploadInf>()) {
     record_file_manager_ptr_->OnInit();
+    upload_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
+    LOGW("upload_obj_:%p", upload_obj_.get());
 }
 
 void RecordCloudHandle::OnInit() {}
@@ -106,7 +109,18 @@ int RecordCloudHandle::UploadRecord(std::string file_path) {
                 }
             } else {
                 LOGD("upload mow_record is success, file:[%s] param:[%s]", file_path.c_str(), upload_mow_record_param.c_str());
-                FileUtils::RemoveFile(file_path);
+                if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+                    ModelCloudStorage *rawPtr = upload_obj_.get();
+                    AwsS3::AwsS3Platform *derivedPtr = dynamic_cast<AwsS3::AwsS3Platform *>(rawPtr);
+                    if (derivedPtr) {
+                        if (derivedPtr->SendMowRecordData(file_name)) {
+                            LOGD("send mow_record is success, file:[%s]", file_name.c_str());
+                            FileUtils::RemoveFile(file_path);
+                        } else {
+                            LOGE("send mow_record is fail, file:[%s]", file_name.c_str());
+                        }
+                    }
+                }
                 break;
             }
         }

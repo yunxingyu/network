@@ -8,6 +8,7 @@
 #include "record_file_manager.h"
 #include <set>
 #include "data_common.h"
+#include "aws_s3_platform.h"
 
 #if IOT_PLATFORM == AWS_IOT
 #include "s3_protocol_define.h"
@@ -55,4 +56,6 @@ private:
     std::shared_ptr<RecordFileManager>  record_file_manager_ptr_ {nullptr};
 
     std::shared_ptr<CloudUploadInf> upload_inf_ptr_   {nullptr};
+
+    std::shared_ptr<ModelCloudStorage> upload_obj_     {nullptr};
 };

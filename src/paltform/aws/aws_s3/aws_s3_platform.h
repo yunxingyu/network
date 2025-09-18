@@ -78,6 +78,8 @@ public:
      */
     void ResetCurlTask();
     
+    bool SendMowRecordData(const std::string& file_name);
+
 private:
     // 获取与连接参数
     bool get_sts_param(std::string & param, const AwsS3::S3StsParam& upload_file_req);

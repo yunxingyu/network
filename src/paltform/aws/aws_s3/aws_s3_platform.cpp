@@ -111,17 +111,6 @@ namespace AwsS3 {
         std::string verification_token = HttpUtil::get_ld_token(sn);
 
         nlohmann::json query_param = {{"filename", file_name}, {"sn", sn}, {"category", category}, {"sub_category", sub_category}, {"verification_token", verification_token}};
-        
-        if (sub_category == S3_FILE_TYPE_RECORD) {
-            MowRecordData mow_record_data;
-            if (ParseMowRecordData(file_name, mow_record_data) == false) {
-                LOGE("ParseMowRecordData failed");
-                return false;
-            }
-
-            query_param["mow_record_data"] = mow_record_data;
-        }
-
         LOGD("%s", query_param.dump().c_str());
 
         std::string presign_url = url_prefix + "device/v2/presigned_url";
@@ -490,7 +479,7 @@ namespace AwsS3 {
         return true;
     }
 
-    bool AwsS3Platform::ParseMowRecordData(const std::string& file_name, MowRecordData& mow_record_data) {
+    bool AwsS3Platform::SendMowRecordData(const std::string& file_name) {
         if (FileUtils::FileDirExists(MOW_RECORD_FILE_TMP_DIR) == true) {
             FileUtils::RemoveDir(MOW_RECORD_FILE_TMP_DIR);
         }
@@ -522,6 +511,7 @@ namespace AwsS3 {
             LOGE("find record_data failed");
             return false;
         }
+        MowRecordData mow_record_data;
 
         try {
             LOGD("Parsing JSON param: %s", param.c_str());
@@ -547,6 +537,27 @@ namespace AwsS3 {
             LOGE("Unexpected error: %s", e.what());
             return false;
         }
-        return true;
+
+        if (is_log_) {
+            StopCurrentTask();
+            is_log_ = false;
+        }
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        Net::HttpClient client;
+        std::string url_prefix = MachineInfo::url_prefix;
+        std::string sn = MachineInfo::dev_sn;
+        std::string verification_token = HttpUtil::get_ld_token(sn);
+
+        nlohmann::json query_param = {{"verification_token", verification_token}};
+        query_param["mow_record_data"] = mow_record_data;
+        LOGD("%s", query_param.dump().c_str());
+
+        std::string record_url = url_prefix + "device/v3/record/upload";
+
+        std::string response_param;
+        int ret = client.SendPostRequest(record_url, {}, query_param.dump(), response_param, 30, "");
+        LOGD("SendMowRecordData: ret[%d], record_url[%s], sn[%s], param[%s]", ret, record_url.c_str(), sn.c_str(), response_param.c_str());
+        return ret == 0 ? true : false;
     }
 }
