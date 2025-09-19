@@ -329,8 +329,6 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
 
     map_area_info.area_id = GetCurrTsStr();
     SaveMapAreaInfo(map_area_info);
-
-    BuildIotMapTarGz();
 }
 
 void RemoteMapManager::LoadMapRidAreaToFile(std::vector<MapAreaJson::RidArea> &ridable_areas, std::vector<int>& delete_ridable_area) {
@@ -494,8 +492,6 @@ void RemoteMapManager::LoadMapDumpAreaToFile(std::vector<MapAreaJson::DumpArea>&
 
     map_area_info.area_id = GetCurrTsStr();
     SaveMapAreaInfo(map_area_info);
-
-    BuildIotMapTarGz();
 }
 
 bool RemoteMapManager::BuildMapFilePacket() {

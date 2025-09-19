@@ -224,6 +224,7 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
 
     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+    RemoteMapManager::Instance()->BuildIotMapTarGz();
     EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     return 1;
@@ -488,6 +489,7 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                 FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
                 EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
                 FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+                RemoteMapManager::Instance()->BuildIotMapTarGz();
 
                 LOGD("recv check dump area ok!!!");
             } else if (ev_msg.id == EV_NAVI_SET_DUMP_AREA_FAIL) {
