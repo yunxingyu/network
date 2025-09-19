@@ -44,7 +44,6 @@ void MapDataUploadThread::UploadThread()
     LOGI("MapDataUploadThread::UploadThread Start");
 
     bool is_need_upload_map =  false;
-    // bool is_need_upload_path = false;
 
     LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s",   
          FileParamInfo::cur_used_map_id().c_str(), FileParamInfo::has_uploaded_map_id().c_str());

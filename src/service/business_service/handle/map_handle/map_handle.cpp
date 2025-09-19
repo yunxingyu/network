@@ -222,7 +222,6 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
         data.delete_remote_forbid_areas,
         data.delete_dump_areas);
 
-    FileParamInfo::need_upload_area = true;
     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
     EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
@@ -473,7 +472,6 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                 //         MapStatus::MappingTask task = MapStatus::current_mapping_task();
                 //         task.mapping_dump_pending = 1;
                 //         MapStatus::current_mapping_task = task;
-                //         FileParamInfo::need_upload_area = true;
                 //         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
                 //         EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
                 //         LOGD("recv check dump area ok!!!");
@@ -487,7 +485,6 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                 MapStatus::MappingTask task = MapStatus::current_mapping_task();
                 task.mapping_dump_pending = 1;
                 MapStatus::current_mapping_task = task;
-                FileParamInfo::need_upload_area = true;
                 FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
                 EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
                 FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();

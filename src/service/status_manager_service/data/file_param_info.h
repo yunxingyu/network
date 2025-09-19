@@ -66,8 +66,6 @@ extern ParamMonitor<std::string> has_uploaded_area_id;    //已经上传的区�
 
 extern ParamMonitor<std::string> cur_used_rid_area_id;      // 骑线文件
 extern ParamMonitor<std::string> has_uploaded_rid_area_id;
-
-extern bool need_upload_area;
 extern bool need_upload_rid_area;
 
 extern uint32_t map_area; // 地图大小    

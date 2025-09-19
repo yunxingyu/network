@@ -21,8 +21,6 @@ ParamMonitor<std::string> has_uploaded_area_id    {""};
 
 ParamMonitor<std::string> cur_used_rid_area_id          {""};    
 ParamMonitor<std::string> has_uploaded_rid_area_id      {""};
-
-bool need_upload_area = false;
 bool need_upload_rid_area = false;
 
 ParamMonitor<int> map_state         {0};

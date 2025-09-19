@@ -356,7 +356,6 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     }
     // 加载禁区数据到文件
     RemoteMapManager::Instance()->LoadShmMapForbidToFile();
-    FileParamInfo::need_upload_area = true;  // 加载完重新上传
     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
 }
