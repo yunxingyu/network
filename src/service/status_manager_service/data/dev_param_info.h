@@ -45,7 +45,6 @@ extern ParamMonitor<int> indoor_switch;             // 室内模式
 extern ParamMonitor<int> anti_loss_switch;          // 防丢模式
 extern ParamMonitor<int> anti_loss_radius;          // 防丢半径
 extern ParamMonitor<int> rain_switch;               // 雨水检测
-extern ParamMonitor<int> factory_reset;             // 恢复出厂设置
 extern ParamMonitor<int> enable_adaptive_head;      // 自适应角度开关
 extern ParamMonitor<int> nest_switch;               // 窝点割草开关
 extern ParamMonitor<int> nest_mow_count;            // 窝边割草次数

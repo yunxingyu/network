@@ -194,13 +194,12 @@ int CtrlHandle::exec_handle(LDCtrlCmd::RemoteControl &data) {
 }
 
 void CtrlHandle::factory_reset() {
-    // 恢复出厂调整：按键触发无网络就不清除服务器数据
-    if (FileUtils::FileExist(CLEAR_SERVER_DATA_FLAG_PATH)) {
-        FileUtils::RemoveFile(CLEAR_SERVER_DATA_FLAG_PATH);
+    if (ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) {
+        std::string cert_file = MachineInfo::aws_cert_path();
+        HttpUtil::SendClearServer(cert_file);
     }
-
+    
     DevModelStatus::need_send_cur_path = false;
-    DevParamInfo::factory_reset = 0;
 
     RemoteMapManager::Instance()->DeleteMap();
     // 删除录制路径信息
@@ -216,24 +215,18 @@ void CtrlHandle::factory_reset() {
     FileParamInfo::cur_used_area_id = "";
     FileParamInfo::has_uploaded_area_id = "";
 
-    nlohmann::json factory_status_json = {{"factory_reset", DevParamInfo::factory_reset()}};
-
     std::this_thread::sleep_for(std::chrono::seconds(10));
-    StatusManagerService::Instance()->ReqUpdateStatus(factory_status_json);
 
     std::thread([this]() {
-        std::this_thread::sleep_for(std::chrono::seconds(30));
-        if (ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) {
-            std::string cert_file = MachineInfo::aws_cert_path();
-            HttpUtil::SendClearServer(cert_file);
-        }
-
-        NetworkConfig::Instance()->ResetNetConfig();
-
-        std::string record_dir = "/mnt/UDISK/mow_record";
+        std::string record_dir = MOW_RECORD_FILE_DIR;
         if (fs::exists(record_dir)) {
             fs::remove_all(record_dir);
         }
+        fs::create_directory(record_dir);
+
+        std::this_thread::sleep_for(std::chrono::seconds(30));
+
+        NetworkConfig::Instance()->ResetNetConfig();
 
         EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_SHUTDOWN_CMD);
     }).detach();

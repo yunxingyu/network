@@ -14,7 +14,6 @@
 #include <array>
 #include "dev_shm.h"
 
-#define MACHIN_FACTORTY_FILE "/oem/bin/sys_data/factory/factory_reset.txt"
 #define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
 #define IMAGE_VERSION_FILE "/oem/bin/sys_data/sysversion"
 
@@ -51,14 +50,11 @@ ParamMonitor<bool> music_cfg_change         {false};
 ParamMonitor<std::string> download_music_name ;// 下载语音包的名字
 
 FwVersion fw_version {"", "", 0, 0, 0, 0};
-ParamMonitor<int> factory_reset {0};
 ParamMonitor<long long> start_factory_reset_ts_sec{0}; 
 
 void init_fw_version(); //获取设备版本信息
 
 void init_config(); //初始化参数配置
-
-void init_factory_reset(); //初始化恢复出厂设置
 
 void changed_pin(int pin);  //pin变化回调
 
@@ -79,8 +75,6 @@ void changed_rain_switch(int value); //雨天开关变化回调
 void changed_rain_end_continue_mow_time(int value); //雨天结束继续割草时间变化回调
 
 void changed_music_package(int value); //音乐包变化回调
-
-void changed_factory_reset(int value); //恢复出厂设置变化回调
 
 void changed_anti_loss_switch_reset(int value); //防丢模式开关变化回调
 
@@ -111,7 +105,6 @@ void on_init()
    
     init_fw_version();
     init_config();
-    init_factory_reset();
 
     dev_pin.RegisterChangedCallback([](int pin) { changed_pin(pin); });
     volume.RegisterChangedCallback([](int value) { changed_volume(value); });
@@ -125,7 +118,6 @@ void on_init()
     rain_switch.RegisterChangedCallback([](int value) { changed_rain_switch(value); });
     rain_continue_time.RegisterChangedCallback([](int value) { changed_rain_end_continue_mow_time(value); });
     music_package.RegisterChangedCallback([](int value) { changed_music_package(value); });
-    factory_reset.RegisterChangedCallback([](int value) { changed_factory_reset(value); });
     anti_loss_switch.RegisterChangedCallback([](int value) { changed_anti_loss_switch_reset(value); });
     anti_loss_radius.RegisterChangedCallback([](int value) { changed_anti_loss_radius(value); });
     log_switch.RegisterChangedCallback([](int value) { changed_log_switch(value); });
@@ -332,27 +324,6 @@ void init_config()
     anti_loss_radius.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_radius", 50));
 }
 
-void init_factory_reset()
-{
-    std::string factory_reset_file = MACHIN_FACTORTY_FILE;
-    if(fs::exists(factory_reset_file)){
-        std::string str_factory_data;
-        std::ifstream jfile(factory_reset_file.c_str());
-        jfile >> str_factory_data;
-        jfile.close();
-
-        if(str_factory_data.empty()){
-            factory_reset.reset(0);
-        }else{
-            factory_reset.reset(1);
-        }
-    }else{
-        factory_reset.reset(0);
-    }
-
-    std::cout << "======================factory_reset: " << factory_reset() <<std::endl;
-}
-
 void changed_pin(int pin)
 {
     LOGI("changed_pin: %d", pin);
@@ -430,21 +401,6 @@ void changed_log_switch(int value)
 {
     LOGI("changed_log_switch: %d", value);
     DevShmObj::dev_cfg_shm.SetInt("log_switch", value);
-}
-
-void changed_factory_reset(int value)
-{
-    LOGI("changed_factory_reset: %d", value);
-    std::cout << "======================factory_reset: " << factory_reset() <<std::endl;
-
-    std::string factory_reset_file = MACHIN_FACTORTY_FILE;
-    if(value == 0){
-        fs::remove(factory_reset_file);
-    }else{
-        std::ofstream o_file(factory_reset_file.c_str());
-        o_file << "1";
-        o_file.close();
-    }
 }
 
 void changed_anti_loss_switch_reset(int value)
