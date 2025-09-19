@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define BTMGVERSION "Version:4.0.3.202305061611"
+#define BTMGVERSION "Version:4.0.3.202305061611_20250610"
 
 /*Debug Control*/
 typedef enum {
@@ -634,6 +634,8 @@ typedef struct {
 } gatts_add_desc_msg_t;
 
 typedef enum {
+    BT_GAP_CONNECTION,
+    BT_GAP_DISCONNECT,
     BT_GATT_CONNECTION,
     BT_GATT_DISCONNECT,
 } gatts_connection_event_t;
