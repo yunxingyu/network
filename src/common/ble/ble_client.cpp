@@ -15,7 +15,8 @@ BleClient::BleClient() : ModelBle() {
 }
 
 BleClient::~BleClient() {
-    Stop();
+    // 在析构函数中直接调用非虚函数，避免虚函数调用问题
+    BleClient::Stop();
 }
 
 void BleClient::OnInit() {

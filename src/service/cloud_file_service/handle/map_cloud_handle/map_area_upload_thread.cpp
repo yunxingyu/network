@@ -12,9 +12,8 @@
 #include "time_uuid.h"
 #include "platform_type.h"
 
-MapAreaUploadThread::MapAreaUploadThread() 
+MapAreaUploadThread::MapAreaUploadThread() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
-    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
 void MapAreaUploadThread::OnInit()

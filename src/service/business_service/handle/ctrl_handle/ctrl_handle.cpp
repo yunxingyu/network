@@ -29,7 +29,7 @@
 
 namespace fs = std::filesystem;
 
-CtrlHandle::CtrlHandle() {
+CtrlHandle::CtrlHandle() : ota_upgrade_type_(0), factory_test_flag_(false) {
 }
 
 CtrlHandle::~CtrlHandle() {

@@ -7,8 +7,7 @@
 #include "ble_file_transfer.h"
 #include "file_utils.h"
 
-BleTask::BleTask() {
-    protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
+BleTask::BleTask() : protocol_covert_ptr_(std::make_shared<Protocol::ProtocolCovert>()) {
 
     StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::BLE_PLATFORM, [this](nlohmann::json &root_json) {
         UpdateStatus(root_json);
