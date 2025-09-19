@@ -61,11 +61,11 @@ void RemoteMapManager::OnInit()
 
         MapAreaJson::MapAreaInfo map_area_info;
         GetMapAreaInfo(map_area_info);
-        LOGD("RemoteMapManager::OnInit() area_time:[%s]", map_area_info.area_time.c_str());
+        LOGD("RemoteMapManager::OnInit() area_id:[%s]", map_area_info.area_id.c_str());
 
         MapAreaJson::MapRidAreaInfo map_rid_area_info;
         GetMapRidAreaInfo(map_rid_area_info);
-        LOGD("RemoteMapManager::OnInit() ridable_area_time:[%s]", map_rid_area_info.area_time.c_str());
+        LOGD("RemoteMapManager::OnInit() ridable_area_time:[%s]", map_rid_area_info.area_id.c_str());
     }
 
     LOGD("RemoteMapManager::OnInit() end, cur_map_id_ is %s", FileParamInfo::cur_used_map_id().c_str());
@@ -205,7 +205,7 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
 
     map_area_info.remote_forbid_areas.push_back(remote_forbid_area);
 
-    map_area_info.area_time = GetCurrTsStr();
+    map_area_info.area_id = GetCurrTsStr();
     SaveMapAreaInfo(map_area_info);
 
     return true;
@@ -327,8 +327,10 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
     }
 
-    map_area_info.area_time = GetCurrTsStr();
+    map_area_info.area_id = GetCurrTsStr();
     SaveMapAreaInfo(map_area_info);
+
+    BuildIotMapTarGz();
 }
 
 void RemoteMapManager::LoadMapRidAreaToFile(std::vector<MapAreaJson::RidArea> &ridable_areas, std::vector<int>& delete_ridable_area) {
@@ -368,7 +370,7 @@ void RemoteMapManager::LoadMapRidAreaToFile(std::vector<MapAreaJson::RidArea> &r
         LOGI("update ridable_areas id = %d", id);
     }
 
-    rid_area_info.area_time = GetCurrTsStr();
+    rid_area_info.area_id = GetCurrTsStr();
     nlohmann::json root_json = rid_area_info;
     std::string buffer = root_json.dump();
     FileUtils::WriteBinaryFile(RIDABLE_AREA_SETTING, buffer.c_str(), strlen(buffer.c_str()));
@@ -490,8 +492,10 @@ void RemoteMapManager::LoadMapDumpAreaToFile(std::vector<MapAreaJson::DumpArea>&
         }
     }
 
-    map_area_info.area_time = GetCurrTsStr();
+    map_area_info.area_id = GetCurrTsStr();
     SaveMapAreaInfo(map_area_info);
+
+    BuildIotMapTarGz();
 }
 
 bool RemoteMapManager::BuildMapFilePacket() {
