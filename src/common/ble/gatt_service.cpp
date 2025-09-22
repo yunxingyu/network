@@ -73,8 +73,6 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
     SetAdvParam();
     bt_manager_le_set_random_address();
 
-    char ble_name[16] = {0};
-    char broadcast_info[64] = {0};
     if (ble_name_chr == nullptr && ble_broadcast == nullptr) {
         Json::Value machine_info;
         if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info) == false) {
@@ -87,16 +85,14 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
             LOGI("Serial Number [sn]: %s\n", sn.c_str());
         }
 
-        snprintf(ble_name, sizeof(ble_name), "MOWER_%s", sn.c_str() + 12);
-        snprintf(broadcast_info, sizeof(broadcast_info), "%s_%d", sn.c_str(), BLE_PROTOCOL_VERSION);
+        snprintf(ble_name_, sizeof(ble_name_), "MOWER_%s", sn.c_str() + 12);
+        snprintf(broadcast_info_, sizeof(broadcast_info_), "%s_%d", sn.c_str(), BLE_PROTOCOL_VERSION);
     } else {
-        snprintf(ble_name, sizeof(ble_name), ble_name_chr);
-        snprintf(broadcast_info, sizeof(broadcast_info), ble_broadcast);
+        snprintf(ble_name_, sizeof(ble_name_), ble_name_chr);
+        snprintf(broadcast_info_, sizeof(broadcast_info_), ble_broadcast);
     }
 
-    LOGI("ble_name:%s, broadcast_info:%s", ble_name, broadcast_info);
-    SetAdvData(ble_name, 0xfff1);
-    SetScanRsp(broadcast_info, 0xff);
+    LOGI("ble_name_:%s, broadcast_info_:%s", ble_name_, broadcast_info_);
 }
 
 void GattServer::RegisterBtConnectionCallback(BTConnectionCallBack callback) {
@@ -144,12 +140,28 @@ void GattServer::Stop() {
 }
 
 bool GattServer::BroadCast() {
-    if (bt_manager_le_enable_adv(true) > 0) {
-        BTMG_ERROR("Broadcast btmg failed");
+    LOGW("ble_name_:%s,broadcast_info_:%s", ble_name_, broadcast_info_);
+    int ret = 0;
+
+    ret = SetAdvData(ble_name_, 0xfff1);
+    if (ret != 0) {
+        LOGW("SetAdvData ret:%d", ret);
         return false;
     }
-    
-    BTMG_INFO("Broadcast btmg success");
+
+    ret = SetScanRsp(broadcast_info_, 0xff);
+    if (ret != 0) {
+        LOGW("SetScanRsp ret:%d", ret);
+        return false;
+    }
+
+    ret = bt_manager_le_enable_adv(true);
+    if (ret != 0) {
+        LOGW("bt_manager_le_enable_adv ret:%d", ret);
+        return false;
+    }
+
+    LOGI("Broadcast btmg success");
     return true;
 }
 
@@ -251,7 +263,7 @@ void GattServer::SetAdvParam(void) {
     bt_manager_le_set_adv_param(&adv_params);
 }
 
-void GattServer::SetAdvData(const char *ble_name, uint16_t uuid) {
+int GattServer::SetAdvData(const char *ble_name_, uint16_t uuid) {
     int index = 0;
     char advdata[31] = {0};
 
@@ -261,9 +273,9 @@ void GattServer::SetAdvData(const char *ble_name, uint16_t uuid) {
 
     index += advdata[index] + 1;
 
-    advdata[index]      = strlen(ble_name) + 1; // name len
+    advdata[index]      = strlen(ble_name_) + 1; // name len
     advdata[index + 1]  = 0x09;                 // type for local name
-    strcpy(&(advdata[index + 2]), ble_name);
+    strcpy(&(advdata[index + 2]), ble_name_);
     index += advdata[index] + 1;
 
     advdata[index]      = 0x03;     // uuid len
@@ -274,10 +286,10 @@ void GattServer::SetAdvData(const char *ble_name, uint16_t uuid) {
     btmg_adv_data_t adv;
     adv.data_len = index;
     memcpy(adv.data, advdata, 31);
-    bt_manager_le_set_adv_data(&adv);
+    return bt_manager_le_set_adv_data(&adv);
 }
 
-void GattServer::SetScanRsp(const char *rspdata, const uint8_t type) {
+int GattServer::SetScanRsp(const char *rspdata, const uint8_t type) {
     int index = 0;
     char rsp_data[31] = {0};
     rsp_data[index] = strlen(rspdata) + sizeof(uint8_t);
@@ -288,13 +300,14 @@ void GattServer::SetScanRsp(const char *rspdata, const uint8_t type) {
     btmg_scan_rsp_data_t adv;
     adv.data_len = index;
     memcpy(adv.data, rsp_data, 31);
-    bt_manager_le_set_scan_rsp_data(&adv);
-    
+
     printf("index:%d\n", index);
     for (int i = 0; i < 31; i++) {
         printf("%d ", rsp_data[i]);
     }
     printf("\n");
+
+    return bt_manager_le_set_scan_rsp_data(&adv);
 }
 
 int GattServer::BtSendIndication(int attr_handle, char *data, int len) {

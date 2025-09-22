@@ -95,6 +95,14 @@ private:
      */
     void UpdateHeartTimems(uint64_t heartbeat_time_ms);
 
+    /**
+     * @brief 蓝牙广播接口
+     * 
+     * @return true 成功
+     * @return false 失败
+     */
+    bool Broadcast();
+
 private:
     // EventBus  evb;
     std::shared_ptr<BleTask> ble_task_ptr_  {nullptr};

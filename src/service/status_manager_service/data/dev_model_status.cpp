@@ -172,7 +172,6 @@ namespace DevModelStatus {
         mode["value"] = dev_model();
         mode["time"] = GetSystemTickMs();
         root_json.merge_patch({{"mode", mode}});
-        get_upgrading_status(root_json);
         get_acc_status(root_json, true);
         get_mowing_info(); // TODO: 获取割草机信息
         int32_t sec = GetSystemTickMs();
@@ -196,6 +195,12 @@ namespace DevModelStatus {
         mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
         mow_remote_josn["cutter_ctl"] = mow_remote_cutter_ctl;
         root_json.merge_patch({{"mow_remote", mow_remote_josn}});
+
+        {
+            nlohmann::json ota_status_json = ota_status();
+            ota_status_json["time"] = GetSystemTickMs();
+            root_json.merge_patch({{"ota_status", ota_status_json}});
+        }
     }
 
     void get_changed_status(nlohmann::json &root_json) {

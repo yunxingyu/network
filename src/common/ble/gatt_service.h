@@ -76,17 +76,17 @@ public:
 
     /**
      * @brief 设置广播携带的数据内容 蓝牙名称 + UUID
-     * @param ble_name 
+     * @param ble_name_ 
      * @param uuid 
      */
-    void SetAdvData(const char *ble_name, uint16_t uuid);
+    int SetAdvData(const char *ble_name_, uint16_t uuid);
 
     /**
      * @brief 设置扫描期间响应数据
      * @param rspdata 
      * @param type 
      */
-    void SetScanRsp(const char *rspdata, const uint8_t type);
+    int SetScanRsp(const char *rspdata, const uint8_t type);
 
     /**
      * @brief 通知 需要回复
@@ -250,6 +250,9 @@ private:
     BTDescReadReqCallback   bt_gatts_desc_read_req_callback_;
     BTDescWriteReqCallback  bt_gatts_desc_write_req_callback_;
     BTSendIndicationCallback   bt_gatts_send_indication_callback_;
+
+    char ble_name_[16]           = {0};
+    char broadcast_info_[64]     = {0};
 };
 
 #define BLE_SERVICE GattServer::GetInstance()
