@@ -96,6 +96,7 @@ EventBusService::EventBusService() {
         {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
         {EV_MOW_STATUS_CHANGE, std::bind(&EventBusService::ev_mow_status_change_handle, this, std::placeholders::_1)},
         {EV_MOW_PATH_ID_CHANGE, std::bind(&EventBusService::ev_mow_path_id_change_handle, this, std::placeholders::_1)},
+        {EV_MOWER_DEBUGGER_AREA_SET, std::bind(&EventBusService::ev_mower_debuger_area_set, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -632,5 +633,16 @@ void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
         default:
             break;
         }
+    }
+}
+
+void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
+    LOGD("----------------EventBusService::ev_mower_debuger_area_set");
+    if (msg.data_len > 0)
+    {
+        LOGD("----------------msg.data_len[%d]",msg.data_len);
+        auto arg = (LDCtrlCmd::AreaSetCtrl*)msg.data;
+        BusinessService::Instance()->exec_handle(*arg);
+        /* code */
     }
 }
