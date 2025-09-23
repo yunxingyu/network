@@ -31,7 +31,7 @@ static std::string get_ld_token(const std::string &sn)
 static int SendClearServer(std::string cert_file)
 {
     Net::HttpClient client;
-    std::string url_prefix = LD_URL_PREFIX;
+    std::string url_prefix = MachineInfo::url_prefix;
 
     //添加header
     char header[64] = {0};
@@ -50,17 +50,11 @@ static int SendClearServer(std::string cert_file)
 
     nlohmann::json query_param = {{"sn", sn}};
 
-    // std::string bind_url = url_prefix + "/api/dev/device/v2/device/restore";
     std::string bind_url = url_prefix + "device/v2/device/restore";
     std::string response;
     int ret = client.SendPostRequest(bind_url, headers, query_param.dump(), response, 10, "");
-    if(ret == 0){
-        std::cout << response << std::endl;
-    }else {
-        std::cout << "HttpClient: send clear server data error" << std::endl;
-        return ret;
-    }
-    return 0;
+    LOGD("SendClearServer: ret[%d], response[%s]", ret, response.c_str());
+    return ret;
 }
 
 };

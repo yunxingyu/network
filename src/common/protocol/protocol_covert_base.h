@@ -37,7 +37,7 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_CONFIG_INDOOR_SWITCH,           // 室内开关
     IOT_CMD_CONFIG_VOICE_SET,               // 语音设置
     IOT_CMD_CONFIG_DRC_SWITCH,              // DRC上传开关
-    IOT_CMD_CONFIG_REQ_ALL,                 // 上报所有参数
+    IOT_CMD_CONFIG_REQ_ALL,                 // 请求全量属性
     IOT_CMD_CTRL_USER_UNBIND,               // 解绑
     IOT_CMD_CTRL_CLEAR_RTK_MOVE,            // 清除RTK被移动状态
     IOT_CMD_CTRL_CLEAR_ERR_CODE,            // 清除错误码

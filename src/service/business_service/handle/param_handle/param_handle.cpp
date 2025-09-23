@@ -296,7 +296,7 @@ int ParamHandle::exec_handle(LDCtrlCmd::GetAllProperty& data)
 {
     LOGD("ParamHandle::exec_handle GetAllProperty");
     StatusManagerService::Instance()->ReqUpdateAllStatus();
-    return 0;
+    return 1;
 }
 
 int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
@@ -407,7 +407,7 @@ int ParamHandle::voice_file_config(const std::string& download_music_name)
     }
     DevParamInfo::voice_status = "success";
     DevParamInfo::download_music_name = download_music_name;
-    return 0;
+    return 1;
 }
 
 void ParamHandle::voice_download_progress(int progress){

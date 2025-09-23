@@ -4,9 +4,10 @@
 #include "dev_model_status.h"
 #include "business_service.h"
 #include <nlohmann/json.hpp>
+#include "ble_file_transfer.h"
+#include "file_utils.h"
 
-BleTask::BleTask() {
-    protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
+BleTask::BleTask() : protocol_covert_ptr_(std::make_shared<Protocol::ProtocolCovert>()) {
 
     StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::BLE_PLATFORM, [this](nlohmann::json &root_json) {
         UpdateStatus(root_json);
@@ -29,6 +30,22 @@ void BleTask::RegisterCtrlResultCallback(std::function<void(uint8_t, int)> cb)
 }
 
 void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8_t *recv_buf, uint16_t buf_len) {
+
+    // TODO: 仅蓝牙指令处理 不支持网络指令的 无需内部转换
+    if (byte_cmd == LdBleByteCmd::LD_BLE_CMD_REQ_CERT) {
+        LOGD("start req_cert");
+        SendCert();
+        ReportCommandResult(package_type, byte_cmd, 1);
+        return;
+    }
+
+    if (byte_cmd == LdBleByteCmd::LD_BLE_CMD_REQ_SEND_FILE) {
+        LOGD("start req_send_file");
+        BLE_FILE_TRANSFER->ReqSendFileHandle(std::string((char *)recv_buf, buf_len), buf_len);
+        ReportCommandResult(package_type, byte_cmd, 1);
+        return;
+    }
+
     // 指令查表，消息处理
     auto itor = ble_protocol_map.find(static_cast<LdBleByteCmd>(byte_cmd));
     if (itor != ble_protocol_map.end()) {
@@ -82,4 +99,31 @@ void BleTask::UpdateStatus(nlohmann::json& root_json) {
     auto ret = send_data_cb_(PACKAGE_TYPE_CMD_CTL, LD_BLE_CMD_STATUS_REPORTED,
                              (char *)str_state.c_str(), str_state.size());
     LOGD("BleTask::UpdateStatus. send ret:%d root_json_size:%d root_json:%s", ret, str_state.size(), str_state.c_str());
+}
+
+void BleTask::SendCert() {
+    std::string file_path = "/oem/bin/sys_data/factory/machine_info.json";
+    Json::Value root;
+    if (FileUtils::FileExist(file_path) == false) {
+        LOGE("Production accident factory error!!!!");
+        return;
+    }
+    if (JsoncppParseRead().ReadFileToJson(file_path, root) == false) {
+        LOGE("Read json from file %s failed", file_path);
+        return;
+    }
+    
+    std::string aws_iot_cert_file;
+    if (root.isMember("aws_iot_cert_file") && root["aws_iot_cert_file"].isString()) {
+        aws_iot_cert_file = root["aws_iot_cert_file"].asString();
+        LOGI("aws_iot_cert_file:%s\n", aws_iot_cert_file.c_str());
+        char cert_str[2048] = {0};
+        int cert_len = FileUtils::GetFileSize(aws_iot_cert_file);
+        FileUtils::ReadBinaryFile(aws_iot_cert_file.c_str(), cert_str, cert_len);
+        char send_cert_factory_reset[33] = "";
+        memcpy(send_cert_factory_reset, cert_str + 31, 32);
+        Json::Value cert;
+        cert["cert"] = send_cert_factory_reset;
+        send_data_cb_(PACKAGE_TYPE_CMD_CTL, LdBleByteCmd::LD_BLE_CMD_REQ_CERT, (char *)cert.toStyledString().c_str(), cert.toStyledString().size());
+    }
 }

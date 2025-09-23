@@ -100,7 +100,7 @@ typedef enum {
     LD_BLE_CMD_NEST_MOW_START               = 0x52,     // 开始窝边草
     LD_BLE_CMD_NEST_MOW_STOP                = 0x53,     // 结束窝边草
     LD_BLE_CMD_SEND_FILE                    = 0x54,     // 蓝牙文件上传
-    LD_BLE_CMD_REQ_SEND_FILE                = 0x55,     // 请求传输指定文件指令
+    LD_BLE_CMD_REQ_SEND_FILE                = 0x55,     // 请求传输指定文件指令(仅蓝牙指令)
     LD_BLE_CMD_START_DUMP_GRASS             = 0x56,     // 开始倒草
     LD_BLE_CMD_STOP_DUMP_GRASS              = 0x57,     // 结束倒草
 
@@ -155,6 +155,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_BUILD_DUMP,               Protocol::EU_IotCmd::IOT_CMD_MAPPING_DUMP},
     {LdBleByteCmd::LD_BLE_CMD_START_DUMP_GRASS,         Protocol::EU_IotCmd::IOT_CMD_TASK_START_DUMP_GRASS},
     {LdBleByteCmd::LD_BLE_CMD_STOP_DUMP_GRASS,          Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_DUMP_GRASS},
+    {LdBleByteCmd::LD_BLE_CMD_GET_ALL_GROPS,            Protocol::EU_IotCmd::IOT_CMD_CONFIG_REQ_ALL},
 };
 
 struct LDBleData {

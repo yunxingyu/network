@@ -8,10 +8,6 @@
 
 namespace FileParamInfo
 {
-
-ParamMonitor<std::string> map_tar_time          {""};
-ParamMonitor<std::string> path_time             {""};
-ParamMonitor<std::string> area_time             {""};
 ParamMonitor<std::string> ridable_area_time     {""};
 
 ParamMonitor<std::string> cur_used_map_id     {""};
@@ -25,8 +21,6 @@ ParamMonitor<std::string> has_uploaded_area_id    {""};
 
 ParamMonitor<std::string> cur_used_rid_area_id          {""};    
 ParamMonitor<std::string> has_uploaded_rid_area_id      {""};
-
-bool need_upload_area = false;
 bool need_upload_rid_area = false;
 
 ParamMonitor<int> map_state         {0};
@@ -150,27 +144,17 @@ void on_init()
     history_path_info.RegisterChangedCallback( [](HistoryPathInfo value) { on_history_path_info_changed(); });
 
     if (cur_used_map_id() == has_uploaded_map_id() && (!cur_used_map_id().empty())) {
-        map_tar_time.reset(cur_used_map_id());
         // 地图文件上传成功
         sub_map_state = UPLOAD_SUCCESS;
     } else {
-        map_tar_time.reset("");
         // 本地无对应文件
         sub_map_state = UPLOAD_NOT_NEEDED;
     }
 
-    if (cur_used_path_id() == has_uploaded_path_id() && (!cur_used_path_id().empty())) {
-        path_time.reset(cur_used_path_id());
-    } else {
-        path_time.reset("");
-    }
-
     if (cur_used_area_id() == has_uploaded_area_id() && (!cur_used_area_id().empty())) {
-        area_time.reset(cur_used_area_id());
         // 区域文件上传成功
         sub_area_state = UPLOAD_SUCCESS;
     } else {
-        area_time.reset("");
         // 本地无对应文件
         sub_area_state = UPLOAD_NOT_NEEDED;
     }
@@ -182,36 +166,10 @@ void on_init()
     }
 
     LOGD("file_param_info.cpp init end, map_state=0x%x", map_state());
-
-    // uint64_t map_id = 0;
-    // MapData map_data;
-    // if (PathUtil::Instance()->GetMapData(map_data) == true) {
-    //     map_id = map_data.GetId();
-
-    //     std::string str_map_id = std::to_string(map_id);
-
-    //     // 使用 std::stoull 来解析 uint64_t，并添加错误处理
-    //     try {
-    //         uint64_t map_id_to = std::stoull(str_map_id);
-    //         LOGW("map_id:%llu, map_id_to:%llu", map_id, map_id_to);
-    //     } catch (const std::invalid_argument& e) {
-    //         LOGE("Invalid map_id string: %s", str_map_id.c_str());
-    //     } catch (const std::out_of_range& e) {
-    //         LOGE("Map_id out of range: %s", str_map_id.c_str());
-    //     }
-        
-    // }
 }
 
 void get_all_status(nlohmann::json& root_json)
 {
-    root_json.merge_patch({
-        {"map_tar_time", map_tar_time()},
-        {"path_time", path_time()},
-        {"area_time", area_time()},
-        {"ridable_area_time", ridable_area_time()},
-    });
-
     {
         nlohmann::json json_temp;
         json_temp["map_id"] = has_uploaded_map_id();
@@ -233,27 +191,6 @@ void get_all_status(nlohmann::json& root_json)
 
 void get_changed_status(nlohmann::json& root_json)
 {
-    if (map_tar_time) {
-        map_tar_time.reset();
-        root_json.merge_patch({{"map_tar_time", map_tar_time()}});
-    }
-
-    if(path_time){
-        path_time.reset();
-        root_json.merge_patch({ {"path_time", path_time()} });
-    }
-
-    if(area_time){
-        area_time.reset();
-        root_json.merge_patch({ {"area_time", area_time()} });
-    }
-
-    if (ridable_area_time) {
-        ridable_area_time.reset();
-        root_json.merge_patch({ {"ridable_area_time", ridable_area_time()} });
-    }
-
-
     if (sub_map_state || sub_area_state || map_state) {
         int current_map_state = map_state();  // 保存当前状态
         int current_sub_map_state = (current_map_state >> 0) & 0x3;  // 低两位：地图文件状态

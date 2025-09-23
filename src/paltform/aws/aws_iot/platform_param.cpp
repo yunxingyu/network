@@ -31,6 +31,8 @@ void PlatFormParam::OnInit()
     // will_topic_ = "/lwt/things/" + sn + "/shadow/name/property/update";
 
     will_topic_ = reply_topic_ = property_topic_;
+
+    will_topic_ = "$aws/things/"+sn+"/shadow/property/update";
 }
 
 }

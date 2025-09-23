@@ -22,6 +22,7 @@
 #include "model_manager.h"
 #include "network_config.h"
 #include "map_status.h"
+#include "ble_file_transfer.h"
 
 #include <filesystem>
 
@@ -259,19 +260,14 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
 
 void EventBusService::ev_firmware_upgrade_done_handle(EvMsg &msg) {
     LOGI("**********ota upgrade done handle");
-    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::SUCCESS;
-    DevModelStatus::ota_status.ota_progress = 100;
-    DevModelStatus::change_ota_status();
-    nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status}};
-    StatusManagerService::Instance()->ReqUpdateStatus(ota_status_json);
+    DevModelStatus::update_ota_status(DevModelStatus::EU_OtaState::SUCCESS, 100);
+    nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status()}};
 }
 
 void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg &msg) {
     LOGI("**********ota upgrade_fail handle");
-    DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::FAILED;
-    DevModelStatus::change_ota_status();
-    nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status}};
-    StatusManagerService::Instance()->ReqUpdateStatus(ota_status_json);
+    DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::FAILED);
+    nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status()}};
 }
 
 void EventBusService::ev_appointment_task_change_handle(EvMsg &msg) {
@@ -338,11 +334,6 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     FileParamInfo::cur_used_area_id = "";
     FileParamInfo::has_uploaded_area_id = "";
 
-    FileParamInfo::map_tar_time = "";
-    FileParamInfo::path_time = "";
-    FileParamInfo::area_time = "";
-    FileParamInfo::ridable_area_time = "";
-
     FileParamInfo::sub_map_state = UPLOAD_NOT_NEEDED;
     FileParamInfo::sub_area_state = UPLOAD_NOT_NEEDED;
     LOGW("sub_map_state:%d,sub_area_state:%d", FileParamInfo::sub_map_state(), FileParamInfo::sub_area_state());
@@ -365,7 +356,6 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     }
     // 加载禁区数据到文件
     RemoteMapManager::Instance()->LoadShmMapForbidToFile();
-    FileParamInfo::need_upload_area = true;  // 加载完重新上传
     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
 }
@@ -423,9 +413,18 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
     }
     // 保存建图边缘路径
     std::string map_id;
-    if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id)) {
+    if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id) && RemoteMapManager::Instance()->BuildIotMapTarGz()) {
         FileParamInfo::cur_used_map_id = map_id;
         FileParamInfo::cur_used_path_id = map_id;
+
+        LOGD("ev_mapping_remote_ctrl_path_done_handle, bt_state:%d", ConnectedStatus::bt_state());
+        if (ConnectedStatus::bt_state() == 1) {
+            BLE_FILE_TRANSFER->StopSendMapFile();
+            BLE_FILE_TRANSFER->StartSendMapFile();
+            SleepMs(50);
+            BLE_FILE_TRANSFER->StopSendBridgeFile();
+            BLE_FILE_TRANSFER->StartSendBridgeFile();
+        }
     } else {
         FileParamInfo::cur_used_map_id = "";
         FileParamInfo::has_uploaded_map_id = "";
@@ -433,10 +432,6 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
         FileParamInfo::has_uploaded_path_id = "";
         FileParamInfo::cur_used_area_id = "";
         FileParamInfo::has_uploaded_area_id = "";
-
-        FileParamInfo::map_tar_time = "";
-        FileParamInfo::path_time = "";
-        FileParamInfo::area_time = "";
     }
 }
 
@@ -452,10 +447,10 @@ void EventBusService::ev_stop_mapping_acc_handle(EvMsg &msg) {
 void EventBusService::ev_req_save_mow_record_handle(EvMsg &msg) {
     LOGI("ev_req_save_mow_record_handle");
     if (msg.data_len > 0){
-        uint8_t type = *(uint8_t *)(msg.data);
+        ModMowRecordFb mow_record_fb = *(ModMowRecordFb *)(msg.data);
         auto record_cloud_obj = CloudFileService::Instance()->GetRecordCloudHandle();
         if (record_cloud_obj) {
-            record_cloud_obj->SaveMowRecord(type);
+            record_cloud_obj->SaveMowRecord(mow_record_fb);
         }
     }
     else
@@ -574,12 +569,7 @@ void EventBusService::ev_aws_publish_timeout(EvMsg &msg) {
 
 void EventBusService::ev_ota_firmware_satrt(EvMsg &msg) {
     LOGD("EventBusService::ev_ota_firmware_satrt ");
-    // if (DevModelStatus::ota_status.ota_state != DevModelStatus::EU_OtaState::UPGRADING) {
-    //     // 测试手动拷贝升级包，直接运行 /oem/mowpack/bin/mpt -p EV_OTA_FIRMWARE_START 开始升级时，
-    //     // ota_state 不等于 UPGRADING
-    //     LOGD("EventBusService::ev_ota_firmware_satrt  ota_state to upgrading ");
-    //     DevModelStatus::ota_status.ota_state = DevModelStatus::EU_OtaState::UPGRADING;
-    // }
+    DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::UPGRADING);
 }
 
 void EventBusService::ev_mow_status_change_handle(EvMsg& msg) {

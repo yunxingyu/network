@@ -225,8 +225,8 @@ void get_changed_status(nlohmann::json& root_json) {
 }
 
 void changed_mapping_task_cb(MappingTask value) {
-    LOGD("**********changed_mapping_task_cb task:%d,pending:%d,task_id:%llu", 
-        value.mapping_type, value.mapping_map_pending, value.mapping_task_id);
+    LOGD("changed_mapping_task_cb mapping_type:%d,mapping_map_pending:%d,mapping_task_id:%llu,mapping_sub_state:%d",
+        value.mapping_type, value.mapping_map_pending, value.mapping_task_id, value.mapping_sub_state);
     mapping_task_changed = 1;
 }
 

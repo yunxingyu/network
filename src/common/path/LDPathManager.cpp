@@ -100,7 +100,7 @@ namespace LDSpace {
         snprintf(buf, sizeof(buf), "downsampling_path_%d.txt",atomic_id.load());
         std::string downsampling_file_name(buf);
         // 记录原路径数据；
-        WirtePoint2File(original_path,original_path_file_name);
+        // WirtePoint2File(original_path,original_path_file_name);
 
         const auto &in_points = original_path.path_points;
         if (in_points.empty()) {
@@ -144,7 +144,7 @@ namespace LDSpace {
         out_path.path_id = original_path.path_id;
         out_path.path_len = static_cast<uint32_t>(out_path.path_points.size());
         // 记录降采样之后的路径数据；
-        WirtePoint2File(out_path,downsampling_file_name);
+        // WirtePoint2File(out_path,downsampling_file_name);
     }
 
     // 路径转换
@@ -182,7 +182,7 @@ namespace LDSpace {
 
     // 将 path 序列化到 vecData 中
     void SerializationPath(const LDPath_v1 &path, std::vector<char> &vecData) {
-        const size_t head_len = sizeof(file_data_head_t_v1);
+        const size_t head_len = sizeof(LdPathDataHead);
         const size_t point_size = sizeof(Point2D_v1);
         const size_t path_len = path.vecPt.size() * point_size;
         const size_t total_len = head_len + path_len;

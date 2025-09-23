@@ -249,14 +249,6 @@ void TaskHandle::ReqAllPath()
         if(UploadDataToCloud(upload_path_param, std::string(IOT_PATH_FILE_DIR)) != 0){
             try_count ++;
         }else{
-             uint64_t now = GetSystemTick();
-            tm *t = GetSystemLocalTime(now);
-            char buffer[32] = {0};
-            snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d",
-                t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
-
-            FileParamInfo::path_time = buffer;
-
             FileParamInfo::HistoryPathInfo history_path = FileParamInfo::history_path_info();
             history_path.path_id = mow_path.path_id;
             history_path.map_id = FileParamInfo::cur_used_map_id();

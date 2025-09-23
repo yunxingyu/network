@@ -14,6 +14,7 @@
 
 #include "s3_http_client.h"
 #include "s3_protocol_define.h"
+#include "record_file_manager.h"
 
 namespace AwsS3
 {
@@ -77,6 +78,8 @@ public:
      */
     void ResetCurlTask();
     
+    bool SendMowRecordData(const std::string& file_name);
+
 private:
     // 获取与连接参数
     bool get_sts_param(std::string & param, const AwsS3::S3StsParam& upload_file_req);
@@ -124,6 +127,15 @@ private:
      * @param key 
      */
     void UpdateType(const std::string& key);
+
+    /**
+     * @brief 解析mow记录数据
+     * @param file_name 
+     * @param mow_record_data 
+     * @return true 
+     * @return false 
+     */
+    bool ParseMowRecordData(const std::string& file_name, MowRecordData& mow_record_data);
 
 private:
     std::shared_ptr<S3HttpClient> s3_http_client_ptr_   {nullptr};

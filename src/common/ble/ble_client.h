@@ -96,9 +96,12 @@ private:
     void UpdateHeartTimems(uint64_t heartbeat_time_ms);
 
     /**
-     * @brief 后台要求机器绑定时做证书校验
+     * @brief 蓝牙广播接口
+     * 
+     * @return true 成功
+     * @return false 失败
      */
-    void SendCert();
+    bool Broadcast();
 
 private:
     // EventBus  evb;

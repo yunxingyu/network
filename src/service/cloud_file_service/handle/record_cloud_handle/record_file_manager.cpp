@@ -1,188 +1,233 @@
 #include "record_file_manager.h"
-#include <filesystem>
-#include "path_util.h"
-#include "map_data.h"
 #include "file_utils.h"
+#include "map_data.h"
+#include "path_util.h"
 #include "remote_map_manager.h"
-
-#define  MOW_RECORD_PATH_DIR "/mnt/UDISK/mow_record"  //割草记录文件存储位置
+#include <filesystem>
+#include "default_config.h"
+#include "time_uuid.h"
+#include "machine_info.h"
+#include "dev_shm.h"
 
 namespace fs = std::filesystem;
 
-void RecordFileManager::OnInit()
-{
-    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
-    if(!fs::exists(mow_record_dir)){
+bool CompareTimestamps(const std::string& filename1, const std::string& filename2) {
+    std::string timestamp1 = filename1.substr(0, 8) + filename1.substr(9, 6); // "20240815102729"
+    std::string timestamp2 = filename2.substr(0, 8) + filename2.substr(9, 6);
+
+    return timestamp1 < timestamp2;
+}
+
+void RecordFileManager::OnInit() {
+    // 没有目录创建目录
+    std::string mow_record_dir = MOW_RECORD_FILE_DIR;
+    if (!fs::exists(mow_record_dir)) {
         fs::create_directory(mow_record_dir);
     }
 
-    // 超过10个删除
-    std::set<std::string> file_list;
-    EntryRecordFile(file_list);
-
-    int file_list_size = file_list.size();
-    if(file_list_size > 10){
-        for(auto it = file_list.begin(); it != file_list.end(); it++){
-            file_list_size --;
-            fs::remove(*it);
-
-            if(file_list_size <= 10){
-                break;
-            }
-        }
+    if (FileUtils::FileDirExists(MOW_RECORD_FILE_TMP_DIR) == true) {
+        FileUtils::RemoveDir(MOW_RECORD_FILE_TMP_DIR);
     }
 }
 
-void RecordFileManager::SaveRecordFile(const std::string& mow_report_time, int mode)
-{
+void RecordFileManager::SaveRecordFile(const ModMowRecordFb& mow_record_fb) {
+    CheckRecordFileAndDelete();
+
     std::lock_guard<std::mutex> lock(m_mutex);
-    // 超过10个删除
-    std::set<std::string> file_list;
-    EntryRecordFile(file_list);
 
-    try{
-        int file_list_size = file_list.size();
-        if(file_list_size > 10){
-            for(auto it = file_list.begin(); it != file_list.end(); it++){
-                file_list_size --;
-                fs::remove(*it);
-
-                if(file_list_size <= 10){
-                    break;
-                }
-            }
-        }
-    }catch(std::filesystem::filesystem_error& e){
-        
-    }
-
-    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
-    if(!fs::exists(mow_record_dir)){
+    std::string mow_record_dir = MOW_RECORD_FILE_DIR;
+    if (!fs::exists(mow_record_dir)) {
         fs::create_directory(mow_record_dir);
     }
 
-    std::string mow_record_root_dir = mow_record_dir + "/record_data_" + mow_report_time;
-    if(!fs::exists(mow_record_root_dir)){
-        fs::create_directory(mow_record_root_dir);
-    }
+    std::string mow_report_time = TimeUUID::generateUUID();
+    std::string mow_record_tar_name = "record_" + mow_report_time + ".tar.gz";
+    std::string mow_record_tar_path = mow_record_dir + "/" + mow_record_tar_name;
+    std::string mow_record_file_name = "record_data_" + mow_report_time + ".json";
+    std::string mow_record_file_path = mow_record_dir + "/" + mow_record_file_name;
+    std::string mow_record_map_file_name = "record_map_" + mow_report_time + ".bin";
+    std::string mow_record_map_file_path = mow_record_dir + "/" + mow_record_map_file_name;
+    std::string mow_record_bridge_file_name = "record_bridge_" + mow_report_time + ".bin";
+    std::string mow_record_bridge_file_path = mow_record_dir + "/" + mow_record_bridge_file_name;
+    std::string mow_record_path_file_name = "record_path_" + mow_report_time + ".bin";
+    std::string mow_record_path_file_path = mow_record_dir + "/" + mow_record_path_file_name;
+    std::string mow_record_map_area_file_name = "record_area_" + mow_report_time + ".json";
+    std::string mow_record_map_area_file_path = mow_record_dir + "/" + mow_record_map_area_file_name;
 
-    std::string mow_record_file = mow_record_root_dir + "/" + "record_data_" + mow_report_time + ".txt";
-    std::string mow_record_path_file = mow_record_root_dir + "/" + mow_report_time + "_path.txt";
-    std::string mow_record_map_file = mow_record_root_dir + "/" + mow_report_time + "_map.txt";
-    std::string mow_record_map_area_file = mow_record_root_dir + "/" + mow_report_time + "_area.txt";
-
-    SaveMowRecordFile(mow_record_file, mow_report_time, mode);
-    SaveMapDataFile(mow_record_map_file, mow_record_path_file);
-    SaveMapAreaFile(mow_record_map_area_file);
-
-    LOGI("mow_record_file exists:%d ...", fs::exists(mow_record_file));
-    LOGI("mow_record_path_file exists:%d ...", fs::exists(mow_record_path_file));
-    LOGI("mow_record_map_file exists:%d ...", fs::exists(mow_record_map_file));
-    LOGI("mow_record_map_area_file exists:%d ...", fs::exists(mow_record_map_area_file));
+    SaveMowRecordFile(mow_record_file_path, mow_record_tar_name, mow_record_fb);
+    SaveMapDataFile(mow_record_map_file_path);
+    SaveBridgeDataFile(mow_record_bridge_file_path);
+    SavePathDataFile(mow_record_path_file_path);
+    SaveAreaDataFile(mow_record_map_area_file_path);
 
     char command[612] = {0};
-    std::string zip_name = "record_data_" + mow_report_time;
-    snprintf(command, sizeof(command), "cd %s && tar -zcvf %s.tar.gz %s", mow_record_dir.c_str(), zip_name.c_str(), zip_name.c_str());
-    system(command);
+    snprintf(command, sizeof(command), "cd %s && tar -zcvf %s %s %s %s %s %s", 
+        MOW_RECORD_FILE_DIR, 
+        mow_record_tar_name.c_str(), 
+        mow_record_file_name.c_str(),
+        mow_record_bridge_file_name.c_str(), 
+        mow_record_map_file_name.c_str(), 
+        mow_record_path_file_name.c_str(), 
+        mow_record_map_area_file_name.c_str());
+    int ret = system(command);
+    if (ret != 0) {
+        LOGE("SaveRecordFile failed, command:%s, ret:%d", command, ret);
+    }
     memset(command, 0, sizeof(command));
-    snprintf(command, sizeof(command), "cd %s && rm -rf %s", mow_record_dir.c_str(), zip_name.c_str());
-    system(command);
-}
-
-void RecordFileManager::EntryRecordFile(std::set<std::string>& file_list)
-{
-    std::string mow_record_dir = MOW_RECORD_PATH_DIR;
-    
-    try{
-        for (auto const& dir_entry : std::filesystem::directory_iterator(mow_record_dir))
-        {
-            if(dir_entry.status().type() == std::filesystem::file_type::regular){
-                std::string extension = dir_entry.path().extension().string();
-                // LOGD("========extension====%s", extension.c_str());
-                if(extension == ".gz"){
-                    file_list.insert(dir_entry.path().string());
-                }
-
-            }
-        }
-    }catch(std::filesystem::filesystem_error& e){
-        
+    snprintf(command, sizeof(command), "cd %s && rm %s %s %s %s %s", 
+        MOW_RECORD_FILE_DIR, 
+        mow_record_file_name.c_str(), 
+        mow_record_bridge_file_name.c_str(), 
+        mow_record_map_file_name.c_str(), 
+        mow_record_path_file_name.c_str(), 
+        mow_record_map_area_file_name.c_str());
+    ret = system(command);
+    if (ret != 0) {
+        LOGE("SaveRecordFile failed, command:%s, ret:%d", command, ret);
     }
 }
 
-void RecordFileManager::DeleteAllRecordFile()
-{
+void RecordFileManager::DeleteAllRecordFile() {
     std::lock_guard<std::mutex> lock(m_mutex);
-    try{
-        std::string mow_record_dir = MOW_RECORD_PATH_DIR;
+    try {
+        std::string mow_record_dir = MOW_RECORD_FILE_DIR;
         fs::remove_all(mow_record_dir);
         fs::create_directory(mow_record_dir);
-    }catch(std::filesystem::filesystem_error& e){
-        
+    } catch (std::filesystem::filesystem_error &e) {
     }
 }
 
-void RecordFileManager::SaveMowRecordFile(const std::string& file_name, const std::string& mow_report_time,int ntype)
-{
+void RecordFileManager::SaveMowRecordFile(const std::string &file_path, const std::string& record_tar_name, const ModMowRecordFb& mow_record_fb) {
+    ModFusionPoseFb fusion_pose_fb;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_FUSION_POSE_FB, &fusion_pose_fb);
+
+    MowRecordData mow_record;
+    mow_record.pos              = Pose2D(fusion_pose_fb.trans_x / 1000.0f, fusion_pose_fb.trans_y / 1000.0f, fusion_pose_fb.yaw / 1000.0f);
+    mow_record.sn               = MachineInfo::dev_sn;
+    mow_record.mow_cnt          = mow_record_fb.recharge_times + 1;
+    mow_record.mowing_progress  = 100;
+    mow_record.charge_time      = mow_record_fb.recharge_times;
+    mow_record.finish_cause     = 1;
+    mow_record.mow_time         = mow_record_fb.mow_time;
+    mow_record.mowing_area      = mow_record_fb.mow_area;
+    mow_record.charge_cnt       = mow_record_fb.recharge_times;
+    mow_record.start_cause      = mow_record_fb.start_reason;
+    mow_record.mow_mode         = mow_record_fb.mow_type;
+    mow_record.record_name      = record_tar_name;
+    mow_record.start_time       = mow_record_fb.start_time;
+    mow_record.end_time         = mow_record_fb.end_time;
+
+    nlohmann::json pos;
+    pos["x"]        = mow_record.pos.x;
+    pos["y"]        = mow_record.pos.y;
+    pos["angle"]    = mow_record.pos.Phi();
+
+    // 为mow_record_data创建一个子对象
+    nlohmann::json mow_record_data;
+    mow_record_data["mow_cnt"]          = mow_record.mow_cnt;
+    mow_record_data["charge_cnt"]       = mow_record.charge_cnt;
+    mow_record_data["mow_time"]         = mow_record.mow_time;
+    mow_record_data["mowing_area"]      = mow_record.mowing_area;
+    mow_record_data["mowing_progress"]  = mow_record.mowing_progress;
+    mow_record_data["start_cause"]      = mow_record.start_cause;
+    mow_record_data["finish_cause"]     = mow_record.finish_cause;
+    mow_record_data["mow_mode"]         = mow_record.mow_mode;
+    mow_record_data["sn"]               = mow_record.sn.c_str();
+    mow_record_data["record_name"]      = mow_record.record_name.c_str();
+    mow_record_data["pos"]              = pos;
+    mow_record_data["start_time"]       = mow_record.start_time;
+    mow_record_data["end_time"]         = mow_record.end_time;
+    mow_record_data["charge_time"]      = mow_record.charge_time;
+
+    // 将mow_record_data添加到根对象中
     nlohmann::json mow_record_json;
-    PathUtil::Instance()->GetMowRecordData(mow_record_json, mow_report_time, ntype); // 获取割草记录数据
+    mow_record_json["mow_record_data"] = mow_record_data;
+
     std::string mow_data = mow_record_json.dump();
-    if (FileUtils::FileExist(file_name.c_str()) == false) {
-        FileUtils::CreateEmptyFile(file_name.c_str());
-        FileUtils::WriteBinaryFile(file_name.c_str(), mow_data.c_str(), mow_data.length());
-    }else{
-        FileUtils::WriteBinaryFile(file_name.c_str(), mow_data.c_str(), mow_data.length());
+    LOGD("SaveMowRecordFile mow_data:%s", mow_data.c_str());
+    if (FileUtils::FileExist(file_path.c_str()) == false) {
+        FileUtils::CreateEmptyFile(file_path.c_str());
+    }
+    if (FileUtils::WriteBinaryFile(file_path.c_str(), mow_data.c_str(), static_cast<int>(mow_data.length())) != static_cast<int>(mow_data.length())) {
+        LOGE("SaveMowRecordFile failed, file_name:%s", file_path.c_str());
     }
 }
 
-void RecordFileManager::SaveMapDataFile(const std::string& map_data_file, const std::string& map_path_file)
-{
+void RecordFileManager::SaveMapDataFile(const std::string &file_path) {
+    if (REMOTE_MAP_MANAGER_OBJ->BuildMapFilePacket() == false) {
+        LOGE("SaveMapDataFile failed, BuildMapFilePacket failed");
+        return;
+    }
+
+    std::string command = "cp " + std::string(EXTENSION_BLUETOOTH_MAP_DIR) + " " + std::string(file_path);
+    int ret = system(command.c_str());
+    if (ret != 0) {
+        LOGE("SaveMapDataFile failed, command:%s, ret:%d", command.c_str(), ret);
+    }
+}
+
+void RecordFileManager::SaveBridgeDataFile(const std::string &file_path) {
+    if (REMOTE_MAP_MANAGER_OBJ->BuildBridgeFilePacket() == false) {
+        LOGE("SaveBridgeDataFile failed, BuildBridgeFilePacket failed");
+        return;
+    }
+
+    std::string command = "cp " + std::string(EXTENSION_BLUETOOTH_BRIDGE_DIR) + " " + std::string(file_path);
+    int ret = system(command.c_str());
+    if (ret != 0) {
+        LOGE("SaveBridgeDataFile failed, command:%s, ret:%d", command.c_str(), ret);
+    }
+}
+
+void RecordFileManager::SavePathDataFile(const std::string &file_path) {
     MowPath mow_path;
-    uint64_t path_id = 0;
-    uint32_t start_pos = 0;
-    if(PathUtil::Instance()->GetPathData(0, mow_path, start_pos, false)){
-        path_id = mow_path.path_id;
-        std::vector<char> buffer;
-        uint64_t buffer_len = 0;
-        PathUtil::Instance()->ParseHistoryPath(mow_path, 0, buffer, buffer_len);
-
-        if (FileUtils::FileExist(map_path_file.c_str()) == false) {
-            FileUtils::CreateEmptyFile(map_path_file.c_str());
-            FileUtils::WriteBinaryFile(map_path_file.c_str(), buffer.data(), buffer_len);
-        }else{
-            FileUtils::WriteBinaryFile(map_path_file.c_str(), buffer.data(), buffer_len);
-        }
+    if (PathUtil::Instance()->GetHistoryPathData(mow_path) == false) {
+        LOGE("SavePathDataFile failed, GetHistoryPathData failed");
+        return;
     }
 
-    MapData map_data;
-    if(PathUtil::Instance()->GetMapData(map_data)){
-        uint64_t map_id = map_data.GetId();
-        if(map_id == 0){
-            LOGE("shm map id is 0!");
-        }else{
-            std::vector<char> map_buffer;
-            uint64_t map_buffer_len;
-            PathUtil::Instance()->ParseMapData(map_data, path_id, map_buffer, map_buffer_len);
-
-            if (FileUtils::FileExist(map_data_file.c_str()) == false) {
-                FileUtils::CreateEmptyFile(map_data_file.c_str());
-                FileUtils::WriteBinaryFile(map_data_file.c_str(), map_buffer.data(), map_buffer_len);
-            }else{
-                FileUtils::WriteBinaryFile(map_data_file.c_str(), map_buffer.data(), map_buffer_len);
-            }
-        }
+    std::string command = "cp " + std::string(IOT_PATH_FILE_DIR) + " " + std::string(file_path);
+    int ret = system(command.c_str());
+    if (ret != 0) {
+        LOGE("SavePathDataFile failed, command:%s, ret:%d", command.c_str(), ret);
     }
 }
 
-void RecordFileManager::SaveMapAreaFile(const std::string& map_area_file)
-{
+void RecordFileManager::SaveAreaDataFile(const std::string &file_path) {
     std::string str_map_area_data;
-    RemoteMapManager::Instance()->GetMapAllAreaInfo(str_map_area_data);
+    REMOTE_MAP_MANAGER_OBJ->GetMapAllAreaInfo(str_map_area_data);
 
-    if (FileUtils::FileExist(map_area_file.c_str()) == false) {
-        FileUtils::CreateEmptyFile(map_area_file.c_str());
-        FileUtils::WriteBinaryFile(map_area_file.c_str(), str_map_area_data.c_str(), str_map_area_data.length());
-    }else{
-        FileUtils::WriteBinaryFile(map_area_file.c_str(), str_map_area_data.c_str(), str_map_area_data.length());
+    std::string command = "cp " + std::string(AREA_SETTING) + " " + std::string(file_path);
+    int ret = system(command.c_str());
+    if (ret != 0) {
+        LOGE("SaveAreaDataFile failed, command:%s, ret:%d", command.c_str(), ret);
     }
+}
+
+void RecordFileManager::CheckRecordFileAndDelete() {
+    std::vector<std::string> file_list;
+    int file_nums =EntryRecordFile(file_list);
+
+    std::lock_guard<std::mutex> lock(m_mutex);
+    while (file_nums >= MOW_RECORD_FILE_NUMS) {
+        char oldest_file_name[128] = {0};
+        FileUtils::GetOldestFile(MOW_RECORD_FILE_DIR, oldest_file_name, sizeof(oldest_file_name));
+        FileUtils::RemoveFile(oldest_file_name);
+        file_nums -= 1;
+        LOGD("remove oldest record file %s", oldest_file_name);
+    }
+}
+
+int RecordFileManager::EntryRecordFile(std::vector<std::string>& file_list) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    FileUtils::GetRegFileListWaitoutDots(MOW_RECORD_FILE_DIR, file_list);
+
+    if (file_list.size() > 0) {
+        std::sort(file_list.begin(), file_list.end(), CompareTimestamps);
+        for (int i = 0; i < static_cast<int>(file_list.size()); i++) {
+            LOGD("%d:%s", i, file_list[i].c_str());
+        }
+        LOGD("record size:%d", static_cast<int>(file_list.size()));
+    }
+    return file_list.size();
 }

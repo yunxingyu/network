@@ -12,9 +12,8 @@
 #include "time_uuid.h"
 #include "platform_type.h"
 
-MapAreaUploadThread::MapAreaUploadThread() 
+MapAreaUploadThread::MapAreaUploadThread() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
-    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
 }
 
 void MapAreaUploadThread::OnInit()
@@ -40,40 +39,28 @@ void MapAreaUploadThread::StopUploadThread()
 
 void MapAreaUploadThread::UploadThread()
 {
-    LOGI("MapAreaUploadThread::UploadThread Start");
-    has_uploading_area_time_ = FileParamInfo::cur_used_area_id();
+    LOGI("MapAreaUploadThread::UploadThread Start, cur_used_area_id:%s, has_uploaded_area_id:%s",
+         FileParamInfo::cur_used_area_id().c_str(), FileParamInfo::has_uploaded_area_id().c_str());
+    if (FileParamInfo::cur_used_area_id() == FileParamInfo::has_uploaded_area_id()) {
+        LOGI("don't need upload area");
+        return;
+    }
 
     std::string upload_param;
     if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
-        S3Protocol::UploadFileRequest upload_req; // 上传文件请求
-        upload_req.category = "device";
-        upload_req.sub_category = "area";
-        upload_req.file_name = "area_" + MachineInfo::dev_sn+".txt";
-        upload_req.file_type = S3_FILE_TYPE_AREA;
-        upload_param = nlohmann::json(upload_req).dump();
+        S3Protocol::UploadFileRequest map_data_upload_req; // 上传文件请求
+        map_data_upload_req.category = "device";
+        map_data_upload_req.sub_category = "map";
+        map_data_upload_req.file_name = "map_manager_" + MachineInfo::dev_sn + ".tar.gz";
+        map_data_upload_req.file_type = S3_FILE_TYPE_MAP;
+        upload_param = nlohmann::json(map_data_upload_req).dump();
     }
 
-    // 获取数据
-    std::string str_forbid_info;
-    RemoteMapManager::Instance()->GetMapAllAreaInfo(str_forbid_info);
-
-    if(str_forbid_info.empty()){
-        LOGE("MapAreaUploadThread::UploadThread GetForbidInfo fail");
-        is_thread_finish_ = true;
-        FileParamInfo::cur_used_area_id = "";
-        FileParamInfo::has_uploaded_area_id = "";
-        FileParamInfo::area_time = "";
-        return;
-    }
-    // 上传直到成功，或者被外界中断
     while (!stop_thread_) {
-        // 上传数据
-        if (upload_inf_ptr_->StartUpload(upload_param, str_forbid_info.c_str(), str_forbid_info.length()) == 0) {
-            LOGI("MapAreaUploadThread::UploadThread success. update area_time ... ");
-            FileParamInfo::need_upload_area = false;
+        if (upload_inf_ptr_->StartUpload(upload_param, IOT_MAP_ZIP_FILE_DIR) == 0) {
+            LOGI("MapAreaUploadThread::UploadThread success.");
             FileParamInfo::sub_area_state = UPLOAD_SUCCESS;
-            FileParamInfo::area_time = has_uploading_area_time_;
-            FileParamInfo::has_uploaded_area_id = has_uploading_area_time_;
+            FileParamInfo::has_uploaded_area_id = FileParamInfo::cur_used_area_id();
             break;
         } else {
             LOGE("MapAreaUploadThread::UploadThread upload fail");
@@ -192,7 +179,6 @@ void MapAreaUploadThread::UploadRidAreaThread() {
         is_rid_uploading_ = false;
         FileParamInfo::cur_used_area_id = "";
         FileParamInfo::has_uploaded_area_id = "";
-        FileParamInfo::area_time = "";
         return;
     }
 
@@ -201,7 +187,6 @@ void MapAreaUploadThread::UploadRidAreaThread() {
         if (upload_inf_ptr_->StartUpload(upload_param, str_rid_area_info.c_str(), str_rid_area_info.length()) == 0) {
             LOGI("MapAreaUploadThread::UploadRidAreaThread success. update rid_area_time ... ");
             FileParamInfo::need_upload_rid_area = false;
-            FileParamInfo::ridable_area_time = FileParamInfo::has_uploaded_rid_area_id = TimeUUID::generateUUID();
             break;
         } else {
             LOGE("MapAreaUploadThread::UploadRidAreaThread upload fail");

@@ -44,7 +44,6 @@ void MapDataUploadThread::UploadThread()
     LOGI("MapDataUploadThread::UploadThread Start");
 
     bool is_need_upload_map =  false;
-    // bool is_need_upload_path = false;
 
     LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s",   
          FileParamInfo::cur_used_map_id().c_str(), FileParamInfo::has_uploaded_map_id().c_str());
@@ -65,15 +64,6 @@ void MapDataUploadThread::UploadThread()
         map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
     }
 
-    if (RemoteMapManager::Instance()->BuildIotMapTarGz() == false) {
-        LOGE("MapDataUploadThread::UploadThread End, build iot map tar gz failed");
-        is_thread_finish_ = true;
-        FileParamInfo::cur_used_map_id = "";
-        FileParamInfo::has_uploaded_map_id = "";
-        FileParamInfo::map_tar_time = "";
-        return;
-    }
-
     // 上传地图
     if(is_need_upload_map){
 
@@ -81,9 +71,6 @@ void MapDataUploadThread::UploadThread()
             if (upload_inf_ptr_->StartUpload(map_data_upload_param, IOT_MAP_ZIP_FILE_DIR) != 0) {
                 LOGE("upload map data is fail");
             } else {
-                uint64_t map_id = SHM_NAVIMAP->GetRemoteMapId();
-
-                FileParamInfo::map_tar_time = std::to_string(map_id);
                 FileParamInfo::has_uploaded_map_id = has_uploading_map_id_;
                 FileParamInfo::sub_map_state = UPLOAD_SUCCESS;
                 LOGD("MapDataUploadThread::UploadThread End, upload map data is success");

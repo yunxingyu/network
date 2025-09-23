@@ -7,6 +7,8 @@
 #include "cloud_upload_inf.h"
 #include "record_file_manager.h"
 #include <set>
+#include "data_common.h"
+#include "aws_s3_platform.h"
 
 #if IOT_PLATFORM == AWS_IOT
 #include "s3_protocol_define.h"
@@ -32,7 +34,7 @@ public:
         return is_thread_finish_;
     }
 
-    void SaveMowRecord(int mode);
+    void SaveMowRecord(const ModMowRecordFb& mow_record_fb);
 
     void DeleteMowRecord();
 
@@ -43,14 +45,6 @@ private:
     void UploadThread();
 
     int UploadRecord(std::string file_path);
-    /**
-     * @brief 上传数据
-     * @param upload_param 
-     * @param data 
-     * @param len 
-     * @return int 
-     */
-    int UploadDataToCloud(const std::string& upload_param, const std::string& file_name);
 
     bool IsOutTime(std::string time_str);
     
@@ -62,4 +56,6 @@ private:
     std::shared_ptr<RecordFileManager>  record_file_manager_ptr_ {nullptr};
 
     std::shared_ptr<CloudUploadInf> upload_inf_ptr_   {nullptr};
+
+    std::shared_ptr<ModelCloudStorage> upload_obj_     {nullptr};
 };
