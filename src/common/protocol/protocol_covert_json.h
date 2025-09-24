@@ -457,6 +457,12 @@ public:
         return true;
     }
 
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, CleanMode &protocol_data)
+    {
+        LOGD("CleanMode recv msg: %s", data);
+        return true;
+    }
+
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRemote &protocol_data)
     {
         LOGD("MowRemote recv msg: %s", data);

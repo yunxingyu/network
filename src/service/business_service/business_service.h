@@ -87,6 +87,8 @@ public:
 
     int exec_handle(LDCtrlCmd::ReqAllMappingPath data);
 
+    int exec_handle(LDCtrlCmd::CleanMode data);
+
     int exec_handle(LDCtrlCmd::MowRemote data);
     
     int exec_handle(LDCtrlCmd::DeviceConfig data);

@@ -117,6 +117,8 @@ public:
 
     int exec_handle(LDCtrlCmd::ReqAllMappingPath& data);
 
+    int exec_handle(LDCtrlCmd::CleanMode& data);
+
 private:
 
     int GetAllPath(LDCtrlCmd::MappingCtrl& data); // 获取所有路径
