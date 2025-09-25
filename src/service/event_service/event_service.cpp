@@ -23,6 +23,7 @@
 #include "network_config.h"
 #include "map_status.h"
 #include "ble_file_transfer.h"
+#include "aws_iot_define.h"
 
 #include <filesystem>
 
@@ -640,9 +641,30 @@ void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
     LOGD("----------------EventBusService::ev_mower_debuger_area_set");
     if (msg.data_len > 0)
     {
-        LOGD("----------------msg.data_len[%d]",msg.data_len);
-        auto arg = (LDCtrlCmd::AreaSetCtrl*)msg.data;
-        BusinessService::Instance()->exec_handle(*arg);
-        /* code */
+        LOGD("----------------msg.data_len[%d] msg.data[%s]",msg.data_len,msg.data);
+        auto protocol_covert_ptr = std::make_shared<Protocol::ProtocolCovert>();
+        auto itor = Protocol::protocol_map.find("area_set");
+        if (itor == Protocol::protocol_map.end()) 
+            return;
+        auto iot_cmd = itor->second;
+        LDCtrlCmd::ProtocolAnyType protocol_data;
+        bool bRet = protocol_covert_ptr->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,
+                                                               (const char *)msg.data, msg.data_len, protocol_data);
+
+        if (!bRet) {
+            // 协议转换失败
+            LOGE("----------------protocol cmd[area_set] covert failed");
+            return;
+        }
+
+        auto exec_func = [&](auto &&arg) {
+            LOGD("----------------area_set exec_func!");
+            int ret = BusinessService::Instance()->exec_handle(arg);
+            
+            nlohmann::json root_json = {{"state", {{"reported", {{"cmd", "area_set"}, {"state", ret}}}}}};
+            auto str_state = root_json.dump();    
+            event_bus_ptr_->SendEvent(EV_MOWER_DEBUGGER_AREA_SET_RESPONSE,str_state.c_str(),str_state.size());
+        };
+        std::visit(exec_func, protocol_data);
     }
 }
