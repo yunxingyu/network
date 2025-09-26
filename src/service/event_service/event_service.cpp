@@ -665,8 +665,15 @@ void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
             LOGE("----------------protocol cmd[area_set] covert failed");
             return;
         }
-
+        static bool is_exec;
+        is_exec = true;
         auto exec_func = [&](auto &&arg) {
+            if (!is_exec)
+            {
+                return;
+            }
+            is_exec = false;
+            
             LOGD("----------------area_set exec_func!");
             int ret = BusinessService::Instance()->exec_handle(arg);
             
