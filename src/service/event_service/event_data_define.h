@@ -194,6 +194,7 @@ const EV_ID iot_events_list[] = {
     EV_NAVI_MAP_LOAD_SUCCESS,                  // 地图加载完成
     EV_ERROR_STOP_KEY,                         // 急停错误
     EV_MOW_PATH_ID_CHANGE,                     // 割草path_id改变
+    EV_MOWER_DEBUGGER_AREA_SET,                // 支持上位机对割草区域操作；
 };
 
 /**

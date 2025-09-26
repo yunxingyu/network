@@ -641,15 +641,24 @@ void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
     LOGD("----------------EventBusService::ev_mower_debuger_area_set");
     if (msg.data_len > 0)
     {
-        LOGD("----------------msg.data_len[%d] msg.data[%s]",msg.data_len,msg.data);
+        
         auto protocol_covert_ptr = std::make_shared<Protocol::ProtocolCovert>();
         auto itor = Protocol::protocol_map.find("area_set");
         if (itor == Protocol::protocol_map.end()) 
             return;
         auto iot_cmd = itor->second;
+        char tmp_data[1024 * 5] = {0};
+        if (msg.data_len > (int32_t)sizeof(tmp_data))
+        {
+            LOGE("msg.data_len[%d] > tmp_data size!");
+            return;
+        }
+        memcpy(tmp_data,msg.data,msg.data_len);
+        LOGD("----------------msg.data_len[%d] msg.data[%s]------------------",msg.data_len,tmp_data);
+        
         LDCtrlCmd::ProtocolAnyType protocol_data;
         bool bRet = protocol_covert_ptr->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,
-                                                               (const char *)msg.data, msg.data_len, protocol_data);
+                                                               (const char *)tmp_data, msg.data_len, protocol_data);
 
         if (!bRet) {
             // 协议转换失败
