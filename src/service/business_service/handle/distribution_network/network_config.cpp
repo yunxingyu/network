@@ -41,13 +41,23 @@ static std::string EscapeSpecialChars(const std::string& input) {
 
 NetworkConfig *NetworkConfig::instance_ = nullptr;
 std::mutex NetworkConfig::instance_mutex_;
-NetworkConfig::NetworkConfig() {}
+NetworkConfig::NetworkConfig() {
+    ld4g_module_manager_.RegisterOpt4GFdCallback([this](bool flag) -> bool {
+        LOGD("---------------------ld4g_module_manager_.RegisterOpt4GFdCallback[%d]",flag?1:0);
+        return this->OpenOrClose4GFd(flag);
+    });
+}
 
 NetworkConfig::~NetworkConfig() {
     if (instance_) {
         delete instance_;
         instance_ = nullptr;
     }
+}
+
+bool NetworkConfig::OpenOrClose4GFd(bool bOpen)
+{
+    return sys_res_info_.Open4gFd(bOpen);
 }
 
 // 单例模式
@@ -64,7 +74,8 @@ NetworkConfig *NetworkConfig::Instance() {
 
 void NetworkConfig::Init(/*BaseIot *iot*/) {
     //iot_ = iot;
-
+    ld4g_module_manager_.SetIOTURL(MachineInfo::aws_iot_host());
+    LOGD("-------------------------ld4g_module_manager_.SetIOTURL[%s]",MachineInfo::aws_iot_host().c_str());
     // 判断是否搭配4G，MGV600无4G
     std::string sn = GetSn();
     if (sn != "") {
@@ -249,10 +260,12 @@ int NetworkConfig::Connect24GNet() {
     if (is_has_4g_ == false) {
         return -1;
     }
+    ld4g_module_manager_.Connect24GNet(); // 4G切换的时候也要去检测。这时cur_net_model_不一定是4G
 
     LOGD("*****************connect to 4G***********");
     if (IsExist4GNet() == true) {
         LOGD("4G has open");
+        Check4GRegisterStatus();
         return 0;
     }
 
@@ -282,6 +295,14 @@ int NetworkConfig::Connect24GNet() {
 void NetworkConfig::CheckNetworkState() {
     if (is_distributing_net_) {
         return;
+    }
+
+    if(is_has_4g_)
+    {
+        ld4g_module_manager_.Run();
+        ld4g_module_manager_.SetIOTConnect(ModelManager::Instance()->IotNetWorkModel()->IsConnected());
+        ld4g_module_manager_.SetCurrNetModel(cur_net_model_);
+        sys_res_info_.Set4GRSSI(ld4g_module_manager_.Get4GRSSI());
     }
 
     char ip_address[16] = "";
@@ -590,4 +611,11 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
     }
 
     return true;
+}
+
+int NetworkConfig::Check4GRegisterStatus() {
+    SleepMs(1000); // 之前本函数运行大概耗时1秒。先加个延时，避免log过多。
+    auto status = ld4g_module_manager_.Check4GRegisterStatus();
+    // Check4GApnInfo();  // 这里只是输出一些信息，放到 ld4g_module_manager_ 去输出。
+    return status;    
 }
