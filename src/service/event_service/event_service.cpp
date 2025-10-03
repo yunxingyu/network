@@ -24,7 +24,7 @@
 #include "map_status.h"
 #include "ble_file_transfer.h"
 #include "aws_iot_define.h"
-
+#include "download.h"
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -98,6 +98,7 @@ EventBusService::EventBusService() {
         {EV_MOW_STATUS_CHANGE, std::bind(&EventBusService::ev_mow_status_change_handle, this, std::placeholders::_1)},
         {EV_MOW_PATH_ID_CHANGE, std::bind(&EventBusService::ev_mow_path_id_change_handle, this, std::placeholders::_1)},
         {EV_MOWER_DEBUGGER_AREA_SET, std::bind(&EventBusService::ev_mower_debuger_area_set, this, std::placeholders::_1)},
+        {EV_DEBUGER_FIRMWARE_DOWNLOAD_START, std::bind(&EventBusService::ev_download_firmware, this, std::placeholders::_1)},  
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -641,7 +642,6 @@ void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
     LOGD("----------------EventBusService::ev_mower_debuger_area_set");
     if (msg.data_len > 0)
     {
-        
         auto protocol_covert_ptr = std::make_shared<Protocol::ProtocolCovert>();
         auto itor = Protocol::protocol_map.find("area_set");
         if (itor == Protocol::protocol_map.end()) 
@@ -682,5 +682,14 @@ void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
             event_bus_ptr_->SendEvent(EV_MOWER_DEBUGGER_AREA_SET_RESPONSE,str_state.c_str(),str_state.size());
         };
         std::visit(exec_func, protocol_data);
+    }
+}
+
+void EventBusService::ev_download_firmware(EvMsg& msg) {
+    LOGD("++++++++++++++++EventBusService::ev_down_firmware");
+    if (msg.data_len > 0){
+        DownLoadFile *file = (DownLoadFile *)msg.data;
+        LOGD("++++++++++++++++ file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
+        DOWNLOAD->StartDownLoad(file->file_url, file->file_path, file->flag_str, file->timeout_sec);
     }
 }
