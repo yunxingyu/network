@@ -682,8 +682,10 @@ void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
 }
 
 void EventBusService::ev_download_firmware(EvMsg& msg) {
-    LOGD("++++++++++++++++EventBusService::ev_down_firmware");
+    LOGD("++++++++++++++++EventBusService::ev_down_firmware sizeof(DownLoadFile)[%lu] msg.data_len[%d]",sizeof(DownLoadFile),msg.data_len);
     if (msg.data_len > 0){
+        DOWNLOAD->StopDownLoad();
+
         DownLoadFile *file = (DownLoadFile *)msg.data;
         LOGD("++++++++++++++++ file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
         DOWNLOAD->StartDownLoad(file->file_url, file->file_path, file->flag_str, file->timeout_sec);

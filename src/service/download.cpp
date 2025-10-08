@@ -22,6 +22,9 @@ void DownLoad::StartDownLoad(const std::string &url, const std::string &file_des
         LOGD("Start download %s to %s, timeout_sec[%d], flag_str[%s]", url.c_str(), file_dest_path.c_str(), timeout_sec, flag_str.c_str());
         thread_status_ = true;
         thread_ = std::thread(&DownLoad::DownLoadThread, this, url, file_dest_path, flag_str, timeout_sec);
+        if (thread_.joinable()) {
+            thread_.join();
+        }
     }
 }
 
@@ -65,6 +68,8 @@ void DownLoad::DownLoadThread(const std::string &url, const std::string &file_de
         LOGD("Download fail");
         evb_.SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL, flag_str.c_str(), flag_str.size());
     }
+    thread_status_ = false;
+    LOGD("----------------DownLoad::DownLoadThread Finished-----------------------");
 }
 
 bool DownLoad::GetThreadStatus() {
