@@ -1,5 +1,6 @@
 #include "download.h"
 #include "ld_log.h"
+#include "event_data_define.h"
 
 DownLoad *DownLoad::instance_ = nullptr;
 
@@ -58,6 +59,7 @@ void DownLoad::DownLoadThread(const std::string &url, const std::string &file_de
         if (progress % 2 == 0 && progress != download_progress) {
             LOGD("download package progress [%d]/[%d], progress = %d%%", (int)now, (int)total, progress);
             download_progress = progress;
+            evb_.SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS, &download_progress, sizeof(download_progress));
         }
     });
     

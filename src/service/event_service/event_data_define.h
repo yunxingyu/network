@@ -195,6 +195,7 @@ const EV_ID iot_events_list[] = {
     EV_MOW_PATH_ID_CHANGE,                     // 割草path_id改变
     EV_MOWER_DEBUGGER_AREA_SET,                // 支持上位机对割草区域操作；
     EV_DEBUGER_FIRMWARE_DOWNLOAD_START,        // OTA固件下载；
+    EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS,     // OTA固件下载进度；
 };
 
 /**
