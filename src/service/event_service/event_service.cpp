@@ -673,9 +673,11 @@ void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
         auto exec_func = [&](auto &&arg) {    
             int ret = BusinessService::Instance()->exec_handle(arg);
             // 回复响应
-            nlohmann::json root_json = {{"state", {{"reported", {{"cmd", "area_set"}, {"state", ret}}}}}};
-            auto str_state = root_json.dump();    
-            event_bus_ptr_->SendEvent(EV_MOWER_DEBUGGER_AREA_SET_RESPONSE,str_state.c_str(),str_state.size());
+            // nlohmann::json root_json = {{"state", {{"reported", {{"cmd", "area_set"}, {"state", ret}}}}}};
+            // auto str_state = root_json.dump();    
+            MowerDebugerAreaSet str_state = {0};
+            str_state.state = ret;
+            event_bus_ptr_->SendEvent(EV_MOWER_DEBUGGER_AREA_SET_RESPONSE,&str_state,sizeof(str_state));
         };
         std::visit(exec_func, protocol_data);
     }
