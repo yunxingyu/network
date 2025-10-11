@@ -175,6 +175,8 @@ void get_all_status(nlohmann::json& root_json)
         int current_sub_map_state = (current_map_state >> 0) & 0x3;  // 低两位：地图文件状态
         int current_sub_area_state = (current_map_state >> 2) & 0x3;  // 第2-3位：区域文件状态
         nlohmann::json json_temp;
+        get_map_area();
+        
         // 处理区域文件状态
         if (current_sub_area_state == UPLOAD_NOT_NEEDED) {
             // 本地无对应文件
@@ -191,7 +193,6 @@ void get_all_status(nlohmann::json& root_json)
         // 处理地图文件状态
         if (current_sub_map_state == UPLOAD_NOT_NEEDED) {
             // 本地无对应文件
-            map_area = 0;
             json_temp["map_id"] = "";
             LOGW("get_changed_status map_id = 0, map_area = 0, state = %d, time = %llu", current_map_state, GetSystemTickMs());
         } else if (current_sub_map_state == UPLOAD_IN_PROGRESS) {
@@ -200,7 +201,6 @@ void get_all_status(nlohmann::json& root_json)
             LOGW("get_changed_status map_id:%s", cur_used_map_id().c_str());
         } else if (current_sub_map_state == UPLOAD_SUCCESS) {
             // 本地有对应文件，上传成功
-            get_map_area();
             json_temp["map_id"] = cur_used_map_id();
             LOGW("get_changed_status map_id:%s", cur_used_map_id().c_str());
         }
@@ -220,7 +220,7 @@ void get_all_status(nlohmann::json& root_json)
 
 void get_changed_status(nlohmann::json& root_json)
 {
-    if (sub_map_state || sub_area_state || map_state) {
+    if (sub_map_state || sub_area_state || map_state || cur_used_area_id || cur_used_map_id) {
         int current_map_state = map_state();  // 保存当前状态
         int current_sub_map_state = (current_map_state >> 0) & 0x3;  // 低两位：地图文件状态
         int current_sub_area_state = (current_map_state >> 2) & 0x3;  // 第2-3位：区域文件状态
@@ -228,7 +228,10 @@ void get_changed_status(nlohmann::json& root_json)
         map_state.reset();
         sub_map_state.reset();
         sub_area_state.reset();
+        cur_used_area_id.reset();
+        cur_used_map_id.reset();
         nlohmann::json json_temp;
+        get_map_area();
         
         // 处理区域文件状态
         if (current_sub_area_state == UPLOAD_NOT_NEEDED) {
@@ -246,7 +249,6 @@ void get_changed_status(nlohmann::json& root_json)
         // 处理地图文件状态
         if (current_sub_map_state == UPLOAD_NOT_NEEDED) {
             // 本地无对应文件
-            map_area = 0;
             json_temp["map_id"] = "";
             LOGW("get_changed_status map_id = 0, map_area = 0, state = %d, time = %llu", current_map_state, GetSystemTickMs());
         } else if (current_sub_map_state == UPLOAD_IN_PROGRESS) {
@@ -255,7 +257,6 @@ void get_changed_status(nlohmann::json& root_json)
             LOGW("get_changed_status map_id:%s", cur_used_map_id().c_str());
         } else if (current_sub_map_state == UPLOAD_SUCCESS) {
             // 本地有对应文件，上传成功
-            get_map_area();
             json_temp["map_id"] = cur_used_map_id();
             LOGW("get_changed_status map_id:%s", cur_used_map_id().c_str());
         }

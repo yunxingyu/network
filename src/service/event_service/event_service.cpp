@@ -358,6 +358,8 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     RemoteMapManager::Instance()->LoadShmMapForbidToFile();
     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+    RemoteMapManager::Instance()->BuildIotMapTarGz();
+    EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
 }
 
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg &msg) {
