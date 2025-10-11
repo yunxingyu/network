@@ -418,13 +418,14 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
         FileParamInfo::cur_used_path_id = map_id;
 
         LOGD("ev_mapping_remote_ctrl_path_done_handle, bt_state:%d", ConnectedStatus::bt_state());
-        if (ConnectedStatus::bt_state() == 1) {
-            BLE_FILE_TRANSFER->StopSendMapFile();
-            BLE_FILE_TRANSFER->StartSendMapFile();
-            SleepMs(50);
-            BLE_FILE_TRANSFER->StopSendBridgeFile();
-            BLE_FILE_TRANSFER->StartSendBridgeFile();
-        }
+        // TODO:地图逻辑调整，地图闭合之后取消蓝牙主动发送地图文件，不一致的话app会蓝牙申请地图
+        // if (ConnectedStatus::bt_state() == 1) {
+        //     BLE_FILE_TRANSFER->StopSendMapFile();
+        //     BLE_FILE_TRANSFER->StartSendMapFile();
+        //     SleepMs(50);
+        //     BLE_FILE_TRANSFER->StopSendBridgeFile();
+        //     BLE_FILE_TRANSFER->StartSendBridgeFile();
+        // }
     } else {
         FileParamInfo::cur_used_map_id = "";
         FileParamInfo::has_uploaded_map_id = "";
