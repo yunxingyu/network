@@ -682,7 +682,7 @@ bool NetworkConfig::CheckLocalNetworkConnection() {
     }
 
     // 连接到路由器但未设置默认网关
-    if (has_local_network == false) {
+    if (has_default_gateway == false) {
         LOGD("Connected to router but no default gateway found, kill udhcpc");
         std::string cmd = "killall udhcpc";
         system(cmd.c_str());
@@ -693,6 +693,7 @@ bool NetworkConfig::CheckLocalNetworkConnection() {
 
     has_local_network = false;
     has_default_gateway = false;
+    start_time_ms = GetSystemTickMs();
 
     while (GetSystemTickMs() - start_time_ms < check_time_ms) {
         if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
