@@ -271,6 +271,7 @@ void NetworkConfig::CheckNetworkState() {
     static uint64_t last_connect_time_ms = GetSystemTickMs();
     static uint8_t no_net_times = 0;
     static uint32_t check_time = CHECK_WIFI_TIME;
+
     if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true && ip_address[0] != 0) {
         if (strcmp(ip_address, "192.168.78.1") == 0) {
             new_wlan0_mode = WM_AP;
@@ -357,7 +358,7 @@ void NetworkConfig::CheckNetworkState() {
         } else {
             if (usb0_model_ == UM_NULL) {
                 LOGD("wlan0_model_:%d need open 4G", wlan0_model_.load());
-                // 无网络，拉起4G
+                // 无网络，拉起4G，4g开启成功再切换网络
                 if (Connect24GNet() == 0) {
                     ResetMqtt();
                 }
@@ -374,7 +375,6 @@ void NetworkConfig::CheckNetworkState() {
         }
         break;
     }
-    
     default:
         break;
     }
@@ -382,9 +382,16 @@ void NetworkConfig::CheckNetworkState() {
     if (wlan0_model_ != new_wlan0_mode) {
         LOGD("wlan0_model_ from %d to %d, ip:%s", wlan0_model_.load(), new_wlan0_mode, ip_address);
         if (wlan0_model_ == WM_STA) {
-            // 1 -> 0/2/3 有网络到无网络或弱网
-            EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
-            ConnectedStatus::wifi_state = 0;
+            if (new_wlan0_mode != WM_STA_POOR) {
+                // 1 -> 0/2 有网络到无网络，弱网状态不关闭WiFi图标
+                if (is_distributing_net_ == false) {
+                    EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+                }
+                ConnectedStatus::wifi_state = 0;
+            } else {
+                // 弱网傻逼产品经理要改成常亮
+                // evb_.SendEvent(EV_WIFI_STA_CONNECTING);
+            }
         } else if (new_wlan0_mode == WM_STA) {
             // 0or2 -> 1 无网络到有网络
             ConnectedStatus::wifi_state = 1;
@@ -409,7 +416,6 @@ void NetworkConfig::CheckNetworkState() {
         if (usb0_model_ == UM_4G) {
             EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
         }
-        ConnectedStatus::net4g_state = new_usb0_mode;
         usb0_model_ = new_usb0_mode;
     }
 
@@ -420,6 +426,8 @@ void NetworkConfig::CheckNetworkState() {
             Close4G();
         }
         new_net_mode = CNM_STA;
+    } else if (wlan0_model_ == WM_STA_POOR) {
+        new_net_mode = (usb0_model_ == UM_4G) ? CNM_4G : CNM_STA;
     } else if (usb0_model_ == UM_4G) {
         new_net_mode = CNM_4G;
     } else {
@@ -825,7 +833,7 @@ void NetworkConfig::UiLightCtl() {
                     SleepMs(50);
                     EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
                     ConnectedStatus::wifi_state = wlan0_model_;
-                    ConnectedStatus::net4g_state = 0;
+                    ConnectedStatus::net4g_state = usb0_model_;
                     LOGW("cur is usb0");
                 }
             }
