@@ -472,6 +472,7 @@ int ParamHandle::exec_handle(LDCtrlCmd::DeviceConfig& data) {
     if (data.volume) {
         int value = data.volume.value();
         DevParamInfo::volume = value;
+        EventBusService::Instance()->SendEvent(EV_VOLUME_CTRL, &value, sizeof(value));
         nret = 1;
         LOGD("volume:%d", value);
     }
