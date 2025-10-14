@@ -239,7 +239,7 @@ void LDSpace::LD4GModuleManager::Run() {
     if (bcurrswitch4g) {
         // 切换4G时也检测
     } else {
-        if (m_curr_cnm_ != 2) {
+        if (m_curr_cnm_ != 2 && m_curr_cnm_ != 0) {
             cleanResetParam();
             if(m_net_error_count_){
                 LOGI("LD4GModuleManager::Run() m_net_error_count_ set 0 ... ");
@@ -489,12 +489,16 @@ bool LDSpace::LD4GModuleManager::setResetTime(long long time, int flag){
 }
 
 void LDSpace::LD4GModuleManager::dealRebootAlgorithmBoard() {
-    if (m_reset_count_ < 3) 
+    if (m_reset_count_ < 3) {
+        LOGW("dealRebootAlgorithmBoard() failed! m_reset_count_[%d]",m_reset_count_);
         return;
-    
+    }
+          
     auto diff = GetSystemTickMs() - m_prev_reset_ts_ms_;
-    if(diff < 1000 * 60 * 4) // 软重启4分钟内，不进行硬重启。
+    if(diff < 1000 * 60 * 4){// 软重启4分钟内，不进行硬重启。1000 * 60 * 4 暂时测试
+        LOGW("dealRebootAlgorithmBoard() failed! soft reset within 4 minute");
         return;
+    } 
 
     // 镜像版本小于2.7.4 则不处理。
     if (checkVerSionLess_2_7_4()) {

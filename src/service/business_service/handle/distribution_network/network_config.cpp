@@ -251,10 +251,11 @@ int NetworkConfig::Connect24GNet() {
         LOGD("connect to 4G net success");
         return 0;
     }
-
+    
     std::string net_4g_open_cmd = "ifconfig " + std::string(NET4G_NETWORK_INTERFACE) + " up";
     system(net_4g_open_cmd.c_str());
     system(SETUP_4G_CMD);
+    LOGD("*****************Open 4G device ***********");
 
     int cnt = 0;
     while (1) {
