@@ -58,7 +58,11 @@ typedef enum {
 
 #define SETUP_4G_CMD    "/oem/bin/4g_setup.sh &"
 
-
+#define POOR_WIFI_RSSI_TIMES    30
+#define ERROR_4G_TIME   30 * 1000   // WiFi与路由断开连接，4G异常
+#define WIFI_NO_NET_TIMES   4           // 检测路由无网络
+#define CHECK_WIFI_TIME     30 * 1000   // 检测路由是否有网络间隔时间 单位[ms]
+#define STA_CHECK_WIFI_TIME 3 * 60 * 1000   // 网络正常时检测路由是否能上网间隔时间 单位[ms]
 class BaseIot
 {
     public:
@@ -181,11 +185,18 @@ private:
     /**
      * @brief Ping iot域名
      * 
-     * @param type 
-     * @return true 网络较好
-     * @return false 网络较弱
+     * @param type wlan0 usb0
+     * @param host 域名
+     * @param cnt 发包数
+     * @param recv 收包数
+     * @param loss 丢包率
+     * @param time 超时时间
+     * @return true 
+     * @return false 
      */
-    bool PingAwsIotHost(const std::string &type);
+    bool PingAwsIotHost(const std::string &type, const std::string &host, uint8_t cnt = 10, uint8_t recv = 6, float loss = 40.00, uint8_t time = 15);
+
+    bool WifiPingAwsIotHost();
 
     /**
      * @brief 解析ping结果
@@ -193,6 +204,7 @@ private:
      * @param output 
      * @param packets_transmitted 
      * @param packets_received 
+     * @param duplicates 
      * @param packet_loss 
      * @param min_time 
      * @param avg_time 
@@ -212,6 +224,26 @@ private:
     bool OpenOrClose4GFd(bool bOpen);
     LDSpace::LD4GModuleManager ld4g_module_manager_;
     SystemResInfo sys_res_info_;        // 系统资源类
+    /**
+     * @brief 检测本地网络连接和默认网关
+     * 在机器开机时检测是否连上本地网络，如果连上本地网络再检测是否有默认网关
+     * @return true 本地网络连接正常且有默认网关
+     * @return false 本地网络连接异常或无默认网关
+     */
+    bool CheckLocalNetworkConnection();
+
+    /**
+     * @brief 检测是否有默认网关
+     * @return true 有默认网关
+     * @return false 无默认网关
+     */
+    bool CheckRoute();
+
+    /**
+     * @brief UI屏幕指示灯控制
+     * 
+     */
+    void UiLightCtl();
 public:
     //EventBus evb_;
     //ShmCfg mp_cfg_;
@@ -231,6 +263,8 @@ public:
 
     std::string net_sta_ssid_               {""};               // 连接热点名称
     std::string net_sta_pwd_                {""};               // 连接热点密码
+    std::atomic<int> poor_signal_nums_      {0};                // 信号强度WiFi弱网统计
+    std::atomic<int> good_signal_nums_      {0};                // 信号强度WiFi恢复统计
 
     std::atomic<bool> is_distributing_Flag_  {false};   
 };

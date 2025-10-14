@@ -2,6 +2,7 @@
 #include "event_service.h"
 #include "system_utils.h"
 #include "date_time.h"
+#include "dev_shm.h"
 
 #include "machine_info.h"
 #include "connect_status.h"
@@ -12,10 +13,7 @@
 #include <bits/types.h>
 #include <fstream>
 #include <regex>
-
-static std::string GetSn() {
-    return MachineInfo::dev_sn;
-}
+#include <sstream>
 
 static void SendConnectSrting(int result) {
     nlohmann::json root;
@@ -73,30 +71,13 @@ NetworkConfig *NetworkConfig::Instance() {
 }
 
 void NetworkConfig::Init(/*BaseIot *iot*/) {
-    //iot_ = iot;
     ld4g_module_manager_.SetIOTURL(MachineInfo::aws_iot_host());
     LOGD("-------------------------ld4g_module_manager_.SetIOTURL[%s]",MachineInfo::aws_iot_host().c_str());
-    // 判断是否搭配4G，MGV600无4G
-    std::string sn = GetSn();
-    if (sn != "") {
-        char capacity_cha = sn[7];
-        switch(capacity_cha) {
-            case 'D':
-            case 'E':
-            case 'F':
-            case 'K':
-            case 'L':
-            case 'M':
-                is_has_4g_ = true;
-                break;
-            case 'G':
-                is_has_4g_ = false;
-                break;
-            default:
-                is_has_4g_ = false;
-                break;
-        }
-    }
+
+    ModProductInfoFb product_info;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info);
+    is_has_4g_ = product_info.is_support_4g;
+    LOGD("is_has_4g_:%d", is_has_4g_);
 
     std::ifstream file("/data/cfg/wifi/wpa_supplicant.conf");
     std::string line;
@@ -117,6 +98,8 @@ void NetworkConfig::Init(/*BaseIot *iot*/) {
         }
         file.close();
     } 
+
+    CheckLocalNetworkConnection();
 
     if (thread_running_ == false) {
         thread_running_ = true;
@@ -310,45 +293,81 @@ void NetworkConfig::CheckNetworkState() {
     char ip_address[16] = "";
     WLAN0_MODE new_wlan0_mode = WM_NULL;
     USB0_MODE new_usb0_mode = UM_NULL;
-    static int poor_signal_nums = 0;
-    static int good_signal_nums = 0;
+    static uint64_t last_connect_time_ms = GetSystemTickMs();
+    static uint8_t no_net_times = 0;
+    static uint32_t check_time = CHECK_WIFI_TIME;
+
     if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true && ip_address[0] != 0) {
         if (strcmp(ip_address, "192.168.78.1") == 0) {
             new_wlan0_mode = WM_AP;
         } else if (strncmp(ip_address, "169.254", 7) != 0) {
             int wifi_rssi = GetWifiRssi();
+            static int last_wifi_rssi = -1;
             if (wifi_rssi < -58) {
+                if (last_wifi_rssi != wifi_rssi) {
+                    LOGD("wifi_rssi:%d", wifi_rssi);
+                }
                 if (wlan0_model_ == WM_STA) {
-                    poor_signal_nums++;
-                    if (poor_signal_nums > 60 && PingAwsIotHost(WIFI_NETWORK_INTERFACE) == false) {
-                        LOGD("current wifi quality is poor, need switch 4G, poor_signal_nums:%d,good_signal_nums:%d", poor_signal_nums,good_signal_nums);
+                    poor_signal_nums_++;
+                    if (poor_signal_nums_ > POOR_WIFI_RSSI_TIMES && WifiPingAwsIotHost() == false) {
+                        LOGD("current wifi quality is poor, need switch 4G, poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(),good_signal_nums_.load());
                         new_wlan0_mode = WM_STA_POOR;
-                        poor_signal_nums = 0;
-                        good_signal_nums = 0;
+                        poor_signal_nums_ = 0;
+                        good_signal_nums_ = 0;
                     } else {
                         new_wlan0_mode = WM_STA;
                     }
-                    LOGD("wifi_rssi:%d, poor_signal_nums:%d,good_signal_nums:%d", wifi_rssi, poor_signal_nums, good_signal_nums);
+                    LOGD("wifi_rssi:%d, poor_signal_nums_:%d,good_signal_nums_:%d", wifi_rssi, poor_signal_nums_.load(), good_signal_nums_.load());
+                } else if (wlan0_model_ == WM_NULL || wlan0_model_ == WM_AP) {
+                    // TODO:修复开机信号强度就低于-58,但网络状况较好也无法切换到WiFi的场景（rssi<-60,一直为4G）
+                    new_wlan0_mode = WM_STA;
                 } else {
-                    new_wlan0_mode = WM_STA_POOR;
+                    // TODO:判断为弱网后,rssi小于-60情景,网络也有可能是能用的,rssi仅作为参考，具体以ping结果为准
+                    if (WifiPingAwsIotHost() == true) {
+                        LOGD("current wifi quality is good, need switch wifi, poor_signal_nums_:%d,good_signal_nums_:%d,wifi_rssi:%d", poor_signal_nums_.load(),good_signal_nums_.load(),wifi_rssi);
+                        new_wlan0_mode = WM_STA;
+                        poor_signal_nums_ = 0;
+                        good_signal_nums_ = 0;
+                        no_net_times = 0;
+                    } else {
+                        new_wlan0_mode = WM_STA_POOR;
+                    }
                 }
             } else {
                 if (wlan0_model_ == WM_STA_POOR) {
-                    good_signal_nums++;
-                    if (good_signal_nums > 10 && PingAwsIotHost(WIFI_NETWORK_INTERFACE) == true) {
-                        LOGD("current wifi quality is good, need switch wifi, poor_signal_nums:%d,good_signal_nums:%d", poor_signal_nums,good_signal_nums);
+                    good_signal_nums_++;
+                    if (good_signal_nums_ > 10 && WifiPingAwsIotHost()) {
+                        LOGD("current wifi quality is good, need switch wifi, poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(),good_signal_nums_.load());
                         new_wlan0_mode = WM_STA;
-                        poor_signal_nums = 0;
-                        good_signal_nums = 0;
+                        poor_signal_nums_ = 0;
+                        good_signal_nums_ = 0;
+                        no_net_times = 0;
                     } else {
                         new_wlan0_mode = WM_STA_POOR;
                     }
-                    LOGD("wifi_rssi:%d, poor_signal_nums:%d,good_signal_nums:%d", wifi_rssi, poor_signal_nums, good_signal_nums);
+                    LOGD("wifi_rssi:%d, poor_signal_nums_:%d,good_signal_nums_:%d", wifi_rssi, poor_signal_nums_.load(), good_signal_nums_.load());
                 } else {
                     new_wlan0_mode = WM_STA;
+
+                    if (GetSystemTickMs() - last_connect_time_ms >= check_time) {
+                        // 智能检测 首先判断ping ping不通间隔时间调整到30秒 ping通的话间隔时间调整到3分钟
+                        if (PingAwsIotHost(WIFI_NETWORK_INTERFACE, MachineInfo::aws_iot_host(), 4, 1, 75.00, 5) == false) {
+                            if (++no_net_times >= WIFI_NO_NET_TIMES) {
+                                new_wlan0_mode = WM_STA_POOR;
+                                no_net_times = 0;
+                            }
+                            check_time = CHECK_WIFI_TIME;
+                        } else {
+                            no_net_times = 0;
+                            check_time = STA_CHECK_WIFI_TIME;
+                        }
+                        
+                        last_connect_time_ms = GetSystemTickMs();
+                    }
                 }
             }
-            // LOGD("wifi_rssi:%d, poor_signal_nums:%d", wifi_rssi, poor_signal_nums);
+            last_wifi_rssi = wifi_rssi;
+            // LOGD("wifi_rssi:%d,4g_rssi:%d, poor_signal_nums_:%d", wifi_rssi, sys_info_.rssi_info.four_g_rssi, poor_signal_nums_.load());
         }
     }
 
@@ -364,7 +383,7 @@ void NetworkConfig::CheckNetworkState() {
         } else {
             if (usb0_model_ == UM_NULL) {
                 LOGD("wlan0_model_:%d need open 4G", wlan0_model_.load());
-                // 无网络，拉起4G
+                // 无网络，拉起4G，4g开启成功再切换网络
                 if (Connect24GNet() == 0) {
                     ResetMqtt();
                 }
@@ -381,7 +400,6 @@ void NetworkConfig::CheckNetworkState() {
         }
         break;
     }
-    
     default:
         break;
     }
@@ -389,9 +407,16 @@ void NetworkConfig::CheckNetworkState() {
     if (wlan0_model_ != new_wlan0_mode) {
         LOGD("wlan0_model_ from %d to %d, ip:%s", wlan0_model_.load(), new_wlan0_mode, ip_address);
         if (wlan0_model_ == WM_STA) {
-            // 1 -> 0/2/3 有网络到无网络或弱网
-            EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
-            ConnectedStatus::wifi_state = 0;
+            if (new_wlan0_mode != WM_STA_POOR) {
+                // 1 -> 0/2 有网络到无网络，弱网状态不关闭WiFi图标
+                if (is_distributing_net_ == false) {
+                    EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+                }
+                ConnectedStatus::wifi_state = 0;
+            } else {
+                // 弱网傻逼产品经理要改成常亮
+                // evb_.SendEvent(EV_WIFI_STA_CONNECTING);
+            }
         } else if (new_wlan0_mode == WM_STA) {
             // 0or2 -> 1 无网络到有网络
             ConnectedStatus::wifi_state = 1;
@@ -416,7 +441,6 @@ void NetworkConfig::CheckNetworkState() {
         if (usb0_model_ == UM_4G) {
             EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
         }
-        ConnectedStatus::net4g_state = new_usb0_mode;
         usb0_model_ = new_usb0_mode;
     }
 
@@ -427,6 +451,8 @@ void NetworkConfig::CheckNetworkState() {
             Close4G();
         }
         new_net_mode = CNM_STA;
+    } else if (wlan0_model_ == WM_STA_POOR) {
+        new_net_mode = (usb0_model_ == UM_4G) ? CNM_4G : CNM_STA;
     } else if (usb0_model_ == UM_4G) {
         new_net_mode = CNM_4G;
     } else {
@@ -436,6 +462,8 @@ void NetworkConfig::CheckNetworkState() {
         LOGD("cur_net_model_ from %d to %d", cur_net_model_.load(), new_net_mode);
         cur_net_model_ = new_net_mode;
     }
+
+    UiLightCtl();
 }
 
 void NetworkConfig::ResetMqtt() {
@@ -519,61 +547,6 @@ int NetworkConfig::GetWifiRssi() {
     return 0;
 }
 
-bool NetworkConfig::PingAwsIotHost(const std::string &type) {
-    if (MachineInfo::aws_iot_host() == "") {
-        return false;
-    }
-
-    std::string ping_cmd = "ping -I " + type + " -c 10 -w 20 " + MachineInfo::aws_iot_host() + " &";
-    LOGW("ping_cmd:%s", ping_cmd.c_str());
-
-    std::regex error_regex("ping: bad address");
-    std::smatch error_match;
-    FILE* pipe = popen(ping_cmd.c_str(), "r");
-    if (pipe == nullptr) {
-        LOGE("ping %s popen failed", type.c_str());
-        return false;
-    }
-
-    std::string output;
-    char buffer[1024];
-    while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
-        output += buffer;
-        LOGD("buffer:%s", buffer);
-    }
-    if (output == "") {
-        LOGE("ping no output, no result");
-        pclose(pipe);
-        return false;
-    }
-
-    if (std::regex_search(output, error_match, error_regex)) {
-        LOGE("Error: %s", error_match[0].str());
-        pclose(pipe);
-        return false;
-    }
-
-    int packets_transmitted = 0, packets_received = 0, duplicates = 0;
-    float packet_loss = 0.00, min_time = 0.00, avg_time = 0.00, max_time = 0.00;
-    float packet_loss_standard = 30.00;
-    if (ParsePingOutput(output, packets_transmitted, packets_received, duplicates, packet_loss, min_time, avg_time, max_time)) {
-        LOGI("packets_transmitted:%d, packets_received:%d, duplicates:%d, packet_loss:%.2f", packets_transmitted, packets_received, duplicates, packet_loss);
-        LOGI("round-trip times (min/avg/max):%.2fms,%.2fms,%.2fms", min_time, avg_time, max_time);
-        if (packets_transmitted == 10 && packets_received >= 7 && packet_loss <= packet_loss_standard) {
-            LOGD("network[%s] is ok", type.c_str());
-            pclose(pipe);
-            return true;
-        }
-    } else {
-        LOGE("Failed to parse ping output.");
-        pclose(pipe);
-        return false;
-    }
-
-    pclose(pipe);
-    return false;
-}
-
 bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_transmitted, int& packets_received, int& duplicates, float& packet_loss, float& min_time, float& avg_time, float& max_time) {
     std::smatch packets_match;
     size_t foundPos = output.find("duplicates");
@@ -621,4 +594,301 @@ int NetworkConfig::Check4GRegisterStatus() {
     LOGD("++++++++++++++++++++++++ ld4g_module_manager_.Check4GRegisterStatus() [%d]",status);
     // Check4GApnInfo();  // 这里只是输出一些信息，放到 ld4g_module_manager_ 去输出。
     return status;    
+}
+bool NetworkConfig::PingAwsIotHost(const std::string &type, const std::string &host, uint8_t cnt, uint8_t recv, float loss, uint8_t time) {
+    if (host == "") {
+        return false;
+    }
+
+    // std::string ping_cmd = "ping -4 -I " + type + " -c 10 -w 15 " + iot_->GetAwsIotHost() + " &";
+    std::string ping_cmd = "";
+    if (type == WIFI_NETWORK_INTERFACE) {
+        ping_cmd = "ping -4 -I " + type + " -c " + std::to_string(cnt) + " -w " + std::to_string(time) + " " + host + " &";
+    } else if (type == NET4G_NETWORK_INTERFACE) {
+        ping_cmd = "ping -I " + type + " -c " + std::to_string(cnt) + " -w " + std::to_string(time) + " " + host + " &";
+    } else {
+        return false;
+    }
+    LOGW("ping_cmd:%s", ping_cmd.c_str());
+
+    std::regex error_regex("ping: bad address");
+    std::smatch error_match;
+    FILE* pipe = popen(ping_cmd.c_str(), "r");
+    if (pipe == nullptr) {
+        LOGE("ping %s popen failed", type.c_str());
+        return false;
+    }
+
+    std::string output;
+    char buffer[1024];
+    while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
+        output += buffer;
+        LOGD("buffer:%s", buffer);
+    }
+    if (output == "") {
+        LOGE("ping no output, no result");
+        pclose(pipe);
+        return false;
+    }
+
+    // TODO:测试
+    // std::string output = "buffer:10 packets transmitted, 9 packets received, 2 duplicates, 10% packet loss";
+    // std::string output = "buffer:10 packets transmitted, 9 packets received, 10% packet loss";
+
+    if (std::regex_search(output, error_match, error_regex)) {
+        LOGE("Error: %s", error_match[0].str());
+        pclose(pipe);
+        return false;
+    }
+
+    int packets_transmitted = 0, packets_received = 0, duplicates = 0;
+    float packet_loss = 0.00, min_time = 0.00, avg_time = 0.00, max_time = 0.00;
+    float avg_time_standard = 1000.00; // 平均延迟阈值1000ms以下 解决能ping通但实际连接失败情况
+    // float packet_loss_standard = 30.00;
+    if (ParsePingOutput(output, packets_transmitted, packets_received, duplicates, packet_loss, min_time, avg_time, max_time)) {
+        LOGI("packets_transmitted:%d, packets_received:%d, duplicates:%d, packet_loss:%.2f", packets_transmitted, packets_received, duplicates, packet_loss);
+        LOGI("round-trip times (min/avg/max):%.2fms,%.2fms,%.2fms", min_time, avg_time, max_time);
+        if (packets_transmitted == cnt && packets_received >= recv && packet_loss <= loss && avg_time <= avg_time_standard) {
+            LOGD("network[%s] is ok", type.c_str());
+            pclose(pipe);
+            return true;
+        }
+    } else {
+        LOGE("Failed to parse ping output.");
+        pclose(pipe);
+        return false;
+    }
+
+    pclose(pipe);
+    return false;
+}
+
+bool NetworkConfig::WifiPingAwsIotHost() {
+    int check_times = 2;
+    int index = 0;
+    while (index < check_times) {
+        if (index == 0) {
+            if (PingAwsIotHost(WIFI_NETWORK_INTERFACE, MachineInfo::aws_iot_host(), 5, 3, 40.00, 10) == true) {
+                return true;
+            }
+        } else if (index == 1) {
+            if (PingAwsIotHost(WIFI_NETWORK_INTERFACE, MachineInfo::aws_iot_host()) == true) {
+                return true;
+            }
+        }
+        index++;
+    }
+    return false;
+}
+
+bool NetworkConfig::CheckLocalNetworkConnection() {
+    LOGD("NetworkConfig::CheckLocalNetworkConnection() - Start checking local network connection");
+    
+    uint64_t start_time_ms = GetSystemTickMs();
+    uint64_t check_time_ms = 5 * 1000;
+
+    // 第一步：检测本地网络连接（获取IP地址）
+    char ip_address[16] = "";
+    bool has_local_network = false;
+    bool has_default_gateway = false;
+
+    while (GetSystemTickMs() - start_time_ms < check_time_ms) {
+        if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
+            if (ip_address[0] != 0 && strncmp(ip_address, "169.254", 7) != 0 && strcmp(ip_address, "192.168.78.1") != 0) {
+                LOGD("WiFi network connected, IP: %s", ip_address);
+                has_local_network = true;
+                // 第二步：检测是否有默认网关
+                has_default_gateway = CheckRoute();
+                if (has_default_gateway) {
+                    break;
+                }
+            }
+        }
+        SleepMs(100);
+    }
+
+    // 未连接到路由器
+    if (has_local_network == false) {
+        LOGD("No local network connection detected");
+        return false;
+    }
+
+    // 连接到路由器但未设置默认网关
+    if (has_default_gateway == false) {
+        LOGD("Connected to router but no default gateway found, kill udhcpc");
+        std::string cmd = "killall udhcpc";
+        system(cmd.c_str());
+    } else {
+        LOGD("Connected to router and default gateway found");
+        return true;
+    }
+
+    has_local_network = false;
+    has_default_gateway = false;
+    start_time_ms = GetSystemTickMs();
+
+    while (GetSystemTickMs() - start_time_ms < check_time_ms) {
+        if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
+            if (ip_address[0] != 0 && strncmp(ip_address, "169.254", 7) != 0 && strcmp(ip_address, "192.168.78.1") != 0) {
+                LOGD("WiFi network connected, IP: %s", ip_address);
+                has_local_network = true;
+                has_default_gateway = CheckRoute();
+                if (has_default_gateway) {
+                    break;
+                }
+            }
+        }
+        SleepMs(100);
+    }
+
+    LOGD("has_local_network:%d, has_default_gateway:%d", has_local_network, has_default_gateway);
+    return has_local_network && has_default_gateway;
+}
+
+bool NetworkConfig::CheckRoute() {
+    // std::string cmd = "route -n | grep '^0\\.0\\.0\\.0'";
+    std::string cmd = "route -n";
+    FILE *fd = popen(cmd.c_str(), "r");
+    
+    if (fd == NULL) {
+        LOGE("Failed to execute route command");
+        return false;
+    }
+    
+    char buff[1024] = {0};
+    bool has_default_gateway = false;
+    
+    while (fgets(buff, sizeof(buff), fd) != NULL) {
+        std::string route_line = buff;
+        LOGD("Default route found: %s", route_line.c_str());
+        
+        // 解析路由表行，提取网关地址
+        std::istringstream iss(route_line);
+        std::string destination, gateway, genmask, flags, metric, ref, use, iface;
+        
+        if (iss >> destination >> gateway >> genmask >> flags >> metric >> ref >> use >> iface) {
+            if (destination == "0.0.0.0" && gateway != "0.0.0.0" && (flags.find('G') != std::string::npos) && iface == "wlan0") {
+                LOGD("Valid default gateway found: %s on interface %s", gateway.c_str(), iface.c_str());
+                has_default_gateway = true;
+                // break; // 找到有效的默认网关就退出
+            }
+        }
+    }
+    
+    fclose(fd);
+    
+    if (!has_default_gateway) {
+        LOGD("No default gateway found");
+        return false;
+    }
+    
+    return true;
+}
+
+void NetworkConfig::UiLightCtl() {
+    static int last_wlan0_mode = WM_NULL;
+    static int last_usb0_mode = UM_NULL;
+    static bool error_4G = false;
+    static uint8_t no_net_times = 0;
+    static uint64_t last_connect_time_ms = GetSystemTickMs();
+
+    // LOGD("iot_connect:%d,wlan0_model_:%d,usb0_model_:%d,cur_net_model_:%d", iot_->IsConnected(),wlan0_model_.load(),usb0_model_.load(),cur_net_model_.load());
+
+    if (ConnectedStatus::iot_state() == 1) {
+        // 连上服务器
+        switch (cur_net_model_) {
+        case CNM_STA: {
+            if (wlan0_model_ == WM_STA) {
+                if (last_wlan0_mode != wlan0_model_) {
+                    EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+                    SleepMs(50);
+                    EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
+                    ConnectedStatus::wifi_state = wlan0_model_;
+                    ConnectedStatus::net4g_state = 0;
+                    LOGW("cur is wlan0");
+                }
+            }
+            break;
+        }
+        case CNM_4G: {
+            if (usb0_model_ == UM_4G) {
+                if (last_usb0_mode != usb0_model_) {
+                    EventBusService::Instance()->SendEvent(EV_4G_CONNECTED);
+                    SleepMs(50);
+                    EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+                    ConnectedStatus::wifi_state = 0;
+                    ConnectedStatus::net4g_state = usb0_model_;
+                    LOGW("cur is usb0");
+                }
+            }
+            break;
+        }
+        default: {
+            LOGW("error");
+            break;
+        }
+        }
+        error_4G = false;
+    } else {
+        // 没有连上服务器
+        switch (cur_net_model_) {
+        case CNM_STA: {
+            if (wlan0_model_ == WM_STA) {
+                if (last_wlan0_mode != wlan0_model_) {
+                    EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+                    SleepMs(50);
+                    EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
+                    LOGW("EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);");
+                    ConnectedStatus::wifi_state = wlan0_model_;
+                    ConnectedStatus::net4g_state = usb0_model_;
+                    LOGW("cur is wlan0");
+                }
+            }
+            if (GetSystemTickMs() - last_connect_time_ms >= CHECK_WIFI_TIME) {
+                // 路由器无网络判断
+                if (PingAwsIotHost(WIFI_NETWORK_INTERFACE, MachineInfo::aws_iot_host(), 4, 1, 75.00, 5) == false) {
+                    if (++no_net_times >= WIFI_NO_NET_TIMES) {
+                        no_net_times = 0;
+                        EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTING);
+                    }
+                } else {
+                    no_net_times = 0;
+                }
+                last_connect_time_ms = GetSystemTickMs();
+            }
+            error_4G = false;
+            break;
+        }
+        case CNM_4G: {
+            if (usb0_model_ == UM_4G) {
+                if (last_usb0_mode != usb0_model_) {
+                    EventBusService::Instance()->SendEvent(EV_4G_CONNECTING); // 只要连不上iot就闪烁
+                    SleepMs(50);
+                    EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+                    ConnectedStatus::wifi_state = wlan0_model_;
+                    ConnectedStatus::net4g_state = usb0_model_;
+                    LOGW("cur is usb0");
+                }
+            }
+            error_4G = false;
+            break;
+        }
+        default: {
+            LOGW("error");
+            if (is_has_4g_ && error_4G == false) {
+                error_4G = true;
+                EventBusService::Instance()->SendEvent(EV_4G_CONNECTING);
+                SleepMs(50);
+                EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+                ConnectedStatus::wifi_state = wlan0_model_;
+                ConnectedStatus::net4g_state = usb0_model_;
+                LOGW("wlan0 & 4G error");
+            }
+            break;
+        }
+        }
+    }
+
+    last_wlan0_mode = wlan0_model_.load();
+    last_usb0_mode = usb0_model_.load();
 }

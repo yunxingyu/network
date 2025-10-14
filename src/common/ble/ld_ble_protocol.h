@@ -156,6 +156,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_STOP_DUMP_GRASS,          Protocol::EU_IotCmd::IOT_CMD_TASK_STOP_DUMP_GRASS},
     {LdBleByteCmd::LD_BLE_CMD_GET_ALL_GROPS,            Protocol::EU_IotCmd::IOT_CMD_CONFIG_REQ_ALL},
     {LdBleByteCmd::LD_BLE_CMD_CLEAN_MODE_CMD,           Protocol::EU_IotCmd::IOT_CMD_CLEAN_MODE},          // 清洁模式
+    {LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE_EXIT,          Protocol::EU_IotCmd::IOT_CMD_CTRL_EXIT_REMOTE},
 };
 
 struct LDBleData {
