@@ -517,7 +517,7 @@ bool NetworkConfig::IsExist4GNet() {
     if (fgets(buff, sizeof(buff), fd) != NULL) {
         std::string str_line = buff;
         // LOGE("str_line[%d]:%s", str_line.size(), str_line.c_str());
-        if (!str_line.empty() == false) {
+        if (str_line.empty() == true) {
             fclose(fd);
             return false;
         }
