@@ -11,6 +11,7 @@
 #include "machine_info.h"
 #include <nlohmann/json.hpp>
 #include "platform_type.h"
+#include "dev_model_status.h"
 
 TaskHandle::TaskHandle() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
@@ -124,21 +125,21 @@ int TaskHandle::StartCharge()
 {
     LOGD("===========StartCharge===========");
     EventBusService::Instance()->SendEvent(EV_START_FIND_CHARGE_CMD);
-    return 0;
+    return 1;
 }
 
 int TaskHandle::StopCharge()
 {
     LOGD("===========StopCharge===========");
     EventBusService::Instance()->SendEvent(EV_STOP_FIND_CHARGE_CMD);
-    return 0;
+    return 1;
 }
 
 int TaskHandle::StartMowTask()
 {
     LOGD("===========StartMowTask===========");
     EventBusService::Instance()->SendEvent(EV_START_MOW_CMD);
-    return 0;
+    return 1;
 }
 
 int TaskHandle::StartMowAreaTask(std::string& data)
@@ -146,7 +147,7 @@ int TaskHandle::StartMowAreaTask(std::string& data)
     LOGD("=========== StartMowAreaTask ===========");
     DevDataStatus::active_area = data;
     EventBusService::Instance()->SendEvent(EV_START_CUSTOM_AREA_MOW_CMD, data.c_str(), data.length());
-    return 0;
+    return 1;
 }
 
 int TaskHandle::PauseMowTask()
@@ -173,16 +174,16 @@ int TaskHandle::StopAreaMowTask()
 int TaskHandle::StartNavTask(LDCtrlCmd::MowPoint& data)
 {
     LOGD("===========StartNavTask===========");
-    try{
+    try {
         nlohmann::json json_data = data;
         std::string str_json_data = json_data.dump();
         EventBusService::Instance()->SendEvent(EV_START_GO_TARGET_POINT_CMD, str_json_data.c_str(), str_json_data.length());
-    }
-    catch(const nlohmann::json::parse_error& e){
-        LOGE("mow_point json parse error:%s",e.what());
+        DevModelStatus::update_point_xy(data.x, data.y);
+    } catch (const nlohmann::json::parse_error &e) {
+        LOGE("mow_point json parse error:%s", e.what());
         return -1;
     }
-    return 0;
+    return 1;
 }
 
 int TaskHandle::StartMowRidTask() {
@@ -194,7 +195,7 @@ int TaskHandle::StartMowRidTask() {
 int TaskHandle::SendMowRegular(std::string& data)
 {
     EventBusService::Instance()->SendEvent(EV_SET_TIMETACTICS, data.c_str(), data.length());
-    return 0;
+    return 1;
 }
 
 int TaskHandle::StartDumpGrassTask()
