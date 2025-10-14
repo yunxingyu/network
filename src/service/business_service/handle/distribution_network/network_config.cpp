@@ -248,7 +248,7 @@ int NetworkConfig::Connect24GNet() {
 
     LOGD("*****************connect to 4G***********");
     if (IsExist4GNet() == true) {
-        LOGD("4G has open");
+        LOGD("connect to 4G net success");
         return 0;
     }
 
@@ -386,6 +386,8 @@ void NetworkConfig::CheckNetworkState() {
                 // 无网络，拉起4G，4g开启成功再切换网络
                 if (Connect24GNet() == 0) {
                     ResetMqtt();
+                }else{
+                    LOGW("wlan0_model_[%d] Connect24GNet faild!", wlan0_model_.load());
                 }
             }
         }
@@ -396,6 +398,8 @@ void NetworkConfig::CheckNetworkState() {
             LOGD("wlan0_model_ from %d to %d, need open 4G", wlan0_model_.load(), new_wlan0_mode);
             if (Connect24GNet() == 0) {
                 ResetMqtt();
+            }else{
+                LOGW("wlan0_model_[%d] Connect24GNet faild!", wlan0_model_.load());
             }
         }
         break;
@@ -499,6 +503,7 @@ void NetworkConfig::Close4G() {
 }
 
 bool NetworkConfig::IsExist4GNet() {
+    // 检查4G设备节点是否存在；
     std::string cmd = "route -n | grep '" + std::string(NET4G_NETWORK_INTERFACE) + "' | grep 'UG' | awk '{print $5}'";
     FILE *fd = popen(cmd.c_str(), "r");
 
@@ -511,14 +516,20 @@ bool NetworkConfig::IsExist4GNet() {
     if (fgets(buff, sizeof(buff), fd) != NULL) {
         std::string str_line = buff;
         // LOGE("str_line[%d]:%s", str_line.size(), str_line.c_str());
-        if (str_line.empty() == false) {
+        if (!str_line.empty() == false) {
             fclose(fd);
-            return true;
+            return false;
         }
     }
-
     fclose(fd);
-    return false;
+
+    // 检查4G注网状态；
+    int stat = Check4GRegisterStatus();
+    if (stat != 1 && stat != 5) {
+        LOGE("4G register error, stat:%d", stat);
+        return false;
+    }
+    return true;
 }
 
 int NetworkConfig::GetWifiRssi() {
@@ -595,6 +606,7 @@ int NetworkConfig::Check4GRegisterStatus() {
     // Check4GApnInfo();  // 这里只是输出一些信息，放到 ld4g_module_manager_ 去输出。
     return status;    
 }
+
 bool NetworkConfig::PingAwsIotHost(const std::string &type, const std::string &host, uint8_t cnt, uint8_t recv, float loss, uint8_t time) {
     if (host == "") {
         return false;

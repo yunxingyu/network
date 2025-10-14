@@ -33,14 +33,14 @@ namespace LDSpace {
         */
         void SetIOTConnect(bool state);
 
-        void SetIOTURL(const std::string &url) { mstrUrl = url; }
+        void SetIOTURL(const std::string &url) { m_str_url_ = url; }
 
         void Connect24GNet(); // 这里只记录时间
 
-        void RegisterOpt4GFdCallback(std::function<bool(bool)> callback) { mOpt4GFdCallback = callback; }
+        void RegisterOpt4GFdCallback(std::function<bool(bool)> callback) { m_opt_4g_fd_callback_ = callback; }
 
-        int Get4GRSSI() {return m4GRSSI;}
-        int Check4GRegisterStatus()  {return m4GRegisterStatus;}
+        int Get4GRSSI() {return m_4g_rssi_;}
+        int Check4GRegisterStatus()  {return m_4g_register_status_;}
 
     private:
         // 发送AT指令，回复放在response中
@@ -56,7 +56,7 @@ namespace LDSpace {
         void cleanResetParam();
 
         bool OpenOrClose4GFd(bool open);
-        bool check4GFdIsOpen() { return m4GFd != -1;}
+        bool check4GFdIsOpen() { return m_4g_fd_ != -1;}
 
         // 检测网络状态 .为true表示网络正常
         bool netStatusIsOk();
@@ -70,24 +70,24 @@ namespace LDSpace {
         long long getPrevResetTime();
         bool setResetTime(long long ts, int flag);
 
-        std::function<bool(bool)> mOpt4GFdCallback = nullptr;
-        bool biotConnect = false;
-        std::string mstrUrl = "";
-        int mprevCNM = 0;               // 上一个网络状态
-        int mcurrCNM = 0;               // 当前使用的网络模式	  就是 		NetworkConfig的	cur_net_model_
-        long long mprevResetTsMs = 0;   // 上一次重启时间
-        long long mNeedResetTsMs = 0;   // 下一次重启的时间戳
-        int mresetCount = 0;            // 已经重连的次数
-        int mNetErrorCount = 0;         // 网络异常的次数。大于4次才开始重置。
-        bool mIsRegistered = false;     // 是否注册到网络
-        int mSignalStrength = 0;        // 信号强度（RSSI）
-        long long mResetTsMs = 0;       // 重置的时间戳
-        bool bNeedOpen4GFdFlag = false; // 是否需要打开4G的fd
-        long long nConnect24GNetTsMs {0};   // 尝试连接4G的时间戳
-        long long nReboot4GModuleTsMins {0}; // 重启4G模块的时间戳
-        int m4GRSSI = -1;
-        int m4GRegisterStatus = -2;
-        int m4GFd = -1;
-        std::string m4GModuleCommName = "";
+        std::function<bool(bool)> m_opt_4g_fd_callback_ = nullptr;
+        bool is_iot_connect_ = false;
+        std::string m_str_url_ = "";
+        int m_prev_cnm_ = 0;               // 上一个网络状态
+        int m_curr_cnm_ = 0;               // 当前使用的网络模式	  就是 		NetworkConfig的	cur_net_model_
+        long long m_prev_reset_ts_ms_ = 0;   // 上一次重启时间
+        long long m_need_reset_ts_ms_ = 0;   // 下一次重启的时间戳
+        int m_reset_count_ = 0;            // 已经重连的次数
+        int m_net_error_count_ = 0;         // 网络异常的次数。大于4次才开始重置。
+        bool is_registered_ = false;     // 是否注册到网络
+        int m_signal_strength_ = 0;        // 信号强度（RSSI）
+        long long m_reset_ts_ms_ = 0;       // 重置的时间戳
+        bool is_need_open_4g_fd_ = false; // 是否需要打开4G的fd
+        long long n_connect_to_4g_net_ts_ms_ {0};   // 尝试连接4G的时间戳
+        long long n_reboot_4g_module_ts_mins_ {0}; // 重启4G模块的时间戳
+        int m_4g_rssi_ = -1;
+        int m_4g_register_status_ = -2;
+        int m_4g_fd_ = -1;
+        std::string module_comm_name_ = "";
     };
 }
