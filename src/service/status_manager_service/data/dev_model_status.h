@@ -234,6 +234,26 @@ void update_ota_progress(int progress);
 void update_ota_status(EU_OtaState state, int progress);
 
 /**
+ * @brief 定点到达坐标
+ * @param x 
+ * @param y 
+ */
+struct Point {
+    int x;
+    int y;
+    bool operator==(const Point& other) const {
+        return x == other.x && y == other.y;
+    }
+    bool operator!=(const Point& other) const {
+        return x != other.x || y != other.y;
+    }
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Point, x, y)
+extern ParamMonitor<Point> point_xy;
+
+void update_point_xy(int x, int y);
+
+/**
  * @brief 参数初始化
  */
 void on_init();

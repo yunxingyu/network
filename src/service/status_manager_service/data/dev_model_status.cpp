@@ -23,6 +23,7 @@ namespace DevModelStatus {
     // mow_task相关
     ParamMonitor<MowTask> mow_task{MowTask{}};
     ParamMonitor<int> mow_task_changed{0};
+    ParamMonitor<Point> point_xy{Point{0, 0}};
 
     bool need_send_cur_path{false};
     int32_t last_send_path_time = GetCurrentTickMs();
@@ -150,6 +151,13 @@ namespace DevModelStatus {
         mow_task = task;
     }
 
+    void update_point_xy(int x, int y) {
+        Point point = point_xy();
+        point.x = x;
+        point.y = y;
+        point_xy = point;
+    }
+
     void on_init() {
         // 获取设备状态
         ModUIBoardStatusFb mow_status;
@@ -158,6 +166,9 @@ namespace DevModelStatus {
         
         // 注册mow_task变化回调
         mow_task.RegisterChangedCallback([](const MowTask& new_task) {
+            on_mow_task_changed();
+        });
+        point_xy.RegisterChangedCallback([](const Point& new_point) {
             on_mow_task_changed();
         });
         
@@ -188,8 +199,9 @@ namespace DevModelStatus {
         // 添加mow_task状态
         nlohmann::json mow_task_json = mow_task();
         mow_task_json["time"] = GetSystemTickMs();
+        nlohmann::json point_xy_json = point_xy();
+        mow_task_json["point_xy"] = point_xy_json;
         root_json.merge_patch({{"mow_task", mow_task_json}});
-
 
         nlohmann::json mow_remote_josn;
         mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
@@ -218,6 +230,8 @@ namespace DevModelStatus {
             mow_task_changed.reset(0);
             nlohmann::json mow_task_json = mow_task();
             mow_task_json["time"] = GetSystemTickMs();
+            nlohmann::json point_xy_json = point_xy();
+            mow_task_json["point_xy"] = point_xy_json;
             root_json.merge_patch({{"mow_task", mow_task_json}});
         }
 
