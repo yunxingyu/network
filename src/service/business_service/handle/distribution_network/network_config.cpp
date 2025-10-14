@@ -260,12 +260,12 @@ int NetworkConfig::Connect24GNet() {
     if (is_has_4g_ == false) {
         return -1;
     }
-    ld4g_module_manager_.Connect24GNet(); // 4G切换的时候也要去检测。这时cur_net_model_不一定是4G
+
+    ld4g_module_manager_.Connect24GNet(); // 更新4G连接时间；
 
     LOGD("*****************connect to 4G***********");
     if (IsExist4GNet() == true) {
         LOGD("4G has open");
-        Check4GRegisterStatus();
         return 0;
     }
 
@@ -299,10 +299,12 @@ void NetworkConfig::CheckNetworkState() {
 
     if(is_has_4g_)
     {
-        ld4g_module_manager_.Run();
+        LOGD("--------------------ld4g_module_manager_.Run() start------------------");
         ld4g_module_manager_.SetIOTConnect(ModelManager::Instance()->IotNetWorkModel()->IsConnected());
         ld4g_module_manager_.SetCurrNetModel(cur_net_model_);
+        ld4g_module_manager_.Run();
         sys_res_info_.Set4GRSSI(ld4g_module_manager_.Get4GRSSI());
+        LOGD("--------------------ld4g_module_manager_.Run() end------------------");
     }
 
     char ip_address[16] = "";
@@ -616,6 +618,7 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
 int NetworkConfig::Check4GRegisterStatus() {
     SleepMs(1000); // 之前本函数运行大概耗时1秒。先加个延时，避免log过多。
     auto status = ld4g_module_manager_.Check4GRegisterStatus();
+    LOGD("++++++++++++++++++++++++ ld4g_module_manager_.Check4GRegisterStatus() [%d]",status);
     // Check4GApnInfo();  // 这里只是输出一些信息，放到 ld4g_module_manager_ 去输出。
     return status;    
 }

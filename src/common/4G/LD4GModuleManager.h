@@ -55,7 +55,7 @@ namespace LDSpace {
         // 清除一些参数
         void cleanResetParam();
 
-        bool openOrClose4GFd(bool open);
+        bool OpenOrClose4GFd(bool open);
         bool check4GFdIsOpen() { return m4GFd != -1;}
 
         // 检测网络状态 .为true表示网络正常

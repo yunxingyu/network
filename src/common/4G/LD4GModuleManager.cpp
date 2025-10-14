@@ -44,6 +44,7 @@ std::string minutesToTimeString(long long minutesSinceUtcEpoch) {
     }    
     char buffer[64] = {0}; // 格式化输出：2025.6.23 15:56:40
     strftime(buffer, sizeof(buffer), "%Y.%m.%d %H:%M:%S", tm_info);
+    LOGD("+++++++++++++++++ minutesToTimeString[%s]",buffer);
     return std::string(buffer) + " UTC+0";
 }
 
@@ -55,7 +56,7 @@ static std::string getSystemVersion() {
         std::getline(versionFile, version);
         versionFile.close();
     } else {
-        std::cerr << "无法打开版本文件: /oem/bin/sys_data/sysversion" << std::endl;
+        LOGE("+++++++++++++++++ 无法打开版本文件: /oem/bin/sys_data/sysversion");
     }
     return version;
 }
@@ -71,6 +72,7 @@ static std::vector<int> parseVersion(const std::string &versionStr) {
                 result.push_back(std::stoi(segment));
             } catch (const std::invalid_argument &) {
                 std::cerr << "无效的版本号格式: " << segment << std::endl;
+                LOGE("+++++++++++++++++ 无效的版本号格式[%s]",segment.c_str());
             }
         }
     }
@@ -83,7 +85,7 @@ static bool isVersionLessThanOrEqualTo_2_7_4(const std::string &versionStr) {
     std::vector<int> current = parseVersion(versionStr);
     // 确保版本号有至少三段
     if (current.size() < 3) {
-        std::cerr << "版本号格式不完整: " << versionStr << std::endl;
+        LOGE("+++++++++++++++++ 版本号格式不完整[%s]",versionStr.c_str());
         return false;
     }
 
@@ -128,7 +130,7 @@ static bool checkNetworkPing(const std::string& host,
 
     FILE* pipe = popen(cmd.c_str(), "r");
     if (!pipe) {
-        std::cerr << "Failed to run command: " << cmd << std::endl;
+        LOGE("+++++++++++++++++ Failed to run command[%s]",cmd.c_str());
         return false;
     }
 
@@ -167,7 +169,7 @@ static bool checkNetworkPing(const std::string& host,
 
     // 判断是否“网络通”
     bool isReachable = (current_loss <= lossThreshold);
-    LOGI("checkNetworkPing. host:[%s] current_loss:%.2f NetOk:[%d] ... ", host.c_str(), current_loss, isReachable);
+    LOGI("++++++++++++++++++++++++ checkNetworkPing. host:[%s] current_loss:%.2f NetOk:[%d] ... ", host.c_str(), current_loss, isReachable);
     return isReachable;
 #endif
 }
@@ -195,7 +197,7 @@ std::string Get4GModuleDevName() {
 }
 
 LDSpace::LD4GModuleManager::LD4GModuleManager() { 
-    openOrClose4GFd(true);
+    OpenOrClose4GFd(true);
 }
 LDSpace::LD4GModuleManager::~LD4GModuleManager()  {  }
 
@@ -211,15 +213,15 @@ void LDSpace::LD4GModuleManager::Run() {
     prev = curr;           // 避免频率过高
     if (0 == mResetTsMs) { // mResetTsMs 不等于0，说明正在重启。不获取状态。
         if(!check4GFdIsOpen()){
-            auto rrr = openOrClose4GFd(true);
-            LOGI("openOrClose4GFd:%d ...", rrr);
+            auto rrr = OpenOrClose4GFd(true);
+            LOGI("+++++++++++++++++++++++++ penOrClose4GFd:%d ...", rrr);
         }
         checkout4GStatus();
     }
     if (bNeedOpen4GFdFlag) { // 延时打开串口文件描述符的逻辑
         auto diff = GetSystemTickMs() - mResetTsMs;
         if (diff > 1000 * 20) { // 20秒后再打开串口
-            openOrClose4GFd(true);
+            OpenOrClose4GFd(true);
             bNeedOpen4GFdFlag = false;
             mResetTsMs = 0; // 重置时间
         }
@@ -231,7 +233,7 @@ void LDSpace::LD4GModuleManager::Run() {
         bcurrswitch4g = true;
     }
 
-    LOGI("LD4GModuleManager::Run() currCNM:%d(1:STA 2:4G 3:AP) iotConnect:%d bcurrswitch4g:%d mNetErrorCount:%d ... ", 
+    LOGI("+++++++++++++++++ LD4GModuleManager::Run() currCNM:%d(1:STA 2:4G 3:AP) iotConnect:%d bcurrswitch4g:%d mNetErrorCount:%d ... ", 
         mcurrCNM, biotConnect, bcurrswitch4g, mNetErrorCount);
 
     if (bcurrswitch4g) {
@@ -240,7 +242,7 @@ void LDSpace::LD4GModuleManager::Run() {
         if (mcurrCNM != 2) {
             cleanResetParam();
             if(mNetErrorCount){
-                LOGI("LD4GModuleManager::Run() mNetErrorCount set 0 ... ");
+                LOGI("++++++++++++++++++++++++ LD4GModuleManager::Run() mNetErrorCount set 0 ... ");
             }
             mNetErrorCount = 0;
             return;
@@ -250,7 +252,7 @@ void LDSpace::LD4GModuleManager::Run() {
     if (biotConnect) {
         cleanResetParam();
         if(mNetErrorCount){
-            LOGI("LD4GModuleManager::Run() mNetErrorCount set 0 ... ");
+            LOGI("++++++++++++++++++++++++++ LD4GModuleManager::Run() mNetErrorCount set 0 ... ");
          }
         mNetErrorCount = 0;
         return;
@@ -260,14 +262,14 @@ void LDSpace::LD4GModuleManager::Run() {
     if (netStatusIsOk()) {
         cleanResetParam();
         if(mNetErrorCount){
-            LOGI("LD4GModuleManager::Run() mNetErrorCount set 0 ... ");
+            LOGI("++++++++++++++++++++ LD4GModuleManager::Run() mNetErrorCount set 0 ... ");
         }
         mNetErrorCount = 0;
         return;
     }
     mNetErrorCount++;
     auto spend = GetSystemTickMs() - tt0;
-    LOGI("LD4GModuleManager::Run() mNetErrorCount:%d. netStatusIsOk spend:[%lld]ms ... ", mNetErrorCount, spend);
+    LOGI("+++++++++++++++++++++++++ LD4GModuleManager::Run() mNetErrorCount:%d. netStatusIsOk spend:[%lld]ms ... ", mNetErrorCount, spend);
     if (mNetErrorCount > 4) {
         dealResetOpt();
     }
@@ -277,28 +279,30 @@ void LDSpace::LD4GModuleManager::Run() {
 // 更新连接4G时的时间戳。run()中检测
 void LDSpace::LD4GModuleManager::Connect24GNet() {
     nConnect24GNetTsMs =  GetSystemTickMs();
+    LOGD("+++++++++++++++++++++++ LD4GModuleManager::Connect24GNet() nConnect24GNetTsMs[%lu]", nConnect24GNetTsMs);
 }
 
 void LDSpace::LD4GModuleManager::SetCurrNetModel(const int newCNM){ 
     mcurrCNM = newCNM;
     if (mprevCNM != mcurrCNM) {
-        LOGD("SetCurrNetModel. net switch: [%d] -> [%d] 1:STA 2:4G 3:AP", mprevCNM, mcurrCNM);
+        LOGD("+++++++++++++++++++++++ SetCurrNetModel. net switch: [%d] -> [%d] 1:STA 2:4G 3:AP", mprevCNM, mcurrCNM);
     }     
     mprevCNM = mcurrCNM;
 }
 
 void LDSpace::LD4GModuleManager::SetIOTConnect(bool state) {
+    LOGD("+++++++++++++++++++++++ SetIOTConnect biotConnect[%d]",biotConnect?1:0);
     biotConnect = state;
 }
 
 bool LDSpace::LD4GModuleManager::sendATCommandAndCheckResult(const std::string& atCmd, std::string& response){
     if(!check4GFdIsOpen()){
-        LOGE("check4GFdIsOpen error. m4GFd:[%d] ----- ", m4GFd);
+        LOGE("++++++++++++++++++++ check4GFdIsOpen error. m4GFd:[%d] ----- ", m4GFd);
         return false;
     }
     std::string cmd = atCmd + "\r\n";
     write(m4GFd, cmd.c_str(), cmd.size());
-    LOGI("Send comm:[%s] command: %s +++++++++++++++ ", m4GModuleCommName.c_str(), atCmd.c_str());
+    LOGI("+++++++++++++++++++++ Send comm:[%s] command: %s +++++++++++++++ ", m4GModuleCommName.c_str(), atCmd.c_str());
 
     char buffer[128] = {0};
     ssize_t n;
@@ -321,7 +325,7 @@ bool LDSpace::LD4GModuleManager::sendATCommandAndCheckResult(const std::string& 
 
     } while (1);
     auto spendTime = GetSystemTickMs() - curr;
-    LOGI("ATCmd:[%s] spend:[%lld]ms Response:[%s] --------------- ", atCmd.c_str(), spendTime, response.c_str());
+    LOGI("+++++++++++++++++++++ ATCmd:[%s] spend:[%lld]ms Response:[%s] --------------- ", atCmd.c_str(), spendTime, response.c_str());
     return (response.find("OK") != std::string::npos);
 }
 
@@ -331,13 +335,13 @@ void LDSpace::LD4GModuleManager::praseCEREG(const std::string &str) {
     if (std::regex_search(str, match, pattern) && match.size() > 1) {
         try {
             m4GRegisterStatus = std::stoi(match[1].str()); // 将捕获的字符串转换为整数
-            LOGI("praseCEREG.  m4GRegisterStatus:[%d] 1[Registered, Home Network], 2[Not Registered], 3[Registration Denied], 4[Unknown], 5[Registered, Roaming]  ...  ", m4GRegisterStatus);
+            LOGI("++++++++++++++++++++ praseCEREG.  m4GRegisterStatus:[%d] 1[Registered, Home Network], 2[Not Registered], 3[Registration Denied], 4[Unknown], 5[Registered, Roaming]  ...  ", m4GRegisterStatus);
         } catch (...) {   
-            LOGE("praseCEREG.  111 error ...  ");
+            LOGE("++++++++++++++++++ praseCEREG.  111 error ...  ");
             m4GRegisterStatus = -1; // 转换失败时设为 -1 表示无效值
         }
     } else {
-        LOGE("praseCEREG.  222 error ...  ");
+        LOGE("+++++++++++++++++++ praseCEREG.  222 error ...  ");
         m4GRegisterStatus = -1; // 未找到匹配项，设为 -1
     }
 }
@@ -356,9 +360,9 @@ void LDSpace::LD4GModuleManager::praseCSQ(const std::string &str) {
         } else {
             m4GRSSI = -2;  // invalid
         }
-        LOGI("praseCSQ.  m4GRSSI:%d ...  ", m4GRSSI);
+        LOGI("+++++++++++++++++ praseCSQ.  m4GRSSI:%d ...  ", m4GRSSI);
     } else {
-        LOGE("praseCEREG.  222 error ...  ");
+        LOGE("+++++++++++++++++++ praseCEREG.  222 error ...  ");
     }
 }
 
@@ -373,13 +377,13 @@ void LDSpace::LD4GModuleManager::checkout4GStatus() {
     sendATCommandAndCheckResult("AT+CGDCONT?", response); // 德达要求，仅仅输出即可。
 }
 
-bool LDSpace::LD4GModuleManager::openOrClose4GFd(bool bopen)
+bool LDSpace::LD4GModuleManager::OpenOrClose4GFd(bool bopen)
 {
     if(bopen){
         auto device = Get4GModuleDevName();
         int serial_fd = open(device.c_str(), O_RDWR | O_NOCTTY | O_NDELAY);
         if (serial_fd == -1) {
-            LOGE("openOrClose4GFd. open comm:[%s] failed ... ", device.c_str());
+            LOGE("+++++++++++++++++++++++++ OpenOrClose4GFd. open comm:[%s] failed ... ", device.c_str());
             m4GFd = -1;
             return false;
         }
@@ -405,17 +409,17 @@ bool LDSpace::LD4GModuleManager::openOrClose4GFd(bool bopen)
         tcsetattr(serial_fd, TCSANOW, &options);
         tcflush(serial_fd, TCIOFLUSH);
         m4GFd = serial_fd;
-        LOGI("openOrClose4GFd. open comm:[%s] success ... ", device.c_str());
+        LOGI("++++++++++++++++++++ OpenOrClose4GFd. open comm:[%s] success ... ", device.c_str());
         return true;
     }
     else{
         if(m4GFd != -1){
             close(m4GFd);
             m4GFd = -1;
-            LOGI("openOrClose4GFd. close comm success ");
+            LOGI("+++++++++++++++++++ OpenOrClose4GFd. close comm success ");
         }
         else  {
-            LOGE("openOrClose4GFd. close comm fail ");
+            LOGE("+++++++++++++++++++ OpenOrClose4GFd. close comm fail ");
         }
     }
     return true;
@@ -429,24 +433,24 @@ bool LDSpace::LD4GModuleManager::reset4GModule(){
     mResetTsMs = GetSystemTickMs(); 
     bNeedOpen4GFdFlag = true; 
     if (result) {
-        LOGI("AT Command succeeded. Response: %s", response.c_str());
+        LOGI("+++++++++++++++++++ AT Command succeeded. Response: %s", response.c_str());
     }
     else {
-        LOGE("AT Command failed or timed out. Response: %s", response.c_str());
+        LOGE("+++++++++++++++++++ AT Command failed or timed out. Response: %s", response.c_str());
     }
 	return result;
 }
 
 void LDSpace::LD4GModuleManager::cleanResetParam() {
     if(mresetCount || mprevResetTsMs || mNeedResetTsMs){
-        LOGI("cleanResetParam. clean data...");
+        LOGI("+++++++++++++++++++ cleanResetParam. clean data...");
     }
     mNeedResetTsMs = mprevResetTsMs = mresetCount = 0;
 }
 
 void LDSpace::LD4GModuleManager::dealResetOpt() {
     if (mprevResetTsMs == 0){
-        LOGI("dealResetOpt. start reset 4g ...");
+        LOGI("+++++++++++++++++++ dealResetOpt. start reset 4g ...");
         mresetCount = 0;
         mNeedResetTsMs = 0;
     }
@@ -461,9 +465,9 @@ void LDSpace::LD4GModuleManager::dealResetOpt() {
             mNeedResetTsMs = mprevResetTsMs + 30 * 60 * 1000; // 最长间隔是30分钟
             nextResetMin = 30;
         }
-        LOGI("dealResetOpt. soft reset 4G module Count:%d nextResetMin:%d ...", mresetCount, nextResetMin);
+        LOGI("+++++++++++++++++++ dealResetOpt. soft reset 4G module Count:%d nextResetMin:%d ...", mresetCount, nextResetMin);
         reset4GModule();
-        openOrClose4GFd(false);
+        OpenOrClose4GFd(false);
         return;
     }
 }
@@ -494,27 +498,27 @@ void LDSpace::LD4GModuleManager::dealRebootAlgorithmBoard() {
 
     // 镜像版本小于2.7.4 则不处理。
     if (checkVerSionLess_2_7_4()) {
-        LOGE("dealRebootAlgorithmBoard.  system image no support reboot algorithm board. ");
+        LOGE("+++++++++++++++++++ dealRebootAlgorithmBoard.  system image no support reboot algorithm board. ");
         return;
     }
 
     #define REBOOT_INTERVAL_MIN (60 * 4)  // 4小时内不重启
     long long prevTsMin = getPrevResetTime(); // 返回的是分钟
     long long currMin = GetSystemTickSec() / 60LL;
-    LOGI("dealRebootAlgorithmBoard.  prevTsMin:%lld currMin:%lld... ", prevTsMin, currMin);   
+    LOGI("+++++++++++++++++++ dealRebootAlgorithmBoard.  prevTsMin:%lld currMin:%lld... ", prevTsMin, currMin);   
     if (prevTsMin > 0 && (currMin - prevTsMin) < REBOOT_INTERVAL_MIN) {
-        LOGI("dealRebootAlgorithmBoard.  It has been reset within 4 hours. This time it will be ignored. prevReboot:[%s] currReboot:[%s] ... ", 
+        LOGI("+++++++++++++++++++ dealRebootAlgorithmBoard.  It has been reset within 4 hours. This time it will be ignored. prevReboot:[%s] currReboot:[%s] ... ", 
             minutesToTimeString(prevTsMin).c_str(), minutesToTimeString(currMin).c_str());
         return; 
     }
 
     if (setResetTime(currMin, 0)) {  // 更新标志文件。
-        openOrClose4GFd(false);
+        OpenOrClose4GFd(false);
         system("/oem/bin/4g_setup.sh off &");	// 先掉电
-        LOGI("dealRebootAlgorithmBoard.  power off ... ");
+        LOGI("++++++++++++++++++ dealRebootAlgorithmBoard.  power off ... ");
         SleepMs(1500);
         system("/oem/bin/4g_setup.sh  &");	 // 再上电
-        LOGI("dealRebootAlgorithmBoard.  power on ... ");
+        LOGI("++++++++++++++++++ dealRebootAlgorithmBoard.  power on ... ");
         mResetTsMs = GetSystemTickMs(); 
         bNeedOpen4GFdFlag = true;  // 记录上电时间，待会要重新打开fd
     }
