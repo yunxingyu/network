@@ -433,8 +433,14 @@ void NetworkConfig::CheckNetworkState() {
 
     char ip_4g_address[16] = "";
     if (IsExist4GNet() == true) {
-        SystemUtils::GetIp(ip_4g_address, "usb0", sizeof(ip_4g_address));
-        new_usb0_mode = UM_4G;
+        // 检查4G注网状态；
+        int stat = Check4GRegisterStatus();
+        if (stat != 1 && stat != 5) {
+            LOGE("4G register error, stat:%d", stat);
+        }else{
+            SystemUtils::GetIp(ip_4g_address, "usb0", sizeof(ip_4g_address));
+            new_usb0_mode = UM_4G;            
+        }
     } else {
         new_usb0_mode = UM_NULL;
     }
@@ -504,7 +510,6 @@ void NetworkConfig::Close4G() {
 }
 
 bool NetworkConfig::IsExist4GNet() {
-    // 检查4G设备节点是否存在；
     std::string cmd = "route -n | grep '" + std::string(NET4G_NETWORK_INTERFACE) + "' | grep 'UG' | awk '{print $5}'";
     FILE *fd = popen(cmd.c_str(), "r");
 
@@ -517,20 +522,14 @@ bool NetworkConfig::IsExist4GNet() {
     if (fgets(buff, sizeof(buff), fd) != NULL) {
         std::string str_line = buff;
         // LOGE("str_line[%d]:%s", str_line.size(), str_line.c_str());
-        if (str_line.empty() == true) {
+        if (str_line.empty() == false) {
             fclose(fd);
-            return false;
+            return true;
         }
     }
-    fclose(fd);
 
-    // 检查4G注网状态；
-    int stat = Check4GRegisterStatus();
-    if (stat != 1 && stat != 5) {
-        LOGE("4G register error, stat:%d", stat);
-        return false;
-    }
-    return true;
+    fclose(fd);
+    return false;
 }
 
 int NetworkConfig::GetWifiRssi() {
