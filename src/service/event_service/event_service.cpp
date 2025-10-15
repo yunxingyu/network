@@ -98,6 +98,8 @@ EventBusService::EventBusService() {
         {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
         {EV_MOW_STATUS_CHANGE, std::bind(&EventBusService::ev_mow_status_change_handle, this, std::placeholders::_1)},
         {EV_MOW_PATH_ID_CHANGE, std::bind(&EventBusService::ev_mow_path_id_change_handle, this, std::placeholders::_1)},
+        {EV_CLEAN_MODE_CMD_SUCCESS, std::bind(&EventBusService::ev_clean_mode_cmd_success_handle, this, std::placeholders::_1)},
+        {EV_CLEAN_MODE_CMD_FAIL, std::bind(&EventBusService::ev_clean_mode_cmd_fail_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
