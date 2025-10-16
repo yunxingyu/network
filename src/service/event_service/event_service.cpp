@@ -23,6 +23,8 @@
 #include "network_config.h"
 #include "map_status.h"
 #include "ble_file_transfer.h"
+#include "jsoncpp/json/json.h"
+#include "jsoncpp/jsonparse.h"
 
 #include <filesystem>
 
@@ -637,5 +639,35 @@ void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
         default:
             break;
         }
+    }
+}
+
+void EventBusService::ev_clean_mode_cmd_success_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_clean_mode_cmd_success_handle");
+    ReplyCleanMode(3);
+}
+
+void EventBusService::ev_clean_mode_cmd_fail_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_clean_mode_cmd_fail_handle");
+    ReplyCleanMode(2);
+}
+
+void EventBusService::ReplyCleanMode(int ret) {
+    LOGD("ReplyCleanMode. ret:%d", ret);
+    auto ble = ModelManager::Instance()->BleModel();
+    if (ble) {
+        Json::Value root;
+        root["state"] = ret;
+        Json::FastWriter writer;
+        std::string json_string = writer.write(root);
+        ble->PubData(LdBleByteCmd::LD_BLE_CMD_CLEAN_MODE_CMD,
+                             (char *)root.toStyledString().c_str(), root.toStyledString().size());
+    }
+    auto iot = ModelManager::Instance()->IotNetWorkModel();
+    if (iot->IsConnected()) {
+        const std::string cmd = "clean_mode_cmd";
+        std::string msg = "{\"state\": {\"reported\": { \"cmd\": \"" + cmd + "\", \"state\" : " + std::to_string(ret) + ", \"generation\": 2} } }";
+        // std::string topic = "$aws/things/" + sn_ + "/shadow/name/service/update";
+        iot->PushData(msg.c_str(), msg.size());
     }
 }

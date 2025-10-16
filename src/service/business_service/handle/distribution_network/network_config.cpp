@@ -39,13 +39,23 @@ static std::string EscapeSpecialChars(const std::string& input) {
 
 NetworkConfig *NetworkConfig::instance_ = nullptr;
 std::mutex NetworkConfig::instance_mutex_;
-NetworkConfig::NetworkConfig() {}
+NetworkConfig::NetworkConfig() {
+    ld4g_module_manager_.RegisterOpt4GFdCallback([this](bool flag) -> bool {
+        LOGD("---------------------ld4g_module_manager_.RegisterOpt4GFdCallback[%d]",flag?1:0);
+        return this->OpenOrClose4GFd(flag);
+    });
+}
 
 NetworkConfig::~NetworkConfig() {
     if (instance_) {
         delete instance_;
         instance_ = nullptr;
     }
+}
+
+bool NetworkConfig::OpenOrClose4GFd(bool bOpen)
+{
+    return sys_res_info_.Open4gFd(bOpen);
 }
 
 // 单例模式
@@ -61,6 +71,9 @@ NetworkConfig *NetworkConfig::Instance() {
 }
 
 void NetworkConfig::Init(/*BaseIot *iot*/) {
+    ld4g_module_manager_.SetIOTURL(MachineInfo::aws_iot_host());
+    LOGD("-------------------------ld4g_module_manager_.SetIOTURL[%s]",MachineInfo::aws_iot_host().c_str());
+
     ModProductInfoFb product_info;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info);
     is_has_4g_ = product_info.is_support_4g;
@@ -232,15 +245,18 @@ int NetworkConfig::Connect24GNet() {
         return -1;
     }
 
+    ld4g_module_manager_.Connect24GNet(); // 更新4G连接时间；
+
     LOGD("*****************connect to 4G***********");
     if (IsExist4GNet() == true) {
-        LOGD("4G has open");
+        LOGD("connect to 4G net success");
         return 0;
     }
-
+    
     std::string net_4g_open_cmd = "ifconfig " + std::string(NET4G_NETWORK_INTERFACE) + " up";
     system(net_4g_open_cmd.c_str());
     system(SETUP_4G_CMD);
+    LOGD("*****************Open 4G device ***********");
 
     int cnt = 0;
     while (1) {
@@ -264,6 +280,16 @@ int NetworkConfig::Connect24GNet() {
 void NetworkConfig::CheckNetworkState() {
     if (is_distributing_net_) {
         return;
+    }
+
+    if(is_has_4g_)
+    {
+        LOGD("--------------------ld4g_module_manager_.Run() start------------------");
+        ld4g_module_manager_.SetIOTConnect(ModelManager::Instance()->IotNetWorkModel()->IsConnected());
+        ld4g_module_manager_.SetCurrNetModel(cur_net_model_);
+        ld4g_module_manager_.Run();
+        sys_res_info_.Set4GRSSI(ld4g_module_manager_.Get4GRSSI());
+        LOGD("--------------------ld4g_module_manager_.Run() end------------------");
     }
 
     char ip_address[16] = "";
@@ -362,6 +388,8 @@ void NetworkConfig::CheckNetworkState() {
                 // 无网络，拉起4G，4g开启成功再切换网络
                 if (Connect24GNet() == 0) {
                     ResetMqtt();
+                }else{
+                    LOGW("wlan0_model_[%d] Connect24GNet faild!", wlan0_model_.load());
                 }
             }
         }
@@ -372,6 +400,8 @@ void NetworkConfig::CheckNetworkState() {
             LOGD("wlan0_model_ from %d to %d, need open 4G", wlan0_model_.load(), new_wlan0_mode);
             if (Connect24GNet() == 0) {
                 ResetMqtt();
+            }else{
+                LOGW("wlan0_model_[%d] Connect24GNet faild!", wlan0_model_.load());
             }
         }
         break;
@@ -404,8 +434,14 @@ void NetworkConfig::CheckNetworkState() {
 
     char ip_4g_address[16] = "";
     if (IsExist4GNet() == true) {
-        SystemUtils::GetIp(ip_4g_address, "usb0", sizeof(ip_4g_address));
-        new_usb0_mode = UM_4G;
+        // 检查4G注网状态；
+        int stat = Check4GRegisterStatus();
+        if (stat != 1 && stat != 5) {
+            LOGE("4G register error, stat:%d", stat);
+        }else{
+            SystemUtils::GetIp(ip_4g_address, "usb0", sizeof(ip_4g_address));
+            new_usb0_mode = UM_4G;            
+        }
     } else {
         new_usb0_mode = UM_NULL;
     }
@@ -562,6 +598,14 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
     }
 
     return true;
+}
+
+int NetworkConfig::Check4GRegisterStatus() {
+    SleepMs(1000); // 之前本函数运行大概耗时1秒。先加个延时，避免log过多。
+    auto status = ld4g_module_manager_.Check4GRegisterStatus();
+    LOGD("++++++++++++++++++++++++ ld4g_module_manager_.Check4GRegisterStatus() [%d]",status);
+    // Check4GApnInfo();  // 这里只是输出一些信息，放到 ld4g_module_manager_ 去输出。
+    return status;    
 }
 
 bool NetworkConfig::PingAwsIotHost(const std::string &type, const std::string &host, uint8_t cnt, uint8_t recv, float loss, uint8_t time) {

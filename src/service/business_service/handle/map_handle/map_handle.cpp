@@ -318,6 +318,13 @@ int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
     return 1;
 }
 
+int MapHandle::exec_handle(LDCtrlCmd::CleanMode& data)
+{
+    LOGD("MapHandle::CleanMode =========");
+    EventBusService::Instance()->SendEvent(EV_CLEAN_MODE_CMD);
+    return 1;
+}
+
 void MapHandle::UploadMappingPath() {
     LOGD("MapHandle::UploadMappingPath() =========");
     uint64_t last_send_path_time = GetCurrentTickMs();

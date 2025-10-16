@@ -79,6 +79,7 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_TASK_STOP_DUMP_GRASS,           // 结束倒草
     IOT_CMD_ECEL_BRIGE,                     // 电子桥编辑
     IOT_CMD_MAPPING_BORDER,                 // 地图边界编辑
+    IOT_CMD_CLEAN_MODE,                     // 清洁模式
 };
 
 class ProtocolCovertBase
@@ -146,6 +147,8 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ExitRemote &protocol_data) = 0;
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqAllMappingPath &protocol_data) = 0;
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, CleanMode &protocol_data) = 0;
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRemote &protocol_data) = 0;
 

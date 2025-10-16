@@ -19,6 +19,8 @@
 //#include "aws_iot.h"
 //#include "base_component.h"
 //#include "record_handler.h"
+#include "LD4GModuleManager.h"
+#include "system_resource_info.h"
 #include <thread>
 #include <mutex>
 #include <atomic>
@@ -211,7 +213,17 @@ private:
      * @return false 
      */
     bool ParsePingOutput(const std::string& output, int& packets_transmitted, int& packets_received, int& duplicates, float& packet_loss, float& min_time, float& avg_time, float& max_time);
+    
+    /**
+     * @brief 查询4G注网状态 注网成功代表有流量 注网失败不能代表没有流量
+     * 
+     * @return int 0[未注册], 1[已注册，归属地网络], 2[未注册], 3[注册被拒绝], 4[未知], 5[已注册，漫游状态（国内）], -1[指令执行错误]
+     */
+    int Check4GRegisterStatus();
 
+    bool OpenOrClose4GFd(bool bOpen);
+    LDSpace::LD4GModuleManager ld4g_module_manager_;
+    SystemResInfo sys_res_info_;        // 系统资源类
     /**
      * @brief 检测本地网络连接和默认网关
      * 在机器开机时检测是否连上本地网络，如果连上本地网络再检测是否有默认网关

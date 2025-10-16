@@ -56,7 +56,8 @@ REGISTER_PROTOCOL (
     MowRemote,
     NestParamSet,
     DeviceConfig,
-    NetConfig
+    NetConfig,
+    CleanMode
 )
 
 } // namespace name
