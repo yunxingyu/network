@@ -31,6 +31,8 @@ REGISTER_PROTOCOL (
     MowTaskCtrl,
     MappingCtrl,
     DumpMappingCtrl,
+    BridgeMappingCtrl,
+    BorderMappingCtrl,
     AreaSetCtrl,
     RidableAreaSetCtrl,
     DeleteMap,

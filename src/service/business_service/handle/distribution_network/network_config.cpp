@@ -201,6 +201,7 @@ void NetworkConfig::DistributionNetCheck() {
                 wlan0_model_ = WM_STA;
                 break;
             }
+            SleepMs(10);
         }
     }
 

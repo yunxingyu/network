@@ -275,7 +275,7 @@ public:
                     protocol_data.timestamp = root_json["timestamp"].get<int>();
                 }
             } catch (nlohmann::json::parse_error &e) {
-                std::cout << "parse service task protocol error: " << e.what() << std::endl;
+                LOGE("parse service MappingCtrl protocol error: %s", e.what());
                 return false;
             }
         }
@@ -307,7 +307,7 @@ public:
                     protocol_data.dump_grass_areas = root_json["dump_grass_areas"].get<std::vector<MapAreaJson::DumpArea>>();
                 }
             } catch (nlohmann::json::parse_error &e) {
-                std::cout << "parse service ForbidMappingCtrl protocol error: " << e.what() << std::endl;
+                LOGE("parse service DumpMappingCtrl protocol error: %s", e.what());
                 return false;
             }
         }
@@ -371,6 +371,78 @@ public:
     {
         LOGD("StopAllTasks. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         return true;
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, BridgeMappingCtrl& protocol_data)
+    {
+        LOGD("BridgeMappingCtrl. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        bool bret = false;
+        if (len > 0) {
+            try {
+                protocol_data.state = "";
+                protocol_data.speed_v = protocol_data.speed_w  = protocol_data.timestamp  = 0;
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                if (root_json.contains("state")) {
+                    protocol_data.state = root_json["state"];
+                    bret = true;
+                }
+                if (root_json.contains("speed_v")) {
+                    protocol_data.speed_v = root_json["speed_v"].get<int>();
+                }
+                if (root_json.contains("speed_w")) {
+                    protocol_data.speed_w = root_json["speed_w"].get<int>();
+                }
+                if (root_json.contains("timestamp")) {
+                    protocol_data.timestamp = root_json["timestamp"].get<int>();
+                }
+                if (root_json.contains("id")) {
+                    protocol_data.id = root_json["id"].get<std::vector<int>>();
+                }
+            } catch (nlohmann::json::parse_error &e) {
+                LOGE("parse service BridgeMappingCtrl protocol error: %s", e.what());
+                return false;
+            }
+        }
+        return bret;
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, BorderMappingCtrl& protocol_data)
+    {
+        LOGD("BorderMappingCtrl. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        bool bret = false;
+        if (len > 0) {
+            try {
+                protocol_data.state = "";
+                protocol_data.speed_v = protocol_data.speed_w  = protocol_data.timestamp  = 0;
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                if (root_json.contains("state")) {
+                    protocol_data.state = root_json["state"];
+                    bret = true;
+                }
+                if (root_json.contains("speed_v")) {
+                    protocol_data.speed_v = root_json["speed_v"].get<int>();
+                }
+                if (root_json.contains("speed_w")) {
+                    protocol_data.speed_w = root_json["speed_w"].get<int>();
+                }
+                if (root_json.contains("timestamp")) {
+                    protocol_data.timestamp = root_json["timestamp"].get<int>();
+                }
+                if (root_json.contains("x")) {
+                    protocol_data.x = root_json["x"].get<int>();
+                }
+                if (root_json.contains("y")) {
+                    protocol_data.y = root_json["y"].get<int>();
+                }
+                if (root_json.contains("points")) {
+                    protocol_data.points = root_json["points"].get<std::vector<std::array<int, 2>>>();
+                }
+            } catch (nlohmann::json::parse_error &e) {
+                LOGE("parse service BorderMappingCtrl protocol error: %s", e.what());
+                return false;
+            }
+        }
+        return bret;
     }
 
     // 其他

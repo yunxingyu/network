@@ -69,6 +69,8 @@ public:
             {EU_IotCmd::IOT_CMD_MAP_AREA_SET, COVERT_FUN(AreaSetCtrl)},
             {EU_IotCmd::IOT_CMD_MAP_RID_SET, COVERT_FUN(RidableAreaSetCtrl)},
             {EU_IotCmd::IOT_CMD_MAP_DELETE_MAP, COVERT_FUN(DeleteMap)},
+            {EU_IotCmd::IOT_CMD_ECEL_BRIGE, COVERT_FUN(BridgeMappingCtrl)},
+            {EU_IotCmd::IOT_CMD_MAPPING_BORDER, COVERT_FUN(BorderMappingCtrl)},
 
             {EU_IotCmd::IOT_CMD_CTRL_OTA_START, COVERT_FUN(OtaStart)},
             {EU_IotCmd::IOT_CMD_CTRL_SILENT_OTA, COVERT_FUN(OtaStart)},

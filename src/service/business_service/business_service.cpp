@@ -108,8 +108,21 @@ int BusinessService::exec_handle(LDCtrlCmd::DumpMappingCtrl data)
     return 0;
 }
 
+int BusinessService::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
+    if (map_handle_ptr_) {
+        return map_handle_ptr_->exec_handle(data);
+    }
+    return 0;
+}
 
- int BusinessService::exec_handle(LDCtrlCmd::ReqAllPath data)
+int BusinessService::exec_handle(LDCtrlCmd::BorderMappingCtrl data) {
+    if (map_handle_ptr_) {
+        return map_handle_ptr_->exec_handle(data);
+    }
+    return 0;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::ReqAllPath data)
  {
 #ifdef TEST
     return -1;

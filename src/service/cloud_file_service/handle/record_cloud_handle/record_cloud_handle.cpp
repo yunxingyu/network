@@ -73,6 +73,8 @@ void RecordCloudHandle::UploadThread() {
             LOGD("RecordCloudHandle::UploadThread file_path:%s", file_path.c_str());
             UploadRecord(file_path);
         }
+
+        SleepMs(100);
     }
 
     is_thread_finish_ = true;
@@ -123,6 +125,7 @@ int RecordCloudHandle::UploadRecord(std::string file_path) {
                 }
                 break;
             }
+            SleepMs(100);
         }
 
         std::this_thread::sleep_for(std::chrono::milliseconds(5000));
