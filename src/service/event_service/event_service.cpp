@@ -25,7 +25,7 @@
 #include "ble_file_transfer.h"
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
-
+#include "navi_stat.h"
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -231,10 +231,10 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
 
     if(prev_mow_status.MowerStatus ==  (int)DevModelStatus::EU_DevModel::MOW_BORDER && 
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MOW_BORDER){
-        LOGI("********** quit mow_remote cutter");
-        DevModelStatus::mow_remote_cutter_ctl = 0;
-        DevModelStatus::mow_remote_cutter_height = 50;
-        DevModelStatus::mow_remote_flag = true;
+        // LOGI("********** quit mow_remote cutter");
+        // DevModelStatus::mow_remote_cutter_ctl = 0;
+        // DevModelStatus::mow_remote_cutter_height = 50;
+        // DevModelStatus::mow_remote_flag = true;
     }
     if (DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
@@ -256,6 +256,16 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         task.mapping_map_pending = 0;
     }
+    if (prev_mow_status.MowerStatus == (int)DevModelStatus::EU_DevModel::REMOTE_CTRL && 
+        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::REMOTE_CTRL)
+    {
+        LOGD("-----------Remote Control Finished!------------------");
+        // 遥控割草结束，参数恢复成默认值
+        DevModelStatus::mow_remote_flag = true;
+        DevModelStatus::mow_remote_cutter_ctl = 0;
+        DevModelStatus::mow_remote_state = 0;   
+    }
+    
     MapStatus::current_mapping_task = task;
     prev_mow_status = mow_status;
 }
@@ -616,23 +626,26 @@ void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
         LOGD("EventBusService::ev_mow_path_id_change_handle type:%d, path_id:%llu", type, mow_path_id_pair.second);
         switch (type)
         {
-        case MOW_TOTAL:
+        case NaviSubMode::NAVI_MOW_TOTAL:
             DevModelStatus::update_mow_full_path_id(mow_path_id_pair.second);
             break;
-        case MOW_AREA:
+        case NaviSubMode::NAVI_MOW_AREA:
             DevModelStatus::update_mow_zone_path_id(mow_path_id_pair.second);
             break;
-        case MOW_POINT:
+        case NaviSubMode::NAVI_MOW_TARGET:
             DevModelStatus::update_mow_point_path_id(mow_path_id_pair.second);
             break;
-        case MOW_BORDER:
+        case NaviSubMode::NAVI_MOW_RIDE_ON_BORDER:
             DevModelStatus::update_mow_border_path_id(mow_path_id_pair.second);
             break;
-        case MOW_AUTO_ZONE:
+        case NaviSubMode::NAVI_MOW_REGION:
             DevModelStatus::update_mow_region_path_id(mow_path_id_pair.second);
             break;
-        case MOW_CHARGER_REGION:
+        case NaviSubMode::NAVI_MOW_CHARGER_REGION://意铭表示这个任务不会发EV_MOW_PATH_ID_CHANGE；
             DevModelStatus::update_mow_nest_path_id(mow_path_id_pair.second);
+            break;
+        case NaviSubMode::NAVI_FREE_CONTROL_MODE:
+            DevModelStatus::update_mow_remote_path_id(mow_path_id_pair.second);
             break;
         default:
             break;

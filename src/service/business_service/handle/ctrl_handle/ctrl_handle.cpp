@@ -405,19 +405,29 @@ int CtrlHandle::exec_handle(LDCtrlCmd::MowRemote data) {
     if (-1 != height) {
         // -1 表示不设置高度
         bret = true;
-        DevModelStatus::mow_remote_cutter_height = height;
+        // DevModelStatus::mow_remote_cutter_height = height;
         EventBusService::Instance()->SendEvent(EV_CHANGE_REMOTE_CTL_CUTTER_HEIGHT_CMD, &height, sizeof(height));
+        LOGD("------------CtrlHandle MowRemote SendEvent EV_CHANGE_REMOTE_CTL_CUTTER_HEIGHT_CMD---------------");
     }
     if (-1 != data.cutter_ctl) { // -1表示无效
         bret = true;
         DevModelStatus::mow_remote_cutter_ctl = data.cutter_ctl;
         if (0 == data.cutter_ctl)
+        {
             EventBusService::Instance()->SendEvent(EV_TURN_OFF_CUTTER_CMD);
+            LOGD("------------CtrlHandle MowRemote SendEvent EV_TURN_OFF_CUTTER_CMD---------------");
+        }
         else
+        {
             EventBusService::Instance()->SendEvent(EV_TURN_ON_CUTTER_CMD);
+            LOGD("------------CtrlHandle MowRemote SendEvent EV_TURN_ON_CUTTER_CMD---------------");
+        }      
     }
     if (bret) {
-        DevModelStatus::mow_remote_flag = true;
+        LOGD("------------CtrlHandle MowRemote SendEvent EV_REMOTE_CTRL_CMD---------------");
+        EventBusService::Instance()->SendEvent(EV_REMOTE_CTRL_CMD);//发送事件让机器进入遥控状态；
+        DevModelStatus::mow_remote_state = 1; 
+        DevModelStatus::mow_remote_flag = true;   
     }
     return 1;
 }
