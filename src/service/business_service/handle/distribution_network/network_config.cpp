@@ -284,12 +284,10 @@ void NetworkConfig::CheckNetworkState() {
 
     if(is_has_4g_)
     {
-        LOGD("--------------------ld4g_module_manager_.Run() start------------------");
         ld4g_module_manager_.SetIOTConnect(ModelManager::Instance()->IotNetWorkModel()->IsConnected());
         ld4g_module_manager_.SetCurrNetModel(cur_net_model_);
         ld4g_module_manager_.Run();
         sys_res_info_.Set4GRSSI(ld4g_module_manager_.Get4GRSSI());
-        LOGD("--------------------ld4g_module_manager_.Run() end------------------");
     }
 
     char ip_address[16] = "";
