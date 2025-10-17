@@ -25,7 +25,8 @@
 #include "ble_file_transfer.h"
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
-
+#include "platform_param.h"
+#include "mqtt_client.h"
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -668,8 +669,15 @@ void EventBusService::ReplyCleanMode(int ret) {
     auto iot = ModelManager::Instance()->IotNetWorkModel();
     if (iot->IsConnected()) {
         const std::string cmd = "clean_mode_cmd";
-        std::string msg = "{\"state\": {\"reported\": { \"cmd\": \"" + cmd + "\", \"state\" : " + std::to_string(ret) + ", \"generation\": 2} } }";
+        std::string msg = "{ \"cmd\": \"" + cmd + "\", \"state\" : " + std::to_string(ret) + ", \"generation\": 2}";
+        // std::string msg = "{\"state\": {\"reported\": { \"cmd\": \"" + cmd + "\", \"state\" : " + std::to_string(ret) + ", \"generation\": 2} } }";
         // std::string topic = "$aws/things/" + sn_ + "/shadow/name/service/update";
         iot->PushData(msg.c_str(), msg.size());
+        // nlohmann::json send_json = nlohmann::json::parse(msg.c_str());
+        // auto aws_mqtt_client_ptr = std::make_shared<Net::MqttClient>();
+        // if(aws_mqtt_client_ptr->IsConnected()){
+        //     auto ret = aws_mqtt_client_ptr->Publish(Aws::Iot::PLATFORM_PARAM->ReplyTopic(), send_json.dump());
+        //     LOGE("ReplyCleanMode Publish ret: %d", ret);
+        // }
     }
 }
