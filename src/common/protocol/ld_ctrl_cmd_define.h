@@ -31,6 +31,8 @@ REGISTER_PROTOCOL (
     MowTaskCtrl,
     MappingCtrl,
     DumpMappingCtrl,
+    BridgeMappingCtrl,
+    BorderMappingCtrl,
     AreaSetCtrl,
     RidableAreaSetCtrl,
     DeleteMap,
@@ -54,7 +56,8 @@ REGISTER_PROTOCOL (
     MowRemote,
     NestParamSet,
     DeviceConfig,
-    NetConfig
+    NetConfig,
+    CleanMode
 )
 
 } // namespace name

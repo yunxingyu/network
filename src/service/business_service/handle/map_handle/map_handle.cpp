@@ -48,6 +48,10 @@ void MapHandle::ReplyBuildMapCmd(const std::string &cmd, const std::string &mapp
         package_cmd = LdBleByteCmd::LD_BLE_CMD_BUILD_FORBID;
     } else if (cmd == "ctl_building_dump") {
         package_cmd = LdBleByteCmd::LD_BLE_CMD_BUILD_DUMP;
+    } else if (cmd == "ctl_building_bridge") {
+        package_cmd = LdBleByteCmd::LD_BLE_CMD_ECEL_BRIGE;
+    } else if (cmd == "ctl_building_border") {
+        package_cmd = LdBleByteCmd::LD_BLE_CMD_BUILD_BORDER;
     }
 
     auto ble_obj = ModelManager::Instance()->BleModel();
@@ -314,6 +318,13 @@ int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
     return 1;
 }
 
+int MapHandle::exec_handle(LDCtrlCmd::CleanMode& data)
+{
+    LOGD("MapHandle::CleanMode =========");
+    EventBusService::Instance()->SendEvent(EV_CLEAN_MODE_CMD);
+    return 1;
+}
+
 void MapHandle::UploadMappingPath() {
     LOGD("MapHandle::UploadMappingPath() =========");
     uint64_t last_send_path_time = GetCurrentTickMs();
@@ -505,4 +516,125 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
     } else {
         LOGD("recv check dump area timeout!!!");
     }
+}
+
+int MapHandle::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
+    if (data.state == BuildBridgeStr[REMOTE_BUILD_BRIDGE_INIT]) {
+        EventBusService::Instance()->SendEvent(EV_APP_START_REMOTE_CTRL_BUILD_BRIDGE);
+        ReplyBuildMapCmd("ctl_building_bridge", BuildBridgeStr[REMOTE_BUILD_BRIDGE_INIT]);
+        StopUploadMappingPathThread();
+        return 1;
+
+    } else if (data.state == BuildBridgeStr[REMOTE_BUILD_BRIDGE_START]) {
+        EventBusService::Instance()->SendEvent(EV_APP_INIT_REMOTE_CTRL_BUILD_BRIDGE);
+        ReplyBuildMapCmd("ctl_building_bridge", BuildBridgeStr[REMOTE_BUILD_BRIDGE_START]);
+        StopUploadMappingPathThread();
+        return 1;
+
+    } else if (data.state == BuildBridgeStr[REMOTE_BUILD_BRIDGE_PROCESS]) {
+        Json::Value speed;
+        speed["speed_v"] = data.speed_v;
+        speed["speed_w"] = data.speed_w;
+        EventBusService::Instance()->SendEvent(EV_REMOTE_CTRL, (const char *)speed.toStyledString().c_str(), speed.toStyledString().size());
+        return 1;
+
+    } else if (data.state == BuildBridgeStr[REMOTE_BUILD_BRIDGE_CONTINUE]) {
+        EventBusService::Instance()->SendEvent(EV_APP_START_REMOTE_CTRL_BUILD_BRIDGE);
+        ReplyBuildMapCmd("ctl_building_bridge", BuildBridgeStr[REMOTE_BUILD_BRIDGE_CONTINUE]);
+        return 1;
+
+    } else if (data.state == BuildBridgeStr[REMOTE_BUILD_BRIDGE_STOP]) {
+        EventBusService::Instance()->SendEvent(EV_APP_STOP_REMOTE_CTRL_BUILD_BRIDGE);
+        ReplyBuildMapCmd("ctl_building_bridge", BuildBridgeStr[REMOTE_BUILD_BRIDGE_STOP]);
+        StopUploadMappingPathThread();
+        LOGI("stop control building_bridge\n");
+        return 1;
+
+    } else if (data.state == BuildBridgeStr[REMOTE_BUILD_BRIDGE_DONE]) {
+        EventBusService::Instance()->SendEvent(EV_NAVI_END_CREATE_EBGIDGE);
+        ReplyBuildMapCmd("ctl_building_bridge", BuildBridgeStr[REMOTE_BUILD_BRIDGE_DONE]);
+        StopUploadMappingPathThread();
+        LOGI("finish control building_bridge. send EV_NAVI_END_CREATE_EBGIDGE\n");
+        return 1;
+
+    } else if (data.state == BuildBridgeStr[DELETE_BRIDGE]) {
+        if (data.id.size() > 0) {
+            nlohmann::json id_json;
+            id_json["id"] = data.id;
+            std::string data_json = id_json.dump();
+            EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, (char *)data_json.c_str(), data_json.size());
+            ReplyBuildMapCmd("ctl_building_bridge", BuildBridgeStr[DELETE_BRIDGE]);
+            LOGI("app delete elec_bridge\n");
+            return 1;
+        }
+    }
+    
+    return -1;
+}
+
+int MapHandle::exec_handle(LDCtrlCmd::BorderMappingCtrl data) {
+    if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_INIT]) {
+        EventBusService::Instance()->SendEvent(EV_APP_INIT_EDIT_MAP);
+        ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_INIT]);
+        StopUploadMappingPathThread();
+        return 1;
+
+    } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_START]) {
+        EventBusService::Instance()->SendEvent(EV_APP_START_EDIT_MAP);
+        ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_START]);
+        StopUploadMappingPathThread();
+        return 1;
+
+    } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_PROCESS]) {
+        Json::Value speed;
+        speed["speed_v"] = data.speed_v;
+        speed["speed_w"] = data.speed_w;
+        EventBusService::Instance()->SendEvent(EV_REMOTE_CTRL, (const char *)speed.toStyledString().c_str(), speed.toStyledString().size());
+        return 1;
+
+    } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_STOP]) {
+        EventBusService::Instance()->SendEvent(EV_APP_STOP_EDIT_MAP);
+        ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_STOP]);
+        StopUploadMappingPathThread();
+        LOGI("stop control building_border\n");
+        return 1;
+
+    } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_DONE]) {
+        EventBusService::Instance()->SendEvent(EV_APP_EDIT_MAP_DONE);
+        ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_DONE]);
+        StopUploadMappingPathThread();
+        return 1;
+
+    } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_POINT_START]) {
+        Json::Value pose;
+        pose["x"] = data.x;
+        pose["y"] = data.y;
+        EventBusService::Instance()->SendEvent(EV_APP_START_GO_EDIT_MAP_POINT, (const char *)pose.toStyledString().c_str(), pose.toStyledString().size());
+        ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_POINT_START]);
+        return 1;
+
+    } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_POINT_STOP]) {
+        EventBusService::Instance()->SendEvent(EV_APP_STOP_GO_EDIT_MAP_POINT);
+        ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_POINT_STOP]);
+        return 1;
+
+    } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_RESTART]) {
+        EventBusService::Instance()->SendEvent(EV_APP_STOP_EDIT_MAP);
+        EventBusService::Instance()->SendEvent(EV_APP_INIT_EDIT_MAP);
+        ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_RESTART]);
+        return 1;
+
+    } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_REGION]) {
+        if (data.points.size() > 0) {
+            nlohmann::json points;
+            points["points"] = data.points;
+            std::string data_json = points.dump();
+            EventBusService::Instance()->SendEvent(EV_APP_SET_EDIT_MAP_REGION, (char *)data_json.c_str(), data_json.size());
+            ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_REGION]);
+            return 1;
+        }
+    }
+
+    LOGE("ctl_building_border data error\n");
+    return -1;
 }

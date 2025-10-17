@@ -39,13 +39,23 @@ static std::string EscapeSpecialChars(const std::string& input) {
 
 NetworkConfig *NetworkConfig::instance_ = nullptr;
 std::mutex NetworkConfig::instance_mutex_;
-NetworkConfig::NetworkConfig() {}
+NetworkConfig::NetworkConfig() {
+    ld4g_module_manager_.RegisterOpt4GFdCallback([this](bool flag) -> bool {
+        LOGD("---------------------ld4g_module_manager_.RegisterOpt4GFdCallback[%d]",flag?1:0);
+        return this->OpenOrClose4GFd(flag);
+    });
+}
 
 NetworkConfig::~NetworkConfig() {
     if (instance_) {
         delete instance_;
         instance_ = nullptr;
     }
+}
+
+bool NetworkConfig::OpenOrClose4GFd(bool bOpen)
+{
+    return sys_res_info_.Open4gFd(bOpen);
 }
 
 // 单例模式
@@ -61,6 +71,9 @@ NetworkConfig *NetworkConfig::Instance() {
 }
 
 void NetworkConfig::Init(/*BaseIot *iot*/) {
+    ld4g_module_manager_.SetIOTURL(MachineInfo::aws_iot_host());
+    LOGD("-------------------------ld4g_module_manager_.SetIOTURL[%s]",MachineInfo::aws_iot_host().c_str());
+
     ModProductInfoFb product_info;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info);
     is_has_4g_ = product_info.is_support_4g;
@@ -84,9 +97,7 @@ void NetworkConfig::Init(/*BaseIot *iot*/) {
             }
         }
         file.close();
-    } 
-
-    CheckLocalNetworkConnection();
+    }
 
     if (thread_running_ == false) {
         thread_running_ = true;
@@ -201,6 +212,7 @@ void NetworkConfig::DistributionNetCheck() {
                 wlan0_model_ = WM_STA;
                 break;
             }
+            SleepMs(10);
         }
     }
 
@@ -231,15 +243,18 @@ int NetworkConfig::Connect24GNet() {
         return -1;
     }
 
+    ld4g_module_manager_.Connect24GNet(); // 更新4G连接时间；
+
     LOGD("*****************connect to 4G***********");
     if (IsExist4GNet() == true) {
-        LOGD("4G has open");
+        LOGD("connect to 4G net success");
         return 0;
     }
-
+    
     std::string net_4g_open_cmd = "ifconfig " + std::string(NET4G_NETWORK_INTERFACE) + " up";
     system(net_4g_open_cmd.c_str());
     system(SETUP_4G_CMD);
+    LOGD("*****************Open 4G device ***********");
 
     int cnt = 0;
     while (1) {
@@ -265,6 +280,13 @@ void NetworkConfig::CheckNetworkState() {
         return;
     }
 
+    if (is_has_4g_) {
+        ld4g_module_manager_.SetIOTConnect(ModelManager::Instance()->IotNetWorkModel()->IsConnected());
+        ld4g_module_manager_.SetCurrNetModel(cur_net_model_);
+        ld4g_module_manager_.Run();
+        sys_res_info_.Set4GRSSI(ld4g_module_manager_.Get4GRSSI());
+    }
+
     char ip_address[16] = "";
     WLAN0_MODE new_wlan0_mode = WM_NULL;
     USB0_MODE new_usb0_mode = UM_NULL;
@@ -276,6 +298,9 @@ void NetworkConfig::CheckNetworkState() {
         if (strcmp(ip_address, "192.168.78.1") == 0) {
             new_wlan0_mode = WM_AP;
         } else if (strncmp(ip_address, "169.254", 7) != 0) {
+            // TODO:检测本地网关，需要常驻线程检测
+            CheckLocalNetworkConnection();
+
             int wifi_rssi = GetWifiRssi();
             static int last_wifi_rssi = -1;
             if (wifi_rssi < -58) {
@@ -361,6 +386,8 @@ void NetworkConfig::CheckNetworkState() {
                 // 无网络，拉起4G，4g开启成功再切换网络
                 if (Connect24GNet() == 0) {
                     ResetMqtt();
+                }else{
+                    LOGW("wlan0_model_[%d] Connect24GNet faild!", wlan0_model_.load());
                 }
             }
         }
@@ -371,6 +398,8 @@ void NetworkConfig::CheckNetworkState() {
             LOGD("wlan0_model_ from %d to %d, need open 4G", wlan0_model_.load(), new_wlan0_mode);
             if (Connect24GNet() == 0) {
                 ResetMqtt();
+            }else{
+                LOGW("wlan0_model_[%d] Connect24GNet faild!", wlan0_model_.load());
             }
         }
         break;
@@ -403,8 +432,14 @@ void NetworkConfig::CheckNetworkState() {
 
     char ip_4g_address[16] = "";
     if (IsExist4GNet() == true) {
-        SystemUtils::GetIp(ip_4g_address, "usb0", sizeof(ip_4g_address));
-        new_usb0_mode = UM_4G;
+        // 检查4G注网状态；
+        int stat = Check4GRegisterStatus();
+        if (stat != 1 && stat != 5) {
+            LOGE("4G register error, stat:%d", stat);
+        }else{
+            SystemUtils::GetIp(ip_4g_address, "usb0", sizeof(ip_4g_address));
+            new_usb0_mode = UM_4G;            
+        }
     } else {
         new_usb0_mode = UM_NULL;
     }
@@ -563,6 +598,14 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
     return true;
 }
 
+int NetworkConfig::Check4GRegisterStatus() {
+    SleepMs(1000); // 之前本函数运行大概耗时1秒。先加个延时，避免log过多。
+    auto status = ld4g_module_manager_.Check4GRegisterStatus();
+    LOGD("++++++++++++++++++++++++ ld4g_module_manager_.Check4GRegisterStatus() [%d]",status);
+    // Check4GApnInfo();  // 这里只是输出一些信息，放到 ld4g_module_manager_ 去输出。
+    return status;    
+}
+
 bool NetworkConfig::PingAwsIotHost(const std::string &type, const std::string &host, uint8_t cnt, uint8_t recv, float loss, uint8_t time) {
     if (host == "") {
         return false;
@@ -650,8 +693,6 @@ bool NetworkConfig::WifiPingAwsIotHost() {
 }
 
 bool NetworkConfig::CheckLocalNetworkConnection() {
-    LOGD("NetworkConfig::CheckLocalNetworkConnection() - Start checking local network connection");
-    
     uint64_t start_time_ms = GetSystemTickMs();
     uint64_t check_time_ms = 5 * 1000;
 
@@ -663,7 +704,6 @@ bool NetworkConfig::CheckLocalNetworkConnection() {
     while (GetSystemTickMs() - start_time_ms < check_time_ms) {
         if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
             if (ip_address[0] != 0 && strncmp(ip_address, "169.254", 7) != 0 && strcmp(ip_address, "192.168.78.1") != 0) {
-                LOGD("WiFi network connected, IP: %s", ip_address);
                 has_local_network = true;
                 // 第二步：检测是否有默认网关
                 has_default_gateway = CheckRoute();
@@ -687,7 +727,7 @@ bool NetworkConfig::CheckLocalNetworkConnection() {
         std::string cmd = "killall udhcpc";
         system(cmd.c_str());
     } else {
-        LOGD("Connected to router and default gateway found");
+        // LOGD("Connected to router and default gateway found");
         return true;
     }
 
@@ -698,7 +738,6 @@ bool NetworkConfig::CheckLocalNetworkConnection() {
     while (GetSystemTickMs() - start_time_ms < check_time_ms) {
         if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
             if (ip_address[0] != 0 && strncmp(ip_address, "169.254", 7) != 0 && strcmp(ip_address, "192.168.78.1") != 0) {
-                LOGD("WiFi network connected, IP: %s", ip_address);
                 has_local_network = true;
                 has_default_gateway = CheckRoute();
                 if (has_default_gateway) {
@@ -709,7 +748,11 @@ bool NetworkConfig::CheckLocalNetworkConnection() {
         SleepMs(100);
     }
 
-    LOGD("has_local_network:%d, has_default_gateway:%d", has_local_network, has_default_gateway);
+    if (has_default_gateway == false) {
+        LOGE("no default gateway");
+    }
+
+    // LOGD("has_local_network:%d, has_default_gateway:%d", has_local_network, has_default_gateway);
     return has_local_network && has_default_gateway;
 }
 
@@ -728,7 +771,7 @@ bool NetworkConfig::CheckRoute() {
     
     while (fgets(buff, sizeof(buff), fd) != NULL) {
         std::string route_line = buff;
-        LOGD("Default route found: %s", route_line.c_str());
+        // LOGD("Default route found: %s", route_line.c_str());
         
         // 解析路由表行，提取网关地址
         std::istringstream iss(route_line);
@@ -736,9 +779,9 @@ bool NetworkConfig::CheckRoute() {
         
         if (iss >> destination >> gateway >> genmask >> flags >> metric >> ref >> use >> iface) {
             if (destination == "0.0.0.0" && gateway != "0.0.0.0" && (flags.find('G') != std::string::npos) && iface == "wlan0") {
-                LOGD("Valid default gateway found: %s on interface %s", gateway.c_str(), iface.c_str());
+                // LOGD("Valid default gateway found: %s on interface %s", gateway.c_str(), iface.c_str());
                 has_default_gateway = true;
-                // break; // 找到有效的默认网关就退出
+                break; // 找到有效的默认网关就退出
             }
         }
     }

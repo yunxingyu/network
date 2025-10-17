@@ -14,8 +14,9 @@ namespace DevModelStatus {
     ParamMonitor<MowingStatus> mowing_status{{0, 0}};
 
     ParamMonitor<bool> mow_remote_flag(false); 
-    int mow_remote_cutter_height = 0;
+    int mow_remote_cutter_height = 50;
     int mow_remote_cutter_ctl = 0;
+    int mow_remote_state = 0; 
 
     ParamMonitor<bool> ota_status_changed{false};
     int ota_upgrade_type{0};
@@ -151,6 +152,18 @@ namespace DevModelStatus {
         mow_task = task;
     }
 
+    void update_mow_remote_state(int state) {
+        MowTask task = mow_task();
+        task.mow_remote.state = state;
+        mow_task = task;
+    }
+
+    void update_mow_remote_path_id(uint64_t path_id) {
+        MowTask task = mow_task();
+        task.mow_remote.path_id = path_id;
+        mow_task = task;
+    }
+
     void update_point_xy(int x, int y) {
         Point point = point_xy();
         point.x = x;
@@ -203,10 +216,10 @@ namespace DevModelStatus {
         mow_task_json["point_xy"] = point_xy_json;
         root_json.merge_patch({{"mow_task", mow_task_json}});
 
-        nlohmann::json mow_remote_josn;
-        mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
-        mow_remote_josn["cutter_ctl"] = mow_remote_cutter_ctl;
-        root_json.merge_patch({{"mow_remote", mow_remote_josn}});
+        // nlohmann::json mow_remote_josn;
+        // mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
+        // mow_remote_josn["cutter_ctl"] = mow_remote_cutter_ctl;
+        // root_json.merge_patch({{"mow_remote", mow_remote_josn}});
 
         {
             nlohmann::json ota_status_json = ota_status();
@@ -235,12 +248,8 @@ namespace DevModelStatus {
             root_json.merge_patch({{"mow_task", mow_task_json}});
         }
 
-        if (dev_model() == EU_DevModel::ZONE_MOWING ||
-            dev_model() == EU_DevModel::GLOBAL_MOWING ||
-            dev_model() == EU_DevModel::POINT_MOWING ||
-            dev_model() == EU_DevModel::MOW_BORDER) {
-
-            get_mowing_info(); // TODO: 获取割草机信息
+        {
+            get_mowing_info();
             if (mowing_status) {
                 mowing_status.reset();
                 nlohmann::json mowing_time_josn;
@@ -261,11 +270,17 @@ namespace DevModelStatus {
         if(mow_remote_flag){
             mow_remote_flag = false;
             mow_remote_flag.reset();  
-            nlohmann::json mow_remote_josn;
-            mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
-            mow_remote_josn["cutter_ctl"] = mow_remote_cutter_ctl;
-            root_json.merge_patch({{"mow_remote", mow_remote_josn}});
-            LOGI("mow_remote_flag true .......... ");
+
+            MowTask task = mow_task();
+            task.mow_remote.cutter_ctl = mow_remote_cutter_ctl;
+            task.mow_remote.state = mow_remote_state;
+            task.mow_remote.cutter_height = mow_remote_cutter_height;
+            mow_task = task;
+            LOGD("mow_remote_cutter_ctl[%d] mow_remote_state[%d] mow_remote_cutter_height[%d]",
+                mow_remote_cutter_ctl,mow_remote_state,mow_remote_cutter_height);
+            nlohmann::json mow_task_json = mow_task();
+            root_json.merge_patch({{"mow_task", mow_task_json}});
+            LOGI("mow_remote_flag true[update cutter_ctl] .......... ");
         }
     }
 
@@ -351,16 +366,6 @@ namespace DevModelStatus {
                     net_last_send_path_time = NowMs();
                 }
             }
-            // if (ConnectedStatus::bt_state() == 1 && NowMs() - ble_last_send_path_time > 1000) {
-            //     std::string str_path_data;
-            //     if (PathUtil::Instance()->GetBleZonePathData(11, str_path_data)) {
-            //         auto ble_obj = ModelManager::Instance()->BleModel();
-            //         if (ble_obj) {
-            //             ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_MOW_CUR_PATH, (char *)str_path_data.c_str(), str_path_data.size());
-            //             ble_last_send_path_time = NowMs();
-            //         }
-            //     }
-            // }
         } else {
             if (NowMs() - net_last_send_path_time > 2000) {
                 std::string str_path_data;
@@ -372,17 +377,6 @@ namespace DevModelStatus {
                     net_last_send_path_time = NowMs();
                 }
             }
-            // if (ConnectedStatus::bt_state() == 1 && NowMs() - ble_last_send_path_time > 1000) {
-            //     std::string str_path_data;
-            //     if (PathUtil::Instance()->GetBleMowPathData(11, str_path_data)) {
-            //         auto ble_obj = ModelManager::Instance()->BleModel();
-            //         if (ble_obj) {
-            //             LOGW("%d,%s", str_path_data.size(), str_path_data.c_str());
-            //             ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_MOW_CUR_PATH, (char *)str_path_data.c_str(), str_path_data.size());
-            //             ble_last_send_path_time = NowMs();
-            //         }
-            //     }
-            // }
         }
     }
 

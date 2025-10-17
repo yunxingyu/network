@@ -23,7 +23,9 @@
 #include "network_config.h"
 #include "map_status.h"
 #include "ble_file_transfer.h"
-
+#include "jsoncpp/json/json.h"
+#include "jsoncpp/jsonparse.h"
+#include "navi_stat.h"
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -58,6 +60,7 @@ EventBusService::EventBusService() {
     event_map_handle_ = {
         {EV_GPS_CONNECTED,          std::bind(&EventBusService::ev_rtk_connect_handle, this, std::placeholders::_1)},
         {EV_GPS_DISCONNECTED,       std::bind(&EventBusService::ev_rtk_disconnect_handle, this, std::placeholders::_1)},
+        {EV_GPS_CONNECTING,         std::bind(&EventBusService::ev_rtk_disconnect_handle, this, std::placeholders::_1)},
         {EV_MS_UPDATA,              std::bind(&EventBusService::ev_mow_status_update_handle, this, std::placeholders::_1)},
         {EV_FIRMWARE_UPGRADE_DONE,  std::bind(&EventBusService::ev_firmware_upgrade_done_handle, this, std::placeholders::_1)},
         {EV_FIRMWARE_UPGRADE_FAIL,  std::bind(&EventBusService::ev_firmware_upgrade_fail_handle, this, std::placeholders::_1)},
@@ -74,6 +77,7 @@ EventBusService::EventBusService() {
         {EV_RECORD_REMOTE_FORBID_PATH_FAIL,     std::bind(&EventBusService::ev_mapping_forbid_path_fail_handle, this, std::placeholders::_1)},
         {EV_START_RECORD_REMOTE_CONTROL_PATH,   std::bind(&EventBusService::ev_start_mapping_remote_ctrl_path_handle, this, std::placeholders::_1)},
         {EV_RECORD_REMOTE_CONTROL_PATH_DONE,    std::bind(&EventBusService::ev_mapping_remote_ctrl_path_done_handle, this, std::placeholders::_1)},
+        {EV_NAVI_CREATE_EBRIDGE_SUCCESS,        std::bind(&EventBusService::ev_mapping_remote_ctrl_path_done_handle, this, std::placeholders::_1)},
         {EV_RECORD_REMOTE_CONTROL_PATH_FAIL,    std::bind(&EventBusService::ev_mapping_remote_ctrl_path_fail_handle, this, std::placeholders::_1)},
         {EV_START_ACC_MAPPING,      std::bind(&EventBusService::ev_start_mapping_acc_handle, this, std::placeholders::_1)},
         {EV_STOP_ACC_MAPPING,       std::bind(&EventBusService::ev_stop_mapping_acc_handle, this, std::placeholders::_1)},
@@ -229,10 +233,10 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
 
     if(prev_mow_status.MowerStatus ==  (int)DevModelStatus::EU_DevModel::MOW_BORDER && 
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MOW_BORDER){
-        LOGI("********** quit mow_remote cutter");
-        DevModelStatus::mow_remote_cutter_ctl = 0;
-        DevModelStatus::mow_remote_cutter_height = 50;
-        DevModelStatus::mow_remote_flag = true;
+        // LOGI("********** quit mow_remote cutter");
+        // DevModelStatus::mow_remote_cutter_ctl = 0;
+        // DevModelStatus::mow_remote_cutter_height = 50;
+        // DevModelStatus::mow_remote_flag = true;
     }
     if (DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
@@ -254,6 +258,17 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         task.mapping_map_pending = 0;
     }
+    if (prev_mow_status.MowerStatus == (int)DevModelStatus::EU_DevModel::REMOTE_CTRL && 
+        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::REMOTE_CTRL)
+    {
+        LOGD("-----------Remote Control Finished!------------------");
+        // 遥控割草结束，参数恢复成默认值
+        DevModelStatus::mow_remote_flag = true;
+        DevModelStatus::mow_remote_cutter_ctl = 0;
+        DevModelStatus::mow_remote_state = 0;   
+        DevModelStatus::mow_remote_cutter_height = 50;
+    }
+    
     MapStatus::current_mapping_task = task;
     prev_mow_status = mow_status;
 }
@@ -614,26 +629,59 @@ void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
         LOGD("EventBusService::ev_mow_path_id_change_handle type:%d, path_id:%llu", type, mow_path_id_pair.second);
         switch (type)
         {
-        case MOW_TOTAL:
+        case NaviSubMode::NAVI_MOW_TOTAL:
             DevModelStatus::update_mow_full_path_id(mow_path_id_pair.second);
             break;
-        case MOW_AREA:
+        case NaviSubMode::NAVI_MOW_AREA:
             DevModelStatus::update_mow_zone_path_id(mow_path_id_pair.second);
             break;
-        case MOW_POINT:
+        case NaviSubMode::NAVI_MOW_TARGET:
             DevModelStatus::update_mow_point_path_id(mow_path_id_pair.second);
             break;
-        case MOW_BORDER:
+        case NaviSubMode::NAVI_MOW_RIDE_ON_BORDER:
             DevModelStatus::update_mow_border_path_id(mow_path_id_pair.second);
             break;
-        case MOW_AUTO_ZONE:
+        case NaviSubMode::NAVI_MOW_REGION:
             DevModelStatus::update_mow_region_path_id(mow_path_id_pair.second);
             break;
-        case MOW_CHARGER_REGION:
+        case NaviSubMode::NAVI_MOW_CHARGER_REGION://意铭表示这个任务不会发EV_MOW_PATH_ID_CHANGE；
             DevModelStatus::update_mow_nest_path_id(mow_path_id_pair.second);
+            break;
+        case NaviSubMode::NAVI_FREE_CONTROL_MODE:
+            DevModelStatus::update_mow_remote_path_id(mow_path_id_pair.second);
             break;
         default:
             break;
         }
+    }
+}
+
+void EventBusService::ev_clean_mode_cmd_success_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_clean_mode_cmd_success_handle");
+    ReplyCleanMode(3);
+}
+
+void EventBusService::ev_clean_mode_cmd_fail_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_clean_mode_cmd_fail_handle");
+    ReplyCleanMode(2);
+}
+
+void EventBusService::ReplyCleanMode(int ret) {
+    LOGD("ReplyCleanMode. ret:%d", ret);
+    auto ble = ModelManager::Instance()->BleModel();
+    if (ble) {
+        Json::Value root;
+        root["state"] = ret;
+        Json::FastWriter writer;
+        std::string json_string = writer.write(root);
+        ble->PubData(LdBleByteCmd::LD_BLE_CMD_CLEAN_MODE_CMD,
+                             (char *)root.toStyledString().c_str(), root.toStyledString().size());
+    }
+    auto iot = ModelManager::Instance()->IotNetWorkModel();
+    if (iot->IsConnected()) {
+        const std::string cmd = "clean_mode_cmd";
+        std::string msg = "{\"state\": {\"reported\": { \"cmd\": \"" + cmd + "\", \"state\" : " + std::to_string(ret) + ", \"generation\": 2} } }";
+        // std::string topic = "$aws/things/" + sn_ + "/shadow/name/service/update";
+        iot->PushData(msg.c_str(), msg.size());
     }
 }
