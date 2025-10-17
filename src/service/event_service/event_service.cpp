@@ -23,6 +23,8 @@
 #include "network_config.h"
 #include "map_status.h"
 #include "ble_file_transfer.h"
+#include "aws_iot_define.h"
+#include "download.h"
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
 #include "navi_stat.h"
@@ -100,6 +102,8 @@ EventBusService::EventBusService() {
         {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
         {EV_MOW_STATUS_CHANGE, std::bind(&EventBusService::ev_mow_status_change_handle, this, std::placeholders::_1)},
         {EV_MOW_PATH_ID_CHANGE, std::bind(&EventBusService::ev_mow_path_id_change_handle, this, std::placeholders::_1)},
+        {EV_MOWER_DEBUGGER_AREA_SET, std::bind(&EventBusService::ev_mower_debuger_area_set, this, std::placeholders::_1)},
+        {EV_DEBUGER_FIRMWARE_DOWNLOAD_START, std::bind(&EventBusService::ev_download_firmware, this, std::placeholders::_1)},  
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -653,6 +657,62 @@ void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
         default:
             break;
         }
+    }
+}
+
+void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
+    LOGD("EventBusService::ev_mower_debuger_area_set");
+    if (msg.data_len > 0)
+    {
+        auto protocol_covert_ptr = std::make_shared<Protocol::ProtocolCovert>();
+        auto itor = Protocol::protocol_map.find("area_set");
+        if (itor == Protocol::protocol_map.end()) 
+        {
+            LOGE("Protocol::protocol_map can not find [area_set]!");
+            return;
+        }
+
+        auto iot_cmd = itor->second;
+        char tmp_data[1024 * 5] = {0};
+        if (msg.data_len > (int32_t)sizeof(tmp_data))
+        {
+            LOGE("msg.data_len[%d] > tmp_data size!");
+            return;
+        }
+
+        memcpy(tmp_data,msg.data,msg.data_len);
+        LOGD("msg.data_len[%d] msg.data[%s]",msg.data_len,tmp_data);
+        
+        LDCtrlCmd::ProtocolAnyType protocol_data;
+        bool bRet = protocol_covert_ptr->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,
+                                                               (const char *)tmp_data, msg.data_len, protocol_data);
+        if (!bRet) {
+            // 协议转换失败
+            LOGE("protocol cmd[area_set] covert failed");
+            return;
+        }
+
+        auto exec_func = [&](auto &&arg) {    
+            int ret = BusinessService::Instance()->exec_handle(arg);
+            // 回复响应
+            // nlohmann::json root_json = {{"state", {{"reported", {{"cmd", "area_set"}, {"state", ret}}}}}};
+            // auto str_state = root_json.dump();    
+            MowerDebugerAreaSet str_state = {0};
+            str_state.state = ret;
+            event_bus_ptr_->SendEvent(EV_MOWER_DEBUGGER_AREA_SET_RESPONSE,&str_state,sizeof(str_state));
+        };
+        std::visit(exec_func, protocol_data);
+    }
+}
+
+void EventBusService::ev_download_firmware(EvMsg& msg) {
+    LOGD("++++++++++++++++EventBusService::ev_down_firmware sizeof(DownLoadFile)[%lu] msg.data_len[%d]",sizeof(DownLoadFile),msg.data_len);
+    if (msg.data_len > 0){
+        DOWNLOAD->StopDownLoad();
+
+        DownLoadFile *file = (DownLoadFile *)msg.data;
+        LOGD("++++++++++++++++ file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
+        DOWNLOAD->StartDownLoad(file->file_url, file->file_path, file->flag_str, file->timeout_sec);
     }
 }
 
