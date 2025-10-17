@@ -42,6 +42,7 @@ ParamMonitor<int> nest_mow_count        {1};
 ParamMonitor<int> nest_cutter_height    {50};
 ParamMonitor<int> nest_pobctl_switch    {1};
 ParamMonitor<int> nest_pobctl_level     {1};
+ParamMonitor<int> ui_lock_key           {0};
 
 ParamMonitor<int> voice_status_id           {0};  
 ParamMonitor<std::string> voice_status      {""};
@@ -182,6 +183,16 @@ void get_all_status(nlohmann::json& root_json)
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"voice_status", json_temp} });
     }
+
+    {
+        ModUIKeyFb ui_key_mod;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_KEY_FB, &ui_key_mod);
+        ui_lock_key = ui_key_mod.lock_key;
+        nlohmann::json json_temp;
+        json_temp["value"] = ui_lock_key();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({ {"ui_lock", json_temp} });
+    }
 }
 
 void get_changed_status(nlohmann::json& root_json) 
@@ -263,6 +274,19 @@ void get_changed_status(nlohmann::json& root_json)
         music_cfg_change = false;
         music_cfg_change.reset();
         get_music_cfg(root_json);
+    }
+
+    {
+        ModUIKeyFb ui_key_mod;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_KEY_FB, &ui_key_mod);
+        ui_lock_key = ui_key_mod.lock_key;
+        if (ui_lock_key) {
+            ui_lock_key.reset();
+            nlohmann::json json_temp;
+            json_temp["value"] = ui_lock_key();
+            json_temp["time"] = GetSystemTickMs();
+            root_json.merge_patch({{"ui_lock", json_temp}});
+        }
     }
 }
 

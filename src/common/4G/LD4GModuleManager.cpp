@@ -291,7 +291,7 @@ void LDSpace::LD4GModuleManager::SetCurrNetModel(const int newCNM){
 }
 
 void LDSpace::LD4GModuleManager::SetIOTConnect(bool state) {
-    LOGD("SetIOTConnect is_iot_connect_[%d]",is_iot_connect_?1:0);
+    // LOGD("SetIOTConnect is_iot_connect_[%d]",is_iot_connect_?1:0);
     is_iot_connect_ = state;
 }
 

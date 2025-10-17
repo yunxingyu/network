@@ -41,6 +41,24 @@ struct DumpMappingCtrl {
     std::vector<MapAreaJson::DumpArea> dump_grass_areas;  // 倒草区域信息
 };
 
+struct BridgeMappingCtrl {
+    std::string state;
+    int speed_v;
+    int speed_w;
+    int timestamp;
+    std::vector<int> id;
+};
+
+struct BorderMappingCtrl {
+    std::string state;
+    int speed_v;
+    int speed_w;
+    int timestamp;
+    int x;
+    int y;
+    std::vector<std::array<int, 2>> points;
+};
+
 struct AreaSetCtrl
 {
     std::vector<MapAreaJson::CustomArea> custom_areas;  // 自定义区域信息

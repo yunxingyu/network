@@ -93,6 +93,7 @@ void DistributeNet::DistributeNetThread() {
                 ReplyResult(DISTRIBUT_NET_RESULT::DISTRIBUT_NET_SUCCESS);
                 break;
             }
+            SleepMs(10);
         }
         
     } else if (rett == DISTRIBUT_NET_RESULT::DISTRIBUT_NET_ROUTE_ERROR) {

@@ -28,7 +28,7 @@ const std::string MappingTypeStr[] = {
     "mapping_null",
     "mapping_map",
     "mapping_map",
-    "mapping_forbod",
+    "mapping_forbid",
     "mapping_bridge",
     "mapping_edit",
     "mapping_dump",

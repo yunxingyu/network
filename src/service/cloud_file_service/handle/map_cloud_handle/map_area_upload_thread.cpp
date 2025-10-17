@@ -65,6 +65,7 @@ void MapAreaUploadThread::UploadThread()
         } else {
             LOGE("MapAreaUploadThread::UploadThread upload fail");
         }
+        SleepMs(100);
     }
 
     is_thread_finish_ = true;
