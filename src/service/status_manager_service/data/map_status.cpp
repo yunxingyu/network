@@ -111,13 +111,6 @@ void get_all_status(nlohmann::json& root_json) {
             mapping_task_json["time"] = GetSystemTickMs();
             
             root_json.merge_patch({{"mapping_task", mapping_task_json}});
-        } else {
-            // 无任务时的默认状态
-            nlohmann::json mapping_task_json;
-            mapping_task_json["task_id"] = 0;
-            mapping_task_json["type"] = "none";
-            mapping_task_json["state"] = "none";
-            root_json.merge_patch({{"mapping_task", mapping_task_json}});
         }
     }
 }
@@ -213,20 +206,13 @@ void get_changed_status(nlohmann::json& root_json) {
             mapping_task_json["time"] = GetSystemTickMs();
             
             root_json.merge_patch({{"mapping_task", mapping_task_json}});
-        } else {
-            // 无任务时的默认状态
-            nlohmann::json mapping_task_json;
-            mapping_task_json["task_id"] = 0;
-            mapping_task_json["type"] = "none";
-            mapping_task_json["state"] = "none";
-            root_json.merge_patch({{"mapping_task", mapping_task_json}});
         }
     }
 }
 
 void changed_mapping_task_cb(MappingTask value) {
-    LOGD("**********changed_mapping_task_cb task:%d,pending:%d,task_id:%llu", 
-        value.mapping_type, value.mapping_map_pending, value.mapping_task_id);
+    LOGD("changed_mapping_task_cb mapping_type:%d,mapping_map_pending:%d,mapping_task_id:%llu,mapping_sub_state:%d",
+        value.mapping_type, value.mapping_map_pending, value.mapping_task_id, value.mapping_sub_state);
     mapping_task_changed = 1;
 }
 

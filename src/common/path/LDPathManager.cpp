@@ -182,7 +182,7 @@ namespace LDSpace {
 
     // 将 path 序列化到 vecData 中
     void SerializationPath(const LDPath_v1 &path, std::vector<char> &vecData) {
-        const size_t head_len = sizeof(file_data_head_t_v1);
+        const size_t head_len = sizeof(LdPathDataHead);
         const size_t point_size = sizeof(Point2D_v1);
         const size_t path_len = path.vecPt.size() * point_size;
         const size_t total_len = head_len + path_len;

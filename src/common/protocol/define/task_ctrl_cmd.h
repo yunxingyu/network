@@ -87,6 +87,12 @@ struct ReqAllMappingPath
     /* data */
 };
 
+// 清洁模式
+struct CleanMode
+{
+    /* data */
+};
+
 }
 
 #pragma pack(pop)  // 1字节对齐

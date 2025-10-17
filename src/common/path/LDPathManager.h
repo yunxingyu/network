@@ -8,18 +8,6 @@
 
 namespace LDSpace {
 #pragma pack(push, 1)
-    // 优化后的协议
-    typedef struct {
-        uint8_t header_len;
-        uint8_t ver_info;         // 版本号。1->2->3 ...
-        uint8_t task_type;        // 0-全局割草  1-区域割草
-        uint8_t point_size;       // 单个路径点大小。sizeof(Point2D)
-        int32_t path_point_count; // 路径点个数。（历史路径时会比较大）
-        int32_t start_pos;        // 当前包路径起始点
-        int16_t phi;              // -3140 - 3140
-        uint64_t path_id;         // 与一次清扫id绑定
-    } file_data_head_t_v1;
-
     typedef struct {
         int16_t x;         //[cm]
         int16_t y;         //[cm]

@@ -25,6 +25,9 @@
 #include "ble_file_transfer.h"
 #include "aws_iot_define.h"
 #include "download.h"
+#include "jsoncpp/json/json.h"
+#include "jsoncpp/jsonparse.h"
+
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -59,6 +62,7 @@ EventBusService::EventBusService() {
     event_map_handle_ = {
         {EV_GPS_CONNECTED,          std::bind(&EventBusService::ev_rtk_connect_handle, this, std::placeholders::_1)},
         {EV_GPS_DISCONNECTED,       std::bind(&EventBusService::ev_rtk_disconnect_handle, this, std::placeholders::_1)},
+        {EV_GPS_CONNECTING,         std::bind(&EventBusService::ev_rtk_disconnect_handle, this, std::placeholders::_1)},
         {EV_MS_UPDATA,              std::bind(&EventBusService::ev_mow_status_update_handle, this, std::placeholders::_1)},
         {EV_FIRMWARE_UPGRADE_DONE,  std::bind(&EventBusService::ev_firmware_upgrade_done_handle, this, std::placeholders::_1)},
         {EV_FIRMWARE_UPGRADE_FAIL,  std::bind(&EventBusService::ev_firmware_upgrade_fail_handle, this, std::placeholders::_1)},
@@ -75,6 +79,7 @@ EventBusService::EventBusService() {
         {EV_RECORD_REMOTE_FORBID_PATH_FAIL,     std::bind(&EventBusService::ev_mapping_forbid_path_fail_handle, this, std::placeholders::_1)},
         {EV_START_RECORD_REMOTE_CONTROL_PATH,   std::bind(&EventBusService::ev_start_mapping_remote_ctrl_path_handle, this, std::placeholders::_1)},
         {EV_RECORD_REMOTE_CONTROL_PATH_DONE,    std::bind(&EventBusService::ev_mapping_remote_ctrl_path_done_handle, this, std::placeholders::_1)},
+        {EV_NAVI_CREATE_EBRIDGE_SUCCESS,        std::bind(&EventBusService::ev_mapping_remote_ctrl_path_done_handle, this, std::placeholders::_1)},
         {EV_RECORD_REMOTE_CONTROL_PATH_FAIL,    std::bind(&EventBusService::ev_mapping_remote_ctrl_path_fail_handle, this, std::placeholders::_1)},
         {EV_START_ACC_MAPPING,      std::bind(&EventBusService::ev_start_mapping_acc_handle, this, std::placeholders::_1)},
         {EV_STOP_ACC_MAPPING,       std::bind(&EventBusService::ev_stop_mapping_acc_handle, this, std::placeholders::_1)},
@@ -361,6 +366,8 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     RemoteMapManager::Instance()->LoadShmMapForbidToFile();
     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+    RemoteMapManager::Instance()->BuildIotMapTarGz();
+    EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
 }
 
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg &msg) {
@@ -421,13 +428,14 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
         FileParamInfo::cur_used_path_id = map_id;
 
         LOGD("ev_mapping_remote_ctrl_path_done_handle, bt_state:%d", ConnectedStatus::bt_state());
-        if (ConnectedStatus::bt_state() == 1) {
-            BLE_FILE_TRANSFER->StopSendMapFile();
-            BLE_FILE_TRANSFER->StartSendMapFile();
-            SleepMs(50);
-            BLE_FILE_TRANSFER->StopSendBridgeFile();
-            BLE_FILE_TRANSFER->StartSendBridgeFile();
-        }
+        // TODO:地图逻辑调整，地图闭合之后取消蓝牙主动发送地图文件，不一致的话app会蓝牙申请地图
+        // if (ConnectedStatus::bt_state() == 1) {
+        //     BLE_FILE_TRANSFER->StopSendMapFile();
+        //     BLE_FILE_TRANSFER->StartSendMapFile();
+        //     SleepMs(50);
+        //     BLE_FILE_TRANSFER->StopSendBridgeFile();
+        //     BLE_FILE_TRANSFER->StartSendBridgeFile();
+        // }
     } else {
         FileParamInfo::cur_used_map_id = "";
         FileParamInfo::has_uploaded_map_id = "";
@@ -691,5 +699,32 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
         DownLoadFile *file = (DownLoadFile *)msg.data;
         LOGD("++++++++++++++++ file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
         DOWNLOAD->StartDownLoad(file->file_url, file->file_path, file->flag_str, file->timeout_sec);
+void EventBusService::ev_clean_mode_cmd_success_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_clean_mode_cmd_success_handle");
+    ReplyCleanMode(3);
+}
+
+void EventBusService::ev_clean_mode_cmd_fail_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_clean_mode_cmd_fail_handle");
+    ReplyCleanMode(2);
+}
+
+void EventBusService::ReplyCleanMode(int ret) {
+    LOGD("ReplyCleanMode. ret:%d", ret);
+    auto ble = ModelManager::Instance()->BleModel();
+    if (ble) {
+        Json::Value root;
+        root["state"] = ret;
+        Json::FastWriter writer;
+        std::string json_string = writer.write(root);
+        ble->PubData(LdBleByteCmd::LD_BLE_CMD_CLEAN_MODE_CMD,
+                             (char *)root.toStyledString().c_str(), root.toStyledString().size());
+    }
+    auto iot = ModelManager::Instance()->IotNetWorkModel();
+    if (iot->IsConnected()) {
+        const std::string cmd = "clean_mode_cmd";
+        std::string msg = "{\"state\": {\"reported\": { \"cmd\": \"" + cmd + "\", \"state\" : " + std::to_string(ret) + ", \"generation\": 2} } }";
+        // std::string topic = "$aws/things/" + sn_ + "/shadow/name/service/update";
+        iot->PushData(msg.c_str(), msg.size());
     }
 }

@@ -48,6 +48,10 @@ public:
 
     int exec_handle(LDCtrlCmd::DumpMappingCtrl data);
 
+    int exec_handle(LDCtrlCmd::BridgeMappingCtrl data);
+
+    int exec_handle(LDCtrlCmd::BorderMappingCtrl data);
+
     int exec_handle(LDCtrlCmd::ReqAllPath data);
 
     int exec_handle(LDCtrlCmd::ForbidMappingCtrl data);
@@ -86,6 +90,8 @@ public:
     int exec_handle(LDCtrlCmd::ExitRemote data);
 
     int exec_handle(LDCtrlCmd::ReqAllMappingPath data);
+
+    int exec_handle(LDCtrlCmd::CleanMode data);
 
     int exec_handle(LDCtrlCmd::MowRemote data);
     

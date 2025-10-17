@@ -42,6 +42,7 @@ ParamMonitor<int> nest_mow_count        {1};
 ParamMonitor<int> nest_cutter_height    {50};
 ParamMonitor<int> nest_pobctl_switch    {1};
 ParamMonitor<int> nest_pobctl_level     {1};
+ParamMonitor<int> ui_lock_key           {0};
 
 ParamMonitor<int> voice_status_id           {0};  
 ParamMonitor<std::string> voice_status      {""};
@@ -182,6 +183,16 @@ void get_all_status(nlohmann::json& root_json)
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"voice_status", json_temp} });
     }
+
+    {
+        ModUIKeyFb ui_key_mod;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_KEY_FB, &ui_key_mod);
+        ui_lock_key = ui_key_mod.lock_key;
+        nlohmann::json json_temp;
+        json_temp["value"] = ui_lock_key();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({ {"ui_lock", json_temp} });
+    }
 }
 
 void get_changed_status(nlohmann::json& root_json) 
@@ -224,7 +235,7 @@ void get_changed_status(nlohmann::json& root_json)
         root_json.merge_patch({{"nest_param_set", nest_param_set}});
     }
 
-    if (log_switch || indoor_switch || rain_switch || rain_continue_time || anti_loss_switch || anti_loss_radius || pobctl_switch || pobctl_level) {
+    if (log_switch || indoor_switch || rain_switch || rain_continue_time || anti_loss_switch || anti_loss_radius || pobctl_switch || pobctl_level || volume) {
         log_switch.reset();
         indoor_switch.reset();
         rain_switch.reset();
@@ -233,8 +244,7 @@ void get_changed_status(nlohmann::json& root_json)
         anti_loss_radius.reset();
         pobctl_switch.reset();
         pobctl_level.reset();
-        pobctl_switch.reset();
-        pobctl_level.reset();
+        volume.reset();
         nlohmann::json json_temp;
         json_temp["log_switch"] = log_switch();
         json_temp["indoor_switch"] = indoor_switch();
@@ -244,6 +254,7 @@ void get_changed_status(nlohmann::json& root_json)
         json_temp["anti_loss_radius"] = anti_loss_radius();
         json_temp["pobctl_switch"] = pobctl_switch();
         json_temp["pobctl_level"] = pobctl_level();
+        json_temp["volume"] = volume();
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"device_config", json_temp} });
     }
@@ -263,6 +274,19 @@ void get_changed_status(nlohmann::json& root_json)
         music_cfg_change = false;
         music_cfg_change.reset();
         get_music_cfg(root_json);
+    }
+
+    {
+        ModUIKeyFb ui_key_mod;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_KEY_FB, &ui_key_mod);
+        ui_lock_key = ui_key_mod.lock_key;
+        if (ui_lock_key) {
+            ui_lock_key.reset();
+            nlohmann::json json_temp;
+            json_temp["value"] = ui_lock_key();
+            json_temp["time"] = GetSystemTickMs();
+            root_json.merge_patch({{"ui_lock", json_temp}});
+        }
     }
 }
 

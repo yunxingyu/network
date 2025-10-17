@@ -25,11 +25,6 @@ int DistributeNet::exec_handle(LDCtrlCmd::DistributionNet &data) {
     EventBusService::Instance()->SendEvent(EV_BT_DISTRIBUTION_NETWORK);
     EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTING);
 
-    if (data.ssid.empty() || data.password.empty()) {
-        LOGE("ssid or password is empty");
-        return DISTRIBUT_NET_RESULT::DISTRIBUT_NET_INVALID_FIELD;
-    }
-
     ssid = data.ssid.c_str();
     pwd = data.password.c_str();
 
@@ -98,6 +93,7 @@ void DistributeNet::DistributeNetThread() {
                 ReplyResult(DISTRIBUT_NET_RESULT::DISTRIBUT_NET_SUCCESS);
                 break;
             }
+            SleepMs(10);
         }
         
     } else if (rett == DISTRIBUT_NET_RESULT::DISTRIBUT_NET_ROUTE_ERROR) {

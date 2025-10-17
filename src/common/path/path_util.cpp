@@ -419,6 +419,10 @@ bool PathUtil::GetHistoryPathData(MowPath &mow_path) {
         return false;
     }
 
+    MowPath pathTemp;
+    LDSpace::PathDownsamplingMowPath(mow_path, pathTemp);
+    mow_path = pathTemp;
+
     int32_t head_len = sizeof(LdPathDataHead);
     LdPathDataHead s3_file_head;
     s3_file_head.head_len       = head_len;

@@ -160,6 +160,10 @@ private:
     inline void ev_mow_status_change_handle(EvMsg& msg);
 
     inline void ev_mow_path_id_change_handle(EvMsg& msg);
+    
+    inline void ev_clean_mode_cmd_success_handle(EvMsg& msg);
+
+    inline void ev_clean_mode_cmd_fail_handle(EvMsg& msg);
 
     inline void ev_mower_debuger_area_set(EvMsg& msg);
 
@@ -173,4 +177,6 @@ private:
 
     std::queue<int> event_list_;
     std::queue<int> error_list_;
+
+    void ReplyCleanMode(int ret);
 };
