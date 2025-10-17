@@ -97,9 +97,7 @@ void NetworkConfig::Init(/*BaseIot *iot*/) {
             }
         }
         file.close();
-    } 
-
-    CheckLocalNetworkConnection();
+    }
 
     if (thread_running_ == false) {
         thread_running_ = true;
@@ -282,14 +280,11 @@ void NetworkConfig::CheckNetworkState() {
         return;
     }
 
-    if(is_has_4g_)
-    {
-        LOGD("--------------------ld4g_module_manager_.Run() start------------------");
+    if(is_has_4g_) {
         ld4g_module_manager_.SetIOTConnect(ModelManager::Instance()->IotNetWorkModel()->IsConnected());
         ld4g_module_manager_.SetCurrNetModel(cur_net_model_);
         ld4g_module_manager_.Run();
         sys_res_info_.Set4GRSSI(ld4g_module_manager_.Get4GRSSI());
-        LOGD("--------------------ld4g_module_manager_.Run() end------------------");
     }
 
     char ip_address[16] = "";
@@ -303,6 +298,9 @@ void NetworkConfig::CheckNetworkState() {
         if (strcmp(ip_address, "192.168.78.1") == 0) {
             new_wlan0_mode = WM_AP;
         } else if (strncmp(ip_address, "169.254", 7) != 0) {
+            // TODO:检测本地网关，需要常驻线程检测
+            CheckLocalNetworkConnection();
+
             int wifi_rssi = GetWifiRssi();
             static int last_wifi_rssi = -1;
             if (wifi_rssi < -58) {
@@ -695,8 +693,6 @@ bool NetworkConfig::WifiPingAwsIotHost() {
 }
 
 bool NetworkConfig::CheckLocalNetworkConnection() {
-    LOGD("NetworkConfig::CheckLocalNetworkConnection() - Start checking local network connection");
-    
     uint64_t start_time_ms = GetSystemTickMs();
     uint64_t check_time_ms = 5 * 1000;
 
@@ -708,7 +704,6 @@ bool NetworkConfig::CheckLocalNetworkConnection() {
     while (GetSystemTickMs() - start_time_ms < check_time_ms) {
         if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
             if (ip_address[0] != 0 && strncmp(ip_address, "169.254", 7) != 0 && strcmp(ip_address, "192.168.78.1") != 0) {
-                LOGD("WiFi network connected, IP: %s", ip_address);
                 has_local_network = true;
                 // 第二步：检测是否有默认网关
                 has_default_gateway = CheckRoute();
@@ -732,7 +727,7 @@ bool NetworkConfig::CheckLocalNetworkConnection() {
         std::string cmd = "killall udhcpc";
         system(cmd.c_str());
     } else {
-        LOGD("Connected to router and default gateway found");
+        // LOGD("Connected to router and default gateway found");
         return true;
     }
 
@@ -743,7 +738,6 @@ bool NetworkConfig::CheckLocalNetworkConnection() {
     while (GetSystemTickMs() - start_time_ms < check_time_ms) {
         if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
             if (ip_address[0] != 0 && strncmp(ip_address, "169.254", 7) != 0 && strcmp(ip_address, "192.168.78.1") != 0) {
-                LOGD("WiFi network connected, IP: %s", ip_address);
                 has_local_network = true;
                 has_default_gateway = CheckRoute();
                 if (has_default_gateway) {
@@ -754,7 +748,11 @@ bool NetworkConfig::CheckLocalNetworkConnection() {
         SleepMs(100);
     }
 
-    LOGD("has_local_network:%d, has_default_gateway:%d", has_local_network, has_default_gateway);
+    if (has_default_gateway == false) {
+        LOGE("no default gateway");
+    }
+
+    // LOGD("has_local_network:%d, has_default_gateway:%d", has_local_network, has_default_gateway);
     return has_local_network && has_default_gateway;
 }
 
@@ -773,7 +771,7 @@ bool NetworkConfig::CheckRoute() {
     
     while (fgets(buff, sizeof(buff), fd) != NULL) {
         std::string route_line = buff;
-        LOGD("Default route found: %s", route_line.c_str());
+        // LOGD("Default route found: %s", route_line.c_str());
         
         // 解析路由表行，提取网关地址
         std::istringstream iss(route_line);
@@ -781,9 +779,9 @@ bool NetworkConfig::CheckRoute() {
         
         if (iss >> destination >> gateway >> genmask >> flags >> metric >> ref >> use >> iface) {
             if (destination == "0.0.0.0" && gateway != "0.0.0.0" && (flags.find('G') != std::string::npos) && iface == "wlan0") {
-                LOGD("Valid default gateway found: %s on interface %s", gateway.c_str(), iface.c_str());
+                // LOGD("Valid default gateway found: %s on interface %s", gateway.c_str(), iface.c_str());
                 has_default_gateway = true;
-                // break; // 找到有效的默认网关就退出
+                break; // 找到有效的默认网关就退出
             }
         }
     }
