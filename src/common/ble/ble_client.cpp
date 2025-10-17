@@ -122,7 +122,15 @@ bool BleClient::IsConnected(void) {
 
 void BleClient::GatConnectCb(char *addr, gatts_connection_event_t event, int err) {
     LOGW("addr[%s], event[%d], err[%d]", addr, (int)event, err);
-    if (event == BT_GATT_CONNECTION) {
+    if (event == BT_GAP_CONNECTION) {
+        LOGD("gap server Connected: %s", addr);
+
+    } else if (event == BT_GAP_DISCONNECT) {
+        SleepMs(100);
+        UpdateConnected(false);
+        LOGD("gap server Disconnected: %s", addr);
+
+    } else if (event == BT_GATT_CONNECTION) {
         UpdateConnected(true);
         LOGD("gatt server Connected: %s", addr);
 
