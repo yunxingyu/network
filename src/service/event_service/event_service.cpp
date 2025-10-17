@@ -699,6 +699,9 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
         DownLoadFile *file = (DownLoadFile *)msg.data;
         LOGD("++++++++++++++++ file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
         DOWNLOAD->StartDownLoad(file->file_url, file->file_path, file->flag_str, file->timeout_sec);
+    }
+}
+
 void EventBusService::ev_clean_mode_cmd_success_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_clean_mode_cmd_success_handle");
     ReplyCleanMode(3);
