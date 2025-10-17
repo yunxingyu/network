@@ -266,6 +266,7 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
         DevModelStatus::mow_remote_flag = true;
         DevModelStatus::mow_remote_cutter_ctl = 0;
         DevModelStatus::mow_remote_state = 0;   
+        DevModelStatus::mow_remote_cutter_height = 50;
     }
     
     MapStatus::current_mapping_task = task;

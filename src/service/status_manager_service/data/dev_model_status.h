@@ -180,17 +180,18 @@ struct SubMowRemoteStatus {
     uint64_t path_id;
     int cutter_ctl;
     int state;
+    int cutter_height;
     
     // 添加比较操作符
     bool operator!=(const SubMowRemoteStatus& other) const {
-        return path_id != other.path_id || state != other.state || cutter_ctl != other.cutter_ctl;
+        return path_id != other.path_id || state != other.state || cutter_ctl != other.cutter_ctl || cutter_height != other.cutter_height;
     }
     
     bool operator==(const SubMowRemoteStatus& other) const {
         return !(*this != other);
     }
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SubMowRemoteStatus, path_id, cutter_ctl,state)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SubMowRemoteStatus, path_id, cutter_ctl,state,cutter_height)
 
 struct MowTask {
     SubMowStatus mow_full;
