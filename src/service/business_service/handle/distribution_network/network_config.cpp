@@ -280,7 +280,7 @@ void NetworkConfig::CheckNetworkState() {
         return;
     }
 
-    if(is_has_4g_) {
+    if (is_has_4g_) {
         ld4g_module_manager_.SetIOTConnect(ModelManager::Instance()->IotNetWorkModel()->IsConnected());
         ld4g_module_manager_.SetCurrNetModel(cur_net_model_);
         ld4g_module_manager_.Run();
