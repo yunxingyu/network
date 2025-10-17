@@ -51,6 +51,7 @@ extern ParamMonitor<int> nest_mow_count;            // 窝边割草次数
 extern ParamMonitor<int> nest_cutter_height;        // 窝边割草高度
 extern ParamMonitor<int> nest_pobctl_switch;        // 窝边割草避障开关
 extern ParamMonitor<int> nest_pobctl_level;         // 窝边割草避障等级
+extern ParamMonitor<int> ui_lock_key;               // UI板钥匙开关
 
 extern ParamMonitor<bool> music_cfg_change; 
 extern ParamMonitor<std::string> voice_status ;// 语音下载状态 

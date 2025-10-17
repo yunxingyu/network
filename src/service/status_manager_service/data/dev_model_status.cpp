@@ -235,12 +235,8 @@ namespace DevModelStatus {
             root_json.merge_patch({{"mow_task", mow_task_json}});
         }
 
-        if (dev_model() == EU_DevModel::ZONE_MOWING ||
-            dev_model() == EU_DevModel::GLOBAL_MOWING ||
-            dev_model() == EU_DevModel::POINT_MOWING ||
-            dev_model() == EU_DevModel::MOW_BORDER) {
-
-            get_mowing_info(); // TODO: 获取割草机信息
+        {
+            get_mowing_info();
             if (mowing_status) {
                 mowing_status.reset();
                 nlohmann::json mowing_time_josn;
@@ -351,16 +347,6 @@ namespace DevModelStatus {
                     net_last_send_path_time = NowMs();
                 }
             }
-            // if (ConnectedStatus::bt_state() == 1 && NowMs() - ble_last_send_path_time > 1000) {
-            //     std::string str_path_data;
-            //     if (PathUtil::Instance()->GetBleZonePathData(11, str_path_data)) {
-            //         auto ble_obj = ModelManager::Instance()->BleModel();
-            //         if (ble_obj) {
-            //             ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_MOW_CUR_PATH, (char *)str_path_data.c_str(), str_path_data.size());
-            //             ble_last_send_path_time = NowMs();
-            //         }
-            //     }
-            // }
         } else {
             if (NowMs() - net_last_send_path_time > 2000) {
                 std::string str_path_data;
@@ -372,17 +358,6 @@ namespace DevModelStatus {
                     net_last_send_path_time = NowMs();
                 }
             }
-            // if (ConnectedStatus::bt_state() == 1 && NowMs() - ble_last_send_path_time > 1000) {
-            //     std::string str_path_data;
-            //     if (PathUtil::Instance()->GetBleMowPathData(11, str_path_data)) {
-            //         auto ble_obj = ModelManager::Instance()->BleModel();
-            //         if (ble_obj) {
-            //             LOGW("%d,%s", str_path_data.size(), str_path_data.c_str());
-            //             ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_MOW_CUR_PATH, (char *)str_path_data.c_str(), str_path_data.size());
-            //             ble_last_send_path_time = NowMs();
-            //         }
-            //     }
-            // }
         }
     }
 

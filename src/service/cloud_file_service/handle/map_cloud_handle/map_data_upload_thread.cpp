@@ -81,7 +81,7 @@ void MapDataUploadThread::UploadThread()
                 is_thread_finish_ = true;
                 return;
             }
-            SleepMs(10000);
+            SleepMs(100);
         }
     }
     if(MapInfoIsChanged()){
