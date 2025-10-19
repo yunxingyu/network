@@ -647,7 +647,7 @@ void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
         case NaviSubMode::NAVI_MOW_CHARGER_REGION://意铭表示这个任务不会发EV_MOW_PATH_ID_CHANGE；
             DevModelStatus::update_mow_nest_path_id(mow_path_id_pair.second);
             break;
-        case NaviSubMode::NAVI_FREE_CONTROL_MODE:
+        case NaviSubMode::NAVI_FREE_CONTROL_MODE: // 意铭表示这个情况实际path_id不会变，但是会发EV_MOW_PATH_ID_CHANGE事件告诉iot此时的path_id；
             DevModelStatus::update_mow_remote_path_id(mow_path_id_pair.second);
             break;
         default:
