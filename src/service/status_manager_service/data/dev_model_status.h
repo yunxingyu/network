@@ -155,6 +155,7 @@ extern bool need_send_cur_path;  //是否需要发送当前路径
 
 extern ParamMonitor<bool> ota_status_changed; // ota状态是否变化
 extern int ota_upgrade_type; // ota升级类型 0-APP触发 1-静默升级
+extern ParamMonitor<bool> mowing_status_changed; // 割草状态变化
 
 extern ParamMonitor<bool> mow_remote_flag;  
 extern int mow_remote_cutter_height;

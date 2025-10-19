@@ -12,6 +12,7 @@ namespace DevModelStatus {
     ParamMonitor<std::string> curpath{""};
     ParamMonitor<OtaStatus> ota_status{{EU_OtaState::NONE, 0}};
     ParamMonitor<MowingStatus> mowing_status{{0, 0}};
+    ParamMonitor<bool> mowing_status_changed{false};
 
     ParamMonitor<bool> mow_remote_flag(false); 
     int mow_remote_cutter_height = 50;
@@ -249,19 +250,34 @@ namespace DevModelStatus {
         }
 
         {
-            get_mowing_info();
-            if (mowing_status) {
-                mowing_status.reset();
+            if (mowing_status_changed){
+                mowing_status_changed = false;
                 nlohmann::json mowing_time_josn;
                 mowing_time_josn["value"] = mowing_status().mowing_time;
                 mowing_time_josn["time"] = GetSystemTickMs();
                 nlohmann::json mowing_area_json;
                 mowing_area_json["value"] = mowing_status().mowing_area;
                 mowing_area_json["time"] = GetSystemTickMs();
-
+                
                 root_json.merge_patch({{"mowing_time", mowing_time_josn}});
                 root_json.merge_patch({{"mowing_area", mowing_area_json}});
+            }else{
+                get_mowing_info();
+                if (mowing_status) {
+                    mowing_status.reset();
+                
+                    nlohmann::json mowing_time_josn;
+                    mowing_time_josn["value"] = mowing_status().mowing_time;
+                    mowing_time_josn["time"] = GetSystemTickMs();
+                    nlohmann::json mowing_area_json;
+                    mowing_area_json["value"] = mowing_status().mowing_area;
+                    mowing_area_json["time"] = GetSystemTickMs();
+                    
+                    root_json.merge_patch({{"mowing_time", mowing_time_josn}});
+                    root_json.merge_patch({{"mowing_area", mowing_area_json}});
+                }
             }
+
         }
 
         get_curPath(root_json);
