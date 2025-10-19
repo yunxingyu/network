@@ -16,10 +16,10 @@
 
 using namespace Aws::Iot;
 
-TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr) {
-    mqtt_client_ptr_ = mqtt_client_ptr;
-    protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
-
+TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr) :
+protocol_covert_ptr_(std::make_shared<Protocol::ProtocolCovert>()),
+mqtt_client_ptr_(mqtt_client_ptr)
+{
     // TODO: 注册MQTT回调
     mqtt_client_ptr_->RegisterConnectionCallback([this](bool isConnected) {
         ConnectedCallBack(isConnected);
