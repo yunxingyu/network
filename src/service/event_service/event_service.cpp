@@ -27,6 +27,8 @@
 #include "download.h"
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
+#include "platform_param.h"
+#include "mqtt_client.h"
 #include "navi_stat.h"
 #include <filesystem>
 
@@ -102,6 +104,8 @@ EventBusService::EventBusService() {
         {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
         {EV_MOW_STATUS_CHANGE, std::bind(&EventBusService::ev_mow_status_change_handle, this, std::placeholders::_1)},
         {EV_MOW_PATH_ID_CHANGE, std::bind(&EventBusService::ev_mow_path_id_change_handle, this, std::placeholders::_1)},
+        {EV_CLEAN_MODE_CMD_SUCCESS, std::bind(&EventBusService::ev_clean_mode_cmd_success_handle, this, std::placeholders::_1)},
+        {EV_CLEAN_MODE_CMD_FAIL, std::bind(&EventBusService::ev_clean_mode_cmd_fail_handle, this, std::placeholders::_1)},
         {EV_MOWER_DEBUGGER_AREA_SET, std::bind(&EventBusService::ev_mower_debuger_area_set, this, std::placeholders::_1)},
         {EV_DEBUGER_FIRMWARE_DOWNLOAD_START, std::bind(&EventBusService::ev_download_firmware, this, std::placeholders::_1)},  
     };
@@ -740,8 +744,7 @@ void EventBusService::ReplyCleanMode(int ret) {
     auto iot = ModelManager::Instance()->IotNetWorkModel();
     if (iot->IsConnected()) {
         const std::string cmd = "clean_mode_cmd";
-        std::string msg = "{\"state\": {\"reported\": { \"cmd\": \"" + cmd + "\", \"state\" : " + std::to_string(ret) + ", \"generation\": 2} } }";
-        // std::string topic = "$aws/things/" + sn_ + "/shadow/name/service/update";
+        std::string msg = "{ \"cmd\": \"" + cmd + "\", \"state\" : " + std::to_string(ret) + ", \"generation\": 2}";
         iot->PushData(msg.c_str(), msg.size());
     }
 }
