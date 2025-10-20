@@ -200,10 +200,10 @@ void EventBusService::MessageProcessThread() {
         while (error_list_.empty() == false) {
             int code = error_list_.front();
             if (code != 0) {
-                SendDeviceCode("event", code);
+                SendDeviceCode("error", code);
             }
             DevDataStatus::err_code = code;
-            LOGI("current_event_code:%d\n", code);
+            LOGI("current_err_code:%d\n", code);
             error_list_.pop();
         }
 
