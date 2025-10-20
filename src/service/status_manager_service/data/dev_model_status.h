@@ -40,7 +40,7 @@ enum class EU_DevModel {
     MOW_REGION      = MowStatus::MS_MOW_AUTO_ZONE,  // 区域割草
     MOW_NEST        = MowStatus::MS_MOW_CHARGER_REGION, // 充电区域割草
     MOW_DUMP_GRASS  = MowStatus::MS_MOW_DUMP_GRASS, // 倒草
-    MS_CNT          = MowStatus::MS_CNT             // 状态数量
+    MS_CNT          = MowStatus::MS_CNT,             // 状态数量
 };
 NLOHMANN_JSON_SERIALIZE_ENUM(EU_DevModel, {
     {EU_DevModel::IDLE, "idle"},
@@ -155,10 +155,12 @@ extern bool need_send_cur_path;  //是否需要发送当前路径
 
 extern ParamMonitor<bool> ota_status_changed; // ota状态是否变化
 extern int ota_upgrade_type; // ota升级类型 0-APP触发 1-静默升级
+extern ParamMonitor<bool> mowing_status_changed; // 割草状态变化
 
 extern ParamMonitor<bool> mow_remote_flag;  
 extern int mow_remote_cutter_height;
 extern int mow_remote_cutter_ctl;
+extern int mow_remote_state;
 
 struct SubMowStatus {
     uint64_t path_id;
@@ -175,6 +177,23 @@ struct SubMowStatus {
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SubMowStatus, path_id, state)
 
+struct SubMowRemoteStatus {
+    uint64_t path_id;
+    int cutter_ctl;
+    int state;
+    int cutter_height;
+    
+    // 添加比较操作符
+    bool operator!=(const SubMowRemoteStatus& other) const {
+        return path_id != other.path_id || state != other.state || cutter_ctl != other.cutter_ctl || cutter_height != other.cutter_height;
+    }
+    
+    bool operator==(const SubMowRemoteStatus& other) const {
+        return !(*this != other);
+    }
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SubMowRemoteStatus, path_id, cutter_ctl,state,cutter_height)
+
 struct MowTask {
     SubMowStatus mow_full;
     SubMowStatus mow_zone;
@@ -182,6 +201,7 @@ struct MowTask {
     SubMowStatus mow_border;
     SubMowStatus mow_region;
     SubMowStatus mow_nest;
+    SubMowRemoteStatus mow_remote;
     
     // 添加比较操作符
     bool operator!=(const MowTask& other) const {
@@ -190,14 +210,15 @@ struct MowTask {
                mow_point != other.mow_point ||
                mow_border != other.mow_border ||
                mow_region != other.mow_region ||
-               mow_nest != other.mow_nest;
+               mow_nest != other.mow_nest ||
+               mow_remote != other.mow_remote;
     }
     
     bool operator==(const MowTask& other) const {
         return !(*this != other);
     }
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowTask, mow_full, mow_zone, mow_point, mow_border, mow_region, mow_nest)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowTask, mow_full, mow_zone, mow_point, mow_border, mow_region, mow_nest,mow_remote)
 
 extern ParamMonitor<MowTask> mow_task;
 extern ParamMonitor<int> mow_task_changed;  // mow_task变化标志
@@ -222,6 +243,9 @@ void update_mow_region_state(int state);
 void update_mow_region_path_id(uint64_t path_id);
 void update_mow_nest_state(int state);
 void update_mow_nest_path_id(uint64_t path_id);
+void update_mow_remote_state(int state);
+void update_mow_remote_path_id(uint64_t path_id);
+
 
 /**
  * OTA状态更新调用

@@ -12,10 +12,12 @@ namespace DevModelStatus {
     ParamMonitor<std::string> curpath{""};
     ParamMonitor<OtaStatus> ota_status{{EU_OtaState::NONE, 0}};
     ParamMonitor<MowingStatus> mowing_status{{0, 0}};
+    ParamMonitor<bool> mowing_status_changed{false};
 
     ParamMonitor<bool> mow_remote_flag(false); 
-    int mow_remote_cutter_height = 0;
+    int mow_remote_cutter_height = 50;
     int mow_remote_cutter_ctl = 0;
+    int mow_remote_state = 0; 
 
     ParamMonitor<bool> ota_status_changed{false};
     int ota_upgrade_type{0};
@@ -151,6 +153,18 @@ namespace DevModelStatus {
         mow_task = task;
     }
 
+    void update_mow_remote_state(int state) {
+        MowTask task = mow_task();
+        task.mow_remote.state = state;
+        mow_task = task;
+    }
+
+    void update_mow_remote_path_id(uint64_t path_id) {
+        MowTask task = mow_task();
+        task.mow_remote.path_id = path_id;
+        mow_task = task;
+    }
+
     void update_point_xy(int x, int y) {
         Point point = point_xy();
         point.x = x;
@@ -203,10 +217,10 @@ namespace DevModelStatus {
         mow_task_json["point_xy"] = point_xy_json;
         root_json.merge_patch({{"mow_task", mow_task_json}});
 
-        nlohmann::json mow_remote_josn;
-        mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
-        mow_remote_josn["cutter_ctl"] = mow_remote_cutter_ctl;
-        root_json.merge_patch({{"mow_remote", mow_remote_josn}});
+        // nlohmann::json mow_remote_josn;
+        // mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
+        // mow_remote_josn["cutter_ctl"] = mow_remote_cutter_ctl;
+        // root_json.merge_patch({{"mow_remote", mow_remote_josn}});
 
         {
             nlohmann::json ota_status_json = ota_status();
@@ -236,19 +250,34 @@ namespace DevModelStatus {
         }
 
         {
-            get_mowing_info();
-            if (mowing_status) {
-                mowing_status.reset();
+            if (mowing_status_changed){
+                mowing_status_changed = false;
                 nlohmann::json mowing_time_josn;
                 mowing_time_josn["value"] = mowing_status().mowing_time;
                 mowing_time_josn["time"] = GetSystemTickMs();
                 nlohmann::json mowing_area_json;
                 mowing_area_json["value"] = mowing_status().mowing_area;
                 mowing_area_json["time"] = GetSystemTickMs();
-
+                
                 root_json.merge_patch({{"mowing_time", mowing_time_josn}});
                 root_json.merge_patch({{"mowing_area", mowing_area_json}});
+            }else{
+                get_mowing_info();
+                if (mowing_status) {
+                    mowing_status.reset();
+                
+                    nlohmann::json mowing_time_josn;
+                    mowing_time_josn["value"] = mowing_status().mowing_time;
+                    mowing_time_josn["time"] = GetSystemTickMs();
+                    nlohmann::json mowing_area_json;
+                    mowing_area_json["value"] = mowing_status().mowing_area;
+                    mowing_area_json["time"] = GetSystemTickMs();
+                    
+                    root_json.merge_patch({{"mowing_time", mowing_time_josn}});
+                    root_json.merge_patch({{"mowing_area", mowing_area_json}});
+                }
             }
+
         }
 
         get_curPath(root_json);
@@ -257,11 +286,17 @@ namespace DevModelStatus {
         if(mow_remote_flag){
             mow_remote_flag = false;
             mow_remote_flag.reset();  
-            nlohmann::json mow_remote_josn;
-            mow_remote_josn["cutter_height"] = mow_remote_cutter_height;
-            mow_remote_josn["cutter_ctl"] = mow_remote_cutter_ctl;
-            root_json.merge_patch({{"mow_remote", mow_remote_josn}});
-            LOGI("mow_remote_flag true .......... ");
+
+            MowTask task = mow_task();
+            task.mow_remote.cutter_ctl = mow_remote_cutter_ctl;
+            task.mow_remote.state = mow_remote_state;
+            task.mow_remote.cutter_height = mow_remote_cutter_height;
+            mow_task = task;
+            LOGD("mow_remote_cutter_ctl[%d] mow_remote_state[%d] mow_remote_cutter_height[%d]",
+                mow_remote_cutter_ctl,mow_remote_state,mow_remote_cutter_height);
+            nlohmann::json mow_task_json = mow_task();
+            root_json.merge_patch({{"mow_task", mow_task_json}});
+            LOGI("mow_remote_flag true[update cutter_ctl] .......... ");
         }
     }
 

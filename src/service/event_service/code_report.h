@@ -119,7 +119,6 @@ const EV_ID iot_events_list[] = {
     EV_UI_START,
     EV_FACTORY_RESET_SUCCESS,
     EV_UI_CUTTER_DONE,
-    EV_DEBUGER_FIRMWARE_DOWNLOAD_START,
     EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS,
     EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL,
     EV_CAN_NOT_DO_SCHEDULE_ON_WORK,
@@ -194,10 +193,13 @@ const EV_ID iot_events_list[] = {
     EV_NAVI_MAP_LOAD_SUCCESS,                  // 地图加载完成
     EV_ERROR_STOP_KEY,                         // 急停错误
     EV_MOW_PATH_ID_CHANGE,                     // 割草path_id改变
+    EV_MOWER_DEBUGGER_AREA_SET,                // 支持上位机对割草区域操作；
+    EV_DEBUGER_FIRMWARE_DOWNLOAD_START,        // OTA固件下载；
+    EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS,     // OTA固件下载进度；
 };
 
 /**
- * @brief IOT需要上报的时间码
+ * @brief IOT需要上报的事件码
  */
 const std::map<EV_ID, int> event_map {
     {EV_BT_CONNECTED,                           1000},      // 蓝牙配对成功
@@ -262,6 +264,7 @@ const std::map<EV_ID, int> event_map {
     {EV_BAT_CHARGE_TEMP_LOW,                    1056},      // 电池充电低温异常
     {EV_BAT_CHARGE_TEMP_HIGH,                   1057},      // 电池充电高温异常
     {EV_FIERD_NEED_HANDLE,                      1058},      // 触发打火累计次数提醒用户清理充电桩
+    {EV_ERROR_RTK_QUAL_LOW,                     1059},      // RTK信号差
 };
 
 /**
@@ -328,6 +331,15 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_CAMERA_HARD,                      2070},      // 摄像头硬件异常
     {EV_ERROR_LEAVE_CHARGER_FAIL,               2071},      // 下桩失败
     {EV_DUAL_CAMERA_DIRTY_ERROR,                2072},      // 前视双目相机遮挡
+    {EV_ERROR_PHYSICAL_KEY_OFF,                 2073},      // 物理开关被拔离异常
+    {EV_ERROR_BATTERY_NO_INSTALL,               2074},      // 电池未安装
+    {EV_ERROR_RTK_BASE_RTK_COMM,                2075},      // RTK基站RTK模块通讯异常
+    {EV_ERROR_RTK_BASE_IMU_COMM,                2076},      // RTK基站IMU通讯异常
+    {EV_ERROR_LORA_MOBILE_LORA_COMM,            2077},      // LORA移动站LORA模块通讯异常
+    {EV_ERROR_RTK_MOBILE_RTK_COMM,              2078},      // RTK移动站RTK模块通讯异常
+    {EV_ERROR_RTK_MOBILE_RTK_TIMEOUT,           2079},      // RTK移动站RTK模块通讯超时
+    {EV_ERROR_RTK_FAILURE_TIMEOUT,              2080},      // RTK失效超时
+    {EV_ERROR_LORA_MOBILE_NOT_PAIR,             2081},      // LORA移动站未配对
 };
 
 // TODO. 还需要再发送这种事件给服务器。
