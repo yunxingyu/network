@@ -59,8 +59,7 @@ struct BorderMappingCtrl {
     std::vector<std::array<int, 2>> points;
 };
 
-struct AreaSetCtrl
-{
+struct AreaSetCtrl {
     std::vector<MapAreaJson::CustomArea> custom_areas;  // 自定义区域信息
     std::vector<MapAreaJson::ForbidArea> forbid_areas;  // 禁区信息
     std::vector<MapAreaJson::DumpArea> dump_grass_areas;// 倒草区域信息

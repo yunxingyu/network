@@ -14,17 +14,21 @@ struct ForbidArea
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ForbidArea, id, vertexs)
 
 // 自定义区域
-struct CustomArea
-{   
+struct CustomArea {
     int  id;            // 禁区标识
     std::string name;   // 草地名称
     int cutter_height;  // 切割高度
     int mow_count;      // 割草次数
     int mow_mode;       // 割草模式
     int mow_order;      // 割草顺序
-    std::vector<std::array<int, 2>> vertexs;       // 禁区坐标
+    int mow_head;       // 割草方向
+    int enable_adaptive_head;   // 自适应角度开关
+    int obstacle_avoid_level;   // 感知障碍物等级
+    int visual_ignore_obstacle_switch;              // 感知障碍物开关
+    std::vector<std::array<int, 2>> vertexs;        // 区域坐标
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CustomArea, id, name, cutter_height, mow_count, mow_mode, mow_order, vertexs)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CustomArea, id, name, cutter_height, mow_count, mow_mode, mow_order, mow_head, 
+    enable_adaptive_head, obstacle_avoid_level, visual_ignore_obstacle_switch, vertexs)
 
 // 远程禁区
 struct RemoteForbidArea
