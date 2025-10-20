@@ -66,7 +66,6 @@ public:
             {EU_IotCmd::IOT_CMD_MAPPING_STOP, COVERT_FUN(MappingCtrl)},
             {EU_IotCmd::IOT_CMD_MAPPING_SWITCH, COVERT_FUN(MappingCtrl)},
             {EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH, COVERT_FUN(ReqAllMappingPath)},
-            {EU_IotCmd::IOT_CMD_MAPPING_ALL_PATH, COVERT_FUN(ReqAllPath)},
             {EU_IotCmd::IOT_CMD_MAP_AREA_SET, COVERT_FUN(AreaSetCtrl)},
             {EU_IotCmd::IOT_CMD_MAP_RID_SET, COVERT_FUN(RidableAreaSetCtrl)},
             {EU_IotCmd::IOT_CMD_MAP_DELETE_MAP, COVERT_FUN(DeleteMap)},

@@ -9,7 +9,7 @@
 #include "dev_model_status.h"
 #include "dev_param_info.h"
 #include "dev_shm.h"
-#include "event_data_define.h"
+#include "code_report.h"
 #include "file_param_info.h"
 #include "http_util.h"
 #include "ld_log.h"
@@ -200,10 +200,10 @@ void EventBusService::MessageProcessThread() {
         while (error_list_.empty() == false) {
             int code = error_list_.front();
             if (code != 0) {
-                SendDeviceCode("event", code);
+                SendDeviceCode("error", code);
             }
             DevDataStatus::err_code = code;
-            LOGI("current_event_code:%d\n", code);
+            LOGI("current_err_code:%d\n", code);
             error_list_.pop();
         }
 
@@ -338,6 +338,7 @@ void EventBusService::ev_anti_loss_pose_update_handle(EvMsg &msg) {
 
 void EventBusService::ev_mow_start_handle(EvMsg &msg) {
     DevModelStatus::mowing_status = {0, 0};
+    DevModelStatus::mowing_status_changed = true;
 }
 
 void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
