@@ -254,6 +254,7 @@ void TaskHandle::ReqAllPath()
             history_path.path_id = mow_path.path_id;
             history_path.map_id = FileParamInfo::cur_used_map_id();
             FileParamInfo::history_path_info = history_path;
+            FileParamInfo::history_path_info_changed = 1;
             break;
         }
 

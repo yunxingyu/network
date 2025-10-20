@@ -23,9 +23,13 @@
 #include "network_config.h"
 #include "map_status.h"
 #include "ble_file_transfer.h"
+#include "aws_iot_define.h"
+#include "download.h"
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
-
+#include "platform_param.h"
+#include "mqtt_client.h"
+#include "navi_stat.h"
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -100,6 +104,10 @@ EventBusService::EventBusService() {
         {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
         {EV_MOW_STATUS_CHANGE, std::bind(&EventBusService::ev_mow_status_change_handle, this, std::placeholders::_1)},
         {EV_MOW_PATH_ID_CHANGE, std::bind(&EventBusService::ev_mow_path_id_change_handle, this, std::placeholders::_1)},
+        {EV_CLEAN_MODE_CMD_SUCCESS, std::bind(&EventBusService::ev_clean_mode_cmd_success_handle, this, std::placeholders::_1)},
+        {EV_CLEAN_MODE_CMD_FAIL, std::bind(&EventBusService::ev_clean_mode_cmd_fail_handle, this, std::placeholders::_1)},
+        {EV_MOWER_DEBUGGER_AREA_SET, std::bind(&EventBusService::ev_mower_debuger_area_set, this, std::placeholders::_1)},
+        {EV_DEBUGER_FIRMWARE_DOWNLOAD_START, std::bind(&EventBusService::ev_download_firmware, this, std::placeholders::_1)},  
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -233,10 +241,10 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
 
     if(prev_mow_status.MowerStatus ==  (int)DevModelStatus::EU_DevModel::MOW_BORDER && 
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MOW_BORDER){
-        LOGI("********** quit mow_remote cutter");
-        DevModelStatus::mow_remote_cutter_ctl = 0;
-        DevModelStatus::mow_remote_cutter_height = 50;
-        DevModelStatus::mow_remote_flag = true;
+        // LOGI("********** quit mow_remote cutter");
+        // DevModelStatus::mow_remote_cutter_ctl = 0;
+        // DevModelStatus::mow_remote_cutter_height = 50;
+        // DevModelStatus::mow_remote_flag = true;
     }
     if (DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         auto map_handle = BusinessService::Instance()->GetMapHandle();
@@ -258,6 +266,17 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         task.mapping_map_pending = 0;
     }
+    if (prev_mow_status.MowerStatus == (int)DevModelStatus::EU_DevModel::REMOTE_CTRL && 
+        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::REMOTE_CTRL)
+    {
+        LOGD("-----------Remote Control Finished!------------------");
+        // 遥控割草结束，参数恢复成默认值
+        DevModelStatus::mow_remote_flag = true;
+        DevModelStatus::mow_remote_cutter_ctl = 0;
+        DevModelStatus::mow_remote_state = 0;   
+        DevModelStatus::mow_remote_cutter_height = 50;
+    }
+    
     MapStatus::current_mapping_task = task;
     prev_mow_status = mow_status;
 }
@@ -618,27 +637,86 @@ void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
         LOGD("EventBusService::ev_mow_path_id_change_handle type:%d, path_id:%llu", type, mow_path_id_pair.second);
         switch (type)
         {
-        case MOW_TOTAL:
+        case NaviSubMode::NAVI_MOW_TOTAL:
             DevModelStatus::update_mow_full_path_id(mow_path_id_pair.second);
             break;
-        case MOW_AREA:
+        case NaviSubMode::NAVI_MOW_AREA:
             DevModelStatus::update_mow_zone_path_id(mow_path_id_pair.second);
             break;
-        case MOW_POINT:
+        case NaviSubMode::NAVI_MOW_TARGET:
             DevModelStatus::update_mow_point_path_id(mow_path_id_pair.second);
             break;
-        case MOW_BORDER:
+        case NaviSubMode::NAVI_MOW_RIDE_ON_BORDER:
             DevModelStatus::update_mow_border_path_id(mow_path_id_pair.second);
             break;
-        case MOW_AUTO_ZONE:
+        case NaviSubMode::NAVI_MOW_REGION:
             DevModelStatus::update_mow_region_path_id(mow_path_id_pair.second);
             break;
-        case MOW_CHARGER_REGION:
+        case NaviSubMode::NAVI_MOW_CHARGER_REGION://意铭表示这个任务不会发EV_MOW_PATH_ID_CHANGE；
             DevModelStatus::update_mow_nest_path_id(mow_path_id_pair.second);
+            break;
+        case NaviSubMode::NAVI_FREE_CONTROL_MODE: // 意铭表示这个情况实际path_id不会变，但是会发EV_MOW_PATH_ID_CHANGE事件告诉iot此时的path_id；
+            DevModelStatus::update_mow_remote_path_id(mow_path_id_pair.second);
             break;
         default:
             break;
         }
+    }
+}
+
+void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
+    LOGD("EventBusService::ev_mower_debuger_area_set");
+    if (msg.data_len > 0)
+    {
+        auto protocol_covert_ptr = std::make_shared<Protocol::ProtocolCovert>();
+        auto itor = Protocol::protocol_map.find("area_set");
+        if (itor == Protocol::protocol_map.end()) 
+        {
+            LOGE("Protocol::protocol_map can not find [area_set]!");
+            return;
+        }
+
+        auto iot_cmd = itor->second;
+        char tmp_data[1024 * 5] = {0};
+        if (msg.data_len > (int32_t)sizeof(tmp_data))
+        {
+            LOGE("msg.data_len[%d] > tmp_data size!");
+            return;
+        }
+
+        memcpy(tmp_data,msg.data,msg.data_len);
+        LOGD("msg.data_len[%d] msg.data[%s]",msg.data_len,tmp_data);
+        
+        LDCtrlCmd::ProtocolAnyType protocol_data;
+        bool bRet = protocol_covert_ptr->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,
+                                                               (const char *)tmp_data, msg.data_len, protocol_data);
+        if (!bRet) {
+            // 协议转换失败
+            LOGE("protocol cmd[area_set] covert failed");
+            return;
+        }
+
+        auto exec_func = [&](auto &&arg) {    
+            int ret = BusinessService::Instance()->exec_handle(arg);
+            // 回复响应
+            // nlohmann::json root_json = {{"state", {{"reported", {{"cmd", "area_set"}, {"state", ret}}}}}};
+            // auto str_state = root_json.dump();    
+            MowerDebugerAreaSet str_state = {0};
+            str_state.state = ret;
+            event_bus_ptr_->SendEvent(EV_MOWER_DEBUGGER_AREA_SET_RESPONSE,&str_state,sizeof(str_state));
+        };
+        std::visit(exec_func, protocol_data);
+    }
+}
+
+void EventBusService::ev_download_firmware(EvMsg& msg) {
+    LOGD("++++++++++++++++EventBusService::ev_down_firmware sizeof(DownLoadFile)[%lu] msg.data_len[%d]",sizeof(DownLoadFile),msg.data_len);
+    if (msg.data_len > 0){
+        DOWNLOAD->StopDownLoad();
+
+        DownLoadFile *file = (DownLoadFile *)msg.data;
+        LOGD("++++++++++++++++ file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
+        DOWNLOAD->StartDownLoad(file->file_url, file->file_path, file->flag_str, file->timeout_sec);
     }
 }
 
@@ -666,8 +744,7 @@ void EventBusService::ReplyCleanMode(int ret) {
     auto iot = ModelManager::Instance()->IotNetWorkModel();
     if (iot->IsConnected()) {
         const std::string cmd = "clean_mode_cmd";
-        std::string msg = "{\"state\": {\"reported\": { \"cmd\": \"" + cmd + "\", \"state\" : " + std::to_string(ret) + ", \"generation\": 2} } }";
-        // std::string topic = "$aws/things/" + sn_ + "/shadow/name/service/update";
+        std::string msg = "{ \"cmd\": \"" + cmd + "\", \"state\" : " + std::to_string(ret) + ", \"generation\": 2}";
         iot->PushData(msg.c_str(), msg.size());
     }
 }

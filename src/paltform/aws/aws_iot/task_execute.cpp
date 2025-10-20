@@ -16,10 +16,10 @@
 
 using namespace Aws::Iot;
 
-TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr) {
-    mqtt_client_ptr_ = mqtt_client_ptr;
-    protocol_covert_ptr_ = std::make_shared<Protocol::ProtocolCovert>();
-
+TaskExecute::TaskExecute(std::shared_ptr<Net::MqttClient> mqtt_client_ptr) :
+protocol_covert_ptr_(std::make_shared<Protocol::ProtocolCovert>()),
+mqtt_client_ptr_(mqtt_client_ptr)
+{
     // TODO: 注册MQTT回调
     mqtt_client_ptr_->RegisterConnectionCallback([this](bool isConnected) {
         ConnectedCallBack(isConnected);
@@ -98,6 +98,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
     if (itor != Protocol::protocol_map.end()) {
         auto iot_cmd = itor->second;
         LDCtrlCmd::ProtocolAnyType protocol_data;
+        LOGW("=========================iot_cmd[%d],EU_ProtocolCovertType[%d],recv_buf[%d]:%s",iot_cmd,Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,json_data.size(),json_data.c_str());
         bool bRet = protocol_covert_ptr_->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,
                                                                json_data.c_str(), std::strlen(json_data.c_str()), protocol_data);
 
