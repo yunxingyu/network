@@ -338,6 +338,7 @@ void EventBusService::ev_anti_loss_pose_update_handle(EvMsg &msg) {
 
 void EventBusService::ev_mow_start_handle(EvMsg &msg) {
     DevModelStatus::mowing_status = {0, 0};
+    DevModelStatus::mowing_status_changed = true;
 }
 
 void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
