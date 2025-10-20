@@ -293,84 +293,87 @@ void NetworkConfig::CheckNetworkState() {
     static uint64_t last_connect_time_ms = GetSystemTickMs();
     static uint8_t no_net_times = 0;
     static uint32_t check_time = CHECK_WIFI_TIME;
+    static bool connected = false;
+    static int wifi_rssi = 0;
+    bool get_ret = GetWifiInfo(connected, wifi_rssi);
+    if (get_ret && connected && wifi_rssi != 0) {
+        if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true && ip_address[0] != 0) {
+            if (strcmp(ip_address, "192.168.78.1") == 0) {
+                new_wlan0_mode = WM_AP;
+            } else if (strncmp(ip_address, "169.254", 7) != 0) {
+                // TODO:检测本地网关，需要常驻线程检测
+                CheckLocalNetworkConnection();
 
-    if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true && ip_address[0] != 0) {
-        if (strcmp(ip_address, "192.168.78.1") == 0) {
-            new_wlan0_mode = WM_AP;
-        } else if (strncmp(ip_address, "169.254", 7) != 0) {
-            // TODO:检测本地网关，需要常驻线程检测
-            CheckLocalNetworkConnection();
-
-            int wifi_rssi = GetWifiRssi();
-            static int last_wifi_rssi = -1;
-            if (wifi_rssi < -58) {
-                if (last_wifi_rssi != wifi_rssi) {
-                    LOGD("wifi_rssi:%d", wifi_rssi);
-                }
-                if (wlan0_model_ == WM_STA) {
-                    poor_signal_nums_++;
-                    if (poor_signal_nums_ > POOR_WIFI_RSSI_TIMES && WifiPingAwsIotHost() == false) {
-                        LOGD("current wifi quality is poor, need switch 4G, poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(),good_signal_nums_.load());
-                        new_wlan0_mode = WM_STA_POOR;
-                        poor_signal_nums_ = 0;
-                        good_signal_nums_ = 0;
-                    } else {
-                        new_wlan0_mode = WM_STA;
+                static int last_wifi_rssi = -1;
+                if (wifi_rssi < -58) {
+                    if (last_wifi_rssi != wifi_rssi) {
+                        LOGD("wifi_rssi:%d", wifi_rssi);
                     }
-                    LOGD("wifi_rssi:%d, poor_signal_nums_:%d,good_signal_nums_:%d", wifi_rssi, poor_signal_nums_.load(), good_signal_nums_.load());
-                } else if (wlan0_model_ == WM_NULL || wlan0_model_ == WM_AP) {
-                    // TODO:修复开机信号强度就低于-58,但网络状况较好也无法切换到WiFi的场景（rssi<-60,一直为4G）
-                    new_wlan0_mode = WM_STA;
-                } else {
-                    // TODO:判断为弱网后,rssi小于-60情景,网络也有可能是能用的,rssi仅作为参考，具体以ping结果为准
-                    if (WifiPingAwsIotHost() == true) {
-                        LOGD("current wifi quality is good, need switch wifi, poor_signal_nums_:%d,good_signal_nums_:%d,wifi_rssi:%d", poor_signal_nums_.load(),good_signal_nums_.load(),wifi_rssi);
-                        new_wlan0_mode = WM_STA;
-                        poor_signal_nums_ = 0;
-                        good_signal_nums_ = 0;
-                        no_net_times = 0;
-                    } else {
-                        new_wlan0_mode = WM_STA_POOR;
-                    }
-                }
-            } else {
-                if (wlan0_model_ == WM_STA_POOR) {
-                    good_signal_nums_++;
-                    if (good_signal_nums_ > 10 && WifiPingAwsIotHost()) {
-                        LOGD("current wifi quality is good, need switch wifi, poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(),good_signal_nums_.load());
-                        new_wlan0_mode = WM_STA;
-                        poor_signal_nums_ = 0;
-                        good_signal_nums_ = 0;
-                        no_net_times = 0;
-                    } else {
-                        new_wlan0_mode = WM_STA_POOR;
-                    }
-                    LOGD("wifi_rssi:%d, poor_signal_nums_:%d,good_signal_nums_:%d", wifi_rssi, poor_signal_nums_.load(), good_signal_nums_.load());
-                } else {
-                    new_wlan0_mode = WM_STA;
-
-                    if (GetSystemTickMs() - last_connect_time_ms >= check_time) {
-                        // 智能检测 首先判断ping ping不通间隔时间调整到30秒 ping通的话间隔时间调整到3分钟
-                        if (PingAwsIotHost(WIFI_NETWORK_INTERFACE, MachineInfo::aws_iot_host(), 4, 1, 75.00, 5) == false) {
-                            if (++no_net_times >= WIFI_NO_NET_TIMES) {
-                                new_wlan0_mode = WM_STA_POOR;
-                                no_net_times = 0;
-                            }
-                            check_time = CHECK_WIFI_TIME;
+                    if (wlan0_model_ == WM_STA) {
+                        poor_signal_nums_++;
+                        if (poor_signal_nums_ > POOR_WIFI_RSSI_TIMES && WifiPingAwsIotHost() == false) {
+                            LOGD("current wifi quality is poor, need switch 4G, poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(), good_signal_nums_.load());
+                            new_wlan0_mode = WM_STA_POOR;
+                            poor_signal_nums_ = 0;
+                            good_signal_nums_ = 0;
                         } else {
-                            no_net_times = 0;
-                            check_time = STA_CHECK_WIFI_TIME;
+                            new_wlan0_mode = WM_STA;
                         }
-                        
-                        last_connect_time_ms = GetSystemTickMs();
+                        LOGD("wifi_rssi:%d, poor_signal_nums_:%d,good_signal_nums_:%d", wifi_rssi, poor_signal_nums_.load(), good_signal_nums_.load());
+                    } else if (wlan0_model_ == WM_NULL || wlan0_model_ == WM_AP) {
+                        // TODO:修复开机信号强度就低于-58,但网络状况较好也无法切换到WiFi的场景（rssi<-60,一直为4G）
+                        new_wlan0_mode = WM_STA;
+                    } else {
+                        // TODO:判断为弱网后,rssi小于-60情景,网络也有可能是能用的,rssi仅作为参考，具体以ping结果为准
+                        if (WifiPingAwsIotHost() == true) {
+                            LOGD("current wifi quality is good, need switch wifi, poor_signal_nums_:%d,good_signal_nums_:%d,wifi_rssi:%d", poor_signal_nums_.load(), good_signal_nums_.load(), wifi_rssi);
+                            new_wlan0_mode = WM_STA;
+                            poor_signal_nums_ = 0;
+                            good_signal_nums_ = 0;
+                            no_net_times = 0;
+                        } else {
+                            new_wlan0_mode = WM_STA_POOR;
+                        }
+                    }
+                } else {
+                    if (wlan0_model_ == WM_STA_POOR) {
+                        good_signal_nums_++;
+                        if (good_signal_nums_ > 10 && WifiPingAwsIotHost()) {
+                            LOGD("current wifi quality is good, need switch wifi, poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(), good_signal_nums_.load());
+                            new_wlan0_mode = WM_STA;
+                            poor_signal_nums_ = 0;
+                            good_signal_nums_ = 0;
+                            no_net_times = 0;
+                        } else {
+                            new_wlan0_mode = WM_STA_POOR;
+                        }
+                        LOGD("wifi_rssi:%d, poor_signal_nums_:%d,good_signal_nums_:%d", wifi_rssi, poor_signal_nums_.load(), good_signal_nums_.load());
+                    } else {
+                        new_wlan0_mode = WM_STA;
+
+                        if (GetSystemTickMs() - last_connect_time_ms >= check_time) {
+                            // 智能检测 首先判断ping ping不通间隔时间调整到30秒 ping通的话间隔时间调整到3分钟
+                            if (PingAwsIotHost(WIFI_NETWORK_INTERFACE, MachineInfo::aws_iot_host(), 4, 1, 75.00, 5) == false) {
+                                if (++no_net_times >= WIFI_NO_NET_TIMES) {
+                                    new_wlan0_mode = WM_STA_POOR;
+                                    no_net_times = 0;
+                                }
+                                check_time = CHECK_WIFI_TIME;
+                            } else {
+                                no_net_times = 0;
+                                check_time = STA_CHECK_WIFI_TIME;
+                            }
+
+                            last_connect_time_ms = GetSystemTickMs();
+                        }
                     }
                 }
+                last_wifi_rssi = wifi_rssi;
+                // LOGD("wifi_rssi:%d,4g_rssi:%d, poor_signal_nums_:%d", wifi_rssi, sys_info_.rssi_info.four_g_rssi, poor_signal_nums_.load());
             }
-            last_wifi_rssi = wifi_rssi;
-            // LOGD("wifi_rssi:%d,4g_rssi:%d, poor_signal_nums_:%d", wifi_rssi, sys_info_.rssi_info.four_g_rssi, poor_signal_nums_.load());
         }
     }
-
+    
     switch (wlan0_model_) {
     case WM_NULL:
     case WM_AP:
@@ -555,6 +558,49 @@ int NetworkConfig::GetWifiRssi() {
 
     pclose(fp);
     return 0;
+}
+
+bool NetworkConfig::GetWifiInfo(bool &connected, int &wifi_rssi) {
+    std::string cmd = "iw dev wlan0 link";
+    std::regex signal_regex("signal: -(\\d+) dBm");
+    FILE *fp;
+    char buf[128];
+    std::string output;
+
+    fp = popen(cmd.c_str(), "r");
+    if (fp == nullptr) {
+        LOGE("wlan0 popen failed");
+        connected = false;
+        wifi_rssi = 0;
+        return false;
+    }
+
+    // 读取所有输出
+    while (fgets(buf, sizeof(buf), fp) != nullptr) {
+        output += buf;
+    }
+    pclose(fp);
+    // LOGI("output:%s", output.c_str());
+
+    // 检查是否包含 "Not connected"
+    if (output.find("Not connected") != std::string::npos) {
+        connected = false;
+        wifi_rssi = 0;
+        return true;
+    }
+
+    // 如果连接，解析信号强度
+    std::smatch signal_match;
+    if (std::regex_search(output, signal_match, signal_regex) && signal_match.size() > 1) {
+        connected = true;
+        wifi_rssi = -(std::stoi(signal_match[1].str()));
+        return true;
+    }
+
+    // 如果既没有"Not connected"也没有信号强度信息，认为未连接
+    connected = false;
+    wifi_rssi = 0;
+    return true;
 }
 
 bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_transmitted, int& packets_received, int& duplicates, float& packet_loss, float& min_time, float& avg_time, float& max_time) {

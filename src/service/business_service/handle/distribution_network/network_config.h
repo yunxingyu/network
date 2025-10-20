@@ -244,6 +244,8 @@ private:
      * 
      */
     void UiLightCtl();
+
+    bool GetWifiInfo(bool &connected, int &wifi_rssi);
 public:
     //EventBus evb_;
     //ShmCfg mp_cfg_;
