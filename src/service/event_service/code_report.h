@@ -199,7 +199,7 @@ const EV_ID iot_events_list[] = {
 };
 
 /**
- * @brief IOT需要上报的时间码
+ * @brief IOT需要上报的事件码
  */
 const std::map<EV_ID, int> event_map {
     {EV_BT_CONNECTED,                           1000},      // 蓝牙配对成功
@@ -264,6 +264,7 @@ const std::map<EV_ID, int> event_map {
     {EV_BAT_CHARGE_TEMP_LOW,                    1056},      // 电池充电低温异常
     {EV_BAT_CHARGE_TEMP_HIGH,                   1057},      // 电池充电高温异常
     {EV_FIERD_NEED_HANDLE,                      1058},      // 触发打火累计次数提醒用户清理充电桩
+    {EV_ERROR_RTK_QUAL_LOW,                     1059},      // RTK信号差
 };
 
 /**
@@ -272,7 +273,13 @@ const std::map<EV_ID, int> event_map {
 const std::map<EV_ID, int> error_map {
     {EV_RELOCATION_FAIL,                        2000},      // 定位失败
     {EV_ERROR_RTK_HARDWARE,                     2005},      // RTK移动站硬件异常
+    {EV_ERROR_RTK_BASE_RTK_COMM,                2005},      // RTK基站RTK模块通讯异常
+    {EV_ERROR_RTK_BASE_IMU_COMM,                2005},      // RTK基站IMU通讯异常
+    {EV_ERROR_LORA_MOBILE_LORA_COMM,            2005},      // LORA移动站LORA模块通讯异常
+    {EV_ERROR_RTK_MOBILE_RTK_COMM,              2005},      // RTK移动站RTK模块通讯异常
+    {EV_ERROR_RTK_MOBILE_RTK_TIMEOUT,           2005},      // RTK移动站RTK模块通讯超时
     {EV_ERROR_RTK_COMM,                         2006},      // RTK通讯异常
+    {EV_ERROR_RTK_FAILURE_TIMEOUT,              2006},      // RTK失效超时
     {EV_RTK_INIT_FAIL,                          2007},      // RTK初始化失败
     {EV_ERROR_COLLISION_STUCK,                  2008},      // 碰撞传感器卡住
     {EV_ERROR_IMU_DATA,                         2009},      // IMU数据异常
@@ -325,11 +332,14 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_BATTERY_UNDERTEMP,                2053},      // 电池温度过低
     {EV_RECORD_REMOTE_FORBID_PATH_FAIL,         2054},      // 遥控禁区失败
     {EV_ERROR_RTK_NOT_PAIR,                     2059},      // Lora模块未配对
+    {EV_ERROR_LORA_MOBILE_NOT_PAIR,             2059},      // LORA移动站未配对
     {EV_ERROR_EMERGENCY_STOP_NOT_RECOVERY,      2060},      // 触发安规
     {EV_ERROR_STOP_KEY,                         2060},      // 急停错误
     {EV_ERROR_CAMERA_HARD,                      2070},      // 摄像头硬件异常
     {EV_ERROR_LEAVE_CHARGER_FAIL,               2071},      // 下桩失败
     {EV_DUAL_CAMERA_DIRTY_ERROR,                2072},      // 前视双目相机遮挡
+    {EV_ERROR_PHYSICAL_KEY_OFF,                 2073},      // 物理开关被拔离异常
+    {EV_ERROR_BATTERY_NO_INSTALL,               2074},      // 电池未安装
 };
 
 // TODO. 还需要再发送这种事件给服务器。
