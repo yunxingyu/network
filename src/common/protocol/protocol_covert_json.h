@@ -526,6 +526,11 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqAllMappingPath &protocol_data)
     {
         LOGD("ReqAllMappingPath recv msg: %s", data);
+        nlohmann::json root_json = nlohmann::json::parse(data);
+        if (root_json.contains("start_pos") && root_json["start_pos"].is_number_integer()) {
+            protocol_data.start_pos = root_json.value("start_pos", 0);
+            LOGD("protocol_data.start_pos: %d", protocol_data.start_pos);
+        }
         return true;
     }
 
