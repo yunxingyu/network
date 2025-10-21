@@ -8,6 +8,7 @@
 #include "time_uuid.h"
 #include "machine_info.h"
 #include "dev_shm.h"
+#include "event_service.h"
 
 namespace fs = std::filesystem;
 
@@ -84,6 +85,11 @@ void RecordFileManager::SaveRecordFile(const ModMowRecordFb& mow_record_fb) {
     ret = system(command);
     if (ret != 0) {
         LOGE("SaveRecordFile failed, command:%s, ret:%d", command, ret);
+    }
+
+    if (ret == 0) {
+        LOGI("SaveRecordFile success, send EV_SAVE_CLEAN_RECORD_DONE");
+        EventBusService::Instance()->SendEvent(EV_SAVE_CLEAN_RECORD_DONE);
     }
 }
 

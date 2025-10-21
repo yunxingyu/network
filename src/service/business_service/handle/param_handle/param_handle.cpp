@@ -430,6 +430,13 @@ int ParamHandle::exec_handle(LDCtrlCmd::DeviceConfig& data) {
     if (data.indoor_switch) {
         int value = data.indoor_switch.value();
         DevParamInfo::indoor_switch = value;
+        if (value == 1) {
+            LOGD("indoor_switch:1, send EV_INDOOR_MODE_ENTER");
+            EventBusService::Instance()->SendEvent(EV_INDOOR_MODE_ENTER);
+        } else {
+            LOGD("indoor_switch:0, send EV_INDOOR_MODE_EXIT");
+            EventBusService::Instance()->SendEvent(EV_INDOOR_MODE_EXIT);
+        }
         nret = 1;
         LOGD("indoor_switch:%d", value);
     }
