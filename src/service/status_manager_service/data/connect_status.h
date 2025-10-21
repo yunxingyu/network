@@ -29,7 +29,7 @@ extern ParamMonitor<std::string> wifi_sta_ssid;     // wifi名称
 extern ParamMonitor<std::string> wifi_sta_ipaddr;   // wifi ip地址
 extern std::string net_4g_ccid;                     // 4g ccid
 extern std::string net_4g_ipaddr;                   // 4g ip地址
-extern std::string system_boot_time;                // 系统启动时间
+extern ParamMonitor<std::string> system_boot_time;  // 系统启动时间
 
 void on_init();
 
