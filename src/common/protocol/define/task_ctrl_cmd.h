@@ -85,6 +85,7 @@ struct StopAllTasks
 struct ReqAllMappingPath
 {
     /* data */
+    int start_pos;
 };
 
 // 清洁模式

@@ -314,6 +314,8 @@ int MapHandle::GetAllPath(LDCtrlCmd::MappingCtrl &data) {
 int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
 {
     LOGD("MapHandle::ReqAllMappingPath =========");
+    last_start_pos_ = data.start_pos == 0 ? last_start_pos_ : data.start_pos;
+    last_send_pos_ = 0;
     is_upload_all_path = true;
     return 1;
 }
