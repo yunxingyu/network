@@ -22,7 +22,7 @@ ParamMonitor<std::string> wifi_sta_ssid {""};
 
 std::string net_4g_ccid {""};
 std::string net_4g_ipaddr  {""};
-std::string system_boot_time {"19700101000000"};
+ParamMonitor<std::string> system_boot_time {"19700101000000"};
 
 void get_ipaddr(std::string& str_sta_ip_addr);
 void set_rtk_move_sta(int value);
@@ -47,10 +47,8 @@ void get_all_status(nlohmann::json& root_json) {
 
     {
         root_json.merge_patch({{"bt_state", bt_state()}});
-    }
-
-    {
         root_json.merge_patch({{"bt_login_state", bt_login_state()}});
+        root_json.merge_patch({{"system_boot_time", system_boot_time()}});
     }
 
     {
