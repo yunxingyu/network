@@ -239,7 +239,9 @@ int MapHandle::exec_handle(LDCtrlCmd::RidableAreaSetCtrl data) {
     LOGD("MapHandle::RidableAreaSetCtrl=========");
 
     RemoteMapManager::Instance()->LoadMapRidAreaToFile(data.ridable_areas, data.delete_ridable_area);
-
+    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+    RemoteMapManager::Instance()->BuildIotMapTarGz();
     FileParamInfo::need_upload_rid_area = true;
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     return 1;
