@@ -56,6 +56,7 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
 {
     int ret = -1; // 默认返回失败
     LDCtrlCmd::TaskCtrlCmd task_cmd = data.task_cmd; // 获取任务控制命令
+    LOGD("TaskHandle::exec_handle task_cmd[%d]",task_cmd);
     switch(task_cmd) 
     {
     case LDCtrlCmd::TaskCtrlCmd::MOW_REGULAR:
