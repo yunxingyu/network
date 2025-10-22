@@ -258,26 +258,25 @@ namespace DevModelStatus {
                 nlohmann::json mowing_area_json;
                 mowing_area_json["value"] = mowing_status().mowing_area;
                 mowing_area_json["time"] = GetSystemTickMs();
-                
+
                 root_json.merge_patch({{"mowing_time", mowing_time_josn}});
                 root_json.merge_patch({{"mowing_area", mowing_area_json}});
-            }else{
+            } else {
                 get_mowing_info();
                 if (mowing_status) {
                     mowing_status.reset();
-                
+
                     nlohmann::json mowing_time_josn;
                     mowing_time_josn["value"] = mowing_status().mowing_time;
                     mowing_time_josn["time"] = GetSystemTickMs();
                     nlohmann::json mowing_area_json;
                     mowing_area_json["value"] = mowing_status().mowing_area;
                     mowing_area_json["time"] = GetSystemTickMs();
-                    
+
                     root_json.merge_patch({{"mowing_time", mowing_time_josn}});
                     root_json.merge_patch({{"mowing_area", mowing_area_json}});
                 }
             }
-
         }
 
         get_curPath(root_json);
