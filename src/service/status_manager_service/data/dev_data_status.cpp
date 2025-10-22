@@ -60,11 +60,13 @@ void get_all_status(nlohmann::json& root_json) {
         root_json.merge_patch({ {"error", json_temp} });
     }
 
-    try{
+    try {
         nlohmann::json active_area_json = nlohmann::json::parse(active_area());
-        root_json.merge_patch({ {"active_area", active_area_json} });
-    }catch(nlohmann::json::exception& e){
+        active_area_json["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"active_area", active_area_json}});
+    } catch (nlohmann::json::exception &e) {
         root_json["active_area"]["id"] = nlohmann::json::array();
+        root_json["active_area"]["time"] = GetSystemTickMs();
     }
     get_anti_loss_pose(root_json);
 }
@@ -86,13 +88,15 @@ void get_changed_status(nlohmann::json& root_json) {
         root_json.merge_patch({ {"error", json_temp} });
     }
 
-    if(active_area){
+    if (active_area) {
         active_area.reset();
-        try{
+        try {
             nlohmann::json active_area_json = nlohmann::json::parse(active_area());
-            root_json.merge_patch({ {"active_area", active_area_json} });
-        }catch(nlohmann::json::exception& e){
+            active_area_json["time"] = GetSystemTickMs();
+            root_json.merge_patch({{"active_area", active_area_json}});
+        } catch (nlohmann::json::exception &e) {
             root_json["active_area"]["id"] = nlohmann::json::array();
+            root_json["active_area"]["time"] = GetSystemTickMs();
         }
     }
     update_battery(root_json);
