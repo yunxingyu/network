@@ -247,6 +247,16 @@ public:
         case EU_IotCmd::IOT_CMD_TASK_STOP_DUMP_GRASS:
             protocol_data.task_cmd = TaskCtrlCmd::STOP_DUMP_GRASS_TASK;
             break;
+        case EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP:
+            protocol_data.task_cmd = TaskCtrlCmd::DELETE_SUB_MAP;
+            try {
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                protocol_data.task_data.delete_sub_map = root_json;
+            } catch (nlohmann::json::parse_error &e) {
+                LOGE("parse service DeleteSubMap protocol error: %s", e.what());
+                return false;
+            }
+            break;
         default:
             return false;
         }

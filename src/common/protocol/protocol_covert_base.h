@@ -80,6 +80,7 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_ECEL_BRIGE,                     // 电子桥编辑
     IOT_CMD_MAPPING_BORDER,                 // 地图边界编辑
     IOT_CMD_CLEAN_MODE,                     // 清洁模式
+    IOT_CMD_MAP_DELETE_SUB_MAP,             // 删除子地图
 };
 
 class ProtocolCovertBase
