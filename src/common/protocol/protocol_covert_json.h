@@ -600,6 +600,10 @@ public:
             if (root_json.contains("volume")) {
                 protocol_data.volume = root_json["volume"].get<int>();
             }
+
+            if (root_json.contains("camera_switch")) {
+                protocol_data.camera_switch = root_json["camera_switch"].get<int>();
+            }
             return true;
         } catch (nlohmann::json::parse_error &e) {
             LOGE("covert_to_protocol recv DeviceConfig msg[%s], error[%s]", data, e.what());

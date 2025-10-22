@@ -38,6 +38,7 @@ extern ParamMonitor<int> rid_switch;                // 全局割草骑线开关
 extern ParamMonitor<int> pobctl_switch;             // 全局割草避障开关
 extern ParamMonitor<int> pobctl_level;              // 全局割草避障等级
 extern ParamMonitor<int> volume;                    // 音量
+extern ParamMonitor<int> camera_switch;             // 相机异常继续干开关
 extern ParamMonitor<int> music_package;             // 语音包语言
 extern ParamMonitor<int> rain_continue_time;        // 断点续割时间
 extern ParamMonitor<int> log_switch;                // 日志上传
