@@ -216,6 +216,8 @@ void MapHandle::SendRemoteForbidComplete(){
 
 int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
     LOGD("MapHandle::AreaSetCtrl=========");
+    LOGD("+++++++++++++++++++ data,auto_region_areas.size() = %lu",data.region_areas.size());
+    LOGD("+++++++++++++++++++ data,custom_areas.size() = %lu",data.custom_areas.size());
 
     RemoteMapManager::Instance()->LoadMapAreaToFile(
         data.forbid_areas, 

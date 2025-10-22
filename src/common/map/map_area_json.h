@@ -47,14 +47,41 @@ struct DumpArea {
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DumpArea, remote, id, name, vertexs)
 
+struct RegionArea
+{
+    int  cutter_height                = 0;
+    int  enable_adaptive_head         = 0;
+    int  mow_count                    = 0;
+    int  mow_head                     = 0;
+    std::string name                  = "";
+    int  obstacle_avoid_level         = 0;
+    int  visual_ignore_obstacle_switch = 0;
+    int  x                            = 0;
+    int  y                            = 0;
+};
+
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
+    RegionArea,
+    cutter_height,
+    enable_adaptive_head,
+    mow_count,
+    mow_head,
+    name,
+    obstacle_avoid_level,
+    visual_ignore_obstacle_switch,
+    x,
+    y
+)
+
 struct MapAreaInfo {
     std::string area_id;
     std::vector<ForbidArea> forbid_areas;          // 禁区
     std::vector<CustomArea> custom_areas;          // 自定义区域
     std::vector<RemoteForbidArea> remote_forbid_areas;  // 远程禁区
     std::vector<DumpArea> dump_grass_areas;             // 倒草区域
+    std::vector<RegionArea> region_areas; // 自动划区信息
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapAreaInfo, area_id, forbid_areas, custom_areas, remote_forbid_areas, dump_grass_areas)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapAreaInfo, area_id, forbid_areas, custom_areas, remote_forbid_areas, dump_grass_areas,region_areas)
 
 // 骑线区域
 struct RidArea
