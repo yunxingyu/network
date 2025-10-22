@@ -358,6 +358,14 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     FileParamInfo::cur_used_area_id = "";
     FileParamInfo::has_uploaded_area_id = "";
 
+    nlohmann::json j = {
+        {"region_area", {
+            {"points", nlohmann::json::array()}
+        }}
+    };
+    FileParamInfo::region_area = j.dump();
+    FileParamInfo::need_upload_region_area = true;
+
     FileParamInfo::sub_map_state = UPLOAD_NOT_NEEDED;
     FileParamInfo::sub_area_state = UPLOAD_NOT_NEEDED;
     LOGW("sub_map_state:%d,sub_area_state:%d", FileParamInfo::sub_map_state(), FileParamInfo::sub_area_state());

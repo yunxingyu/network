@@ -30,6 +30,9 @@ ParamMonitor<int> sub_area_state    {0};
 ParamMonitor<HistoryPathInfo> history_path_info{HistoryPathInfo{}};
 ParamMonitor<int> history_path_info_changed{0};
 
+ParamMonitor<std::string> region_area      {""};
+bool need_upload_region_area = false;
+
 void changed_used_map_id_cb(std::string value);
 void changed_upload_map_id_cb(std::string value);
 
@@ -216,6 +219,16 @@ void get_all_status(nlohmann::json& root_json)
         history_path_info_json["time"] = GetSystemTickMs();
         root_json.merge_patch({{"history_path_info", history_path_info_json}});
     }
+
+    // if (region_area().empty())
+    // {
+    //     nlohmann::json j = {
+    //             {"points", nlohmann::json::array()}
+    //     }; 
+    //     FileParamInfo::region_area = j.dump();
+    // }
+    // nlohmann::json region_area_json = nlohmann::json::parse(region_area());
+    // root_json.merge_patch({{"region_area", region_area_json}});
 }
 
 void get_changed_status(nlohmann::json& root_json)
@@ -273,6 +286,16 @@ void get_changed_status(nlohmann::json& root_json)
         history_path_info_json["time"] = GetSystemTickMs();
         root_json.merge_patch({{"history_path_info", history_path_info_json}});
     }
+
+    if (need_upload_region_area)
+    {
+        need_upload_region_area = false;
+        LOGD("region_area[%s]",region_area().c_str());
+        nlohmann::json region_area_json = nlohmann::json::parse(region_area());
+        region_area_json["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"region_area", region_area_json}});
+    }
+    
 }
 
 void changed_used_map_id_cb(std::string value)

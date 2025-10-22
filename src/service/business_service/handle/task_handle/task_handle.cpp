@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 #include "platform_type.h"
 #include "dev_model_status.h"
+#include "remote_map_manager.h"
 
 TaskHandle::TaskHandle() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
@@ -115,6 +116,14 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
     case LDCtrlCmd::TaskCtrlCmd::STOP_DUMP_GRASS_TASK:
         ret = StopDumpGrassTask();
         break;
+    case LDCtrlCmd::TaskCtrlCmd::START_REGION_MOW:
+        if(!data.task_data.mow_area_ids.value().empty()){
+            ret = StartRegionMowTask(data.task_data.mow_area_ids.value());
+        }
+        break;
+    case LDCtrlCmd::TaskCtrlCmd::STOP_REGION_MOW:
+        ret = StopRegionMowTask();
+        break;
     default:
         LOGE("unknow task cmd:%d",(int)task_cmd);
         break;
@@ -184,6 +193,27 @@ int TaskHandle::StartNavTask(LDCtrlCmd::MowPoint& data)
         LOGE("mow_point json parse error:%s", e.what());
         return -1;
     }
+    return 1;
+}
+
+int TaskHandle::StartRegionMowTask(std::string& data)
+{
+    LOGD("===========StartRegionMowTask===========");
+    try {
+        LOGD("EV_START_AUTO_ZONE_MOW_CMD str_json_data[%s]",data.c_str());
+        EventBusService::Instance()->SendEvent(EV_START_AUTO_ZONE_MOW_CMD, data.c_str(), data.length());
+        FileParamInfo::region_area = data;
+        FileParamInfo::need_upload_region_area = true;
+    } catch (const nlohmann::json::parse_error &e) {
+        LOGE("mow_point json parse error:%s", e.what());
+        return -1;
+    }
+    return 1;
+}
+
+int TaskHandle::StopRegionMowTask(){
+    LOGD("===========StopRegionMowTask==========="); 
+    EventBusService::Instance()->SendEvent(EV_STOP_AUTO_ZONE_MOW_CMD);
     return 1;
 }
 
