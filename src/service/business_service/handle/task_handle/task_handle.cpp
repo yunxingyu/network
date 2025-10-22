@@ -56,6 +56,7 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
 {
     int ret = -1; // 默认返回失败
     LDCtrlCmd::TaskCtrlCmd task_cmd = data.task_cmd; // 获取任务控制命令
+    LOGD("TaskHandle::exec_handle task_cmd[%d]",task_cmd);
     switch(task_cmd) 
     {
     case LDCtrlCmd::TaskCtrlCmd::MOW_REGULAR:
@@ -113,6 +114,11 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
         break;
     case LDCtrlCmd::TaskCtrlCmd::STOP_DUMP_GRASS_TASK:
         ret = StopDumpGrassTask();
+        break;
+    case LDCtrlCmd::TaskCtrlCmd::DELETE_SUB_MAP:
+        if (data.task_data.delete_sub_map) {
+            ret = DeleteSubMap(data.task_data.delete_sub_map.value());
+        }
         break;
     default:
         LOGE("unknow task cmd:%d",(int)task_cmd);
@@ -209,6 +215,19 @@ int TaskHandle::StopDumpGrassTask()
 {
     LOGD("===========StopDumpGrassTask===========");
     EventBusService::Instance()->SendEvent(EV_STOP_DUMP_GRASS_CMD);
+    return 1;
+}
+
+int TaskHandle::DeleteSubMap(LDCtrlCmd::DeleteSubMap& data) {
+    LOGD("===========DeleteSubMap===========");
+    try {
+        nlohmann::json json_data = data;
+        std::string str_json_data = json_data.dump();
+        EventBusService::Instance()->SendEvent(EV_APP_DELETE_SUB_REGION, str_json_data.c_str(), str_json_data.length());
+    } catch (const nlohmann::json::parse_error &e) {
+        LOGE("delete_sub_map json parse error:%s", e.what());
+        return -1;
+    }
     return 1;
 }
 

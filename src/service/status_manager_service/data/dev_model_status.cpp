@@ -250,7 +250,7 @@ namespace DevModelStatus {
         }
 
         {
-            if (mowing_status_changed) {
+            if (mowing_status_changed){
                 mowing_status_changed.reset();
                 nlohmann::json mowing_time_josn;
                 mowing_time_josn["value"] = mowing_status().mowing_time;

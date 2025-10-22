@@ -8,6 +8,7 @@
 #include "ld_log.h"
 #include "file_param_info.h"
 #include "event_service.h"
+#include "time_uuid.h"
 
 #define  MOW_MAP_PATH_DIR "/mnt/UDISK/mow_map"  //地图文件文件缓存存储位置
 
@@ -337,6 +338,10 @@ void RemoteMapManager::LoadMapRidAreaToFile(std::vector<MapAreaJson::RidArea> &r
     MapAreaJson::MapRidAreaInfo rid_area_info;
     GetMapRidAreaInfo(rid_area_info);
 
+    nlohmann::json root_json_before = rid_area_info;
+    std::string buf = root_json_before.dump();
+    LOGD("RemoteMapManager::LoadMapRidAreaToFile before rid_area_info[%s]",buf.c_str());
+
     for (auto itor : delete_ridable_area) {
         int delete_id = itor;
         for (auto target_element = rid_area_info.ridable_areas.begin(); target_element != rid_area_info.ridable_areas.end();) {
@@ -371,7 +376,8 @@ void RemoteMapManager::LoadMapRidAreaToFile(std::vector<MapAreaJson::RidArea> &r
     rid_area_info.area_id = GetCurrTsStr();
     nlohmann::json root_json = rid_area_info;
     std::string buffer = root_json.dump();
-    FileUtils::WriteBinaryFile(RIDABLE_AREA_SETTING, buffer.c_str(), strlen(buffer.c_str()));
+    LOGD("RemoteMapManager::LoadMapRidAreaToFile after rid_area_info[%s]",buffer.c_str());
+    FileUtils::WriteBinaryFile(AREA_SETTING, buffer.c_str(), strlen(buffer.c_str()));
 }
 
 void RemoteMapManager::GetMapAllAreaInfo(std::string& str_map_area_info)
@@ -423,16 +429,16 @@ void RemoteMapManager::SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
 }
 
 void RemoteMapManager::GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info) {
-    if (FileUtils::FileExist(RIDABLE_AREA_SETTING) == false) {
-        FileUtils::CreateEmptyFile(RIDABLE_AREA_SETTING);
+    if (FileUtils::FileExist(AREA_SETTING) == false) {
+        FileUtils::CreateEmptyFile(AREA_SETTING);
         nlohmann::json root_json = {{"ridable_areas", nlohmann::json::array()}};
         std::string area_info_json = root_json.dump();
-        FileUtils::WriteBinaryFile(RIDABLE_AREA_SETTING, area_info_json.c_str(), area_info_json.size());
+        FileUtils::WriteBinaryFile(AREA_SETTING, area_info_json.c_str(), area_info_json.size());
     }
 
     nlohmann::json root_json;
     try {
-        std::ifstream area_file(RIDABLE_AREA_SETTING);
+        std::ifstream area_file(AREA_SETTING);
         area_file >> root_json;
         area_file.close();
     } catch (nlohmann::json::parse_error &e) {

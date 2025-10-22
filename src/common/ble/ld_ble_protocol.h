@@ -68,6 +68,7 @@ typedef enum {
     LD_BLE_CMD_REQ_CERT                     = 0x1A,     // 请求cert证书,app做绑定校验
     LD_BLE_CMD_PERCEPTION_OBSTACLE          = 0x1B,     // 感知障碍物配置
     Ld_Ble_CMD_CTL_NEST_PARAM               = 0x1C,     // 窝边草参数调节
+    LD_BLE_CMD_CTL_DEVICE_CONFIG            = 0x1D,     // 设备配置
 
     LD_BLE_CMD_BUILD_MAPPING                = 0x30,     // 建图指令
     LD_BLE_CMD_BUILD_FORBID                 = 0x31,     // 禁区指令
@@ -78,6 +79,7 @@ typedef enum {
     LD_BLE_CMD_BUILD_BORDER                 = 0x36,     // 边界编辑
     LD_BLE_CMD_MULTI_MAP                    = 0x37,     // 多地图操作
     LD_BLE_CMD_BUILD_DUMP                   = 0x38,     // 创建倒草区域
+    LD_BLE_CMD_DELETE_SUB_MAP               = 0x39,     // 删除子地图
 
     LD_BLE_CMD_MOW_START                    = 0x40,     // 开始割草
     LD_BLE_CMD_MOW_PAUSE                    = 0x41,     // 暂停割草
@@ -159,6 +161,8 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE_EXIT,          Protocol::EU_IotCmd::IOT_CMD_CTRL_EXIT_REMOTE},
     {LdBleByteCmd::LD_BLE_CMD_ECEL_BRIGE,               Protocol::EU_IotCmd::IOT_CMD_ECEL_BRIGE},
     {LdBleByteCmd::LD_BLE_CMD_BUILD_BORDER,             Protocol::EU_IotCmd::IOT_CMD_MAPPING_BORDER},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_DEVICE_CONFIG,        Protocol::EU_IotCmd::IOT_CMD_CTRL_DEVICE_CONFIG},
+    {LdBleByteCmd::LD_BLE_CMD_DELETE_SUB_MAP,           Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP},
 };
 
 struct LDBleData {
