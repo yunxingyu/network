@@ -471,7 +471,7 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
     uint8_t event_buffer[1024];
     const EV_ID record_events_list[] = {EV_NAVI_SET_DUMP_AREA_SUCCESS, EV_NAVI_SET_DUMP_AREA_FAIL};
     EventBus evb(record_events_list, sizeof(record_events_list) / sizeof(EV_ID));
-    recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 10000);
+    recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 20000);
     if (recv_len > 0) {
         EvMsg ev_msg(event_buffer, recv_len);
         if (ev_msg.valid) {
