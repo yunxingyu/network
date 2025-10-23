@@ -60,6 +60,7 @@ public:
             {EU_IotCmd::IOT_CMD_START_REGION_MOW, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_STOP_REGION_MOW, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS, COVERT_FUN(StopAllTasks)},
+            {EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP, COVERT_FUN(MowTaskCtrl)},
 
             {EU_IotCmd::IOT_CMD_MAPPING, COVERT_FUN(MappingCtrl)},
             {EU_IotCmd::IOT_CMD_MAPPING_DUMP, COVERT_FUN(DumpMappingCtrl)},

@@ -82,6 +82,7 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_CLEAN_MODE,                     // 清洁模式
     IOT_CMD_START_REGION_MOW,               // 开启自动分区割草，
     IOT_CMD_STOP_REGION_MOW,                // 停止自动分区割草，
+    IOT_CMD_MAP_DELETE_SUB_MAP,             // 删除子地图
 };
 
 class ProtocolCovertBase

@@ -483,6 +483,12 @@ int ParamHandle::exec_handle(LDCtrlCmd::DeviceConfig& data) {
         nret = 1;
         LOGD("volume:%d", value);
     }
+    if (data.camera_switch) {
+        int value = data.camera_switch.value();
+        DevParamInfo::camera_switch = value;
+        nret = 1;
+        LOGD("camera_switch:%d", value);
+    }
     return nret;
 }
 

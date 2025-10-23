@@ -265,6 +265,7 @@ const std::map<EV_ID, int> event_map {
     {EV_BAT_CHARGE_TEMP_HIGH,                   1057},      // 电池充电高温异常
     {EV_FIERD_NEED_HANDLE,                      1058},      // 触发打火累计次数提醒用户清理充电桩
     {EV_ERROR_RTK_QUAL_LOW,                     1059},      // RTK信号差
+    {EV_ERROR_START_POINT_ON_CHARGER,           1060},      // 桩上不能启动定点割草
 };
 
 /**

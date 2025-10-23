@@ -61,6 +61,7 @@ struct DeviceConfig
     std::optional<int> pobctl_switch;       // 窝边割草避障开关
     std::optional<int> pobctl_level;        // 窝边割草避障等级
     std::optional<int> volume;              // 音量
+    std::optional<int> camera_switch;       // 相机异常继续干开关
 };
 
 struct NetConfig

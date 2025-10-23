@@ -79,6 +79,7 @@ typedef enum {
     LD_BLE_CMD_BUILD_BORDER                 = 0x36,     // 边界编辑
     LD_BLE_CMD_MULTI_MAP                    = 0x37,     // 多地图操作
     LD_BLE_CMD_BUILD_DUMP                   = 0x38,     // 创建倒草区域
+    LD_BLE_CMD_DELETE_SUB_MAP               = 0x39,     // 删除子地图
 
     LD_BLE_CMD_MOW_START                    = 0x40,     // 开始割草
     LD_BLE_CMD_MOW_PAUSE                    = 0x41,     // 暂停割草
@@ -163,6 +164,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_CTL_DEVICE_CONFIG,        Protocol::EU_IotCmd::IOT_CMD_CTRL_DEVICE_CONFIG},
     {LdBleByteCmd::LD_BLE_CMD_START_REGION_MOW,         Protocol::EU_IotCmd::IOT_CMD_START_REGION_MOW},
     {LdBleByteCmd::LD_BLE_CMD_STOP_REGION_MOW,          Protocol::EU_IotCmd::IOT_CMD_STOP_REGION_MOW},
+    {LdBleByteCmd::LD_BLE_CMD_DELETE_SUB_MAP,           Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP},
 };
 
 struct LDBleData {

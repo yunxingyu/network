@@ -31,6 +31,7 @@ ParamMonitor<int> pobctl_level  {1};
 ParamMonitor<int> enable_adaptive_head {1};
 ParamMonitor<int> nest_switch   {0};
 ParamMonitor<int> volume        {0};
+ParamMonitor<int> camera_switch {0};
 ParamMonitor<int> music_package {0};
 ParamMonitor<int> rain_continue_time {0};
 ParamMonitor<int> log_switch    {0};
@@ -99,6 +100,8 @@ void changed_pobctl_switch(int value); //全局割草避障开关变化回调
 
 void changed_pobctl_level(int value); //全局割草避障等级变化回调
 
+void changed_camera_switch(int value); //相机异常继续干开关变化回调
+
 void get_music_cfg(nlohmann::json& root_json);
 
 void on_init()
@@ -126,6 +129,7 @@ void on_init()
     nest_cutter_height.RegisterChangedCallback([](int value) { changed_nest_cutter_height(value); });
     nest_pobctl_switch.RegisterChangedCallback([](int value) { changed_nest_pobctl_switch(value); });
     nest_pobctl_level.RegisterChangedCallback([](int value) { changed_nest_pobctl_level(value); });
+    camera_switch.RegisterChangedCallback([](int value) { changed_camera_switch(value); });
 }
 
 void get_all_status(nlohmann::json& root_json) 
@@ -141,6 +145,7 @@ void get_all_status(nlohmann::json& root_json)
         json_temp["pobctl_switch"]       = pobctl_switch();
         json_temp["pobctl_level"]        = pobctl_level();
         json_temp["volume"]              = volume();
+        json_temp["camera_switch"]       = camera_switch();
         json_temp["pin_code"]            = dev_pin();
         json_temp["time"]                = GetSystemTickMs();
         root_json.merge_patch({ {"device_config", json_temp} });
@@ -235,7 +240,8 @@ void get_changed_status(nlohmann::json& root_json)
         root_json.merge_patch({{"nest_param_set", nest_param_set}});
     }
 
-    if (log_switch || indoor_switch || rain_switch || rain_continue_time || anti_loss_switch || anti_loss_radius || pobctl_switch || pobctl_level || volume) {
+    if (log_switch || indoor_switch || rain_switch || rain_continue_time || anti_loss_switch || anti_loss_radius || 
+        pobctl_switch || pobctl_level || volume || camera_switch) {
         log_switch.reset();
         indoor_switch.reset();
         rain_switch.reset();
@@ -245,6 +251,7 @@ void get_changed_status(nlohmann::json& root_json)
         pobctl_switch.reset();
         pobctl_level.reset();
         volume.reset();
+        camera_switch.reset();
         nlohmann::json json_temp;
         json_temp["log_switch"] = log_switch();
         json_temp["indoor_switch"] = indoor_switch();
@@ -255,6 +262,7 @@ void get_changed_status(nlohmann::json& root_json)
         json_temp["pobctl_switch"] = pobctl_switch();
         json_temp["pobctl_level"] = pobctl_level();
         json_temp["volume"] = volume();
+        json_temp["camera_switch"] = camera_switch();
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"device_config", json_temp} });
     }
@@ -346,6 +354,7 @@ void init_config()
     nest_pobctl_level.reset(DevShmObj::dev_cfg_shm.GetInt("nest_obstacle_avoid_level", 1));
     anti_loss_switch.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_mode", 0));
     anti_loss_radius.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_radius", 50));
+    camera_switch.reset(DevShmObj::dev_cfg_shm.GetInt("camera_switch", 0));
 }
 
 void changed_pin(int pin)
@@ -482,6 +491,11 @@ void changed_pobctl_switch(int value) {
 void changed_pobctl_level(int value) {
     LOGI("changed_pobctl_level:%d", value);
     DevShmObj::dev_cfg_shm.SetInt("obstacle_avoid_level", value);
+}
+
+void changed_camera_switch(int value) {
+    LOGI("changed_camera_switch:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("camera_switch", value);
 }
 
 }

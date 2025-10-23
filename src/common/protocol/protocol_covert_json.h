@@ -260,6 +260,16 @@ public:
         case EU_IotCmd::IOT_CMD_STOP_REGION_MOW:
             protocol_data.task_cmd = TaskCtrlCmd::STOP_REGION_MOW;
             break;
+        case EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP:
+            protocol_data.task_cmd = TaskCtrlCmd::DELETE_SUB_MAP;
+            try {
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                protocol_data.task_data.delete_sub_map = root_json;
+            } catch (nlohmann::json::parse_error &e) {
+                LOGE("parse service DeleteSubMap protocol error: %s", e.what());
+                return false;
+            }
+            break;
         default:
             return false;
         }
@@ -602,6 +612,10 @@ public:
 
             if (root_json.contains("volume")) {
                 protocol_data.volume = root_json["volume"].get<int>();
+            }
+
+            if (root_json.contains("camera_switch")) {
+                protocol_data.camera_switch = root_json["camera_switch"].get<int>();
             }
             return true;
         } catch (nlohmann::json::parse_error &e) {

@@ -124,6 +124,11 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
     case LDCtrlCmd::TaskCtrlCmd::STOP_REGION_MOW:
         ret = StopRegionMowTask();
         break;
+    case LDCtrlCmd::TaskCtrlCmd::DELETE_SUB_MAP:
+        if (data.task_data.delete_sub_map) {
+            ret = DeleteSubMap(data.task_data.delete_sub_map.value());
+        }
+        break;
     default:
         LOGE("unknow task cmd:%d",(int)task_cmd);
         break;
@@ -240,6 +245,19 @@ int TaskHandle::StopDumpGrassTask()
 {
     LOGD("===========StopDumpGrassTask===========");
     EventBusService::Instance()->SendEvent(EV_STOP_DUMP_GRASS_CMD);
+    return 1;
+}
+
+int TaskHandle::DeleteSubMap(LDCtrlCmd::DeleteSubMap& data) {
+    LOGD("===========DeleteSubMap===========");
+    try {
+        nlohmann::json json_data = data;
+        std::string str_json_data = json_data.dump();
+        EventBusService::Instance()->SendEvent(EV_APP_DELETE_SUB_REGION, str_json_data.c_str(), str_json_data.length());
+    } catch (const nlohmann::json::parse_error &e) {
+        LOGE("delete_sub_map json parse error:%s", e.what());
+        return -1;
+    }
     return 1;
 }
 

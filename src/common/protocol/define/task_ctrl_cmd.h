@@ -50,7 +50,13 @@ enum class TaskCtrlCmd
     STOP_DUMP_GRASS_TASK,   // 停止倒草
     START_REGION_MOW,       // 开启自动选区割草
     STOP_REGION_MOW,        // 停止自动选区割草
+    DELETE_SUB_MAP,         // 删除子地图
 };
+
+struct DeleteSubMap {
+    std::vector<std::array<int, 2>> point;        // 子地图坐标
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DeleteSubMap, point)
 
 /**
  * @brief 任务数据
@@ -59,6 +65,7 @@ struct TaskData{
     std::optional<std::string> mow_regular;
     std::optional<MowPoint> mow_point;
     std::optional<std::string> mow_area_ids;
+    std::optional<DeleteSubMap> delete_sub_map;
 };
 
 /*
