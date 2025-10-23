@@ -341,6 +341,7 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_RTK_MOBILE_RTK_TIMEOUT,           2079},      // RTK移动站RTK模块通讯超时
     {EV_ERROR_RTK_FAILURE_TIMEOUT,              2080},      // RTK失效超时
     {EV_ERROR_LORA_MOBILE_NOT_PAIR,             2081},      // LORA移动站未配对
+    {EV_ERROR_CUT_MOTOR_TEMP,                   2082},      // 刀盘电机温度异常
 };
 
 // TODO. 还需要再发送这种事件给服务器。
