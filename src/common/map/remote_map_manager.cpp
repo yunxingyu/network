@@ -98,7 +98,7 @@ void RemoteMapManager::DeleteMap()
         fs::remove_all(map_data_dir);
     }
 
-    std::string area_info_json = "{\"custom_areas\":[],\"forbid_areas\":[]}";
+    std::string area_info_json = "{\"custom_areas\":[],\"forbid_areas\":[],\"region_areas\":[]}";
     
     LOGD("RemoteMapManager::DeleteMap(): DELETED AREA_SETTING");
     if (FileUtils::FileExist(AREA_SETTING) == true) {
@@ -214,7 +214,7 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
 
 void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
     std::vector<MapAreaJson::DumpArea>& dump_grass_areas, std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, 
-    std::vector<int>& delete_remote_forbid_areas, std::vector<int>& delete_dump_areas) {
+    std::vector<int>& delete_remote_forbid_areas, std::vector<int>& delete_dump_areas,std::vector<MapAreaJson::RegionArea>& region_areas) {
     std::lock_guard<std::mutex> lock(area_mutex_);
 
     MapAreaJson::MapAreaInfo map_area_info;
@@ -328,6 +328,28 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
     }
 
+    for(auto area : region_areas){
+        bool is_find_id = false;
+        int id = SHM_NAVIMAP->GetCurID(area.x,area.y);
+        LOGD("region_areas x:%d,y:%d,id:%d", area.x, area.y, id);
+        if (id >= 0 && id <= 99) {
+            area.id = id;
+            for(auto &target_element : map_area_info.region_areas){
+                if(target_element.id == id){
+                    is_find_id = true;
+                    target_element = area; // 这里进行更新。
+                    break;
+                }
+            }
+        }
+        if(!is_find_id){
+            map_area_info.region_areas.push_back(area);
+            LOGI("region_areas id need update.  id = %d", id);
+        }else{
+            LOGI("region_areas id is exist, need update.  id = %d", id);
+        }
+    }    
+
     map_area_info.area_id = GetCurrTsStr();
     SaveMapAreaInfo(map_area_info);
 }
@@ -400,7 +422,8 @@ void RemoteMapManager::GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
             {"forbid_areas", nlohmann::json::array()}, 
             {"custom_areas", nlohmann::json::array()},
             {"dump_grass_areas", nlohmann::json::array()},
-            {"ridable_areas", nlohmann::json::array()}
+            {"ridable_areas", nlohmann::json::array()},
+            {"region_areas", nlohmann::json::array()}
         };
         std::string area_info_json = root_json.dump();
         FileUtils::WriteBinaryFile(AREA_SETTING, area_info_json.c_str(), area_info_json.size());
@@ -413,7 +436,12 @@ void RemoteMapManager::GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
         area_file.close();
     } catch (nlohmann::json::parse_error &e) {
         LOGE("parse get remote forbid data error");
-        root_json = {{"remote_forbid_areas", nlohmann::json::array()}, {"forbid_areas", nlohmann::json::array()}, {"custom_areas", nlohmann::json::array()}, {"dump_grass_areas", nlohmann::json::array()}, {"ridable_areas", nlohmann::json::array()}};
+        root_json = {{"remote_forbid_areas", nlohmann::json::array()},
+                     {"forbid_areas", nlohmann::json::array()}, 
+                     {"custom_areas", nlohmann::json::array()}, 
+                     {"dump_grass_areas", nlohmann::json::array()}, 
+                     {"ridable_areas", nlohmann::json::array()},
+                     {"region_areas", nlohmann::json::array()}};
     }
 
     map_area_info = root_json;

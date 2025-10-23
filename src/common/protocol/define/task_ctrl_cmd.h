@@ -48,6 +48,8 @@ enum class TaskCtrlCmd
     START_RID_MOW_TASK,     // 开始骑线割草
     START_DUMP_GRASS_TASK,  // 开始倒草
     STOP_DUMP_GRASS_TASK,   // 停止倒草
+    START_REGION_MOW,       // 开启自动选区割草
+    STOP_REGION_MOW,        // 停止自动选区割草
     DELETE_SUB_MAP,         // 删除子地图
 };
 

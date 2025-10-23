@@ -57,6 +57,8 @@ public:
             {EU_IotCmd::IOT_CMD_TASK_MOW_RID_START, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_START_DUMP_GRASS, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_STOP_DUMP_GRASS, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_START_REGION_MOW, COVERT_FUN(MowTaskCtrl)},
+            {EU_IotCmd::IOT_CMD_STOP_REGION_MOW, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_STOP_ALL_TASKS, COVERT_FUN(StopAllTasks)},
             {EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP, COVERT_FUN(MowTaskCtrl)},
 
@@ -92,7 +94,6 @@ public:
             {EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE, COVERT_FUN(MowRemote)},
             {EU_IotCmd::IOT_CMD_CTRL_DEVICE_CONFIG, COVERT_FUN(DeviceConfig)},
             {EU_IotCmd::IOT_CMD_CONFIG_NET_CONFIG, COVERT_FUN(NetConfig)}
-
         };
     }
 
