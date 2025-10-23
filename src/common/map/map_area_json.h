@@ -49,6 +49,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DumpArea, remote, id, name, vert
 
 struct RegionArea
 {
+    int  id                           = 0;
     int  cutter_height                = 0;
     int  enable_adaptive_head         = 0;
     int  mow_count                    = 0;
@@ -62,6 +63,7 @@ struct RegionArea
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     RegionArea,
+    id,
     cutter_height,
     enable_adaptive_head,
     mow_count,
