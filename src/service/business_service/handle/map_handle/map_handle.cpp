@@ -224,7 +224,8 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
         data.delete_custom_areas,
         data.delete_forbid_areas,
         data.delete_remote_forbid_areas,
-        data.delete_dump_areas);
+        data.delete_dump_areas,
+        data.region_areas);
 
     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();

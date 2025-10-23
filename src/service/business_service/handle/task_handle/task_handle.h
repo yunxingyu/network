@@ -32,6 +32,10 @@ private:
 
     int StartNavTask(LDCtrlCmd::MowPoint& data);
 
+    int StartRegionMowTask(std::string& data);
+
+    int StopRegionMowTask();
+
     int StartMowRidTask();
 
     int SendMowRegular(std::string& data);

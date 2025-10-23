@@ -247,6 +247,19 @@ public:
         case EU_IotCmd::IOT_CMD_TASK_STOP_DUMP_GRASS:
             protocol_data.task_cmd = TaskCtrlCmd::STOP_DUMP_GRASS_TASK;
             break;
+        case EU_IotCmd::IOT_CMD_START_REGION_MOW:
+            protocol_data.task_cmd = TaskCtrlCmd::START_REGION_MOW;
+            try{
+                nlohmann::json root_json = nlohmann::json::parse(data);
+                protocol_data.task_data.mow_area_ids = root_json.dump();
+            }catch (nlohmann::json::parse_error& e){
+                std::cout << "TaskCtrlCmd::START_REGION_MOW parse service task protocol error: " << e.what() << std::endl;
+                return false;
+            }
+            break;
+        case EU_IotCmd::IOT_CMD_STOP_REGION_MOW:
+            protocol_data.task_cmd = TaskCtrlCmd::STOP_REGION_MOW;
+            break;
         case EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP:
             protocol_data.task_cmd = TaskCtrlCmd::DELETE_SUB_MAP;
             try {

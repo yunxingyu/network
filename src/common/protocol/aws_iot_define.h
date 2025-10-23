@@ -76,6 +76,9 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
 
     {"device_config", Protocol::EU_IotCmd::IOT_CMD_CTRL_DEVICE_CONFIG},
     {"net_config", Protocol::EU_IotCmd::IOT_CMD_CONFIG_NET_CONFIG},
+
+    {"region_mow_start", Protocol::EU_IotCmd::IOT_CMD_START_REGION_MOW},
+    {"region_mow_stop", Protocol::EU_IotCmd::IOT_CMD_STOP_REGION_MOW},
 };
 
 } 
