@@ -103,7 +103,8 @@ public:
      */
     void LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
         std::vector<MapAreaJson::DumpArea>& dump_grass_areas, std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, 
-        std::vector<int>& delete_remote_forbid_areas, std::vector<int>& delete_dump_areas,std::vector<MapAreaJson::RegionArea>& region_areas);
+        std::vector<int>& delete_remote_forbid_areas, std::vector<int>& delete_dump_areas,std::vector<MapAreaJson::RegionArea>& region_areas,
+        std::vector<MapAreaJson::RidArea>& ridable_areas);
     
     /**
      * @brief 修改骑线区域
@@ -161,6 +162,8 @@ private:
     void SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
 
     void GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info);
+
+    void SaveMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info);
 
 private:
     uint64_t cur_map_id_;

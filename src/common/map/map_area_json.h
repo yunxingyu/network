@@ -75,16 +75,6 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     y
 )
 
-struct MapAreaInfo {
-    std::string area_id;
-    std::vector<ForbidArea> forbid_areas;          // 禁区
-    std::vector<CustomArea> custom_areas;          // 自定义区域
-    std::vector<RemoteForbidArea> remote_forbid_areas;  // 远程禁区
-    std::vector<DumpArea> dump_grass_areas;             // 倒草区域
-    std::vector<RegionArea> region_areas; // 自动划区信息
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapAreaInfo, area_id, forbid_areas, custom_areas, remote_forbid_areas, dump_grass_areas,region_areas)
-
 // 骑线区域
 struct RidArea
 {
@@ -103,5 +93,17 @@ struct MapRidAreaInfo
     std::vector<RidArea> ridable_areas;     // 骑线区域
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapRidAreaInfo, area_id, ridable_areas)
+
+struct MapAreaInfo {
+    std::string area_id;
+    std::vector<ForbidArea> forbid_areas;          // 禁区
+    std::vector<CustomArea> custom_areas;          // 自定义区域
+    std::vector<RemoteForbidArea> remote_forbid_areas;  // 远程禁区
+    std::vector<DumpArea> dump_grass_areas;             // 倒草区域
+    std::vector<RegionArea> region_areas; // 自动划区信息
+    std::vector<MapAreaJson::RidArea> ridable_areas; // 骑线区域
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapAreaInfo, ridable_areas,area_id, forbid_areas, custom_areas, remote_forbid_areas, dump_grass_areas,region_areas)
+
 
 }
