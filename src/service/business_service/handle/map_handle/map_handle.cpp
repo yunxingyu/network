@@ -189,8 +189,10 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
 
     } else if (data.state == BuildMappingStr[REMOTE_BUILD_FORBID_RESTART]) {
         EventBusService::Instance()->SendEvent(EV_STOP_BUILD_FORBID_CMD);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
         EventBusService::Instance()->SendEvent(EV_START_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_RESTART]);
+        StopUploadMappingPathThread();
         LOGI("restart forbid mapping\n");
         return 1;
     }
@@ -283,6 +285,13 @@ void MapHandle::StopUploadMappingPathThread() {
     if (send_path_thread_status_ == true) {
         send_path_thread_status_ = false;
     }
+    // 只保留最后一个点，避免无关的历史路径数据上报；
+    MowPath mow_path;
+    SHM_PATH->GetAllPathPoint(mow_path);
+    auto vec = mow_path.path_points;
+    if (!vec.empty())
+        vec.erase(vec.begin(), vec.end() - 1);   // 留下尾元素
+    SHM_PATH->AddPathPoint(vec,true);
 }
 
 void MapHandle::SendMappingPathClosed(uint8_t data) {
