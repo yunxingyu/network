@@ -208,16 +208,6 @@ public:
             break;      
         case EU_IotCmd::IOT_CMD_TASK_STOP_MOW_POINT:
             protocol_data.task_cmd = TaskCtrlCmd::STOP_NAV_POINT_TASK;
-            break;        
-        case EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR:
-            protocol_data.task_cmd = TaskCtrlCmd::MOW_REGULAR;
-            try{
-                nlohmann::json root_json = nlohmann::json::parse(data);
-                protocol_data.task_data.mow_regular = root_json.dump();
-            }catch (nlohmann::json::parse_error& e){
-                std::cout << "parse service task protocol error: " << e.what() << std::endl;
-                return false;
-            }
             break;
         case EU_IotCmd::IOT_CMD_TASK_MOW_POINT:
             protocol_data.task_cmd = TaskCtrlCmd::START_NAV_TASK;
@@ -639,6 +629,11 @@ public:
             LOGE("covert_to_protocol recv NetConfig msg[%s], error[%s]", data, e.what());
         }
         return false;
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRegularCtrl &protocol_data) {
+        LOGD("MowRegularCtrl. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        JSON_TO_PROTOCOL(protocol_data, data)
     }
 };
 

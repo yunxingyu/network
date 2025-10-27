@@ -57,7 +57,8 @@ REGISTER_PROTOCOL (
     NestParamSet,
     DeviceConfig,
     NetConfig,
-    CleanMode
+    CleanMode,
+    MowRegularCtrl
 )
 
 } // namespace name

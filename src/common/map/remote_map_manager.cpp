@@ -14,8 +14,7 @@
 
 namespace fs = std::filesystem;
 
-std::string GetCurrTsStr()
-{
+static std::string GetCurrTsStr() {
     char area_time_str[32] = {0};
     uint64_t now = GetSystemTick();
     tm *t = GetSystemLocalTime(now);
@@ -693,8 +692,13 @@ bool RemoteMapManager::BuildIotMapTarGz() {
         system(command.c_str());
     }
 
+    if (FileUtils::FileExist(TIMING_CONFIG)) {
+        std::string command = "cp " + std::string(TIMING_CONFIG) + " " + USERDATA_MP_DATA_DIR;
+        system(command.c_str());
+    }
+
     std::scoped_lock lock(map_mutex_, area_mutex_);
-    std::string build_command = "cd " + std::string(USERDATA_MP_DATA_DIR) + " && tar -zcvf map.tar.gz iot_map.bin iot_bridge.bin area_setting.json";
+    std::string build_command = "cd " + std::string(USERDATA_MP_DATA_DIR) + " && tar -zcvf map.tar.gz iot_map.bin iot_bridge.bin area_setting.json time_setting.json";
     system(build_command.c_str());
 
     LOGD("BuildIotMapTarGz success");

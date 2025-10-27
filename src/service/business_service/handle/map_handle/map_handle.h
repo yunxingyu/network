@@ -193,6 +193,14 @@ public:
 
     int exec_handle(LDCtrlCmd::CleanMode& data);
 
+    /**
+     * @brief 预约割草计划
+     * 
+     * @param data 预约割草计划数据
+     * @return int 
+     */
+    int exec_handle(LDCtrlCmd::MowRegularCtrl data);
+
 private:
 
     int GetAllPath(LDCtrlCmd::MappingCtrl& data); // 获取所有路径

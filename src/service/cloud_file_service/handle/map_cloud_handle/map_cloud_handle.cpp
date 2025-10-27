@@ -30,11 +30,6 @@ void MapCloudHandle::StartUploadMapAreaThread()
     map_forbid_upload_ptr_->StartUploadThread();
 }
 
-void MapCloudHandle::StartUploadMapRidAreaThread()
-{
-    map_forbid_upload_ptr_->StartUploadRidAreaThread();
-}
-
 void MapCloudHandle::StopUploadMapThread()
 {
     map_data_upload_ptr_->StopUploadThread();
@@ -43,9 +38,4 @@ void MapCloudHandle::StopUploadMapThread()
 void MapCloudHandle::StopUploadMapAreaThread()
 {
     map_forbid_upload_ptr_->StopUploadThread();
-}
-
-void MapCloudHandle::StopUploadMapRidAreaThread()
-{
-    map_forbid_upload_ptr_->StopUploadRidAreaThread();
 }

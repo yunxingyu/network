@@ -161,6 +161,8 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, DumpMappingCtrl &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, BridgeMappingCtrl &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, BorderMappingCtrl &protocol_data) = 0;
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRegularCtrl &protocol_data) = 0;
 };
 
 }

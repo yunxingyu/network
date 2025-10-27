@@ -18,7 +18,6 @@
 #include <chrono>
 
 StatusManagerService::StatusManagerService() {
-    AppointmentInfo::on_init();
     ConnectedStatus::on_init();
     DevDataStatus::on_init();
     DevModelStatus::on_init();
@@ -101,8 +100,6 @@ void StatusManagerService::ParamMonitorThread() {
         IsUploadMapData();
 
         IsUploadForbidData();
-
-        IsUploadRidData();
 
         IsUploadMowReport();
 
@@ -201,7 +198,8 @@ void StatusManagerService::IsUploadMapData() {
             return;
         }
         // 判断地图数据是否已上传，未上传则开启上传线程
-        if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id()) {
+        if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() || 
+            FileParamInfo::cur_used_plan_id() != FileParamInfo::has_uploaded_plan_id()) {
             map_cloud_handle_obj->StartUploadMapThread();
         }
     }
@@ -219,19 +217,6 @@ void StatusManagerService::IsUploadForbidData() {
         }
         if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {
             map_cloud_handle_obj->StartUploadMapAreaThread();
-        }
-    }
-}
-
-void StatusManagerService::IsUploadRidData() {
-    auto map_cloud_handle_obj = CloudFileService::Instance()->GetMapCloudHandle();
-    if (map_cloud_handle_obj == nullptr) {
-        return;
-    }
-
-    if (ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) {
-        if (FileParamInfo::need_upload_rid_area) {
-            map_cloud_handle_obj->StartUploadMapRidAreaThread();
         }
     }
 }
@@ -284,7 +269,6 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
 }
 
 void StatusManagerService::ResetChangeStatus(nlohmann::json &status_json) {
-    AppointmentInfo::get_changed_status(status_json);
     ConnectedStatus::get_changed_status(status_json);
     DevDataStatus::get_changed_status(status_json);
     DevModelStatus::get_changed_status(status_json);
@@ -294,7 +278,6 @@ void StatusManagerService::ResetChangeStatus(nlohmann::json &status_json) {
 }
 
 void StatusManagerService::GetAllStatus(nlohmann::json &status_json) {
-    AppointmentInfo::get_all_status(status_json);
     ConnectedStatus::get_all_status(status_json);
     DevDataStatus::get_all_status(status_json);
     DevModelStatus::get_all_status(status_json);

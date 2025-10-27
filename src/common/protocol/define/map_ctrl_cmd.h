@@ -83,6 +83,18 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RidableAreaSetCtrl, ridable_area
 struct DeleteMap
 {};
 
+/**
+ * @brief 预约勿扰设置
+ */
+struct MowRegularCtrl {
+    int timezone;               // 时区 东八区:8 东九区:9
+    int timezone_sec;           // 时区秒数 对应的时区相对于0时区的秒数
+    std::vector<MapAreaJson::PlanValue> appointment;    // 预约割草计划
+    std::vector<MapAreaJson::PlanValue> no_disturb;     // 勿扰割草计划
+    std::vector<int> delete_appointment;   // 删除预约割草计划
+    std::vector<int> delete_no_disturb;    // 删除勿扰割草计划
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowRegularCtrl, timezone, timezone_sec, appointment, no_disturb, delete_appointment, delete_no_disturb)
 
 }
 

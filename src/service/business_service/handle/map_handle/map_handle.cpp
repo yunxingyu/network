@@ -22,6 +22,7 @@
 #include "dev_model_status.h"
 #include "platform_type.h"
 #include "map_status.h"
+#include "plan_manager.h"
 
 #if IOT_PLATFORM == AWS_IOT
 #include "ld_aws_push_data_define.h"
@@ -244,7 +245,6 @@ int MapHandle::exec_handle(LDCtrlCmd::RidableAreaSetCtrl data) {
     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
     RemoteMapManager::Instance()->BuildIotMapTarGz();
-    FileParamInfo::need_upload_rid_area = true;
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     return 1;
 }
@@ -643,4 +643,11 @@ int MapHandle::exec_handle(LDCtrlCmd::BorderMappingCtrl data) {
 
     LOGE("ctl_building_border data error\n");
     return -1;
+}
+
+int MapHandle::exec_handle(LDCtrlCmd::MowRegularCtrl data) {
+    LOGD("===========exec_handle(LDCtrlCmd::MowRegularCtrl)===========");
+
+    PlanManager::Instance()->LoadPlanToFile(data.timezone, data.timezone_sec, data.appointment, data.no_disturb, data.delete_appointment, data.delete_no_disturb);
+    return 1;
 }

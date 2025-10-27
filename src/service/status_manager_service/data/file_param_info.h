@@ -18,6 +18,7 @@ namespace FileParamInfo
 // 文件类型位掩码定义 (只支持地图和区域文件)
 #define MAP_FILE_BIT           (1 << 0)  // 地图文件标识符，占用 bit 0-1
 #define AREA_FILE_BIT          (1 << 1)  // 区域文件标识符，占用 bit 2-3
+#define PLAN_FILE_BIT          (1 << 2)  // 预约文件标识符，占用 bit 4-5
 
 // 上传状态定义 (每个文件占用2位)
 #define UPLOAD_NOT_NEEDED      0         // 本地无对应文件
@@ -26,34 +27,7 @@ namespace FileParamInfo
 #define UPLOAD_FAILED          3         // 本地有对应文件，上传失败
 
 // 完整状态掩码 (所有文件都上传成功)
-#define ALL_FILES_SUCCESS      ((UPLOAD_SUCCESS << 0) | (UPLOAD_SUCCESS << 2))
-
-/*
- * map_state 位操作使用示例:
- * 
- * 1. 设置地图文件开始上传:
- *    set_file_upload_state(MAP_FILE_BIT, UPLOAD_IN_PROGRESS);
- * 
- * 2. 设置地图文件上传成功:
- *    set_file_upload_state(MAP_FILE_BIT, UPLOAD_SUCCESS);
- * 
- * 3. 检查地图文件是否正在上传:
- *    if (is_file_uploading(MAP_FILE_BIT)) { ... }
- * 
- * 4. 检查地图文件是否上传成功:
- *    if (is_file_upload_success(MAP_FILE_BIT)) { ... }
- * 
- * 5. 检查所有文件是否都上传成功:
- *    if (is_all_files_uploaded()) { ... }
- * 
- * 6. 检查是否有文件正在上传:
- *    if (is_any_file_uploading()) { ... }
- * 
- * map_state 位布局 (4位):
- * [3-2] [1-0]
- * 区域   地图
- * 文件   文件
- */
+#define ALL_FILES_SUCCESS      ((UPLOAD_SUCCESS << 0) | (UPLOAD_SUCCESS << 2) | (UPLOAD_SUCCESS << 4))
 
 extern ParamMonitor<std::string> cur_used_map_id;     //当前使用的地图id
 extern ParamMonitor<std::string> has_uploaded_map_id; //已经上传的地图id
@@ -64,9 +38,8 @@ extern ParamMonitor<std::string> has_uploaded_path_id; //已经上传的建图�
 extern ParamMonitor<std::string> cur_used_area_id;        //当前使用的区域id
 extern ParamMonitor<std::string> has_uploaded_area_id;    //已经上传的区域id
 
-extern ParamMonitor<std::string> cur_used_rid_area_id;      // 骑线文件
-extern ParamMonitor<std::string> has_uploaded_rid_area_id;
-extern bool need_upload_rid_area;
+extern ParamMonitor<std::string> cur_used_plan_id;     // 当前使用的预约割草计划id,每次修改时更新
+extern ParamMonitor<std::string> has_uploaded_plan_id; // 已经上传的预约割草计划id,每次上传成功时更新
 
 extern ParamMonitor<std::string> region_area; // 选区割草
 extern bool need_upload_region_area;
@@ -76,6 +49,7 @@ extern uint32_t map_area; // 地图大小
 extern ParamMonitor<int> map_state;             // 地图文件上传状态
 extern ParamMonitor<int> sub_map_state;         // 子地图文件上传状态
 extern ParamMonitor<int> sub_area_state;        // 子区域文件上传状态
+extern ParamMonitor<int> sub_plan_state;        // 子预约勿扰计划文件上传状态
 
 /**
  * @brief 历史路径信息
@@ -122,20 +96,6 @@ void set_file_upload_state(int file_type_bit, int state);
  * @return int 
  */
 int get_file_upload_state(int file_type_bit);
-/**
- * @brief 检查所有文件是否都上传成功
- * 
- * @return true 
- * @return false 
- */
-bool is_all_files_uploaded();
-/**
- * @brief 检查是否有文件正在上传
- * 
- * @return true 
- * @return false 
- */
-bool is_any_file_uploading();
 /**
  * @brief 检查文件是否正在上传
  * 
