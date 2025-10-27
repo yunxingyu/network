@@ -1,6 +1,4 @@
 #include "status_manager_service.h"
-
-#include "appointment_info.h"
 #include "connect_status.h"
 #include "dev_data_status.h"
 #include "dev_model_status.h"
