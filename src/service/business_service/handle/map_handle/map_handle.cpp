@@ -189,6 +189,7 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
 
     } else if (data.state == BuildMappingStr[REMOTE_BUILD_FORBID_RESTART]) {
         EventBusService::Instance()->SendEvent(EV_STOP_BUILD_FORBID_CMD);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
         EventBusService::Instance()->SendEvent(EV_START_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_RESTART]);
         StopUploadMappingPathThread();
