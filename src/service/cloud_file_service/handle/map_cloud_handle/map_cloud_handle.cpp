@@ -9,11 +9,8 @@
 #include "dev_shm.h"
 #include "default_config.h"
 
-MapCloudHandle::MapCloudHandle()
-{
-    map_data_upload_ptr_ = std::make_shared<MapDataUploadThread>();
-    map_forbid_upload_ptr_ = std::make_shared<MapAreaUploadThread>();
-}
+MapCloudHandle::MapCloudHandle() : map_data_upload_ptr_(std::make_shared<MapDataUploadThread>()), 
+                                   map_forbid_upload_ptr_(std::make_shared<MapAreaUploadThread>()) {}
 
 void MapCloudHandle::OnInit()
 {

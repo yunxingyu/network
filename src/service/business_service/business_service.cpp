@@ -1,15 +1,10 @@
 #include "business_service.h"
 
-// #define TEST
-
-BusinessService::BusinessService()
-{
-    distribute_net_ptr_ = std::make_shared<DistributeNet>();
-    ctrl_handle_ptr_ = std::make_shared<CtrlHandle>();
-    param_handle_ptr_ = std::make_shared<ParamHandle>();
-    map_handle_ptr_ = std::make_shared<MapHandle>();
-    task_handle_ptr_ = std::make_shared<TaskHandle>();
-}
+BusinessService::BusinessService() : distribute_net_ptr_(std::make_shared<DistributeNet>()  ), 
+                                     ctrl_handle_ptr_(std::make_shared<CtrlHandle>()), 
+                                     param_handle_ptr_(std::make_shared<ParamHandle>()), 
+                                     map_handle_ptr_(std::make_shared<MapHandle>()), 
+                                     task_handle_ptr_(std::make_shared<TaskHandle>()) {}
 
 void BusinessService::OnInit()
 {
