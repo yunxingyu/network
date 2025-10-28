@@ -67,7 +67,7 @@ typedef enum {
     LD_BLE_CMD_CTL_CLEAR_EVE_CODE           = 0x18,     // 清除事件码
     LD_BLE_CMD_REQ_CERT                     = 0x1A,     // 请求cert证书,app做绑定校验
     LD_BLE_CMD_PERCEPTION_OBSTACLE          = 0x1B,     // 感知障碍物配置
-    Ld_Ble_CMD_CTL_NEST_PARAM               = 0x1C,     // 窝边草参数调节
+    LD_BLE_CMD_CTL_NEST_PARAM               = 0x1C,     // 窝边草参数调节
     LD_BLE_CMD_CTL_DEVICE_CONFIG            = 0x1D,     // 设备配置
 
     LD_BLE_CMD_BUILD_MAPPING                = 0x30,     // 建图指令
@@ -165,6 +165,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_START_REGION_MOW,         Protocol::EU_IotCmd::IOT_CMD_START_REGION_MOW},
     {LdBleByteCmd::LD_BLE_CMD_STOP_REGION_MOW,          Protocol::EU_IotCmd::IOT_CMD_STOP_REGION_MOW},
     {LdBleByteCmd::LD_BLE_CMD_DELETE_SUB_MAP,           Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_NEST_PARAM,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_NEST_MOW_CONFIG},
 };
 
 struct LDBleData {
