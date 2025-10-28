@@ -58,8 +58,6 @@ public:
 
     int exec_handle(LDCtrlCmd::AreaSetCtrl data);
 
-    int exec_handle(LDCtrlCmd::RidableAreaSetCtrl data);
-
     int exec_handle(LDCtrlCmd::DeleteMap data);
 
     int exec_handle(LDCtrlCmd::OtaStart data);

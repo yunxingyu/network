@@ -60,25 +60,20 @@ struct BorderMappingCtrl {
 };
 
 struct AreaSetCtrl {
-    std::vector<MapAreaJson::RegionArea> region_areas; // 自动划区信息
+    std::vector<MapAreaJson::RegionArea> region_areas;  // 自动划区信息
     std::vector<MapAreaJson::CustomArea> custom_areas;  // 自定义区域信息
     std::vector<MapAreaJson::ForbidArea> forbid_areas;  // 禁区信息
     std::vector<MapAreaJson::DumpArea> dump_grass_areas;// 倒草区域信息
-    std::vector<MapAreaJson::RidArea> ridable_areas;// 骑线区域信息
+    std::vector<MapAreaJson::RidArea> ridable_areas;    // 骑线区域信息
     
     std::vector<int> delete_custom_areas;
     std::vector<int> delete_forbid_areas;
     std::vector<int> delete_remote_forbid_areas;
     std::vector<int> delete_dump_areas;
+    std::vector<int> delete_ridable_areas;
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AreaSetCtrl, ridable_areas, region_areas,custom_areas, forbid_areas, dump_grass_areas, delete_custom_areas, delete_forbid_areas, delete_remote_forbid_areas, delete_dump_areas)
-
-struct RidableAreaSetCtrl
-{
-    std::vector<MapAreaJson::RidArea> ridable_areas;    // 骑线区域信息
-    std::vector<int> delete_ridable_area;               // 删除骑线区域
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RidableAreaSetCtrl, ridable_areas, delete_ridable_area)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AreaSetCtrl, ridable_areas, region_areas,custom_areas, forbid_areas, dump_grass_areas, 
+    delete_custom_areas, delete_forbid_areas, delete_remote_forbid_areas, delete_dump_areas, delete_ridable_areas)
 
 struct DeleteMap
 {};

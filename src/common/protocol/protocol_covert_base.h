@@ -66,7 +66,6 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_MAPPING_SWITCH,                 // 切换建图模式
     IOT_CMD_MAPPING_ALL_PATH,               // 同步建图路径数据
     IOT_CMD_MAP_AREA_SET,                   // 设置地图区域
-    IOT_CMD_MAP_RID_SET,                    // 设备骑线区域
     IOT_CMD_MAP_DELETE_MAP,                 // 删除地图
     IOT_CMD_CTRL_OTA_START,                 // 开始固件升级
     IOT_CMD_CTRL_SILENT_OTA,                // 开始静默升级
@@ -121,8 +120,6 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, ForbidMappingCtrl &protocol_data) = 0;
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSetCtrl& protocol_data) = 0;
-
-    virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, RidableAreaSetCtrl& protocol_data) = 0;
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DeleteMap& protocol_data) = 0;
 

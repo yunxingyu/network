@@ -148,6 +148,9 @@ void on_init() {
     if (cur_used_map_id() == has_uploaded_map_id() && (!cur_used_map_id().empty())) {
         // 地图文件上传成功
         sub_map_state = UPLOAD_SUCCESS;
+    } else if (cur_used_map_id() != has_uploaded_map_id() && (!cur_used_map_id().empty())) {
+        // 地图文件需要上传
+        sub_map_state = UPLOAD_IN_PROGRESS;
     } else {
         // 本地无对应文件
         sub_map_state = UPLOAD_NOT_NEEDED;
@@ -156,6 +159,9 @@ void on_init() {
     if (cur_used_area_id() == has_uploaded_area_id() && (!cur_used_area_id().empty())) {
         // 区域文件上传成功
         sub_area_state = UPLOAD_SUCCESS;
+    } else if (cur_used_area_id() != has_uploaded_area_id() && (!cur_used_area_id().empty())) {
+        // 区域文件需要上传
+        sub_area_state = UPLOAD_IN_PROGRESS;
     } else {
         // 本地无对应文件
         sub_area_state = UPLOAD_NOT_NEEDED;
@@ -164,6 +170,9 @@ void on_init() {
     if (cur_used_plan_id() == has_uploaded_plan_id() && (!cur_used_plan_id().empty())) {
         // 预约文件上传成功
         sub_plan_state = UPLOAD_SUCCESS;
+    } else if (cur_used_plan_id() != has_uploaded_plan_id() && (!cur_used_plan_id().empty())) {
+        // 预约文件需要上传
+        sub_plan_state = UPLOAD_IN_PROGRESS;
     } else {
         // 本地无对应文件
         sub_plan_state = UPLOAD_NOT_NEEDED;

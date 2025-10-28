@@ -227,24 +227,14 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
         data.delete_remote_forbid_areas,
         data.delete_dump_areas,
         data.region_areas,
-        data.ridable_areas);
+        data.ridable_areas,
+        data.delete_ridable_areas);
 
     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
     RemoteMapManager::Instance()->BuildIotMapTarGz();
     EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
     EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
-    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
-    return 1;
-}
-
-int MapHandle::exec_handle(LDCtrlCmd::RidableAreaSetCtrl data) {
-    LOGD("MapHandle::RidableAreaSetCtrl=========");
-
-    RemoteMapManager::Instance()->LoadMapRidAreaToFile(data.ridable_areas, data.delete_ridable_area);
-    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-    RemoteMapManager::Instance()->BuildIotMapTarGz();
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     return 1;
 }

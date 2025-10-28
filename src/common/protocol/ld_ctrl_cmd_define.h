@@ -34,7 +34,6 @@ REGISTER_PROTOCOL (
     BridgeMappingCtrl,
     BorderMappingCtrl,
     AreaSetCtrl,
-    RidableAreaSetCtrl,
     DeleteMap,
     OtaStart,
     PinInput,
