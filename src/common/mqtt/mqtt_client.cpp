@@ -341,7 +341,7 @@ namespace Net {
         client_options.WithHostName(Aws::Crt::String(aws_mqtt_config_param_.host));
         client_options.WithPort(aws_mqtt_config_param_.host_port);
         /**MQTT 无数据时会发送Ping码去确认通信 */
-        client_options.WithPingTimeoutMs(60);
+        client_options.WithPingTimeoutMs(1000);
 
         std::shared_ptr<Mqtt5::ConnectPacket> connectOptions_ptr = std::make_shared<Mqtt5::ConnectPacket>();
         connectOptions_ptr->WithClientId(Aws::Crt::String(aws_mqtt_config_param_.sn));
