@@ -140,6 +140,18 @@ struct MowRemote
 };
 //NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowRemote, cutter_height, cutter_ctl)
 
+// 开始窝边草
+struct NestMowStart
+{
+    int data;
+};
+
+// 停止窝边草
+struct NestMowStop
+{
+    int data;
+};
+
 }
 
 #pragma pack(pop)

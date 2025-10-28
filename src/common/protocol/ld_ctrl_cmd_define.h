@@ -57,7 +57,9 @@ REGISTER_PROTOCOL (
     NestParamSet,
     DeviceConfig,
     NetConfig,
-    CleanMode
+    CleanMode,
+    NestMowStart,
+    NestMowStop
 )
 
 } // namespace name
