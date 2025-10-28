@@ -2,6 +2,7 @@
 #include "date_time.h"
 #include <regex>
 #include <fstream>
+#include "dev_shm.h"
 
 namespace ConnectedStatus
 {
@@ -29,11 +30,13 @@ void set_rtk_move_sta(int value);
 
 std::string get_4g_ccid();
 std::string get_system_boot_time();
+int GetRtkState();
 
 void on_init()
 {
     net_4g_ccid = get_4g_ccid();
     system_boot_time = get_system_boot_time();
+    rtk_state = GetRtkState();
 }
 
 void get_all_status(nlohmann::json& root_json) {
@@ -52,6 +55,7 @@ void get_all_status(nlohmann::json& root_json) {
     }
 
     {
+        rtk_state = GetRtkState();
         nlohmann::json json_temp;
         json_temp["state"]      = rtk_state();
         json_temp["moved"]      = rtk_move_sta();
@@ -102,6 +106,7 @@ void get_changed_status(nlohmann::json& root_json) {
         bt_login_state.reset();
     }
 
+    rtk_state = GetRtkState();
     if (rtk_state || rtk_move_sta) {
         rtk_state.reset();
         rtk_move_sta.reset();
@@ -191,6 +196,12 @@ std::string get_system_boot_time()
 void set_rtk_move_sta(int value)
 {
     rtk_move_sta = value;
+}
+
+int GetRtkState() {
+    ModRtkErrorStateFb rtk_error;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_RTK_ERROR_STATE_FB, &rtk_error);
+    return rtk_error.state.rtk_mobile_pose_qual_week == false ? 1 : 0;
 }
 
 }

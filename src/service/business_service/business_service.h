@@ -58,8 +58,6 @@ public:
 
     int exec_handle(LDCtrlCmd::AreaSetCtrl data);
 
-    int exec_handle(LDCtrlCmd::RidableAreaSetCtrl data);
-
     int exec_handle(LDCtrlCmd::DeleteMap data);
 
     int exec_handle(LDCtrlCmd::OtaStart data);
@@ -102,6 +100,7 @@ public:
     int exec_handle(LDCtrlCmd::NestMowStart data);
 
     int exec_handle(LDCtrlCmd::NestMowStop data);
+    int exec_handle(LDCtrlCmd::MowRegularCtrl data);
     
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};

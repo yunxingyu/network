@@ -167,8 +167,6 @@ public:
 
     int exec_handle(LDCtrlCmd::AreaSetCtrl data);
 
-    int exec_handle(LDCtrlCmd::RidableAreaSetCtrl data);
-
     int exec_handle(LDCtrlCmd::DeleteMap data);
 
     int exec_handle(LDCtrlCmd::DumpMappingCtrl data);
@@ -192,6 +190,14 @@ public:
     int exec_handle(LDCtrlCmd::ReqAllMappingPath& data);
 
     int exec_handle(LDCtrlCmd::CleanMode& data);
+
+    /**
+     * @brief 预约割草计划
+     * 
+     * @param data 预约割草计划数据
+     * @return int 
+     */
+    int exec_handle(LDCtrlCmd::MowRegularCtrl data);
 
 private:
 

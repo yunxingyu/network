@@ -34,7 +34,6 @@ REGISTER_PROTOCOL (
     BridgeMappingCtrl,
     BorderMappingCtrl,
     AreaSetCtrl,
-    RidableAreaSetCtrl,
     DeleteMap,
     OtaStart,
     PinInput,
@@ -59,7 +58,8 @@ REGISTER_PROTOCOL (
     NetConfig,
     CleanMode,
     NestMowStart,
-    NestMowStop
+    NestMowStop,
+    MowRegularCtrl
 )
 
 } // namespace name

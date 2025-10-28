@@ -23,6 +23,8 @@
 typedef enum {
     FILE_TYPE_MAP = 0,          // 地图
     FILE_TYPE_ECEL_BRIDGE = 1,  // 电子桥
+    FILE_TYPE_AREA = 2,         // 区域
+    FILE_TYPE_PLAN = 3,         // 预约勿扰计划
 
     FILE_TYPE_NULL = 255,       // 无用
 } LdBleFileType;
@@ -51,6 +53,10 @@ public:
     void StopSendMapFile();
     void StartSendBridgeFile();
     void StopSendBridgeFile();
+    void StartSendAreaFile();
+    void StopSendAreaFile();
+    void StartSendPlanFile();
+    void StopSendPlanFile();
 
     /**
      * @brief 文件子包处理
@@ -76,6 +82,18 @@ private:
     void SendBridgeFileThread(void);
 
     /**
+     * @brief 发送区域文件线程
+     * 
+     */
+    void SendAreaFileThread(void);
+
+    /**
+     * @brief 发送预约勿扰计划文件线程
+     * 
+     */
+    void SendPlanFileThread(void);
+
+    /**
      * @brief 地图子包处理
      * 
      * @param cmd_data 
@@ -91,6 +109,22 @@ private:
      */
     void SendBridgeSubFile(const std::string &cmd_data, int cmd_len);
 
+    /**
+     * @brief 区域子包处理
+     * 
+     * @param cmd_data 
+     * @param cmd_len 
+     */
+    void SendAreaSubFile(const std::string &cmd_data, int cmd_len);
+
+    /**
+     * @brief 预约勿扰计划子包处理
+     * 
+     * @param cmd_data 
+     * @param cmd_len 
+     */
+    void SendPlanSubFile(const std::string &cmd_data, int cmd_len);
+
 public:
     static BleFileTransfer *instance_;
     static std::mutex instance_mutex_;
@@ -98,6 +132,10 @@ public:
 
     std::thread send_map_thread_;
     std::thread send_bridge_thread_;
+    std::thread send_area_thread_;
+    std::thread send_plan_thread_;
     bool map_thread_flag_                   {false};
     bool bridge_thread_flag_                {false};
+    bool area_thread_flag_                  {false};
+    bool plan_thread_flag_                  {false};
 };

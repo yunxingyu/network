@@ -330,6 +330,7 @@ int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> he
     LOGD("offset_:%d", (int)offset_);
 
     down_status_ = true;
+    is_stop_ = false;
 
     ftp_file_stu_.filename = file_path;
 

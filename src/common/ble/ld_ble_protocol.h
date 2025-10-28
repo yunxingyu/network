@@ -46,7 +46,7 @@ typedef enum {
     LD_BLE_CMD_SET_LOCAL_TIME               = 0x03,     // APP校时
     LD_BLE_CMD_CHECK_ONLINE_HEARTBEAT       = 0x04,     // 心跳包
     LD_BLE_CMD_PIN_RESET                    = 0x05,     // 修改PIN码
-    LD_BLE_CMD_SET_TIMETACTICS              = 0x06,     // 预约勿扰
+    LD_BLE_CMD_SET_REGULAR                  = 0x06,     // 预约勿扰
     LD_BLE_CMD_FACTORY_RESET                = 0x07,     // 恢复出厂
     LD_BLE_CMD_FIND_ROBOT                   = 0x08,     // 查找机器人
     LD_BLE_CMD_FIRMWARE_UPGRADE             = 0x09,     // ota升级
@@ -80,6 +80,7 @@ typedef enum {
     LD_BLE_CMD_MULTI_MAP                    = 0x37,     // 多地图操作
     LD_BLE_CMD_BUILD_DUMP                   = 0x38,     // 创建倒草区域
     LD_BLE_CMD_DELETE_SUB_MAP               = 0x39,     // 删除子地图
+    LD_BLE_CMD_SET_AREA                     = 0x3A,     // 区域设置
 
     LD_BLE_CMD_MOW_START                    = 0x40,     // 开始割草
     LD_BLE_CMD_MOW_PAUSE                    = 0x41,     // 暂停割草
@@ -168,6 +169,8 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_CTL_NEST_PARAM,           Protocol::EU_IotCmd::IOT_CMD_CONFIG_NEST_MOW_CONFIG},
     {LdBleByteCmd::LD_BLE_CMD_NEST_MOW_START,           Protocol::EU_IotCmd::IOT_CMD_NEST_MOW_START},
     {LdBleByteCmd::LD_BLE_CMD_NEST_MOW_STOP,           Protocol::EU_IotCmd::IOT_CMD_NEST_MOW_STOP},
+    {LdBleByteCmd::LD_BLE_CMD_SET_AREA,                 Protocol::EU_IotCmd::IOT_CMD_MAP_AREA_SET},
+    {LdBleByteCmd::LD_BLE_CMD_SET_REGULAR,              Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR},
 };
 
 struct LDBleData {

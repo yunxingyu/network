@@ -10,6 +10,8 @@
  */
 #include <shm_cfg.h>
 #include <shm_mod.h>
+#include <data_common.h>
+#include <data_protocol.h>
 
 class DevShmObj
 {
