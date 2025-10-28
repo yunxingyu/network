@@ -17,7 +17,7 @@ using namespace Aws::Crt;
 
 namespace Net {
 
-    MqttClient::MqttClient() {
+    MqttClient::MqttClient() : aws_mqtt_config_param_{} {
         g_allocator_ = Aws::Crt::DefaultAllocator();
         aws_mqtt_library_init(g_allocator_);
     }
@@ -31,7 +31,7 @@ namespace Net {
         aws_mqtt_library_clean_up();
     }
 
-    bool MqttClient::OnInit(MqttConfigParam aws_param) {
+    bool MqttClient::OnInit(const MqttConfigParam& aws_param) {
         aws_mqtt_config_param_ = aws_param;
 
         mqtt5_suber_topics_ = std::make_shared<Mqtt5::SubscribePacket>();

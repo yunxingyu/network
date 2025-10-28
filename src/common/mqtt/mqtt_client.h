@@ -55,7 +55,7 @@ public:
      * @return true 
      * @return false 
      */
-    bool OnInit(MqttConfigParam aws_param);
+    bool OnInit(const MqttConfigParam& aws_param);
 
     /**
      * @brief 注册连接回调
