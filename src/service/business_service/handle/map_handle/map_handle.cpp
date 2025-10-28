@@ -154,12 +154,7 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
         EventBusService::Instance()->SendEvent(EV_PREPROCESS_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_INIT]);
         // 遥控禁区初始化时去除历史路径，避免把历史割草路径上传。
-        MowPath mow_path;
-        SHM_PATH->GetAllPathPoint(mow_path);
-        auto vec = mow_path.path_points;
-        if (!vec.empty())
-            vec.erase(vec.begin()+1, vec.end());
-        SHM_PATH->AddPathPoint(vec,true);
+        StopUploadMappingPathThread();
         LOGI("start forbid mapping\n");
         return 1;
 
@@ -297,7 +292,7 @@ void MapHandle::StopUploadMappingPathThread() {
     SHM_PATH->GetAllPathPoint(mow_path);
     auto vec = mow_path.path_points;
     if (!vec.empty())
-        vec.erase(vec.begin(), vec.end() - 1);   // 留下尾元素
+        vec.erase(vec.begin()+1, vec.end());
     SHM_PATH->AddPathPoint(vec,true);
 }
 
