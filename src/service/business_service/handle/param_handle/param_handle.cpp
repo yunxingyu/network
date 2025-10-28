@@ -164,23 +164,49 @@ int ParamHandle::exec_handle(LDCtrlCmd::NestParamSet& data)
 
     if (data.mow_count) {
         int value = data.mow_count.value();
-        DevParamInfo::nest_mow_count = value;
-        nret = 1;
+        int cur_count = -1;
+        cur_count = mp_cfg_.GetInt("nest_mow_count", cur_count);
+        LOGD("+++++++++++++++++++++++=LDCtrlCmd::NestParamSet recv count, cur_count:%d, count:%d", cur_count, value);
+        if (cur_count != value) {
+            DevParamInfo::nest_mow_count = value;
+            nret = 1;
+            mp_cfg_.SetInt("nest_mow_count", value);
+            EventBusService::Instance()->SendEvent(EV_CHANGE_CHARGER_MOW_COUNT, &value, sizeof(value));
+        }
     }
     if (data.cutter_height) {
-        int value = data.cutter_height.value();
-        DevParamInfo::nest_cutter_height = value;
-        nret = 1;
+        int height = data.cutter_height.value();
+        int cur_height = -1;
+        cur_height = mp_cfg_.GetInt("nest_cutter_height", cur_height);
+        LOGD("+++++++++++++++++++++++=LDCtrlCmd::NestParamSet recv height, cur_height:%d, height:%d", cur_height, height);
+        if (cur_height != height) {
+            DevParamInfo::nest_cutter_height = height;
+            nret = 1;
+            mp_cfg_.SetInt("nest_cutter_height", height);
+            EventBusService::Instance()->SendEvent(EV_CHANGE_CHARGER_MOW_HEIGHT, &height, sizeof(height));
+        }
     }
     if (data.pobctl_switch) {
-        int value = data.pobctl_switch.value();
-        DevParamInfo::nest_pobctl_switch = value;
-        nret = 1;
+        int pobctl_switch = data.pobctl_switch.value();
+        int cur_pobctl_switch = -1;
+        cur_pobctl_switch = mp_cfg_.GetInt("nest_visual_ignore_obstacle_switch", cur_pobctl_switch);
+        LOGD("+++++++++++++++++++++++=LDCtrlCmd::NestParamSet recv pobctl_switch, cur_pobctl_switch:%d, pobctl_switch:%d", cur_pobctl_switch, pobctl_switch);
+        if (cur_pobctl_switch != pobctl_switch) {
+            DevParamInfo::nest_pobctl_switch = pobctl_switch;
+            nret = 1;
+            mp_cfg_.SetInt("nest_visual_ignore_obstacle_switch", pobctl_switch);
+        }
     }
     if (data.pobctl_level) {
-        int value = data.pobctl_level.value();
-        DevParamInfo::nest_pobctl_level = value;
-        nret = 1;
+        int pobctl_level = data.pobctl_level.value();
+        int cur_pobctl_level = 1;
+        cur_pobctl_level = mp_cfg_.GetInt("nest_obstacle_avoid_level", cur_pobctl_level);
+        LOGD("+++++++++++++++++++++++=LDCtrlCmd::NestParamSet recv pobctl_level, cur_pobctl_level:%d, pobctl_level:%d", cur_pobctl_level, pobctl_level);
+        if (cur_pobctl_level != pobctl_level) {
+            DevParamInfo::nest_pobctl_level = pobctl_level;
+            nret = 1;
+            mp_cfg_.SetInt("nest_obstacle_avoid_level", pobctl_level);
+        }
     }
 
     return nret;
