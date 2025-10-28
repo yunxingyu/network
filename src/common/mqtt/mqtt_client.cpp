@@ -276,7 +276,7 @@ namespace Net {
             LOGE("Failed to create TLS context");
             return false;
         }
-        client_options.WithPort(8883).WithTlsConnectionOptions(tlsContext.NewConnectionOptions());
+        client_options.WithTlsConnectionOptions(tlsContext.NewConnectionOptions());
 
         // 创建 MQTT客户端
         {
@@ -341,12 +341,12 @@ namespace Net {
         client_options.WithHostName(Aws::Crt::String(aws_mqtt_config_param_.host));
         client_options.WithPort(aws_mqtt_config_param_.host_port);
         /**MQTT 无数据时会发送Ping码去确认通信 */
-        // client_options.WithPingTimeoutMs(60);
+        client_options.WithPingTimeoutMs(60);
 
         std::shared_ptr<Mqtt5::ConnectPacket> connectOptions_ptr = std::make_shared<Mqtt5::ConnectPacket>();
         connectOptions_ptr->WithClientId(Aws::Crt::String(aws_mqtt_config_param_.sn));
         /**Mqtt 无数据通信最大保持时间，超过会断开连接 */
-        // connectOptions_ptr->WithKeepAliveIntervalSec(90)
+        connectOptions_ptr->WithKeepAliveIntervalSec(30);
 
         const Aws::Crt::String topic = Aws::Crt::String(aws_mqtt_config_param_.will_topic);
         ByteBuf will_payload = Aws::Crt::ByteBufFromCString(aws_mqtt_config_param_.will_payload.c_str());
