@@ -1,15 +1,10 @@
 #include "business_service.h"
 
-// #define TEST
-
-BusinessService::BusinessService()
-{
-    distribute_net_ptr_ = std::make_shared<DistributeNet>();
-    ctrl_handle_ptr_ = std::make_shared<CtrlHandle>();
-    param_handle_ptr_ = std::make_shared<ParamHandle>();
-    map_handle_ptr_ = std::make_shared<MapHandle>();
-    task_handle_ptr_ = std::make_shared<TaskHandle>();
-}
+BusinessService::BusinessService() : distribute_net_ptr_(std::make_shared<DistributeNet>()  ), 
+                                     ctrl_handle_ptr_(std::make_shared<CtrlHandle>()), 
+                                     param_handle_ptr_(std::make_shared<ParamHandle>()), 
+                                     map_handle_ptr_(std::make_shared<MapHandle>()), 
+                                     task_handle_ptr_(std::make_shared<TaskHandle>()) {}
 
 void BusinessService::OnInit()
 {
@@ -142,17 +137,6 @@ int BusinessService::exec_handle(LDCtrlCmd::ForbidMappingCtrl data)
 }
 
 int BusinessService::exec_handle(LDCtrlCmd::AreaSetCtrl data)
-{
-#ifdef TEST
-    return -1;
-#endif
-    if(map_handle_ptr_){
-        return map_handle_ptr_->exec_handle(data);
-    }
-    return 0;
-}
-
-int BusinessService::exec_handle(LDCtrlCmd::RidableAreaSetCtrl data)
 {
 #ifdef TEST
     return -1;
@@ -317,6 +301,13 @@ int BusinessService::exec_handle(LDCtrlCmd::DeviceConfig data) {
 int BusinessService::exec_handle(LDCtrlCmd::NetConfig data) {
     if (param_handle_ptr_) {
         return param_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::MowRegularCtrl data) {
+    if (map_handle_ptr_) {
+        return map_handle_ptr_->exec_handle(data);
     }
     return -1;
 }

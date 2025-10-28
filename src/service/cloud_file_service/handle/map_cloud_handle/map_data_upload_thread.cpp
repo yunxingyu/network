@@ -39,20 +39,25 @@ void MapDataUploadThread::StopUploadThread()
     stop_thread_ = true;
 }
 
-void MapDataUploadThread::UploadThread()
-{
+void MapDataUploadThread::UploadThread() {
     LOGI("MapDataUploadThread::UploadThread Start");
 
-    bool is_need_upload_map =  false;
+    bool is_need_upload_map = false;
+    bool is_need_upload_plan = false;
 
-    LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s",   
+    LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s",
          FileParamInfo::cur_used_map_id().c_str(), FileParamInfo::has_uploaded_map_id().c_str());
 
-    if(FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() && (!FileParamInfo::cur_used_map_id().empty())){
+    if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() && (!FileParamInfo::cur_used_map_id().empty())) {
         is_need_upload_map = true;
         has_uploading_map_id_ = FileParamInfo::cur_used_map_id();
     }
-    
+
+    if (FileParamInfo::cur_used_plan_id() != FileParamInfo::has_uploaded_plan_id() && (!FileParamInfo::cur_used_plan_id().empty())) {
+        is_need_upload_plan = true;
+        has_uploading_plan_id_ = FileParamInfo::cur_used_plan_id();
+    }
+
     std::string map_data_upload_param;
 
     if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
@@ -65,14 +70,19 @@ void MapDataUploadThread::UploadThread()
     }
 
     // 上传地图
-    if(is_need_upload_map){
-
-        while(!stop_thread_){
+    if (is_need_upload_map || is_need_upload_plan) {
+        while (!stop_thread_) {
             if (upload_inf_ptr_->StartUpload(map_data_upload_param, IOT_MAP_ZIP_FILE_DIR) != 0) {
                 LOGE("upload map data is fail");
             } else {
-                FileParamInfo::has_uploaded_map_id = has_uploading_map_id_;
-                FileParamInfo::sub_map_state = UPLOAD_SUCCESS;
+                if (is_need_upload_plan) {
+                    FileParamInfo::has_uploaded_plan_id = has_uploading_plan_id_;
+                    FileParamInfo::sub_plan_state = UPLOAD_SUCCESS;
+                }
+                if (is_need_upload_map) {
+                    FileParamInfo::has_uploaded_map_id = has_uploading_map_id_;
+                    FileParamInfo::sub_map_state = UPLOAD_SUCCESS;
+                }
                 LOGD("MapDataUploadThread::UploadThread End, upload map data is success");
                 break;
             }
@@ -81,15 +91,15 @@ void MapDataUploadThread::UploadThread()
                 is_thread_finish_ = true;
                 return;
             }
-            SleepMs(100);
+            SleepMs(200);
         }
     }
-    if(MapInfoIsChanged()){
+    if (MapInfoIsChanged()) {
         LOGD("MapDataUploadThread::UploadDataToCloud has change, stop upload");
         is_thread_finish_ = true;
         return;
     }
-    
+
     is_thread_finish_ = true;
     LOGI("MapDataUploadThread::UploadThread End");
 }

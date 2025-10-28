@@ -14,8 +14,7 @@
 
 namespace fs = std::filesystem;
 
-std::string GetCurrTsStr()
-{
+static std::string GetCurrTsStr() {
     char area_time_str[32] = {0};
     uint64_t now = GetSystemTick();
     tm *t = GetSystemLocalTime(now);
@@ -215,7 +214,7 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
 void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
     std::vector<MapAreaJson::DumpArea>& dump_grass_areas, std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, 
     std::vector<int>& delete_remote_forbid_areas, std::vector<int>& delete_dump_areas,std::vector<MapAreaJson::RegionArea>& region_areas,
-    std::vector<MapAreaJson::RidArea>& ridable_areas) {
+    std::vector<MapAreaJson::RidArea>& ridable_areas, std::vector<int>& delete_ridable_areas) {
     std::lock_guard<std::mutex> lock(area_mutex_);
 
     MapAreaJson::MapAreaInfo map_area_info;
@@ -254,6 +253,19 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
                 target_element = map_area_info.remote_forbid_areas.erase(target_element);
             }
             else{
+                ++target_element;
+            }
+        }
+    }
+
+    for (auto itor : delete_ridable_areas) {
+        int delete_id = itor;
+        for (auto target_element = map_area_info.ridable_areas.begin(); target_element != map_area_info.ridable_areas.end();) {
+            auto target_id = target_element->id;
+            if (target_id == delete_id) {
+                LOGI("find delete rid_area id[%d]", delete_id);
+                target_element = map_area_info.ridable_areas.erase(target_element);
+            } else {
                 ++target_element;
             }
         }
@@ -693,8 +705,13 @@ bool RemoteMapManager::BuildIotMapTarGz() {
         system(command.c_str());
     }
 
+    if (FileUtils::FileExist(TIMING_CONFIG)) {
+        std::string command = "cp " + std::string(TIMING_CONFIG) + " " + USERDATA_MP_DATA_DIR;
+        system(command.c_str());
+    }
+
     std::scoped_lock lock(map_mutex_, area_mutex_);
-    std::string build_command = "cd " + std::string(USERDATA_MP_DATA_DIR) + " && tar -zcvf map.tar.gz iot_map.bin iot_bridge.bin area_setting.json";
+    std::string build_command = "cd " + std::string(USERDATA_MP_DATA_DIR) + " && tar -zcvf map.tar.gz iot_map.bin iot_bridge.bin area_setting.json time_setting.json";
     system(build_command.c_str());
 
     LOGD("BuildIotMapTarGz success");

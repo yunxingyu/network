@@ -105,5 +105,32 @@ struct MapAreaInfo {
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapAreaInfo, ridable_areas,area_id, forbid_areas, custom_areas, remote_forbid_areas, dump_grass_areas,region_areas)
 
+/**
+ * @brief 预约勿扰计划
+ * 包含预约割草计划和勿扰割草计划
+ */
+struct PlanValue {
+    int id;                     // id
+    int start_time;             // 开始时间[秒]
+    int end_time;               // 结束时间[秒]
+    int active;                 // 是否启用 0:不启用 1:启用
+    int repeat;                 // 重复模式
+    int workmode;               // 工作模式 0:全局割草 1:区域割草
+    int cutter_height;          // 切割高度[mm]
+    int use_end_time;           // 使用结束时间 0:不使用 1:使用
+    std::vector<int> week;      // 周几 1:周一 2:周二 3:周三 4:周四 5:周五 6:周六 7:周日
+    std::vector<int> area_id;   // 区域ID
+    std::vector<std::array<int, 2>> area_points;        // 分区坐标
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(PlanValue, id, start_time, end_time, active, repeat, workmode, cutter_height, use_end_time, week, area_id, area_points)
+
+struct MapPlanInfo {
+    std::string plan_id;
+    int timezone;                           // 时区 东八区:8 东九区:9
+    int timezone_sec;                       // 时区秒数 对应的时区相对于0时区的秒数
+    std::vector<PlanValue> appointment;     // 预约割草计划
+    std::vector<PlanValue> no_disturb;      // 勿扰割草计划
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapPlanInfo, plan_id, timezone, timezone_sec, appointment, no_disturb)
 
 }

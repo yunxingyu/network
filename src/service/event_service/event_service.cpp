@@ -1,5 +1,4 @@
 #include "event_service.h"
-#include "appointment_info.h"
 #include "business_service.h"
 #include "cloud_file_service.h"
 #include "connect_status.h"
@@ -31,6 +30,7 @@
 #include "mqtt_client.h"
 #include "navi_stat.h"
 #include <filesystem>
+#include "plan_manager.h"
 
 namespace fs = std::filesystem;
 
@@ -295,7 +295,10 @@ void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg &msg) {
 
 void EventBusService::ev_appointment_task_change_handle(EvMsg &msg) {
     LOGD("**********ev_appointment_task_change_handle");
-    AppointmentInfo::need_send_appointment = true;
+    if (msg.data_len > 0) {
+        time_t now_time = *(time_t *)(msg.data);
+        PLAN_MANAGER_OBJ->AppointmentDisableOnceTask(now_time);
+    }
 }
 
 void EventBusService::ev_ui_start_handle(EvMsg &msg) {
@@ -368,6 +371,8 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
 
     FileParamInfo::sub_map_state = UPLOAD_NOT_NEEDED;
     FileParamInfo::sub_area_state = UPLOAD_NOT_NEEDED;
+
+    PLAN_MANAGER_OBJ->DeleteMapPlanTask();
     LOGW("sub_map_state:%d,sub_area_state:%d", FileParamInfo::sub_map_state(), FileParamInfo::sub_area_state());
 }
 

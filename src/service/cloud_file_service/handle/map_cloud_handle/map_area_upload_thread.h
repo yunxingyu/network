@@ -25,10 +25,6 @@ public:
     void StartUploadThread();
 
     void StopUploadThread();
-
-    void StartUploadRidAreaThread();
-
-    void StopUploadRidAreaThread();
     
 private:
     /** 
@@ -48,18 +44,11 @@ private:
      */
     void ClearForbidFile();
 
-    /**
-     * @brief: 上传骑线区域文件线程
-     */
-    void UploadRidAreaThread();
-
 private:
     std::string has_uploading_area_time_;
 
     std::atomic<bool> stop_thread_          {true};
     std::atomic<bool> is_thread_finish_     {true};
-
-    std::atomic<bool> is_rid_uploading_     {false};
 
     std::mutex map_mutex_;
     std::shared_ptr<CloudUploadInf> upload_inf_ptr_   {nullptr};
