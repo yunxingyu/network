@@ -60,11 +60,6 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
     LOGD("TaskHandle::exec_handle task_cmd[%d]",task_cmd);
     switch(task_cmd) 
     {
-    case LDCtrlCmd::TaskCtrlCmd::MOW_REGULAR:
-        if(data.task_data.mow_regular){
-            ret = SendMowRegular(data.task_data.mow_regular.value());
-        }
-        break;
     case LDCtrlCmd::TaskCtrlCmd::START_GLOBAL_MOW_TASK:
         ret = StartMowTask();
         break;

@@ -41,7 +41,7 @@ private:
     bool MapInfoIsChanged();
 private:
     std::string has_uploading_map_id_;
-
+    std::string has_uploading_plan_id_;
     std::atomic<bool> stop_thread_          {true};
     std::atomic<bool> is_thread_finish_     {true};
 

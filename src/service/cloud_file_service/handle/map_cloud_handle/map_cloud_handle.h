@@ -22,13 +22,9 @@ public:
 
     void StartUploadMapAreaThread();
 
-    void StartUploadMapRidAreaThread();
-
     void StopUploadMapThread();
 
     void StopUploadMapAreaThread();
-
-    void StopUploadMapRidAreaThread();
 
 private:
     std::shared_ptr<MapDataUploadThread> map_data_upload_ptr_   {nullptr};

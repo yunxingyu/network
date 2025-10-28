@@ -130,7 +130,6 @@ bool MapAreaUploadThread::SaveDataToForbidFile()
     FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, buffer.c_str(), strlen(buffer.c_str()));
 
     return true;
-
 }
 
 void MapAreaUploadThread::ClearForbidFile()
@@ -143,59 +142,3 @@ void MapAreaUploadThread::ClearForbidFile()
         FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, area_info_json.c_str(), area_info_json.size());
     }
 }
-
-void MapAreaUploadThread::StartUploadRidAreaThread() {
-    std::lock_guard<std::mutex> lock(map_mutex_);
-    if (is_rid_uploading_ == false) {
-        LOGI("MapAreaUploadThread::StartUploadRidAreaThread()");
-        is_rid_uploading_ = true;
-        std::thread(&MapAreaUploadThread::UploadRidAreaThread, this).detach();
-    }
-}
-
-void MapAreaUploadThread::StopUploadRidAreaThread() {
-    LOGI("MapAreaUploadThread::StopUploadRidAreaThread()");
-
-    std::lock_guard<std::mutex> lock(map_mutex_);
-    is_rid_uploading_ = false;
-}
-
-void MapAreaUploadThread::UploadRidAreaThread() {
-    LOGI("MapAreaUploadThread::UploadRidAreaThread Start");
-
-    std::string upload_param;
-    S3Protocol::UploadFileRequest upload_req; // 上传文件请求
-    upload_req.category = "device";
-    upload_req.sub_category = "ridable_area";
-    upload_req.file_name = "ridable_area_" + MachineInfo::dev_sn+".txt";
-    upload_req.file_type = S3_FILE_TYPE_RID_AREA;
-    upload_param = nlohmann::json(upload_req).dump();
-
-    // 获取数据
-    std::string str_rid_area_info;
-    RemoteMapManager::Instance()->GetMapAllRidAreaInfo(str_rid_area_info);
-
-    if (str_rid_area_info.empty()) {
-        LOGE("MapAreaUploadThread::UploadRidAreaThread GetMapAllRidAreaInfo fail");
-        is_rid_uploading_ = false;
-        FileParamInfo::cur_used_area_id = "";
-        FileParamInfo::has_uploaded_area_id = "";
-        return;
-    }
-
-    while (is_rid_uploading_) {
-        // 上传数据
-        if (upload_inf_ptr_->StartUpload(upload_param, str_rid_area_info.c_str(), str_rid_area_info.length()) == 0) {
-            LOGI("MapAreaUploadThread::UploadRidAreaThread success. update rid_area_time ... ");
-            FileParamInfo::need_upload_rid_area = false;
-            break;
-        } else {
-            LOGE("MapAreaUploadThread::UploadRidAreaThread upload fail");
-        }
-        SleepMs(10000);
-    }
-
-    is_rid_uploading_ = false;
-    LOGI("MapAreaUploadThread::UploadRidAreaThread End"); 
-}
-
