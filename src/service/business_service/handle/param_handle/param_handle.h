@@ -2,6 +2,7 @@
 
 #include "ld_ctrl_cmd_define.h"
 #include "cloud_download_inf.h"
+#include "shm_cfg.h"
 #include <array>
 
 #if IOT_PLATFORM == AWS_IOT
@@ -52,4 +53,5 @@ private:
     int cur_download_voice_progress_    {0};
     std::vector<std::string> voice_file_list_;
     std::mutex voice_mutex_;
+    ShmCfg mp_cfg_;
 };

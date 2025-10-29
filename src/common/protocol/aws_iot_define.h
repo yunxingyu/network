@@ -78,6 +78,9 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
 
     {"region_mow_start", Protocol::EU_IotCmd::IOT_CMD_START_REGION_MOW},
     {"region_mow_stop", Protocol::EU_IotCmd::IOT_CMD_STOP_REGION_MOW},
+
+    {"nest_mow_start", Protocol::EU_IotCmd::IOT_CMD_NEST_MOW_START},
+    {"nest_mow_stop", Protocol::EU_IotCmd::IOT_CMD_NEST_MOW_STOP},
 };
 
 } 

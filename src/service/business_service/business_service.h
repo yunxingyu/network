@@ -97,6 +97,9 @@ public:
 
     int exec_handle(LDCtrlCmd::NetConfig data);
 
+    int exec_handle(LDCtrlCmd::NestMowStart data);
+
+    int exec_handle(LDCtrlCmd::NestMowStop data);
     int exec_handle(LDCtrlCmd::MowRegularCtrl data);
     
 private:
