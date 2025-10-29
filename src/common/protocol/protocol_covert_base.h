@@ -82,6 +82,8 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_START_REGION_MOW,               // 开启自动分区割草，
     IOT_CMD_STOP_REGION_MOW,                // 停止自动分区割草，
     IOT_CMD_MAP_DELETE_SUB_MAP,             // 删除子地图
+    IOT_CMD_NEST_MOW_START,                 // 启动窝边草
+    IOT_CMD_NEST_MOW_STOP,                  // 停止窝边草
 };
 
 class ProtocolCovertBase
@@ -159,6 +161,8 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, BridgeMappingCtrl &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, BorderMappingCtrl &protocol_data) = 0;
 
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, NestMowStart &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, NestMowStop &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRegularCtrl &protocol_data) = 0;
 };
 

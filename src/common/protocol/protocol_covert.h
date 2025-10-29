@@ -92,7 +92,10 @@ public:
 
             {EU_IotCmd::IOT_CMD_CTRL_MOW_REMOTE, COVERT_FUN(MowRemote)},
             {EU_IotCmd::IOT_CMD_CTRL_DEVICE_CONFIG, COVERT_FUN(DeviceConfig)},
-            {EU_IotCmd::IOT_CMD_CONFIG_NET_CONFIG, COVERT_FUN(NetConfig)}
+            {EU_IotCmd::IOT_CMD_CONFIG_NET_CONFIG, COVERT_FUN(NetConfig)},
+
+            {EU_IotCmd::IOT_CMD_NEST_MOW_START, COVERT_FUN(NestMowStart)},
+            {EU_IotCmd::IOT_CMD_NEST_MOW_STOP, COVERT_FUN(NestMowStop)}            
         };
     }
 
