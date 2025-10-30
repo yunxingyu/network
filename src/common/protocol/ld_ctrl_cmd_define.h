@@ -57,7 +57,7 @@ REGISTER_PROTOCOL (
     DeviceConfig,
     NetConfig,
     CleanMode,
-    MultiMapCtl
+    MultiMapCtl,
     NestMowStart,
     NestMowStop,
     MowRegularCtrl
