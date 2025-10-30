@@ -55,6 +55,7 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"ctl_building_border", Protocol::EU_IotCmd::IOT_CMD_MAPPING_BORDER},
     {"clean_mode_cmd", Protocol::EU_IotCmd::IOT_CMD_CLEAN_MODE},
     {"delete_sub_map", Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP},
+    {"multi_map_ctl", Protocol::EU_IotCmd::IOT_CMD_MULTI_MAP_CTL},
 
     {"ota_start", Protocol::EU_IotCmd::IOT_CMD_CTRL_OTA_START},
     {"silent_ota", Protocol::EU_IotCmd::IOT_CMD_CTRL_SILENT_OTA},

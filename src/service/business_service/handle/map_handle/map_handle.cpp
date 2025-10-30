@@ -23,6 +23,7 @@
 #include "platform_type.h"
 #include "map_status.h"
 #include "plan_manager.h"
+#include "multiple_map_manager.h"
 
 #if IOT_PLATFORM == AWS_IOT
 #include "ld_aws_push_data_define.h"
@@ -263,6 +264,7 @@ void MapHandle::StartUploadMappingPathThread() {
     if (last_start_pos_ >= 1) {
         last_start_pos_ = last_start_pos_ - 1;
     }
+    cur_start_pos_ = last_start_pos_;
     last_send_pos_ = 0;
 
     if (send_path_thread_status_ == false) {
@@ -319,7 +321,7 @@ int MapHandle::GetAllPath(LDCtrlCmd::MappingCtrl &data) {
 int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
 {
     LOGD("MapHandle::ReqAllMappingPath =========");
-    last_start_pos_ = data.start_pos == 0 ? last_start_pos_ : data.start_pos;
+    last_start_pos_ = data.start_pos == 0 ? cur_start_pos_ : data.start_pos;
     last_send_pos_ = 0;
     is_upload_all_path = true;
     return 1;
@@ -340,16 +342,14 @@ void MapHandle::UploadMappingPath() {
 
     while (send_path_thread_status_) {
         if (is_upload_all_path) {
-            uint32_t pos = 0;
+            uint32_t pos = last_start_pos_;
             while (send_path_thread_status_) {
                 MowPath buff = {};
                 uint32_t cur_send_pos = pos;
                 if (!PathUtil::Instance()->GetPathData(12, buff, pos, false)) {
+                    is_upload_all_path = false;
                     if (buff.path_len == 0) {
-                        is_upload_all_path = false;
                         break;
-                    } else {
-                        is_upload_all_path = false;
                     }
                 }
                 LOGD("MapHandle::UploadMappingPath() send all path. cur_send_pos:%d pos:%d path_len:%d",
@@ -653,4 +653,86 @@ int MapHandle::exec_handle(LDCtrlCmd::MowRegularCtrl data) {
 
     PlanManager::Instance()->LoadPlanToFile(data.timezone, data.timezone_sec, data.appointment, data.no_disturb, data.delete_appointment, data.delete_no_disturb);
     return 1;
+}
+
+int MapHandle::exec_handle(LDCtrlCmd::MultiMapCtl data) {
+    LOGD("===========exec_handle(LDCtrlCmd::MultiMapCtl)===========, sub_cmd:%s, id:%d", data.sub_cmd.c_str(), data.id);
+
+    if (data.sub_cmd == "save_map") {
+        if (MULTI_MAP_MANAGER->PackCurrentMap(MapStatus::multi_maps_info_file_path) == 0) {
+            MapStatus::multi_maps_info_file_name = std::filesystem::path(MapStatus::multi_maps_info_file_path).filename().string();
+            if (MULTI_MAP_MANAGER->SaveCurrentMap() == 0) {
+                Json::Value read_map_info;
+                bool ret = JsoncppParseRead::ReadFileToJson(MULTI_MAP_LIST_INFO, read_map_info);
+                if (ret) {
+                    if (read_map_info.isMember("map_list") && read_map_info["map_list"].isArray()) {
+                        for (uint32_t i = 0; i < read_map_info["map_list"].size(); i++) {
+                            // TODO:当前备份地图仅支持备份一张地图，所以只取第一个
+                            MapStatus::MultiMapsInfo multi_maps_data;
+                            MapStatus::MapListInfo map_list_info(read_map_info["map_list"][i]);
+                            multi_maps_data.map_list.push_back(map_list_info);
+                            MapStatus::cur_used_multi_map_md5 = map_list_info.md5;
+                            MapStatus::sub_multi_map_state = UPLOAD_IN_PROGRESS;
+                            MapStatus::multi_maps_info = multi_maps_data;
+                            return 1;
+                        }
+                    }
+                }
+            }
+        } else {
+            LOGE("PackCurrentMap failed");
+        }
+    } else if (data.sub_cmd == "delete_map") {
+        if (data.id >= 0) {
+            if (MULTI_MAP_MANAGER->DeleteMap(data.id) == 0) {
+                nlohmann::json root_json;
+                try {
+                    std::ifstream area_file(MULTI_MAP_LIST_INFO);
+                    area_file >> root_json;
+                    area_file.close();
+                } catch (nlohmann::json::parse_error &e) {
+                    LOGE("parse get remote forbid data error");
+                    root_json = {{"map_list", nlohmann::json::array()}};
+                }
+                MapStatus::multi_maps_info = root_json;
+                MapStatus::sub_multi_map_state = UPLOAD_NOT_NEEDED;
+                return 1;
+            }
+        }
+    } else if (data.sub_cmd == "restore_map") {
+        if (data.id >= 0) {
+            if (MULTI_MAP_MANAGER->ParaseMap(data.id) == 0) {
+                // TODO:还原地图成功后等待导航加载完成，上传地图
+                if (MULTI_MAP_MANAGER->LoadMap(data.id) == 0) {
+                    EventBusService::Instance()->SendEvent(EV_LOAD_MAP);
+                    return 1;
+                }
+            }
+        }
+    } else if (data.sub_cmd == "update_map") {
+        if (data.id >= 0) {
+            if (MULTI_MAP_MANAGER->PackCurrentMap(MapStatus::multi_maps_info_file_path, data.id) == 0) {
+                MapStatus::multi_maps_info_file_name = std::filesystem::path(MapStatus::multi_maps_info_file_path).filename().string();
+                if (MULTI_MAP_MANAGER->SaveCurrentMap() == 0) {
+                    Json::Value read_map_info;
+                    bool ret = JsoncppParseRead::ReadFileToJson(MULTI_MAP_LIST_INFO, read_map_info);
+                    if (ret) {
+                        if (read_map_info.isMember("map_list") && read_map_info["map_list"].isArray()) {
+                            for (uint32_t i = 0; i < read_map_info["map_list"].size(); i++) {
+                                MapStatus::MultiMapsInfo multi_maps_data;
+                                MapStatus::MapListInfo map_list_info(read_map_info["map_list"][i]);
+                                multi_maps_data.map_list.push_back(map_list_info);
+                                MapStatus::cur_used_multi_map_md5 = map_list_info.md5;
+                                MapStatus::sub_multi_map_state = UPLOAD_IN_PROGRESS;
+                                MapStatus::multi_maps_info = multi_maps_data;
+                                return 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return -1;
 }

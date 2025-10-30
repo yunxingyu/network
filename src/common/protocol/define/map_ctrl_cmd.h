@@ -91,6 +91,15 @@ struct MowRegularCtrl {
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowRegularCtrl, timezone, timezone_sec, appointment, no_disturb, delete_appointment, delete_no_disturb)
 
+/**
+ * @brief 多地图控制
+ */
+struct MultiMapCtl {
+    std::string sub_cmd;        // 指令类型 增删改查 'save_map' | 'restore_map' | 'delete_map' | 'update_map'
+    int id;                     // 地图ID
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MultiMapCtl, sub_cmd, id)
+
 }
 
 #pragma pack(pop)  // 1字节对齐

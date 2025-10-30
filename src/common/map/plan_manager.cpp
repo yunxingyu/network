@@ -205,3 +205,10 @@ void PlanManager::DeleteMapPlanTask() {
     plan_info.no_disturb = new_no_disturb;
     SavePlanInfo(plan_info);
 }
+
+std::string PlanManager::GetPlanId() {
+    MapAreaJson::MapPlanInfo map_plan_info;
+    GetPlanInfo(map_plan_info);
+
+    return map_plan_info.plan_id;
+}

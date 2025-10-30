@@ -176,6 +176,7 @@ namespace Net {
                     }
                 } else {
                     // TODO:超时，重启服务
+                    send_msg_ms_ = 0;
                     LOGD("reboot mqtt");
                     DisconnectClient();
                     SleepMs(500);

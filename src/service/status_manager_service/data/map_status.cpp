@@ -3,36 +3,54 @@
 #include "date_time.h"
 #include "ld_log.h"
 #include <cstring>
+#include "file_param_info.h"
+#include "dev_shm.h"
+#include "default_config.h"
+
 
 namespace MapStatus {
 
 ParamMonitor<MappingTask> current_mapping_task  {MappingTask()};    // 当前建图任务
 ParamMonitor<int> mapping_task_changed          {0};                // 建图任务变化标志
-// ParamMonitor<int> mapping_type {0};                                 // 建图类型
-// ParamMonitor<int> mapping_sub_state {0};                            // 建图子状态
-// ParamMonitor<int> mapping_map_acc_sta {0};                          // 是否ACC
-// ParamMonitor<int> mapping_map_pending {0};                          // 路径闭合等待确认
-// ParamMonitor<int> mapping_bridge_startable {0};                     // 电子桥是否可开始
-// ParamMonitor<int> mapping_bridge_stopable {0};                      // 电子桥是否可停止
-// ParamMonitor<int> mapping_border_startable {0};                     // 边界编辑是否可开始
-// ParamMonitor<int> mapping_border_stopable {0};                      // 边界编辑是否可停止
-// ParamMonitor<uint64_t> mapping_time {0};                            // 时间戳
-// ParamMonitor<uint64_t> mapping_task_id {0};                         // 任务ID
-
-// void changed_mapping_task_cb(int value);
 void changed_mapping_task_cb(MappingTask value);
 
+ParamMonitor<MultiMapsInfo> multi_maps_info             {MultiMapsInfo()};
+ParamMonitor<std::string> cur_used_multi_map_md5        {""};
+ParamMonitor<std::string> has_uploaded_multi_map_md5    {""};
+ParamMonitor<int> sub_multi_map_state                   {0};
+void changed_used_multi_map_md5_cb(std::string value);
+void changed_upload_multi_map_md5_cb(std::string value);
+std::string multi_maps_info_file_path     {""};
+std::string multi_maps_info_file_name     {""};
+
 void on_init() {
-    // 注冊建图任务变化回调
-    // mapping_type.RegisterChangedCallback([](int value) { changed_mapping_task_cb(value); });
-    // mapping_sub_state.RegisterChangedCallback([](int value) { changed_mapping_task_cb(value); });
-    // mapping_map_acc_sta.RegisterChangedCallback([](int value) { changed_mapping_task_cb(value); });
-    // mapping_map_pending.RegisterChangedCallback([](int value) { changed_mapping_task_cb(value); });
-    // mapping_bridge_startable.RegisterChangedCallback([](int value) { changed_mapping_task_cb(value); });
-    // mapping_bridge_stopable.RegisterChangedCallback([](int value) { changed_mapping_task_cb(value); });
-    // mapping_task_id.RegisterChangedCallback([](uint64_t value) { changed_mapping_task_cb(value); });
     current_mapping_task.RegisterChangedCallback([](MappingTask value) { changed_mapping_task_cb(value); });
-    
+    cur_used_multi_map_md5.reset(    DevShmObj::dev_cfg_shm.GetString("used_multi_map_md5", ""));
+    has_uploaded_multi_map_md5.reset( DevShmObj::dev_cfg_shm.GetString("uploaded_multi_map_md5", ""));
+    cur_used_multi_map_md5.RegisterChangedCallback( [](std::string value) { changed_used_multi_map_md5_cb(value); });
+    has_uploaded_multi_map_md5.RegisterChangedCallback( [](std::string value) { changed_upload_multi_map_md5_cb(value); });
+
+    if (cur_used_multi_map_md5() == has_uploaded_multi_map_md5() && (!cur_used_multi_map_md5().empty())) {
+        // 多地图文件上传成功
+        sub_multi_map_state = UPLOAD_SUCCESS;
+    } else if (cur_used_multi_map_md5() != has_uploaded_multi_map_md5() && (!cur_used_multi_map_md5().empty())) {
+        // 多地图文件需要上传
+        sub_multi_map_state = UPLOAD_IN_PROGRESS;
+    } else {
+        // 本地无对应文件
+        sub_multi_map_state = UPLOAD_NOT_NEEDED;
+    }
+    nlohmann::json root_json;
+    try {
+        std::ifstream area_file(MULTI_MAP_LIST_INFO);
+        area_file >> root_json;
+        area_file.close();
+    } catch (nlohmann::json::parse_error &e) {
+        LOGE("parse get remote forbid data error");
+        root_json = {{"map_list", nlohmann::json::array()}};
+    }
+    multi_maps_info = root_json;
+
     LOGD("MapStatus::on_init completed");
 }
 
@@ -112,6 +130,13 @@ void get_all_status(nlohmann::json& root_json) {
             
             root_json.merge_patch({{"mapping_task", mapping_task_json}});
         }
+    }
+
+    {
+        nlohmann::json multi_maps_json = multi_maps_info();
+        multi_maps_json["state"] = sub_multi_map_state();
+        multi_maps_json["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"multi_maps", multi_maps_json}});
     }
 }
 
@@ -208,12 +233,32 @@ void get_changed_status(nlohmann::json& root_json) {
             root_json.merge_patch({{"mapping_task", mapping_task_json}});
         }
     }
+
+    if (sub_multi_map_state || cur_used_multi_map_md5 || has_uploaded_multi_map_md5) {
+        sub_multi_map_state.reset();
+        cur_used_multi_map_md5.reset();
+        has_uploaded_multi_map_md5.reset();
+        nlohmann::json multi_maps_json = multi_maps_info();
+        multi_maps_json["state"] = sub_multi_map_state();
+        multi_maps_json["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"multi_maps", multi_maps_json}});
+    }
 }
 
 void changed_mapping_task_cb(MappingTask value) {
     LOGD("changed_mapping_task_cb mapping_type:%d,mapping_map_pending:%d,mapping_task_id:%llu,mapping_sub_state:%d",
         value.mapping_type, value.mapping_map_pending, value.mapping_task_id, value.mapping_sub_state);
     mapping_task_changed = 1;
+}
+
+void changed_used_multi_map_md5_cb(std::string value) {
+    LOGD("changed_used_multi_map_md5_cb used_multi_map_md5:%s", value.c_str());
+    DevShmObj::dev_cfg_shm.SetString("used_multi_map_md5", value.c_str());
+}
+
+void changed_upload_multi_map_md5_cb(std::string value) {
+    LOGD("changed_upload_multi_map_md5_cb uploaded_multi_map_md5:%s", value.c_str());
+    DevShmObj::dev_cfg_shm.SetString("uploaded_multi_map_md5", value.c_str());
 }
 
 }

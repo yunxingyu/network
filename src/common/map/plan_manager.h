@@ -51,6 +51,12 @@ public:
      */
     void DeleteMapPlanTask();
 
+    /**
+     * @brief 获取预约勿扰计划文件id
+     * @return std::string 预约勿扰计划文件id
+     */
+    std::string GetPlanId();
+
 private:
     PlanManager() = default;
 

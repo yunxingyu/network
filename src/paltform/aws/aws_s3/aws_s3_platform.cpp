@@ -16,6 +16,7 @@ namespace AwsS3 {
     AwsS3Platform::AwsS3Platform() : s3_http_client_ptr_(std::make_shared<S3HttpClient>()) {
 
         s3_param_map_[S3_FILE_TYPE_MAP]         = S3Param();
+        s3_param_map_[S3_FILE_TYPE_MULTI_MAPS]  = S3Param();
         s3_param_map_[S3_FILE_TYPE_PATH]        = S3Param();
         s3_param_map_[S3_FILE_TYPE_AREA]        = S3Param();
         s3_param_map_[S3_FILE_TYPE_RECORD]      = S3Param();

@@ -50,6 +50,7 @@ extern ParamMonitor<int> map_state;             // 地图文件上传状态
 extern ParamMonitor<int> sub_map_state;         // 子地图文件上传状态
 extern ParamMonitor<int> sub_area_state;        // 子区域文件上传状态
 extern ParamMonitor<int> sub_plan_state;        // 子预约勿扰计划文件上传状态
+extern ParamMonitor<bool> map_status_changed;   // 地图状态变化标志
 
 /**
  * @brief 历史路径信息

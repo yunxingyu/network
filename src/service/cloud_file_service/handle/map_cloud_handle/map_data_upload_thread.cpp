@@ -12,6 +12,7 @@
 #include "dev_shm.h"
 #include <filesystem>
 #include "platform_type.h"
+#include "map_status.h"
 
 MapDataUploadThread::MapDataUploadThread() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
@@ -44,6 +45,7 @@ void MapDataUploadThread::UploadThread() {
 
     bool is_need_upload_map = false;
     bool is_need_upload_plan = false;
+    bool is_need_upload_backup_map = false;
 
     LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s",
          FileParamInfo::cur_used_map_id().c_str(), FileParamInfo::has_uploaded_map_id().c_str());
@@ -58,14 +60,26 @@ void MapDataUploadThread::UploadThread() {
         has_uploading_plan_id_ = FileParamInfo::cur_used_plan_id();
     }
 
+    if (MapStatus::cur_used_multi_map_md5() != MapStatus::has_uploaded_multi_map_md5() && (!MapStatus::cur_used_multi_map_md5().empty())) {
+        is_need_upload_backup_map = true;
+    }
+
     std::string map_data_upload_param;
 
-    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+    if ((is_need_upload_map || is_need_upload_plan) && PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
         S3Protocol::UploadFileRequest map_data_upload_req; // 上传文件请求
         map_data_upload_req.category = "device";
         map_data_upload_req.sub_category = "map";
         map_data_upload_req.file_name = "map_manager_" + MachineInfo::dev_sn + ".tar.gz";
         map_data_upload_req.file_type = S3_FILE_TYPE_MAP;
+        map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
+    }
+    if (is_need_upload_backup_map && PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        S3Protocol::UploadFileRequest map_data_upload_req; // 上传文件请求
+        map_data_upload_req.category = "device";
+        map_data_upload_req.sub_category = "multi_maps";
+        map_data_upload_req.file_name = MapStatus::multi_maps_info_file_name;
+        map_data_upload_req.file_type = S3_FILE_TYPE_MULTI_MAPS;
         map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
     }
 
@@ -83,6 +97,23 @@ void MapDataUploadThread::UploadThread() {
                     FileParamInfo::has_uploaded_map_id = has_uploading_map_id_;
                     FileParamInfo::sub_map_state = UPLOAD_SUCCESS;
                 }
+                LOGD("MapDataUploadThread::UploadThread End, upload map data is success");
+                break;
+            }
+            if (stop_thread_) {
+                LOGI("MapDataUploadThread::UploadThread End, upload map data is fail, by other stop thread");
+                is_thread_finish_ = true;
+                return;
+            }
+            SleepMs(200);
+        }
+    } else if (is_need_upload_backup_map) {
+        while (!stop_thread_) {
+            if (upload_inf_ptr_->StartUpload(map_data_upload_param, MapStatus::multi_maps_info_file_path) != 0) {
+                LOGE("upload map data is fail");
+            } else {
+                MapStatus::has_uploaded_multi_map_md5 = MapStatus::cur_used_multi_map_md5();
+                MapStatus::sub_multi_map_state = UPLOAD_SUCCESS;
                 LOGD("MapDataUploadThread::UploadThread End, upload map data is success");
                 break;
             }
