@@ -718,3 +718,10 @@ bool RemoteMapManager::BuildIotMapTarGz() {
 
     return true;
 }
+
+std::string RemoteMapManager::GetAreaId() {
+    MapAreaJson::MapAreaInfo map_area_info;
+    GetMapAreaInfo(map_area_info);
+
+    return map_area_info.area_id;
+}

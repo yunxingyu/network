@@ -57,7 +57,8 @@ REGISTER_PROTOCOL (
     DeviceConfig,
     NetConfig,
     CleanMode,
-    MowRegularCtrl
+    MowRegularCtrl,
+    MultiMapCtl
 )
 
 } // namespace name

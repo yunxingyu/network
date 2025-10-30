@@ -30,6 +30,7 @@ struct SendDeviceCode {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SendDeviceCode, type, code)
 
 #define S3_FILE_TYPE_MAP        "map"
+#define S3_FILE_TYPE_MULTI_MAPS "multi_maps"
 #define S3_FILE_TYPE_PATH       "path"
 #define S3_FILE_TYPE_AREA       "area"
 #define S3_FILE_TYPE_RID_AREA   "ridable_area"

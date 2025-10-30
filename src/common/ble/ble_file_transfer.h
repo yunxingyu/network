@@ -25,6 +25,7 @@ typedef enum {
     FILE_TYPE_ECEL_BRIDGE = 1,  // 电子桥
     FILE_TYPE_AREA = 2,         // 区域
     FILE_TYPE_PLAN = 3,         // 预约勿扰计划
+    FILE_TYPE_BACKUP = 4,       // 备份地图
 
     FILE_TYPE_NULL = 255,       // 无用
 } LdBleFileType;
@@ -57,6 +58,8 @@ public:
     void StopSendAreaFile();
     void StartSendPlanFile();
     void StopSendPlanFile();
+    void StartSendBackupFile();
+    void StopSendBackupFile();
 
     /**
      * @brief 文件子包处理
@@ -94,6 +97,12 @@ private:
     void SendPlanFileThread(void);
 
     /**
+     * @brief 发送备份地图文件线程
+     * 
+     */
+    void SendBackupFileThread(void);
+
+    /**
      * @brief 地图子包处理
      * 
      * @param cmd_data 
@@ -125,6 +134,14 @@ private:
      */
     void SendPlanSubFile(const std::string &cmd_data, int cmd_len);
 
+    /**
+     * @brief 备份地图子包处理
+     * 
+     * @param cmd_data 
+     * @param cmd_len 
+     */
+    void SendBackupSubFile(const std::string &cmd_data, int cmd_len);
+
 public:
     static BleFileTransfer *instance_;
     static std::mutex instance_mutex_;
@@ -134,8 +151,10 @@ public:
     std::thread send_bridge_thread_;
     std::thread send_area_thread_;
     std::thread send_plan_thread_;
+    std::thread send_backup_thread_;
     bool map_thread_flag_                   {false};
     bool bridge_thread_flag_                {false};
     bool area_thread_flag_                  {false};
     bool plan_thread_flag_                  {false};
+    bool backup_thread_flag_                {false};
 };

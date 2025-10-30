@@ -24,6 +24,7 @@ ParamMonitor<int> map_state         {0};
 ParamMonitor<int> sub_map_state     {0};
 ParamMonitor<int> sub_area_state    {0};
 ParamMonitor<int> sub_plan_state    {0};
+ParamMonitor<bool> map_status_changed {false};
 
 ParamMonitor<HistoryPathInfo> history_path_info{HistoryPathInfo{}};
 ParamMonitor<int> history_path_info_changed{0};
@@ -246,7 +247,8 @@ void get_all_status(nlohmann::json& root_json)
 
 void get_changed_status(nlohmann::json& root_json)
 {
-    if (sub_map_state || sub_area_state || map_state || cur_used_area_id || cur_used_map_id || sub_plan_state || cur_used_plan_id) {
+    if (sub_map_state || sub_area_state || map_state || cur_used_area_id || cur_used_map_id || 
+        sub_plan_state || cur_used_plan_id || map_status_changed) {
         int current_map_state = map_state();  // 保存当前状态
         int current_sub_map_state = (current_map_state >> 0) & 0x3;  // 低两位：地图文件状态
         int current_sub_area_state = (current_map_state >> 2) & 0x3;  // 第2-3位：区域文件状态
@@ -259,6 +261,7 @@ void get_changed_status(nlohmann::json& root_json)
         cur_used_map_id.reset();
         sub_plan_state.reset();
         cur_used_plan_id.reset();
+        map_status_changed.reset(false);
         nlohmann::json json_temp;
         get_map_area();
         

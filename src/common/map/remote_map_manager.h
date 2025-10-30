@@ -160,6 +160,12 @@ public:
      */
     bool BuildIotMapTarGz();
 
+    /**
+     * @brief 获取区域文件id
+     * @return std::string 区域文件id
+     */
+    std::string GetAreaId();
+
 private:
     void GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
 

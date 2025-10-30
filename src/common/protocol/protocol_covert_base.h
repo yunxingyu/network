@@ -79,9 +79,10 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_ECEL_BRIGE,                     // 电子桥编辑
     IOT_CMD_MAPPING_BORDER,                 // 地图边界编辑
     IOT_CMD_CLEAN_MODE,                     // 清洁模式
-    IOT_CMD_START_REGION_MOW,               // 开启自动分区割草，
-    IOT_CMD_STOP_REGION_MOW,                // 停止自动分区割草，
+    IOT_CMD_START_REGION_MOW,               // 开启自动分区割草
+    IOT_CMD_STOP_REGION_MOW,                // 停止自动分区割草
     IOT_CMD_MAP_DELETE_SUB_MAP,             // 删除子地图
+    IOT_CMD_MULTI_MAP_CTL,                  // 多地图控制
 };
 
 class ProtocolCovertBase
@@ -160,6 +161,7 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, BorderMappingCtrl &protocol_data) = 0;
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRegularCtrl &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MultiMapCtl &protocol_data) = 0;
 };
 
 }

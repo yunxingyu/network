@@ -175,6 +175,8 @@ public:
 
     int exec_handle(LDCtrlCmd::BorderMappingCtrl data);
 
+    int exec_handle(LDCtrlCmd::MultiMapCtl data);
+
     void StartUploadMappingPathThread();
 
     void StopUploadMappingPathThread();

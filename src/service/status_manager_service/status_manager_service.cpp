@@ -197,7 +197,8 @@ void StatusManagerService::IsUploadMapData() {
         }
         // 判断地图数据是否已上传，未上传则开启上传线程
         if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() || 
-            FileParamInfo::cur_used_plan_id() != FileParamInfo::has_uploaded_plan_id()) {
+            FileParamInfo::cur_used_plan_id() != FileParamInfo::has_uploaded_plan_id() ||
+            MapStatus::cur_used_multi_map_md5() != MapStatus::has_uploaded_multi_map_md5()) {
             map_cloud_handle_obj->StartUploadMapThread();
         }
     }

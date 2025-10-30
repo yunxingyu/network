@@ -17,6 +17,8 @@
 #include "param_monitor.h"
 #include "mower_def.h"
 #include <nlohmann/detail/macro_scope.hpp>
+#include "jsoncpp/json/json.h"
+#include "jsoncpp/jsonparse.h"
 
 namespace MapStatus {
 
@@ -110,16 +112,46 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
 // 建图任务相关
 extern ParamMonitor<MappingTask> current_mapping_task;      // 当前建图任务
 extern ParamMonitor<int> mapping_task_changed;              // 建图任务变化标志
-// extern ParamMonitor<int> mapping_type;                      // 建图类型
-// extern ParamMonitor<int> mapping_sub_state;                 // 建图子状态
-// extern ParamMonitor<int> mapping_map_acc_sta;               // 是否ACC
-// extern ParamMonitor<int> mapping_map_pending;               // 路径闭合等待确认
-// extern ParamMonitor<int> mapping_bridge_startable;          // 电子桥是否可开始
-// extern ParamMonitor<int> mapping_bridge_stopable;           // 电子桥是否可停止
-// extern ParamMonitor<int> mapping_border_startable;          // 边界编辑是否可开始
-// extern ParamMonitor<int> mapping_border_stopable;           // 边界编辑是否可停止
-// extern ParamMonitor<uint64_t> mapping_time;                 // 时间戳
-// extern ParamMonitor<uint64_t> mapping_task_id;              // 任务ID
+
+// 多地图列表信息
+struct MapListInfo {
+    int id;                         // 地图列表id
+    std::string map_id;             // 地图id
+    std::string map_file_name;      // 地图文件名
+    std::string md5;                // 地图md5
+    uint64_t time_stamp;            // 时间戳
+
+    MapListInfo() : id(0), map_id(""), map_file_name(""), md5(""), time_stamp(0) {}
+
+    MapListInfo(const Json::Value& json) : id(json["id"].asInt()), map_id(json["map_id"].asString()), map_file_name(json["map_file_name"].asString()), md5(json["md5"].asString()), time_stamp(json["time_stamp"].asUInt64()) {}
+
+    bool operator==(const MapListInfo& other) const {
+        return id == other.id && map_id == other.map_id && map_file_name == other.map_file_name && md5 == other.md5 && time_stamp == other.time_stamp;
+    }
+    bool operator!=(const MapListInfo& other) const {
+        return !(*this == other);
+    }
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapListInfo, id, map_id, map_file_name, md5, time_stamp)
+
+struct MultiMapsInfo {
+    std::vector<MapListInfo> map_list;
+    
+    bool operator==(const MultiMapsInfo& other) const {
+        return map_list == other.map_list;
+    }
+    
+    bool operator!=(const MultiMapsInfo& other) const {
+        return !(*this == other);
+    }
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MultiMapsInfo, map_list)
+extern ParamMonitor<MultiMapsInfo> multi_maps_info;         // 多地图信息
+extern std::string multi_maps_info_file_path;               // 多地图信息文件路径
+extern std::string multi_maps_info_file_name;               // 多地图信息文件名
+extern ParamMonitor<std::string> cur_used_multi_map_md5;     // 当前使用的多地图id
+extern ParamMonitor<std::string> has_uploaded_multi_map_md5; // 已经上传的多地图id
+extern ParamMonitor<int> sub_multi_map_state;               // 子多地图文件上传状态
 
 // 函数声明
 void on_init();

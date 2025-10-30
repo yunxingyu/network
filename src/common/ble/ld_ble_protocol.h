@@ -168,6 +168,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_DELETE_SUB_MAP,           Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP},
     {LdBleByteCmd::LD_BLE_CMD_SET_AREA,                 Protocol::EU_IotCmd::IOT_CMD_MAP_AREA_SET},
     {LdBleByteCmd::LD_BLE_CMD_SET_REGULAR,              Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR},
+    {LdBleByteCmd::LD_BLE_CMD_MULTI_MAP,                Protocol::EU_IotCmd::IOT_CMD_MULTI_MAP_CTL},
 };
 
 struct LDBleData {
