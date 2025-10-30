@@ -291,6 +291,25 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
     }
 
+    for(auto area : ridable_areas){
+        int id = area.id;
+        bool is_find_id = false;
+
+        for(auto& target_element : map_area_info.ridable_areas){
+            if(target_element.id == id){
+                is_find_id = true;
+                target_element = area; // 这里进行更新。主要为了解决修改某个骑线区的情况。
+                break;
+            }
+        }
+
+        if(!is_find_id){
+            map_area_info.ridable_areas.push_back(area);
+        }else{
+            LOGI("ridable_areas id is exist, need update. id = %d", id);
+        }
+    }
+
     for(auto area : custom_areas){
         int id = area.id;
         bool is_find_id = false;
@@ -362,10 +381,6 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
             LOGI("region_areas id is exist, need update.  id = %d", id);
         }
     }    
-
-    for(auto area : ridable_areas){
-        map_area_info.ridable_areas.push_back(area);
-    }
     
     map_area_info.area_id = GetCurrTsStr();
     SaveMapAreaInfo(map_area_info);
