@@ -398,6 +398,22 @@ int CtrlHandle::exec_handle(LDCtrlCmd::ExitRemote data)
     return 1;
 }
 
+int CtrlHandle::exec_handle(LDCtrlCmd::NestMowStart data)
+{
+    LOGD("CtrlHandle NestMowStart ...");
+    EventBusService::Instance()->SendEvent(EV_START_MOW_CHARGER_REGION_CMD);   
+    DevModelStatus::dev_model = DevModelStatus::EU_DevModel::MOW_NEST;
+    return 1;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::NestMowStop data)
+{
+    LOGD("CtrlHandle NestMowStop ...");
+    EventBusService::Instance()->SendEvent(EV_STOP_MOW_CHARGER_REGION_CMD);  
+    DevModelStatus::dev_model = DevModelStatus::EU_DevModel::IDLE; 
+    return 1;
+}
+
 int CtrlHandle::exec_handle(LDCtrlCmd::MowRemote data) {
     LOGD("CtrlHandle MowRemote Height:%d ctl:%d ... ", data.cutter_height, data.cutter_ctl);
     bool bret = false;

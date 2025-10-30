@@ -57,8 +57,10 @@ REGISTER_PROTOCOL (
     DeviceConfig,
     NetConfig,
     CleanMode,
-    MowRegularCtrl,
     MultiMapCtl
+    NestMowStart,
+    NestMowStop,
+    MowRegularCtrl
 )
 
 } // namespace name

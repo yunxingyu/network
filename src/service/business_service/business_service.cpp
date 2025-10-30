@@ -256,14 +256,28 @@ int BusinessService::exec_handle(LDCtrlCmd::AlgorithmFactoryTest data) {
 }
 
 int BusinessService::exec_handle(LDCtrlCmd::AntiLossRadius data) {
-        if (ctrl_handle_ptr_) {
+    if (ctrl_handle_ptr_) {
         return ctrl_handle_ptr_->exec_handle(data);
     }
     return -1;
 }
 
 int BusinessService::exec_handle(LDCtrlCmd::ExitRemote data){
-        if (ctrl_handle_ptr_) {
+    if (ctrl_handle_ptr_) {
+        return ctrl_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::NestMowStart data){
+    if (ctrl_handle_ptr_) {
+        return ctrl_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::NestMowStop data){
+    if (ctrl_handle_ptr_) {
         return ctrl_handle_ptr_->exec_handle(data);
     }
     return -1;

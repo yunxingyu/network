@@ -47,6 +47,9 @@ public:
 
     int exec_handle(LDCtrlCmd::ExitRemote data);
 
+    int exec_handle(LDCtrlCmd::NestMowStart data);
+    int exec_handle(LDCtrlCmd::NestMowStop data);
+
 private:
     int aws_s3_download_ota(LDCtrlCmd::OtaStart& data); // 下载固件
 

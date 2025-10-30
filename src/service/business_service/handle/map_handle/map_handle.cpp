@@ -155,6 +155,8 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
     if (data.state == BuildMappingStr[REMOTE_BUILD_FORBID_INIT]) {
         EventBusService::Instance()->SendEvent(EV_PREPROCESS_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_INIT]);
+        // 遥控禁区初始化时去除历史路径，避免把历史割草路径上传。
+        StopUploadMappingPathThread();
         LOGI("start forbid mapping\n");
         return 1;
 
@@ -281,7 +283,7 @@ void MapHandle::StopUploadMappingPathThread() {
     SHM_PATH->GetAllPathPoint(mow_path);
     auto vec = mow_path.path_points;
     if (!vec.empty())
-        vec.erase(vec.begin(), vec.end() - 1);   // 留下尾元素
+        vec.erase(vec.begin()+1, vec.end());
     SHM_PATH->AddPathPoint(vec,true);
 }
 
@@ -580,15 +582,15 @@ int MapHandle::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
 
 int MapHandle::exec_handle(LDCtrlCmd::BorderMappingCtrl data) {
     if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_INIT]) {
+        StopUploadMappingPathThread();
         EventBusService::Instance()->SendEvent(EV_APP_INIT_EDIT_MAP);
         ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_INIT]);
-        StopUploadMappingPathThread();
         return 1;
 
     } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_START]) {
+        StopUploadMappingPathThread();
         EventBusService::Instance()->SendEvent(EV_APP_START_EDIT_MAP);
         ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_START]);
-        StopUploadMappingPathThread();
         return 1;
 
     } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_PROCESS]) {
@@ -625,7 +627,9 @@ int MapHandle::exec_handle(LDCtrlCmd::BorderMappingCtrl data) {
         return 1;
 
     } else if (data.state == BuildBorderStr[REMOTE_BUILD_BORDER_RESTART]) {
+        StopUploadMappingPathThread();
         EventBusService::Instance()->SendEvent(EV_APP_STOP_EDIT_MAP);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
         EventBusService::Instance()->SendEvent(EV_APP_INIT_EDIT_MAP);
         ReplyBuildMapCmd("ctl_building_border", BuildBorderStr[REMOTE_BUILD_BORDER_RESTART]);
         return 1;

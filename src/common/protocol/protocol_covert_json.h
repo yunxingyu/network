@@ -530,6 +530,16 @@ public:
         return true;
     }
 
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, NestMowStart &protocol_data){
+        LOGD("NestMowStart recv msg: %s", data);
+        return true;
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, NestMowStop &protocol_data){
+        LOGD("NestMowStop recv msg: %s", data);
+        return true;
+    }
+
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqAllMappingPath &protocol_data)
     {
         LOGD("ReqAllMappingPath recv msg: %s", data);
