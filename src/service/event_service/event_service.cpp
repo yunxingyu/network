@@ -109,6 +109,7 @@ EventBusService::EventBusService() {
         {EV_MOWER_DEBUGGER_AREA_SET, std::bind(&EventBusService::ev_mower_debuger_area_set, this, std::placeholders::_1)},
         {EV_DEBUGER_FIRMWARE_DOWNLOAD_START, std::bind(&EventBusService::ev_download_firmware, this, std::placeholders::_1)},
         {EV_NAVI_MAP_LOAD_SUCCESS, std::bind(&EventBusService::ev_navi_map_load_success_handle, this, std::placeholders::_1)},
+        {EV_DELETE_SUB_REGION_DONE, std::bind(&EventBusService::ev_delete_sub_region_done_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -790,5 +791,24 @@ void EventBusService::ev_navi_map_load_success_handle(EvMsg& msg) {
 
         // TODO:上面属性都没有变化时，依然要更新map_status_changed标志，让app重新拉取地图状态
         FileParamInfo::map_status_changed = true;
+    }
+}
+
+void EventBusService::ev_delete_sub_region_done_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_delete_sub_region_done_handle");
+
+    std::string map_id;
+    if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id) && RemoteMapManager::Instance()->BuildIotMapTarGz()) {
+        FileParamInfo::cur_used_map_id = map_id;
+        if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {
+            FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+        }
+    } else {
+        FileParamInfo::cur_used_map_id = "";
+        FileParamInfo::has_uploaded_map_id = "";
+        FileParamInfo::cur_used_path_id = "";
+        FileParamInfo::has_uploaded_path_id = "";
+        FileParamInfo::cur_used_area_id = "";
+        FileParamInfo::has_uploaded_area_id = "";
     }
 }
