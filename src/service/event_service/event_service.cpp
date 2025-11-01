@@ -114,6 +114,7 @@ EventBusService::EventBusService() {
         {EV_NAVI_MAP_LOAD_SUCCESS, std::bind(&EventBusService::ev_navi_map_load_success_handle, this, std::placeholders::_1)},
         {EV_NAVI_UPDATE_PARAM, std::bind(&EventBusService::ev_navi_update_param_handle, this, std::placeholders::_1)},
         {EV_NAVI_UPDATE_RIDABLE_BORDER_PARAM, std::bind(&EventBusService::ev_navi_update_ridable_border_param_handle, this, std::placeholders::_1)},
+        {EV_DELETE_SUB_REGION_DONE, std::bind(&EventBusService::ev_delete_sub_region_done_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -900,4 +901,23 @@ void EventBusService::ev_navi_update_ridable_border_param_handle(EvMsg& msg){
     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
     RemoteMapManager::Instance()->BuildIotMapTarGz();
+}
+
+void EventBusService::ev_delete_sub_region_done_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_delete_sub_region_done_handle");
+
+    std::string map_id;
+    if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id) && RemoteMapManager::Instance()->BuildIotMapTarGz()) {
+        FileParamInfo::cur_used_map_id = map_id;
+        if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {
+            FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+        }
+    } else {
+        FileParamInfo::cur_used_map_id = "";
+        FileParamInfo::has_uploaded_map_id = "";
+        FileParamInfo::cur_used_path_id = "";
+        FileParamInfo::has_uploaded_path_id = "";
+        FileParamInfo::cur_used_area_id = "";
+        FileParamInfo::has_uploaded_area_id = "";
+    }
 }
