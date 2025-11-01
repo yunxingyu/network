@@ -31,6 +31,9 @@
 #include "navi_stat.h"
 #include <filesystem>
 #include "plan_manager.h"
+#include "map_area_json.h"
+#include "shm_navi_map.h"
+#include "map_area_json.h"
 
 namespace fs = std::filesystem;
 
@@ -109,6 +112,8 @@ EventBusService::EventBusService() {
         {EV_MOWER_DEBUGGER_AREA_SET, std::bind(&EventBusService::ev_mower_debuger_area_set, this, std::placeholders::_1)},
         {EV_DEBUGER_FIRMWARE_DOWNLOAD_START, std::bind(&EventBusService::ev_download_firmware, this, std::placeholders::_1)},
         {EV_NAVI_MAP_LOAD_SUCCESS, std::bind(&EventBusService::ev_navi_map_load_success_handle, this, std::placeholders::_1)},
+        {EV_NAVI_UPDATE_PARAM, std::bind(&EventBusService::ev_navi_update_param_handle, this, std::placeholders::_1)},
+        {EV_NAVI_UPDATE_RIDABLE_BORDER_PARAM, std::bind(&EventBusService::ev_navi_update_ridable_border_param_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -791,4 +796,108 @@ void EventBusService::ev_navi_map_load_success_handle(EvMsg& msg) {
         // TODO:上面属性都没有变化时，依然要更新map_status_changed标志，让app重新拉取地图状态
         FileParamInfo::map_status_changed = true;
     }
+}
+
+void EventBusService::ev_navi_update_param_handle(EvMsg& msg){
+    MapAreaJson::MapAreaInfo map_area_info;
+    RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+    
+    // 更新分区id
+    auto region_areas = map_area_info.region_areas;
+    for(auto area : region_areas){
+        bool is_find_id = false;
+        int id = SHM_NAVIMAP->GetCurID(area.x,area.y);
+        LOGD("region_areas x:%d,y:%d,id:%d", area.x, area.y, id);
+        if (id >= 0 && id <= 99) {
+            area.id = id;
+            for(auto &target_element : map_area_info.region_areas){
+                if(target_element.id == id){
+                    is_find_id = true;
+                    target_element = area; // 这里进行更新。
+                    break;
+                }
+            }
+        }
+        if(!is_find_id){
+            map_area_info.region_areas.push_back(area);
+            LOGI("region_areas id need update.  id = %d", id);
+        }else{
+            LOGI("region_areas id is exist, need update.  id = %d", id);
+        }
+    } 
+    // 删除重复id
+    std::vector<MapAreaJson::RegionArea> tmp;
+    for (const auto &item : map_area_info.region_areas) {
+        int x = item.x;
+        int y = item.y;
+        int id = item.id;
+        LOGD("x:%d,y:%d,id:%d", x, y, id);
+        bool is_repeat = false;
+        for (const auto &item2 : tmp) {
+            int x2 = item2.x;
+            int y2 = item2.y;
+            int id2 = item2.id;     
+            LOGD("x2:%d,y2:%d,id2:%d", x2, y2, id2);
+            if (id == id2 && (x != x2 || y != y2)) {
+                is_repeat = true;
+                LOGD("has find id[%d] is repeat", id);
+                break;
+            }       
+        }
+        if (is_repeat == false) {
+            tmp.push_back(item);
+        }
+    }
+    char area_time_str[32] = {0};
+    uint64_t now = GetSystemTick();
+    tm *t = GetSystemLocalTime(now);
+    snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    map_area_info.area_id = std::string(area_time_str);
+    map_area_info.region_areas = tmp;
+    RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
+
+    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+    RemoteMapManager::Instance()->BuildIotMapTarGz();
+}
+
+void EventBusService::ev_navi_update_ridable_border_param_handle(EvMsg& msg){
+    MapAreaJson::MapAreaInfo map_area_info;
+    RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+
+    std::vector<uint32_t> invalid_ride_ids;
+    if (SHM_NAVIMAP->GetInvalidRideIds(invalid_ride_ids) == false) {
+        return;
+    }
+
+    // 判断骑线区域无效id
+    auto ridable_areas = map_area_info.ridable_areas;
+    std::vector<MapAreaJson::RidArea> tmp;
+    for(auto area : ridable_areas){
+        int id = area.id;
+        LOGD("search_id:%d", id);
+        bool is_invalid = false;  
+        for (int i = 0; i < static_cast<int>(invalid_ride_ids.size()); i++) {
+            if (invalid_ride_ids[i] == static_cast<unsigned int>(id)) {
+                LOGD("find id:%d", invalid_ride_ids[i]);
+                is_invalid = true;
+                break;
+            }
+        }  
+        if (is_invalid == false) {
+            tmp.push_back(area);
+        }    
+    }
+
+    char area_time_str[32] = {0};
+    uint64_t now = GetSystemTick();
+    tm *t = GetSystemLocalTime(now);
+    snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    map_area_info.area_id = std::string(area_time_str);
+    map_area_info.ridable_areas = tmp;
+    RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
+
+    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+    RemoteMapManager::Instance()->BuildIotMapTarGz();
 }

@@ -486,6 +486,7 @@ void RemoteMapManager::SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
 {
     nlohmann::json root_json = map_area_info;
     std::string buffer = root_json.dump();
+    LOGD("RemoteMapManager::SaveMapAreaInfo [%s]",buffer.c_str());
     FileUtils::WriteBinaryFile(AREA_SETTING, buffer.c_str(), strlen(buffer.c_str()));
 
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
