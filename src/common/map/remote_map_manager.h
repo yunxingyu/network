@@ -166,11 +166,14 @@ public:
      */
     std::string GetAreaId();
 
+    void NaviUpdateParam();
+
+    void NaviUpdateRidableBorderParam();
+
+private:
     void GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
 
     void SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
-
-private:
 
     void GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info);
 
