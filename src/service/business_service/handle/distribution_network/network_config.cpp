@@ -305,7 +305,7 @@ void NetworkConfig::CheckNetworkState() {
                 CheckLocalNetworkConnection();
 
                 static int last_wifi_rssi = -1;
-                if (wifi_rssi < -58) {
+                if (wifi_rssi < WIFI_POOR_RSSI_THRESHOLD) {
                     if (last_wifi_rssi != wifi_rssi) {
                         LOGD("wifi_rssi:%d", wifi_rssi);
                     }
