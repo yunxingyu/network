@@ -374,6 +374,12 @@ void NetworkConfig::CheckNetworkState() {
         }
     }
     
+    bool is_exit_4g = IsExist4GNet();   // 4G是否存在
+    int register_status = -1;           // 4G注册状态,前后统一用单一变量判断,避免状态漏掉
+    if (is_exit_4g) {
+        register_status = Check4GRegisterStatus();
+    }
+
     switch (wlan0_model_) {
     case WM_NULL:
     case WM_AP:
@@ -387,10 +393,10 @@ void NetworkConfig::CheckNetworkState() {
             if (usb0_model_ == UM_NULL) {
                 LOGD("wlan0_model_:%d need open 4G", wlan0_model_.load());
                 // 无网络，拉起4G，4g开启成功再切换网络
-                if (Connect24GNet() == 0) {
+                if (Connect24GNet() == 0 && (register_status == 1 || register_status == 5)) {
                     ResetMqtt();
-                }else{
-                    LOGW("wlan0_model_[%d] Connect24GNet faild!", wlan0_model_.load());
+                } else {
+                    LOGW("wlan0_model_[%d] register status[%d] connect 4G faild!", wlan0_model_.load(), register_status);
                 }
             }
         }
@@ -399,10 +405,10 @@ void NetworkConfig::CheckNetworkState() {
     case WM_STA: {
         if (new_wlan0_mode == WM_NULL || new_wlan0_mode == WM_AP || new_wlan0_mode == WM_STA_POOR) {
             LOGD("wlan0_model_ from %d to %d, need open 4G", wlan0_model_.load(), new_wlan0_mode);
-            if (Connect24GNet() == 0) {
+            if (Connect24GNet() == 0 && (register_status == 1 || register_status == 5)) {
                 ResetMqtt();
-            }else{
-                LOGW("wlan0_model_[%d] Connect24GNet faild!", wlan0_model_.load());
+            } else {
+                LOGW("wlan0_model_[%d] register status[%d] connect 4G faild!", wlan0_model_.load(), register_status);
             }
         }
         break;
@@ -434,15 +440,9 @@ void NetworkConfig::CheckNetworkState() {
     }
 
     char ip_4g_address[16] = "";
-    if (IsExist4GNet() == true) {
-        // 检查4G注网状态；
-        int stat = Check4GRegisterStatus();
-        if (stat != 1 && stat != 5) {
-            LOGE("4G register error, stat:%d", stat);
-        }else{
-            SystemUtils::GetIp(ip_4g_address, "usb0", sizeof(ip_4g_address));
-            new_usb0_mode = UM_4G;            
-        }
+    if (is_exit_4g && (register_status == 1 || register_status == 5)) {
+        SystemUtils::GetIp(ip_4g_address, "usb0", sizeof(ip_4g_address));
+        new_usb0_mode = UM_4G;
     } else {
         new_usb0_mode = UM_NULL;
     }

@@ -202,15 +202,19 @@ LDSpace::LD4GModuleManager::LD4GModuleManager() {
 LDSpace::LD4GModuleManager::~LD4GModuleManager()  {  }
 
 void LDSpace::LD4GModuleManager::Run() {
-    static long long prev = GetSystemTickMs();
+    static long long prev = 0;        // 初始化为0，确保第一次调用时能够执行检测
+    static bool is_first_run = true;  // 标记是否为第一次调用
     auto curr = GetSystemTickMs();
     const int NORMAL_INTERVAL_SEC = 30;     // 正常检测周期
     const int ERROR_INTERVAL_SEC = 18;      // 错误状态下的检测周期
     int waitts = (m_net_error_count_ > 0) ? ERROR_INTERVAL_SEC : NORMAL_INTERVAL_SEC;
-    if (curr - prev < waitts * 1000ULL) {
+    
+    // 第一次调用时，直接执行检测；后续调用才检查时间间隔
+    if (is_first_run == false && curr - prev < waitts * 1000ULL) {
         return;
     }
-    prev = curr;           // 避免频率过高
+    is_first_run = false;
+    prev = curr;
     if (0 == m_reset_ts_ms_) { // m_reset_ts_ms_ 不等于0，说明正在重启。不获取状态。
         if(!check4GFdIsOpen()){
             auto rrr = OpenOrClose4GFd(true);
@@ -362,7 +366,7 @@ void LDSpace::LD4GModuleManager::praseCSQ(const std::string &str) {
         }
         LOGI("praseCSQ.  m_4g_rssi_:%d ...  ", m_4g_rssi_);
     } else {
-        LOGE("praseCEREG.  222 error ...  ");
+        LOGE("praseCSQ.  222 error ...  ");
     }
 }
 

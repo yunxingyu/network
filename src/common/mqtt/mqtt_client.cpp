@@ -206,7 +206,7 @@ namespace Net {
     }
 
     void MqttClient::DisconnectClient() {
-        LOGI("disconnect client. is_connected_:%d", (int)is_connected_);
+        // LOGI("disconnect client. is_connected_:%d", (int)is_connected_);
         std::lock_guard<std::mutex> lock(client_mutex_);
         if (!is_connected_) {
             return;

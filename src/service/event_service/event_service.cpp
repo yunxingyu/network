@@ -169,12 +169,14 @@ void EventBusService::MonitorThread() {
             auto it = event_map.find(msg.id);
             if (it != event_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
+                
                 int event_code = it->second;
                 event_list_.push(event_code);
             }
             it = error_map.find(msg.id);
             if (it != error_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
+
                 int err_code = it->second;
                 error_list_.push(err_code);
             }
@@ -194,20 +196,22 @@ void EventBusService::MessageProcessThread() {
     while (is_monitor_thread_running_) {
         while (event_list_.empty() == false) {
             int code = event_list_.front();
+            DevDataStatus::event_code = code;
             if (code != 0) {
                 SendDeviceCode("event", code);
             }
-            DevDataStatus::event_code = code;
+            
             LOGI("current_event_code:%d\n", code);
             event_list_.pop();
         }
 
         while (error_list_.empty() == false) {
             int code = error_list_.front();
+            DevDataStatus::err_code = code;
             if (code != 0) {
                 SendDeviceCode("error", code);
             }
-            DevDataStatus::err_code = code;
+            
             LOGI("current_err_code:%d\n", code);
             error_list_.pop();
         }
