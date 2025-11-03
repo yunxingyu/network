@@ -31,6 +31,7 @@
 #include "navi_stat.h"
 #include <filesystem>
 #include "plan_manager.h"
+#include "remote_map_manager.h"
 
 namespace fs = std::filesystem;
 
@@ -109,6 +110,8 @@ EventBusService::EventBusService() {
         {EV_MOWER_DEBUGGER_AREA_SET, std::bind(&EventBusService::ev_mower_debuger_area_set, this, std::placeholders::_1)},
         {EV_DEBUGER_FIRMWARE_DOWNLOAD_START, std::bind(&EventBusService::ev_download_firmware, this, std::placeholders::_1)},
         {EV_NAVI_MAP_LOAD_SUCCESS, std::bind(&EventBusService::ev_navi_map_load_success_handle, this, std::placeholders::_1)},
+        {EV_NAVI_UPDATE_PARAM, std::bind(&EventBusService::ev_navi_update_param_handle, this, std::placeholders::_1)},
+        {EV_NAVI_UPDATE_RIDABLE_BORDER_PARAM, std::bind(&EventBusService::ev_navi_update_ridable_border_param_handle, this, std::placeholders::_1)},
         {EV_DELETE_SUB_REGION_DONE, std::bind(&EventBusService::ev_delete_sub_region_done_handle, this, std::placeholders::_1)},
     };
 
@@ -792,6 +795,14 @@ void EventBusService::ev_navi_map_load_success_handle(EvMsg& msg) {
         // TODO:上面属性都没有变化时，依然要更新map_status_changed标志，让app重新拉取地图状态
         FileParamInfo::map_status_changed = true;
     }
+}
+
+void EventBusService::ev_navi_update_param_handle(EvMsg& msg){
+    RemoteMapManager::Instance()->NaviUpdateParam();
+}
+
+void EventBusService::ev_navi_update_ridable_border_param_handle(EvMsg& msg){
+    RemoteMapManager::Instance()->NaviUpdateRidableBorderParam();
 }
 
 void EventBusService::ev_delete_sub_region_done_handle(EvMsg& msg) {
