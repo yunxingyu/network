@@ -30,8 +30,8 @@ void BleClient::OnInit() {
             LOGI("Serial Number [sn]: %s\n", sn.c_str());
         }
         std::string model = "";
-        if (machine_info.isMember("model") && machine_info["model"].isString()) {
-            model = machine_info["model"].asString();
+        if (machine_info.isMember("category") && machine_info["category"].isString()) {
+            model = machine_info["category"].asString();
             LOGI("Model: %s\n", model.c_str());
         }
         ModProductInfoFb product_info;
