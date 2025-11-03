@@ -43,7 +43,7 @@ void BleClient::OnInit() {
             model = "MOWER";
         }
         if (sn.empty()) {
-            sn = "testtesttesttest";
+            sn = "noSN";
         }
         char ble_name[16] = {0};
         snprintf(ble_name, sizeof(ble_name), "%s_%s", model.c_str(), sn.substr(sn.length() - 4).c_str());
