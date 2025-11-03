@@ -73,25 +73,26 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
     SetAdvParam();
     bt_manager_le_set_random_address();
 
-    if (ble_name_chr == nullptr && ble_broadcast == nullptr) {
-        Json::Value machine_info;
-        if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info) == false) {
-            LOGE("Read json from file %s failed", MACHINE_INFO_PATH);
-            return;
-        }
-        std::string sn;
-        if (machine_info.isMember("sn") && machine_info["sn"].isString()) {
-            sn = machine_info["sn"].asString();
-            LOGI("Serial Number [sn]: %s\n", sn.c_str());
-        }
-
+    Json::Value machine_info;
+    if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info) == false) {
+        LOGE("Read json from file %s failed", MACHINE_INFO_PATH);
+        return;
+    }
+    std::string sn;
+    if (machine_info.isMember("sn") && machine_info["sn"].isString()) {
+        sn = machine_info["sn"].asString();
+        LOGI("Serial Number [sn]: %s\n", sn.c_str());
+    }
+    if (ble_name_chr == nullptr) {
         snprintf(ble_name_, sizeof(ble_name_), "MOWER_%s", sn.c_str() + 12);
-        snprintf(broadcast_info_, sizeof(broadcast_info_), "%s_%d", sn.c_str(), BLE_PROTOCOL_VERSION);
     } else {
         snprintf(ble_name_, sizeof(ble_name_), ble_name_chr);
+    }
+    if (ble_broadcast == nullptr) {
+        snprintf(broadcast_info_, sizeof(broadcast_info_), "%s_%d", sn.c_str(), BLE_PROTOCOL_VERSION);
+    } else {
         snprintf(broadcast_info_, sizeof(broadcast_info_), ble_broadcast);
     }
-
     LOGI("ble_name_:%s, broadcast_info_:%s", ble_name_, broadcast_info_);
 }
 

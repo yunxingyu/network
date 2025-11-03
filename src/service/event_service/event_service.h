@@ -171,6 +171,9 @@ private:
 
     inline void ev_navi_map_load_success_handle(EvMsg& msg);
 
+    inline void ev_navi_update_param_handle(EvMsg& msg);
+
+    inline void ev_navi_update_ridable_border_param_handle(EvMsg& msg);
     // 删除子区域完成, 更新地图状态
     inline void ev_delete_sub_region_done_handle(EvMsg& msg);
 

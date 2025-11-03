@@ -10,6 +10,7 @@
 #include "ld_log.h"
 #include <cstdio>
 #include "ble_file_transfer.h"
+#include "dev_shm.h"
 
 BleClient::BleClient() : ModelBle() {
 }
@@ -20,7 +21,38 @@ BleClient::~BleClient() {
 }
 
 void BleClient::OnInit() {
-    BLE_SERVICE->Init();
+    // TODO:蓝牙广播名字 产品型号_SN后4位
+    Json::Value machine_info;
+    if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info)) {
+        std::string sn;
+        if (machine_info.isMember("sn") && machine_info["sn"].isString()) {
+            sn = machine_info["sn"].asString();
+            LOGI("Serial Number [sn]: %s\n", sn.c_str());
+        }
+        std::string model = "";
+        if (machine_info.isMember("category") && machine_info["category"].isString()) {
+            model = machine_info["category"].asString();
+            LOGI("Model: %s\n", model.c_str());
+        }
+        ModProductInfoFb product_info;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info);
+        if (model.empty()) {
+            model = product_info.model;
+        }
+        if (model.empty()) {
+            model = "MOWER";
+        }
+        if (sn.empty()) {
+            sn = "noSN";
+        }
+        char ble_name[16] = {0};
+        snprintf(ble_name, sizeof(ble_name), "%s_%s", model.c_str(), sn.substr(sn.length() - 4).c_str());
+        BLE_SERVICE->Init(ble_name, nullptr);
+    } else {
+        LOGE("Read json from file %s failed", MACHINE_INFO_PATH);
+        BLE_SERVICE->Init();
+    }
+    
     BLE_SERVICE->RegisterBtConnectionCallback([this](char *addr, gatts_connection_event_t event, int err) {
         GatConnectCb(addr, event, err);
     });
