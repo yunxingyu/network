@@ -60,7 +60,7 @@ typedef enum {
 
 #define POOR_WIFI_RSSI_TIMES    30
 #define ERROR_4G_TIME   30 * 1000   // WiFi与路由断开连接，4G异常
-#define WIFI_NO_NET_TIMES   4           // 检测路由无网络
+#define WIFI_NO_NET_TIMES   2           // 检测路由无网络
 #define CHECK_WIFI_TIME     30 * 1000   // 检测路由是否有网络间隔时间 单位[ms]
 #define STA_CHECK_WIFI_TIME 3 * 60 * 1000   // 网络正常时检测路由是否能上网间隔时间 单位[ms]
 #define WIFI_POOR_RSSI_THRESHOLD -69   // WiFi信号强度阈值

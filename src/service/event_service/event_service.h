@@ -177,6 +177,9 @@ private:
     // 删除子区域完成, 更新地图状态
     inline void ev_delete_sub_region_done_handle(EvMsg& msg);
 
+    inline void ev_active_mow_region_handle(EvMsg& msg);
+    inline void ev_active_mow_auto_region_handle(EvMsg& msg);
+
 private:
     bool is_monitor_thread_running_ {true};
     std::map<EV_ID, std::function<void(EvMsg&)>> event_map_handle_;

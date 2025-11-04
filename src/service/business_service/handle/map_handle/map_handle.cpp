@@ -3,7 +3,6 @@
 #include "connect_status.h"
 #include "date_time.h"
 #include "default_config.h"
-#include "dev_data_status.h"
 #include "event_service.h"
 #include "file_param_info.h"
 #include "file_utils.h"
@@ -155,8 +154,6 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
     if (data.state == BuildMappingStr[REMOTE_BUILD_FORBID_INIT]) {
         EventBusService::Instance()->SendEvent(EV_PREPROCESS_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_INIT]);
-        // 遥控禁区初始化时去除历史路径，避免把历史割草路径上传。
-        StopUploadMappingPathThread();
         LOGI("start forbid mapping\n");
         return 1;
 
@@ -279,13 +276,6 @@ void MapHandle::StopUploadMappingPathThread() {
     if (send_path_thread_status_ == true) {
         send_path_thread_status_ = false;
     }
-    // 只保留最后一个点，避免无关的历史路径数据上报；
-    MowPath mow_path;
-    SHM_PATH->GetAllPathPoint(mow_path);
-    auto vec = mow_path.path_points;
-    if (!vec.empty())
-        vec.erase(vec.begin()+1, vec.end());
-    SHM_PATH->AddPathPoint(vec,true);
 }
 
 void MapHandle::SendMappingPathClosed(uint8_t data) {
@@ -321,8 +311,9 @@ int MapHandle::GetAllPath(LDCtrlCmd::MappingCtrl &data) {
 int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
 {
     LOGD("MapHandle::ReqAllMappingPath =========");
-    last_start_pos_ = data.start_pos == 0 ? cur_start_pos_ : data.start_pos;
-    last_send_pos_ = 0;
+    // last_start_pos_ = data.start_pos == 0 ? cur_start_pos_ : data.start_pos;
+    // last_send_pos_ = 0;
+    last_upload_all_path_pos_ = data.start_pos == 0 ? cur_start_pos_ : data.start_pos;
     is_upload_all_path = true;
     return 1;
 }
@@ -342,7 +333,7 @@ void MapHandle::UploadMappingPath() {
 
     while (send_path_thread_status_) {
         if (is_upload_all_path) {
-            uint32_t pos = last_start_pos_;
+            uint32_t pos = last_upload_all_path_pos_;
             while (send_path_thread_status_) {
                 MowPath buff = {};
                 uint32_t cur_send_pos = pos;

@@ -117,6 +117,8 @@ void on_init()
     cutter_height.RegisterChangedCallback([](int value) { changed_cutter_height(value); });
     mow_head.RegisterChangedCallback([](int value) { changed_mow_head(value); });
     rid_switch.RegisterChangedCallback([](int value) { changed_rid_switch(value); });
+    pobctl_switch.RegisterChangedCallback([](int value) { changed_pobctl_switch(value); });
+    pobctl_level.RegisterChangedCallback([](int value) { changed_pobctl_level(value); });
     enable_adaptive_head.RegisterChangedCallback([](int value) { changed_enable_adaptive_head(value); });
     nest_switch.RegisterChangedCallback([](int value) { changed_nest_switch(value); });
     rain_switch.RegisterChangedCallback([](int value) { changed_rain_switch(value); });
@@ -338,6 +340,8 @@ void init_config()
     cutter_height.reset(DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50));
     mow_head.reset(DevShmObj::dev_cfg_shm.GetInt("mow_head", 0));
     rid_switch.reset(DevShmObj::dev_cfg_shm.GetInt("mow_ride_border", 0));
+    pobctl_switch.reset(DevShmObj::dev_cfg_shm.GetInt("visual_ignore_obstacle_switch", 1));
+    pobctl_level.reset(DevShmObj::dev_cfg_shm.GetInt("obstacle_avoid_level", 1));
     enable_adaptive_head.reset(DevShmObj::dev_cfg_shm.GetInt("enable_adaptive_head", 0));
     nest_switch.reset(DevShmObj::dev_cfg_shm.GetInt("mow_nest", 0));
     mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("mow_count", 1));

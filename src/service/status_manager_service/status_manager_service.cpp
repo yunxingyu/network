@@ -1,6 +1,5 @@
 #include "status_manager_service.h"
 #include "connect_status.h"
-#include "dev_data_status.h"
 #include "dev_model_status.h"
 #include "dev_param_info.h"
 #include "file_param_info.h"
@@ -17,7 +16,6 @@
 
 StatusManagerService::StatusManagerService() {
     ConnectedStatus::on_init();
-    DevDataStatus::on_init();
     DevModelStatus::on_init();
     DevParamInfo::on_init();
     MachineInfo::on_init();
@@ -269,7 +267,6 @@ void StatusManagerService::PushStatus(bool is_push_all, EU_PlatformType push_pla
 
 void StatusManagerService::ResetChangeStatus(nlohmann::json &status_json) {
     ConnectedStatus::get_changed_status(status_json);
-    DevDataStatus::get_changed_status(status_json);
     DevModelStatus::get_changed_status(status_json);
     DevParamInfo::get_changed_status(status_json);
     FileParamInfo::get_changed_status(status_json);
@@ -278,7 +275,6 @@ void StatusManagerService::ResetChangeStatus(nlohmann::json &status_json) {
 
 void StatusManagerService::GetAllStatus(nlohmann::json &status_json) {
     ConnectedStatus::get_all_status(status_json);
-    DevDataStatus::get_all_status(status_json);
     DevModelStatus::get_all_status(status_json);
     DevParamInfo::get_all_status(status_json);
     FileParamInfo::get_all_status(status_json);

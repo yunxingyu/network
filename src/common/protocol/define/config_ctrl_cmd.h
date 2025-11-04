@@ -58,8 +58,8 @@ struct DeviceConfig
     std::optional<int> rain_continue_time;  // 断点续割时间
     std::optional<int> anti_loss_switch;    // 防丢开关
     std::optional<int> anti_loss_radius;    // 防丢半径
-    std::optional<int> pobctl_switch;       // 窝边割草避障开关
-    std::optional<int> pobctl_level;        // 窝边割草避障等级
+    std::optional<int> pobctl_switch;       // 视觉避障开关
+    std::optional<int> pobctl_level;        // 视觉避障等级
     std::optional<int> volume;              // 音量
     std::optional<int> camera_switch;       // 相机异常继续干开关
 };
