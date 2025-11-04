@@ -227,4 +227,5 @@ private:
     uint32_t last_start_pos_        {0};        // 前一次发送的路径起始点位
     uint32_t last_send_pos_         {0};        // 前一次发送的路径点数
     uint32_t cur_start_pos_         {0};        // 当前建图路径起始点位
+    uint32_t last_upload_all_path_pos_  {0};    // 前一次上报所有路径的起始点位
 };

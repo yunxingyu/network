@@ -312,8 +312,9 @@ int MapHandle::GetAllPath(LDCtrlCmd::MappingCtrl &data) {
 int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
 {
     LOGD("MapHandle::ReqAllMappingPath =========");
-    last_start_pos_ = data.start_pos == 0 ? cur_start_pos_ : data.start_pos;
-    last_send_pos_ = 0;
+    // last_start_pos_ = data.start_pos == 0 ? cur_start_pos_ : data.start_pos;
+    // last_send_pos_ = 0;
+    last_upload_all_path_pos_ = data.start_pos == 0 ? cur_start_pos_ : data.start_pos;
     is_upload_all_path = true;
     return 1;
 }
@@ -333,7 +334,7 @@ void MapHandle::UploadMappingPath() {
 
     while (send_path_thread_status_) {
         if (is_upload_all_path) {
-            uint32_t pos = last_start_pos_;
+            uint32_t pos = last_upload_all_path_pos_;
             while (send_path_thread_status_) {
                 MowPath buff = {};
                 uint32_t cur_send_pos = pos;
