@@ -277,13 +277,6 @@ void MapHandle::StopUploadMappingPathThread() {
     if (send_path_thread_status_ == true) {
         send_path_thread_status_ = false;
     }
-    // 只保留最后一个点，避免无关的历史路径数据上报；
-    // MowPath mow_path;
-    // SHM_PATH->GetAllPathPoint(mow_path);
-    // auto vec = mow_path.path_points;
-    // if (!vec.empty())
-    //     vec.erase(vec.begin()+1, vec.end());
-    // SHM_PATH->AddPathPoint(vec,true);
 }
 
 void MapHandle::SendMappingPathClosed(uint8_t data) {
