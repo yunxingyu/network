@@ -41,9 +41,6 @@ extern ParamMonitor<std::string> has_uploaded_area_id;    //已经上传的区�
 extern ParamMonitor<std::string> cur_used_plan_id;     // 当前使用的预约割草计划id,每次修改时更新
 extern ParamMonitor<std::string> has_uploaded_plan_id; // 已经上传的预约割草计划id,每次上传成功时更新
 
-extern ParamMonitor<std::string> region_area; // 选区割草
-extern bool need_upload_region_area;
-
 extern uint32_t map_area; // 地图大小    
 
 extern ParamMonitor<int> map_state;             // 地图文件上传状态

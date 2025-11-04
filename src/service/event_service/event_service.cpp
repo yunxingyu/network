@@ -4,7 +4,6 @@
 #include "connect_status.h"
 #include "data_protocol.h"
 #include "date_time.h"
-#include "dev_data_status.h"
 #include "dev_model_status.h"
 #include "dev_param_info.h"
 #include "dev_shm.h"
@@ -113,6 +112,8 @@ EventBusService::EventBusService() {
         {EV_NAVI_UPDATE_PARAM, std::bind(&EventBusService::ev_navi_update_param_handle, this, std::placeholders::_1)},
         {EV_NAVI_UPDATE_RIDABLE_BORDER_PARAM, std::bind(&EventBusService::ev_navi_update_ridable_border_param_handle, this, std::placeholders::_1)},
         {EV_DELETE_SUB_REGION_DONE, std::bind(&EventBusService::ev_delete_sub_region_done_handle, this, std::placeholders::_1)},
+        {EV_ACTIVE_MOW_REGION, std::bind(&EventBusService::ev_active_mow_region_handle, this, std::placeholders::_1)},
+        {EV_ACTIVE_MOW_AUTO_REGION, std::bind(&EventBusService::ev_active_mow_auto_region_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -196,7 +197,7 @@ void EventBusService::MessageProcessThread() {
     while (is_monitor_thread_running_) {
         while (event_list_.empty() == false) {
             int code = event_list_.front();
-            DevDataStatus::event_code = code;
+            DevModelStatus::event_code = code;
             if (code != 0) {
                 SendDeviceCode("event", code);
             }
@@ -207,7 +208,7 @@ void EventBusService::MessageProcessThread() {
 
         while (error_list_.empty() == false) {
             int code = error_list_.front();
-            DevDataStatus::err_code = code;
+            DevModelStatus::err_code = code;
             if (code != 0) {
                 SendDeviceCode("error", code);
             }
@@ -344,8 +345,8 @@ void EventBusService::ev_factory_reset_handle(EvMsg &msg) {
 }
 
 void EventBusService::ev_anti_loss_pose_update_handle(EvMsg &msg) {
-    DevDataStatus::anti_loss_pose = *((ModAntiLossPose *)msg.data);
-    DevDataStatus::change_anti_loss_pose();
+    DevModelStatus::anti_loss_pose = *((ModAntiLossPose *)msg.data);
+    DevModelStatus::change_anti_loss_pose();
 }
 
 void EventBusService::ev_mow_start_handle(EvMsg &msg) {
@@ -373,8 +374,7 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     nlohmann::json j = {
         {"points", nlohmann::json::array()}
     };
-    FileParamInfo::region_area = j.dump();
-    FileParamInfo::need_upload_region_area = true;
+    DevModelStatus::region_area = j.dump();
 
     FileParamInfo::sub_map_state = UPLOAD_NOT_NEEDED;
     FileParamInfo::sub_area_state = UPLOAD_NOT_NEEDED;
@@ -559,7 +559,7 @@ void EventBusService::ev_recv_time_update_handle(EvMsg& msg)
 
 void EventBusService::ev_error_clearcode(EvMsg& msg){
     LOGD("EventBusService::ev_error_clearcode");
-    DevDataStatus::err_code = 0;
+    DevModelStatus::err_code = 0;
 }
 
 void EventBusService::ev_factory_reset_success(EvMsg& msg){
@@ -825,5 +825,21 @@ void EventBusService::ev_delete_sub_region_done_handle(EvMsg& msg) {
         FileParamInfo::has_uploaded_path_id = "";
         FileParamInfo::cur_used_area_id = "";
         FileParamInfo::has_uploaded_area_id = "";
+    }
+}
+
+void EventBusService::ev_active_mow_region_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_active_mow_region_handle");
+    if (msg.data_len > 0) {
+        std::string area_id = *(std::string *)(msg.data);
+        DevModelStatus::active_area = area_id;
+    }
+}
+
+void EventBusService::ev_active_mow_auto_region_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_active_mow_auto_region_handle");
+    if (msg.data_len > 0) {
+        std::string area_params = *(std::string *)(msg.data);
+        DevModelStatus::region_area = area_params;
     }
 }

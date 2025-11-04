@@ -3,7 +3,6 @@
 #include "connect_status.h"
 #include "date_time.h"
 #include "default_config.h"
-#include "dev_data_status.h"
 #include "event_service.h"
 #include "file_param_info.h"
 #include "file_utils.h"

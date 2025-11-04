@@ -182,7 +182,6 @@ const EV_ID iot_events_list[] = {
     EV_MAINTENANCE_CHECK_4G,                   // 4G自检指令
     EV_GO_EDIT_MAP_POINT_SUCCESS,              // 编辑地图定点到达成功
     EV_GO_EDIT_MAP_POINT_FAIL,                 // 编辑地图定点到达失败
-    EV_ACTIVE_MOW_REGION,                      // 预约划区割草事件开始
     EV_NAVI_UPDATE_RIDABLE_BORDER_PARAM,       // 更新骑线区域属性
     EV_CLEAN_MODE_CMD_SUCCESS,                 // 进入清洁模式成功
     EV_CLEAN_MODE_CMD_FAIL,                    // 进入清洁模式失败
@@ -193,9 +192,11 @@ const EV_ID iot_events_list[] = {
     EV_NAVI_MAP_LOAD_SUCCESS,                  // 地图加载完成
     EV_ERROR_STOP_KEY,                         // 急停错误
     EV_MOW_PATH_ID_CHANGE,                     // 割草path_id改变
-    EV_MOWER_DEBUGGER_AREA_SET,                // 支持上位机对割草区域操作；
-    EV_DEBUGER_FIRMWARE_DOWNLOAD_START,        // OTA固件下载；
-    EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS,     // OTA固件下载进度；
+    EV_MOWER_DEBUGGER_AREA_SET,                // 支持上位机对割草区域操作
+    EV_DEBUGER_FIRMWARE_DOWNLOAD_START,        // OTA固件下载
+    EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS,     // OTA固件下载进度
+    EV_ACTIVE_MOW_REGION,                      // 激活预约割草区域
+    EV_ACTIVE_MOW_AUTO_REGION,                 // 激活预约自动割草区域
 };
 
 /**

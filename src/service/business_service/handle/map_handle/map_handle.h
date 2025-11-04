@@ -4,6 +4,7 @@
 #include <atomic>
 #include <thread>
 #include <mutex>
+#include "navi_stat.h"
 
 typedef enum {
     REMOTE_BUILD_MAP_INIT = 0,          // 初始化 app->robot

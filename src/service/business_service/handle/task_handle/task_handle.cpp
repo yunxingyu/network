@@ -1,7 +1,6 @@
 #include "task_handle.h"
 #include "event_service.h"
 #include "ld_log.h"
-#include "dev_data_status.h"
 #include "file_param_info.h"
 #include "path_util.h"
 #include "s3_protocol_define.h"
@@ -155,7 +154,7 @@ int TaskHandle::StartMowTask()
 int TaskHandle::StartMowAreaTask(std::string& data)
 {
     LOGD("=========== StartMowAreaTask ===========");
-    DevDataStatus::active_area = data;
+    DevModelStatus::active_area = data;
     EventBusService::Instance()->SendEvent(EV_START_CUSTOM_AREA_MOW_CMD, data.c_str(), data.length());
     return 1;
 }
@@ -202,8 +201,7 @@ int TaskHandle::StartRegionMowTask(std::string& data)
     try {
         LOGD("EV_START_AUTO_ZONE_MOW_CMD str_json_data[%s]",data.c_str());
         EventBusService::Instance()->SendEvent(EV_START_AUTO_ZONE_MOW_CMD, data.c_str(), data.length());
-        FileParamInfo::region_area = data;
-        FileParamInfo::need_upload_region_area = true;
+        DevModelStatus::region_area = data;
     } catch (const nlohmann::json::parse_error &e) {
         LOGE("mow_point json parse error:%s", e.what());
         return -1;

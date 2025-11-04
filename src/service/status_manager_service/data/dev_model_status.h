@@ -14,6 +14,7 @@
 #include "mower_def.h"
 #include "date_time.h"
 #include "path_util.h"
+#include "data_common.h"
 
 namespace DevModelStatus {
 
@@ -276,6 +277,15 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Point, x, y)
 extern ParamMonitor<Point> point_xy;
 
 void update_point_xy(int x, int y);
+
+extern ParamMonitor<std::string> active_area;       // 划区割草区域
+extern ParamMonitor<std::string> region_area;       // 分区割草区域
+
+extern int elec;                        // (0-100)剩余电量%
+extern ParamMonitor<int> err_code;      // 错误码
+extern ParamMonitor<int> event_code;    // 事件码
+extern ModAntiLossPose anti_loss_pose;  // 防丢位置信息
+void change_anti_loss_pose();
 
 /**
  * @brief 参数初始化
