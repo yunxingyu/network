@@ -32,6 +32,8 @@ namespace DevModelStatus {
     int elec{0};
     ParamMonitor<int> err_code{0};
     ParamMonitor<int> event_code{0};
+    ParamMonitor<bool> event_code_change{false};
+    ParamMonitor<bool> err_code_change{false};
     ModAntiLossPose anti_loss_pose{0, {0, 0}};
     ParamMonitor<bool> anti_loss_pose_change{false};
 
@@ -384,16 +386,16 @@ namespace DevModelStatus {
             }
         }
 
-        if (event_code) {
-            event_code.reset();
+        if (event_code_change) {
+            event_code_change.reset(false);
             nlohmann::json json_temp;
             json_temp["value"] = event_code();
             json_temp["time"] = GetSystemTickMs();
             root_json.merge_patch({ {"event", json_temp} });
         }
     
-        if (err_code) {
-            err_code.reset();
+        if (err_code_change) {
+            err_code_change.reset(false);
             nlohmann::json json_temp;
             json_temp["value"] = err_code();
             json_temp["time"] = GetSystemTickMs();

@@ -198,6 +198,7 @@ void EventBusService::MessageProcessThread() {
         while (event_list_.empty() == false) {
             int code = event_list_.front();
             DevModelStatus::event_code = code;
+            DevModelStatus::event_code_change = true;
             if (code != 0) {
                 SendDeviceCode("event", code);
             }
@@ -209,6 +210,7 @@ void EventBusService::MessageProcessThread() {
         while (error_list_.empty() == false) {
             int code = error_list_.front();
             DevModelStatus::err_code = code;
+            DevModelStatus::err_code_change = true;
             if (code != 0) {
                 SendDeviceCode("error", code);
             }
@@ -560,6 +562,7 @@ void EventBusService::ev_recv_time_update_handle(EvMsg& msg)
 void EventBusService::ev_error_clearcode(EvMsg& msg){
     LOGD("EventBusService::ev_error_clearcode");
     DevModelStatus::err_code = 0;
+    DevModelStatus::err_code_change = true;
 }
 
 void EventBusService::ev_factory_reset_success(EvMsg& msg){
