@@ -284,6 +284,8 @@ extern ParamMonitor<std::string> region_area;       // 分区割草区域
 extern int elec;                        // (0-100)剩余电量%
 extern ParamMonitor<int> err_code;      // 错误码
 extern ParamMonitor<int> event_code;    // 事件码
+extern ParamMonitor<bool> event_code_change;    // 事件码变化标志
+extern ParamMonitor<bool> err_code_change;      // 错误码变化标志
 extern ModAntiLossPose anti_loss_pose;  // 防丢位置信息
 void change_anti_loss_pose();
 
