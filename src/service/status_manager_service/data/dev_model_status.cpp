@@ -263,7 +263,7 @@ namespace DevModelStatus {
             region_area_json["time"] = GetSystemTickMs();
             root_json.merge_patch({{"region_area", region_area_json}});
         } catch (nlohmann::json::exception &e) {
-            root_json["region_area"]["id"] = nlohmann::json::array();
+            root_json["region_area"]["points"] = nlohmann::json::array();
             root_json["region_area"]["time"] = GetSystemTickMs();
         }
 
@@ -381,7 +381,7 @@ namespace DevModelStatus {
                 region_area_json["time"] = GetSystemTickMs();
                 root_json.merge_patch({{"region_area", region_area_json}});
             } catch (nlohmann::json::exception &e) {
-                root_json["region_area"]["id"] = nlohmann::json::array();
+                root_json["region_area"]["points"] = nlohmann::json::array();
                 root_json["region_area"]["time"] = GetSystemTickMs();
             }
         }

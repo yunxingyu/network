@@ -834,15 +834,22 @@ void EventBusService::ev_delete_sub_region_done_handle(EvMsg& msg) {
 void EventBusService::ev_active_mow_region_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_active_mow_region_handle");
     if (msg.data_len > 0) {
-        std::string area_id = *(std::string *)(msg.data);
-        DevModelStatus::active_area = area_id;
+        std::vector<int> areas((int *)msg.data, (int *)msg.data + msg.data_len / sizeof(int));
+        Json::Value emptyArray(Json::arrayValue);
+        Json::Value new_active_area_array;
+        new_active_area_array["id"] = emptyArray;
+        for (auto area : areas) {
+            new_active_area_array["id"].append(area);
+        }
+        LOGW("new_active_area_array:%s", new_active_area_array.toStyledString().c_str());
+        DevModelStatus::active_area = new_active_area_array.toStyledString();
     }
 }
 
 void EventBusService::ev_active_mow_auto_region_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_active_mow_auto_region_handle");
-    if (msg.data_len > 0) {
-        std::string area_params = *(std::string *)(msg.data);
-        DevModelStatus::region_area = area_params;
-    }
+    // if (msg.data_len > 0) {
+    //     std::string area_params(reinterpret_cast<const char*>(msg.data), msg.data_len);
+    //     DevModelStatus::region_area = area_params;
+    // }
 }
