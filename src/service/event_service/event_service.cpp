@@ -818,9 +818,7 @@ void EventBusService::ev_delete_sub_region_done_handle(EvMsg& msg) {
     std::string map_id;
     if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id) && RemoteMapManager::Instance()->BuildIotMapTarGz()) {
         FileParamInfo::cur_used_map_id = map_id;
-        if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {
-            FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-        }
+        FileParamInfo::sub_map_state = UPLOAD_IN_PROGRESS;
     } else {
         FileParamInfo::cur_used_map_id = "";
         FileParamInfo::has_uploaded_map_id = "";
