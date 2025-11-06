@@ -267,6 +267,7 @@ const std::map<EV_ID, int> event_map {
     {EV_FIERD_NEED_HANDLE,                      1058},      // 触发打火累计次数提醒用户清理充电桩
     {EV_ERROR_RTK_QUAL_LOW,                     1059},      // RTK信号差
     {EV_ERROR_START_POINT_ON_CHARGER,           1060},      // 桩上不能启动定点割草
+    {EV_SCHEDULE_MOW_END,                       1061},      // 预约割草时间到了 结束预约割草提示
 };
 
 /**
@@ -343,6 +344,11 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_RTK_FAILURE_TIMEOUT,              2080},      // RTK失效超时
     {EV_ERROR_LORA_MOBILE_NOT_PAIR,             2081},      // LORA移动站未配对
     {EV_ERROR_CUT_MOTOR_TEMP,                   2082},      // 刀盘电机温度异常
+    {EV_ERROR_CUT_MOTOR_PHASEOUT,               2083},      // 刀盘电机断相
+    {EV_ERROR_CUT_MOTOR_OVERVLOAD,              2084},      // 刀盘电机过载
+    {EV_ERROR_CUT_MOTOR_BASEVOLTAGE,            2085},      // 刀盘电机基准电压异常
+    {EV_ERROR_CUT_MOTOR_HALL,                   2086},      // 刀盘电机霍尔异常
+    {EV_ERROR_CUT_MOTOR_OVERSPEED,              2087},      // 刀盘电机超速
 };
 
 // TODO. 还需要再发送这种事件给服务器。

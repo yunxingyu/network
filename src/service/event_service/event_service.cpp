@@ -114,6 +114,7 @@ EventBusService::EventBusService() {
         {EV_DELETE_SUB_REGION_DONE, std::bind(&EventBusService::ev_delete_sub_region_done_handle, this, std::placeholders::_1)},
         {EV_ACTIVE_MOW_REGION, std::bind(&EventBusService::ev_active_mow_region_handle, this, std::placeholders::_1)},
         {EV_ACTIVE_MOW_AUTO_REGION, std::bind(&EventBusService::ev_active_mow_auto_region_handle, this, std::placeholders::_1)},
+        {EV_USER_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -138,6 +139,8 @@ void EventBusService::OnInit() {
 void EventBusService::StartMonitor() {
     std::thread(&EventBusService::MonitorThread, this).detach();
     std::thread(&EventBusService::MessageProcessThread, this).detach();
+    SendEvent(EV_IOT_START);
+    LOGD("EventBusService::StartMonitor, send EV_IOT_START");
 }
 
 int32_t EventBusService::SendEvent(EV_ID event_id, const void *data, int32_t data_len) {
@@ -818,9 +821,7 @@ void EventBusService::ev_delete_sub_region_done_handle(EvMsg& msg) {
     std::string map_id;
     if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id) && RemoteMapManager::Instance()->BuildIotMapTarGz()) {
         FileParamInfo::cur_used_map_id = map_id;
-        if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {
-            FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-        }
+        FileParamInfo::sub_map_state = UPLOAD_IN_PROGRESS;
     } else {
         FileParamInfo::cur_used_map_id = "";
         FileParamInfo::has_uploaded_map_id = "";
@@ -852,4 +853,9 @@ void EventBusService::ev_active_mow_auto_region_handle(EvMsg& msg) {
     //     std::string area_params(reinterpret_cast<const char*>(msg.data), msg.data_len);
     //     DevModelStatus::region_area = area_params;
     // }
+}
+
+void EventBusService::ev_user_shutdown_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_user_shutdown_handle");
+    DevModelStatus::dev_model = DevModelStatus::EU_DevModel::SHUTDOWN;
 }
