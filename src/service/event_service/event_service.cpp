@@ -114,6 +114,7 @@ EventBusService::EventBusService() {
         {EV_DELETE_SUB_REGION_DONE, std::bind(&EventBusService::ev_delete_sub_region_done_handle, this, std::placeholders::_1)},
         {EV_ACTIVE_MOW_REGION, std::bind(&EventBusService::ev_active_mow_region_handle, this, std::placeholders::_1)},
         {EV_ACTIVE_MOW_AUTO_REGION, std::bind(&EventBusService::ev_active_mow_auto_region_handle, this, std::placeholders::_1)},
+        {EV_USER_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -850,4 +851,9 @@ void EventBusService::ev_active_mow_auto_region_handle(EvMsg& msg) {
     //     std::string area_params(reinterpret_cast<const char*>(msg.data), msg.data_len);
     //     DevModelStatus::region_area = area_params;
     // }
+}
+
+void EventBusService::ev_user_shutdown_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_user_shutdown_handle");
+    DevModelStatus::dev_model = DevModelStatus::EU_DevModel::SHUTDOWN;
 }
