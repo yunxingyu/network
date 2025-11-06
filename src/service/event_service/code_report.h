@@ -267,6 +267,7 @@ const std::map<EV_ID, int> event_map {
     {EV_FIERD_NEED_HANDLE,                      1058},      // 触发打火累计次数提醒用户清理充电桩
     {EV_ERROR_RTK_QUAL_LOW,                     1059},      // RTK信号差
     {EV_ERROR_START_POINT_ON_CHARGER,           1060},      // 桩上不能启动定点割草
+    {EV_SCHEDULE_MOW_END,                       1061},      // 预约割草时间到了 结束预约割草提示
 };
 
 /**
