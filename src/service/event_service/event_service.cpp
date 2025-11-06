@@ -139,6 +139,8 @@ void EventBusService::OnInit() {
 void EventBusService::StartMonitor() {
     std::thread(&EventBusService::MonitorThread, this).detach();
     std::thread(&EventBusService::MessageProcessThread, this).detach();
+    SendEvent(EV_IOT_START);
+    LOGD("EventBusService::StartMonitor, send EV_IOT_START");
 }
 
 int32_t EventBusService::SendEvent(EV_ID event_id, const void *data, int32_t data_len) {
