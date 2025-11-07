@@ -7,6 +7,7 @@
 #include <vector>
 #include <nlohmann/json.hpp>
 #include <navi_stat.h>
+#include "data_common.h"
 #include "map_data.h"
 
 #pragma pack(push, 1)
@@ -68,6 +69,14 @@ private:
      * @return false 
      */
     bool GetPathPoint(uint32_t path_num, const MowPath &mow_path_src, MowPath &mow_path_dst);
+
+    /**
+     * @brief 从二进制文件中读取路径数据
+     * 
+     * @param file_name 
+     * @return MowPath 路径数据
+     */
+    MowPath ReadFromBinary(const std::string &file_name);
 public:
     ~PathUtil(){}
 
@@ -139,6 +148,14 @@ public:
 
     bool GetEditBorderEnd(bool &is_border_close);
     bool GetHistoryPathData(MowPath &mow_path);
+
+    /**
+     * @brief 获取割草记录历史路径数据
+     * @param mow_record_fb 割草记录对象
+     * @return true 成功
+     * @return false 失败
+     */
+    bool GetMowRecordHistoryPathData(const ModMowRecordFb &mow_record_fb);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

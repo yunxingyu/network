@@ -58,7 +58,7 @@ void RecordFileManager::SaveRecordFile(const ModMowRecordFb& mow_record_fb) {
     SaveMowRecordFile(mow_record_file_path, mow_record_tar_name, mow_record_fb);
     SaveMapDataFile(mow_record_map_file_path);
     SaveBridgeDataFile(mow_record_bridge_file_path);
-    SavePathDataFile(mow_record_path_file_path);
+    SavePathDataFile(mow_record_path_file_path, mow_record_fb);
     SaveAreaDataFile(mow_record_map_area_file_path);
 
     char command[612] = {0};
@@ -87,10 +87,8 @@ void RecordFileManager::SaveRecordFile(const ModMowRecordFb& mow_record_fb) {
         LOGE("SaveRecordFile failed, command:%s, ret:%d", command, ret);
     }
 
-    if (ret == 0) {
-        LOGI("SaveRecordFile success, send EV_SAVE_CLEAN_RECORD_DONE");
-        EventBusService::Instance()->SendEvent(EV_SAVE_CLEAN_RECORD_DONE);
-    }
+    LOGI("SaveRecordFile done, send EV_SAVE_CLEAN_RECORD_DONE success");
+    EventBusService::Instance()->SendEvent(EV_SAVE_CLEAN_RECORD_DONE);
 }
 
 void RecordFileManager::DeleteAllRecordFile() {
@@ -185,9 +183,8 @@ void RecordFileManager::SaveBridgeDataFile(const std::string &file_path) {
     }
 }
 
-void RecordFileManager::SavePathDataFile(const std::string &file_path) {
-    MowPath mow_path;
-    if (PathUtil::Instance()->GetHistoryPathData(mow_path) == false) {
+void RecordFileManager::SavePathDataFile(const std::string &file_path, const ModMowRecordFb& mow_record_fb) {
+    if (PathUtil::Instance()->GetMowRecordHistoryPathData(mow_record_fb) == false) {
         LOGE("SavePathDataFile failed, GetHistoryPathData failed");
         return;
     }

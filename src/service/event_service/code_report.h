@@ -268,6 +268,7 @@ const std::map<EV_ID, int> event_map {
     {EV_ERROR_RTK_QUAL_LOW,                     1059},      // RTK信号差
     {EV_ERROR_START_POINT_ON_CHARGER,           1060},      // 桩上不能启动定点割草
     {EV_SCHEDULE_MOW_END,                       1061},      // 预约割草时间到了 结束预约割草提示
+    // {EV_4G_DATA_PLAN_EXPIRED,                   1062},      // 4G数据套餐过期,后台发出消息,占位避免消息码定义重复
 };
 
 /**
