@@ -475,3 +475,98 @@ bool PathUtil::GetPathPoint(uint32_t path_num, const MowPath &mow_path_src, MowP
 
     return true;
 }
+
+bool PathUtil::GetMowRecordHistoryPathData(const ModMowRecordFb &mow_record_fb) {
+    std::string mow_path_dir = "";
+    uint8_t mow_type = mow_record_fb.mow_type;
+    switch (mow_type)
+    {
+    case MOW_TOTAL:
+        mow_path_dir = TOTAL_TASK_MOW_PATH_FILE;
+        break;
+    case MOW_AREA:
+        mow_path_dir = AREA_TASK_MOW_PATH_FILE;
+        break;
+    case MOW_AUTO_ZONE:
+        mow_path_dir = REGION_TASK_MOW_PATH_FILE;
+        break;
+    default:
+        LOGE("mow_type[%d] error,don`t need mow_record", mow_type);
+        break;
+    }
+
+    if (mow_path_dir == "") {
+        LOGE("mow_type[%d] error,don`t need mow_record", mow_type);
+        return false;
+    }
+
+    // 检查路径文件是否存在，超时时间3秒，导航不更新路径报错
+    uint64_t start_check_time_ms = GetSystemTickMs();
+    uint64_t max_check_time_ms = 3 * 1000;
+    while (FileUtils::FileExist(mow_path_dir) == false) {
+        if (GetSystemTickMs() - start_check_time_ms > max_check_time_ms) {
+            LOGE("mow_type[%d] error, mow_path_dir[%s] file not exist", mow_type, mow_path_dir.c_str());
+            return false;
+        }
+        SleepMs(100);
+    }
+    if (FileUtils::FileExist(mow_path_dir) == false) {
+        LOGE("mow_type[%d] error, mow_path_dir[%s] file not exist", mow_type, mow_path_dir.c_str());
+        return false;
+    }
+
+    MowPath mow_path = ReadFromBinary(mow_path_dir);
+    MowPath pathTemp;
+    LdPathDataHead s3_file_head;
+    LDSpace::PathDownsamplingMowPath(mow_path, pathTemp);
+    mow_path                    = pathTemp;
+    int32_t head_len            = sizeof(LdPathDataHead);
+    s3_file_head.head_len       = head_len;
+    s3_file_head.version        = 1;
+    s3_file_head.point_size     = sizeof(Point2D);
+    s3_file_head.total_pos      = mow_path.path_len;
+    s3_file_head.start_pos      = 0;
+    s3_file_head.path_id        = mow_path.path_id;
+
+    LDSpace::LDPath_v1 newPath;
+    LDSpace::PathConversion(s3_file_head, mow_path.path_points, 0, newPath);
+    std::vector<char> totalpath_buffer;
+    LDSpace::SerializationPath(newPath, totalpath_buffer);
+    int oldPtSize = mow_path.path_points.size();
+    int newPtSize = newPath.vecPt.size();
+    int lz4size = totalpath_buffer.size();  
+    LOGD("HistoryPathConversion. PointCount:[%d] -> [%d]. lz4size:%d ", oldPtSize, newPtSize, lz4size);
+    int32_t total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2D_v1));
+    LOGD("total_len:%d point_size:%d,path_point_count:%d,start_pos:%d phi:%d path_id:%lld ",total_len,
+        newPath.head.point_size,newPath.head.total_pos,newPath.head.start_pos,newPath.head.phi,newPath.head.path_id);
+
+    if (FileUtils::WriteBinaryFile(IOT_PATH_FILE_DIR, totalpath_buffer.data(), total_len) == total_len) {
+        LOGW("GetHistoryPathData save success");
+        return true;
+    }
+    return false;
+}
+
+MowPath PathUtil::ReadFromBinary(const std::string &file_name) {
+    std::ifstream in(file_name, std::ios_base::in | std::ios_base::binary);
+    MowPath path;
+
+    // 读取 path_len 和 path_id
+    in.read(reinterpret_cast<char *>(&path.path_len), sizeof(path.path_len));
+    in.read(reinterpret_cast<char *>(&path.path_id), sizeof(path.path_id));
+
+    // 读取 path_points 数量
+    uint32_t points_count;
+    in.read(reinterpret_cast<char *>(&points_count), sizeof(points_count));
+
+    // 读取每个 Point2D
+    path.path_points.resize(points_count);
+    for (auto &point : path.path_points) {
+        in.read(reinterpret_cast<char *>(&point.x), sizeof(point.x));
+        in.read(reinterpret_cast<char *>(&point.y), sizeof(point.y));
+        in.read(reinterpret_cast<char *>(&point.phi), sizeof(point.phi));
+        in.read(reinterpret_cast<char *>(&point.type), sizeof(point.type));
+    }
+
+    return path;
+}

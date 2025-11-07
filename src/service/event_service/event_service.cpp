@@ -505,11 +505,6 @@ void EventBusService::ev_req_save_mow_record_handle(EvMsg &msg) {
             record_cloud_obj->SaveMowRecord(mow_record_fb);
         }
     }
-    else
-    {
-        LOGE("ev_req_save_mow_record_handle error ...... ");
-    }
-
 }
 
 void EventBusService::EvRemoteClearPathDoneHandle(EvMsg &msg) {

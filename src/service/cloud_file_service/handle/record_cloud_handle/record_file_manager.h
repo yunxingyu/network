@@ -82,7 +82,7 @@ private:
 
     void SaveBridgeDataFile(const std::string& file_path);
 
-    void SavePathDataFile(const std::string& file_path);
+    void SavePathDataFile(const std::string& file_path, const ModMowRecordFb& mow_record_fb);
 
     void SaveAreaDataFile(const std::string& file_path);
 
