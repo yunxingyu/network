@@ -232,13 +232,17 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
         data.ridable_areas,
         data.delete_ridable_areas);
 
-    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-    RemoteMapManager::Instance()->BuildIotMapTarGz();
-    EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
-    EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
-    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
-    return 1;
+    if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+        EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
+        EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
+        EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
+        return 1;
+    } else {
+        LOGE("MapHandle::AreaSetCtrl build iot map tar gz failed");
+        return -1;
+    }
 }
 
 int MapHandle::exec_handle(LDCtrlCmd::DeleteMap data) {
@@ -496,12 +500,15 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                 MapStatus::MappingTask task = MapStatus::current_mapping_task();
                 task.mapping_dump_pending = 1;
                 MapStatus::current_mapping_task = task;
-                FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
                 EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
-                FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-                RemoteMapManager::Instance()->BuildIotMapTarGz();
 
-                LOGD("recv check dump area ok!!!");
+                if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+                    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+                    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+                    LOGD("recv check dump area ok!!!");
+                } else {
+                    LOGE("CheckDumpArea build iot map tar gz failed");
+                }
             } else if (ev_msg.id == EV_NAVI_SET_DUMP_AREA_FAIL) {
                 if (ev_msg.data_len > 0) {
                     MapStatus::MappingTask task = MapStatus::current_mapping_task();
@@ -692,6 +699,7 @@ int MapHandle::exec_handle(LDCtrlCmd::MultiMapCtl data) {
         }
     } else if (data.sub_cmd == "restore_map") {
         if (data.id >= 0) {
+            DevModelStatus::is_restore_map = true;
             if (MULTI_MAP_MANAGER->ParaseMap(data.id) == 0) {
                 // TODO:还原地图成功后等待导航加载完成，上传地图
                 if (MULTI_MAP_MANAGER->LoadMap(data.id) == 0) {

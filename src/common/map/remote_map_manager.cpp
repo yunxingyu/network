@@ -616,7 +616,7 @@ bool RemoteMapManager::BuildMapFilePacket() {
     std::vector<uint8_t> source_buffer;
     source_buffer.resize(size);
 
-    if (FileUtils::ReadBinaryFile(file_path.c_str(), (uint8_t *)source_buffer.data(), source_buffer.size()) < 0) {
+    if (FileUtils::ReadBinaryFile(file_path.c_str(), (uint8_t *)source_buffer.data(), source_buffer.size()) <= 0) {
         LOGE("ReadBinaryFile %s failed", file_path.c_str());
         return false;
     }
@@ -800,9 +800,12 @@ void RemoteMapManager::NaviUpdateParam(void){
     map_area_info.region_areas = tmp;
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
-    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-    RemoteMapManager::Instance()->BuildIotMapTarGz();
+    if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+    } else {
+        LOGE("NaviUpdateRidableBorderParam build iot map tar gz failed");
+    }
 }
 
 void RemoteMapManager::NaviUpdateRidableBorderParam(){
@@ -841,7 +844,10 @@ void RemoteMapManager::NaviUpdateRidableBorderParam(){
     map_area_info.ridable_areas = tmp;
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
-    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-    RemoteMapManager::Instance()->BuildIotMapTarGz();
+    if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+    } else {
+        LOGE("NaviUpdateRidableBorderParam build iot map tar gz failed");
+    }
 }
