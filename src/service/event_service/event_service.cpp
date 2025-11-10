@@ -404,11 +404,15 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
         map_handle->SendRemoteForbidComplete(); // xcy add.
     }
     // 加载禁区数据到文件
-    RemoteMapManager::Instance()->LoadShmMapForbidToFile();
-    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-    RemoteMapManager::Instance()->BuildIotMapTarGz();
-    EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
+    if (RemoteMapManager::Instance()->LoadShmMapForbidToFile() == true) {
+        EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
+        if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+            FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+            FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+        } else {
+            LOGE("ev_mapping_forbid_path_done_handle build iot map tar gz failed");
+        }
+    }
 }
 
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg &msg) {

@@ -53,9 +53,12 @@ void PlanManager::SavePlanInfo(MapAreaJson::MapPlanInfo& plan_info) {
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     EventBusService::Instance()->SendEvent(EV_SET_TIMETACTICS);
 
-    FileParamInfo::sub_plan_state = UPLOAD_IN_PROGRESS;
-    FileParamInfo::cur_used_plan_id = plan_info.plan_id;
-    RemoteMapManager::Instance()->BuildIotMapTarGz();
+    if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+        FileParamInfo::cur_used_plan_id = plan_info.plan_id;
+        FileParamInfo::sub_plan_state = UPLOAD_IN_PROGRESS;
+    } else {
+        LOGE("SavePlanInfo build iot map tar gz failed");
+    }
 }
 
 void PlanManager::LoadPlanToFile(int timezone, int timezone_sec, 
