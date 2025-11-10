@@ -266,7 +266,7 @@ void MapHandle::StartUploadMappingPathThread() {
         last_start_pos_ = last_start_pos_ - 1;
     }
     cur_start_pos_ = last_start_pos_;
-    last_send_pos_ = 0;
+    // last_send_pos_ = 0;
 
     if (send_path_thread_status_ == false) {
         send_path_thread_status_ = true;
