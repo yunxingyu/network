@@ -350,6 +350,7 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_CUT_MOTOR_BASEVOLTAGE,            2085},      // 刀盘电机基准电压异常
     {EV_ERROR_CUT_MOTOR_HALL,                   2086},      // 刀盘电机霍尔异常
     {EV_ERROR_CUT_MOTOR_OVERSPEED,              2087},      // 刀盘电机超速
+    {EV_ERROR_MAIN_BOARD_COMMUNICATION,         2088},      // 主板通讯异常
 };
 
 // TODO. 还需要再发送这种事件给服务器。
