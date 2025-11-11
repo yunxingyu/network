@@ -301,8 +301,8 @@ void NetworkConfig::CheckNetworkState() {
             if (strcmp(ip_address, "192.168.78.1") == 0) {
                 new_wlan0_mode = WM_AP;
             } else if (strncmp(ip_address, "169.254", 7) != 0) {
-                // TODO:检测本地网关，需要常驻线程检测
-                CheckLocalNetworkConnection();
+                // TODO:检测本地网关，驱动实现，iot节点停止检测
+                // CheckLocalNetworkConnection();
 
                 static int last_wifi_rssi = -1;
                 if (wifi_rssi < WIFI_POOR_RSSI_THRESHOLD) {
