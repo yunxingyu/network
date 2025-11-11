@@ -151,8 +151,6 @@ private:
 
     inline void ev_factory_reset_success(EvMsg& msg);
 
-    inline void ev_aws_connect_fail(EvMsg& msg);
-
     inline void ev_aws_publish_timeout(EvMsg& msg);
 
     inline void ev_ota_firmware_satrt(EvMsg& msg);

@@ -99,7 +99,6 @@ EventBusService::EventBusService() {
         {EV_ERROR_CLEARCODE, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
         {EV_UI_SCREEN_ERROR_CLEAR, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
         {EV_FACTORY_RESET_SUCCESS, std::bind(&EventBusService::ev_factory_reset_success, this, std::placeholders::_1)},
-        {EV_AWS_IOT_CONNECT_FAIL, std::bind(&EventBusService::ev_aws_connect_fail, this, std::placeholders::_1)},
         {EV_AWS_IOT_PUBLISH_TIMEOUT, std::bind(&EventBusService::ev_aws_publish_timeout, this, std::placeholders::_1)},     
         {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
         {EV_MOW_STATUS_CHANGE, std::bind(&EventBusService::ev_mow_status_change_handle, this, std::placeholders::_1)},
@@ -592,29 +591,6 @@ void EventBusService::ev_aws_iot_connect_succeed_handle(EvMsg &msg) {
     StatusManagerService::Instance()->ReqIOTAllProps();
 }
 
-void EventBusService::ev_aws_connect_fail(EvMsg &msg) {
-
-    NET_MODE mode = NETWORK_CONFIG->GetNetMode();
-    LOGD("EventBusService::ev_aws_connect_fail netMode:%d(1-STA 2-4G 3-AP)", (int)mode);
-    if (mode == CNM_STA) {
-        SendEvent(EV_WIFI_STA_CONNECTING);
-
-        if (NETWORK_CONFIG->GetDistributionFlag()) {
-            NETWORK_CONFIG->CleanDistributionFlag();
-            nlohmann::json root;
-            root["state"] = (int)DISTRIBUT_NET_CONNECT_IOT_FAIL; // 再发送配网失败
-            auto ble_obj = ModelManager::Instance()->BleModel();
-            if (ble_obj) {
-                std::string json_string = root.dump();
-                ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_DISTRIBUTION_NETWORK, (char *)json_string.c_str(), json_string.size());
-            }
-        }
-
-    } else if (mode == CNM_4G) {
-        SendEvent(EV_4G_DISCONNECTED);
-    }
-}
-
 void EventBusService::ev_aws_publish_timeout(EvMsg &msg) {
     // 失败三次重连。在 task_execute 已经处理了
 }
@@ -848,10 +824,10 @@ void EventBusService::ev_active_mow_region_handle(EvMsg& msg) {
 
 void EventBusService::ev_active_mow_auto_region_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_active_mow_auto_region_handle");
-    // if (msg.data_len > 0) {
-    //     std::string area_params(reinterpret_cast<const char*>(msg.data), msg.data_len);
-    //     DevModelStatus::region_area = area_params;
-    // }
+    if (msg.data_len > 0) {
+        std::string area_params(reinterpret_cast<const char*>(msg.data), msg.data_len);
+        DevModelStatus::region_area = area_params;
+    }
 }
 
 void EventBusService::ev_user_shutdown_handle(EvMsg& msg) {
