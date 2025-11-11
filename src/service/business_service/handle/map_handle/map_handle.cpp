@@ -154,6 +154,14 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
     if (data.state == BuildMappingStr[REMOTE_BUILD_FORBID_INIT]) {
         EventBusService::Instance()->SendEvent(EV_PREPROCESS_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_INIT]);
+        // 进入禁区前上报路径，以免app显示机器在充电桩
+        uint32_t pos = 0;
+        MowPath buff = {};
+        PathUtil::Instance()->GetPathData(12, buff, pos, true);
+        if (buff.path_len != 0) {
+            LOGI("EV_PREPROCESS_BUILD_FORBID_CMD buff.path_len[%d] pos[%d]",buff.path_len,pos);
+            PackBlePath(buff, 0, buff.path_len);
+        }
         LOGI("start forbid mapping\n");
         return 1;
 
@@ -265,11 +273,10 @@ void MapHandle::StartUploadMappingPathThread() {
     if (last_start_pos_ >= 1) {
         last_start_pos_ = last_start_pos_ - 1;
     }
-    cur_start_pos_ = last_start_pos_;
+    // cur_start_pos_ = last_start_pos_;
 
     if (send_path_thread_status_ == false) {
         send_path_thread_status_ = true;
-        last_send_pos_ = 0;
         std::thread(&MapHandle::UploadMappingPath, this).detach();
     }
 }
@@ -317,7 +324,7 @@ int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
     LOGD("MapHandle::ReqAllMappingPath =========");
     // last_start_pos_ = data.start_pos == 0 ? cur_start_pos_ : data.start_pos;
     // last_send_pos_ = 0;
-    last_upload_all_path_pos_ = data.start_pos == 0 ? cur_start_pos_ : data.start_pos;
+    last_upload_all_path_pos_ = data.start_pos == 0 ? last_start_pos_ : data.start_pos;
     is_upload_all_path = true;
     return 1;
 }
@@ -377,10 +384,17 @@ void MapHandle::UploadMappingPath() {
                 continue;
             }
 
+            // uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
+            //                 ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
+            //                 last_start_pos_ + last_send_pos_);
+            // uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
             uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
-                            ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
-                            last_start_pos_ + last_send_pos_);
-            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
+                            ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? last_start_pos_ : last_start_pos_ + last_send_pos_);
+            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos :
+                            ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? 0 : 
+                            ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? 
+                            (cur_total_pos - (last_start_pos_ + last_send_pos_)) :BLE_SEND_CUR_PATH_POINT_NUM));
+
             LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
 
             PackBlePath(buff, cur_start_pos, cur_send_pos);
