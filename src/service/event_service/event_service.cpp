@@ -824,10 +824,10 @@ void EventBusService::ev_active_mow_region_handle(EvMsg& msg) {
 
 void EventBusService::ev_active_mow_auto_region_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_active_mow_auto_region_handle");
-    // if (msg.data_len > 0) {
-    //     std::string area_params(reinterpret_cast<const char*>(msg.data), msg.data_len);
-    //     DevModelStatus::region_area = area_params;
-    // }
+    if (msg.data_len > 0) {
+        std::string area_params(reinterpret_cast<const char*>(msg.data), msg.data_len);
+        DevModelStatus::region_area = area_params;
+    }
 }
 
 void EventBusService::ev_user_shutdown_handle(EvMsg& msg) {
