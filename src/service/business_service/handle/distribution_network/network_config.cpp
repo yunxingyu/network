@@ -645,11 +645,9 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
 }
 
 int NetworkConfig::Check4GRegisterStatus() {
-    SleepMs(1000); // 之前本函数运行大概耗时1秒。先加个延时，避免log过多。
     auto status = ld4g_module_manager_.Check4GRegisterStatus();
-    LOGD("++++++++++++++++++++++++ ld4g_module_manager_.Check4GRegisterStatus() [%d]",status);
-    // Check4GApnInfo();  // 这里只是输出一些信息，放到 ld4g_module_manager_ 去输出。
-    return status;    
+    // LOGD("++++++++++++++++++++++++ ld4g_module_manager_.Check4GRegisterStatus() [%d]",status);
+    return status;
 }
 
 bool NetworkConfig::PingAwsIotHost(const std::string &type, const std::string &host, uint8_t cnt, uint8_t recv, float loss, uint8_t time) {

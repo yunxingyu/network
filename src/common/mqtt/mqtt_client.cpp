@@ -341,12 +341,21 @@ namespace Net {
     inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions &client_options) {
         client_options.WithHostName(Aws::Crt::String(aws_mqtt_config_param_.host));
         client_options.WithPort(aws_mqtt_config_param_.host_port);
-        /**MQTT 无数据时会发送Ping码去确认通信 */
-        client_options.WithPingTimeoutMs(1000);
+        /**MQTT 无数据时会发送Ping码去确认通信 
+         * PingTimeoutMs: 发送PINGREQ后等待PINGRESP响应的超时时间(毫秒)
+         * 设置为5秒，给网络和服务器足够的响应时间，避免因网络延迟导致的频繁断连，断连报错[Remote endpoint did not respond to a PINGREQ before timeout exceeded]
+         * 注意：此值必须小于KeepAliveIntervalSec的值 */
+        client_options.WithPingTimeoutMs(5000);
 
         std::shared_ptr<Mqtt5::ConnectPacket> connectOptions_ptr = std::make_shared<Mqtt5::ConnectPacket>();
         connectOptions_ptr->WithClientId(Aws::Crt::String(aws_mqtt_config_param_.sn));
-        /**Mqtt 无数据通信最大保持时间，超过会断开连接 */
+        /**Mqtt 无数据通信最大保持时间，超过会断开连接 
+         * KeepAliveIntervalSec: 客户端发送PINGREQ的最大时间间隔(秒)
+         * 如果在这个时间内没有发送任何数据包，客户端会自动发送PINGREQ来保持连接
+         * 服务器端也会用这个值来判断客户端是否还活着，如果超过这个时间没有收到任何数据包，
+         * 服务器会断开连接并触发遗嘱消息
+         * 设置为30秒，可以在快速检测离线(触发遗嘱)和减少网络负载之间取得平衡
+         * 注意：此值必须大于PingTimeoutMs的值 */
         connectOptions_ptr->WithKeepAliveIntervalSec(30);
 
         const Aws::Crt::String topic = Aws::Crt::String(aws_mqtt_config_param_.will_topic);
