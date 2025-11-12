@@ -541,6 +541,13 @@ int MapHandle::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
     if (data.state == BuildBridgeStr[REMOTE_BUILD_BRIDGE_INIT]) {
         EventBusService::Instance()->SendEvent(EV_APP_START_REMOTE_CTRL_BUILD_BRIDGE);
         ReplyBuildMapCmd("ctl_building_bridge", BuildBridgeStr[REMOTE_BUILD_BRIDGE_INIT]);
+        // 进入电子桥前上报路径，以免app显示机器在充电桩
+        uint32_t pos = 0;
+        MowPath buff = {};
+        PathUtil::Instance()->GetPathData(12, buff, pos, true);
+        if (buff.path_len != 0) {
+            LOGI("EV_PREPROCESS_BUILD_FORBID_CMD buff.path_len[%d] pos[%d]",buff.path_len,pos);
+        }
         StopUploadMappingPathThread();
         return 1;
 
