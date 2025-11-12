@@ -341,6 +341,7 @@ void MapHandle::UploadMappingPath() {
     uint64_t last_send_path_time = GetCurrentTickMs();
 
     static uint32_t cur_total_pos = 0;
+    static uint32_t last_total_pos = 0;
 
     while (send_path_thread_status_) {
         if (is_upload_all_path) {
@@ -388,19 +389,21 @@ void MapHandle::UploadMappingPath() {
             //                 ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
             //                 last_start_pos_ + last_send_pos_);
             // uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
-            uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
-                            ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? last_start_pos_ : last_start_pos_ + last_send_pos_);
-            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos :
+
+            uint32_t cur_start_pos = (cur_total_pos < last_total_pos) ? 0 : ((cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? (last_start_pos_ + last_send_pos_) : 
+                            ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? last_start_pos_ : last_start_pos_ + last_send_pos_));
+            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos - cur_start_pos :
                             ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? 0 : 
                             ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? 
                             (cur_total_pos - (last_start_pos_ + last_send_pos_)) :BLE_SEND_CUR_PATH_POINT_NUM));
-
+            
             LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
 
             PackBlePath(buff, cur_start_pos, cur_send_pos);
 
             last_start_pos_ = cur_start_pos;  // xcy add.  要更新这两个，否则APP显示的路径很短。
             last_send_pos_  = cur_send_pos; 
+            last_total_pos  = cur_total_pos;
         }
 
         SleepMs(200);
