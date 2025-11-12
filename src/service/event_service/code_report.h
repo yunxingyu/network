@@ -197,6 +197,7 @@ const EV_ID iot_events_list[] = {
     EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS,     // OTA固件下载进度
     EV_ACTIVE_MOW_REGION,                      // 激活预约割草区域
     EV_ACTIVE_MOW_AUTO_REGION,                 // 激活预约自动割草区域
+    EV_UPDATE_SYSTEM_TIME_DONE,                // 更新系统时间完成
 };
 
 /**

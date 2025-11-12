@@ -95,6 +95,7 @@ EventBusService::EventBusService() {
         {EV_ERROR_RTK_BASE_SLOPE, std::bind(&EventBusService::ev_recv_rtk_base_handle, this, std::placeholders::_1)},
         {EV_VSLAM_FACTORY_ARUCO_RESULT, std::bind(&EventBusService::ev_vslam_factory_aruco_handle, this, std::placeholders::_1)},
         {EV_TIMER_NET_TIME_UPDATE, std::bind(&EventBusService::ev_recv_time_update_handle, this, std::placeholders::_1)},
+        {EV_UPDATE_SYSTEM_TIME_DONE, std::bind(&EventBusService::ev_recv_time_update_handle, this, std::placeholders::_1)},
         {EV_AWS_IOT_CONNECT_SUCCEED, std::bind(&EventBusService::ev_aws_iot_connect_succeed_handle, this, std::placeholders::_1)},
         {EV_ERROR_CLEARCODE, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
         {EV_UI_SCREEN_ERROR_CLEAR, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
@@ -554,10 +555,10 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
     }
 }
 
-void EventBusService::ev_recv_time_update_handle(EvMsg& msg)
-{
+void EventBusService::ev_recv_time_update_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_recv_time_update_handle");
     StatusManagerService::Instance()->ReqIOTAllProps();
+    StatusManagerService::Instance()->ReqUpdateAllStatus();
 }
 
 void EventBusService::ev_error_clearcode(EvMsg& msg){
