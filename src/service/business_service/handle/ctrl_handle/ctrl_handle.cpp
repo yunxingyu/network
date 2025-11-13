@@ -375,6 +375,13 @@ int CtrlHandle::exec_handle(LDCtrlCmd::ClearErrCode data) {
     return 1;
 }
 
+int CtrlHandle::exec_handle(LDCtrlCmd::ClearEveCode data) {
+    LOGD("CtrlHandle ClearEveCode ...");
+    DevModelStatus::event_code = 0;
+    DevModelStatus::event_code_change = true;
+    return 1;
+}
+
 int CtrlHandle::exec_handle(LDCtrlCmd::AlgorithmFactoryTest data) {
     LOGD("CtrlHandle AlgorithmFactoryTest ...");
     // TODO. factory_test_flag  还有些逻辑没有处理

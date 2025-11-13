@@ -81,6 +81,7 @@ public:
     int exec_handle(LDCtrlCmd::ClearRTKMove data);
 
     int exec_handle(LDCtrlCmd::ClearErrCode data);
+    int exec_handle(LDCtrlCmd::ClearEveCode data);
     
     int exec_handle(LDCtrlCmd::AlgorithmFactoryTest data);
 

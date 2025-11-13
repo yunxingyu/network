@@ -67,6 +67,7 @@ const std::map<std::string, Protocol::EU_IotCmd> protocol_map = {
     {"user_unbind", Protocol::EU_IotCmd::IOT_CMD_CTRL_USER_UNBIND},
     {"clear_rtk_move", Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_RTK_MOVE},
     {"clear_err_code", Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE},
+    {"clear_eve_code", Protocol::EU_IotCmd::IOT_CMD_CTRL_CLEAR_EVE_CODE},
     {"algorithm_factory_test", Protocol::EU_IotCmd::IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST},
     {"anti_loss_radius", Protocol::EU_IotCmd::IOT_CMD_CTRL_ANTO_LOSS_RADIUS},
     {"exit_remote", Protocol::EU_IotCmd::IOT_CMD_CTRL_EXIT_REMOTE},

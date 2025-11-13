@@ -113,6 +113,11 @@ struct ClearErrCode
 {};
 
 /**
+ * @brief 清除事件码
+ */
+struct ClearEveCode
+{};
+/**
  * @brief 算法产测
  */
 struct AlgorithmFactoryTest

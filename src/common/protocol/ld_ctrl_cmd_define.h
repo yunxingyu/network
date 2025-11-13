@@ -48,6 +48,7 @@ REGISTER_PROTOCOL (
     UserUnbind,
     ClearRTKMove,
     ClearErrCode,
+    ClearEveCode,
     AlgorithmFactoryTest,
     AntiLossRadius,
     ExitRemote,

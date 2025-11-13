@@ -87,6 +87,7 @@ public:
             {EU_IotCmd::IOT_CMD_CTRL_USER_UNBIND, COVERT_FUN(UserUnbind)},
             {EU_IotCmd::IOT_CMD_CTRL_CLEAR_RTK_MOVE, COVERT_FUN(ClearRTKMove)},
             {EU_IotCmd::IOT_CMD_CTRL_CLEAR_ERR_CODE, COVERT_FUN(ClearErrCode)},
+            {EU_IotCmd::IOT_CMD_CTRL_CLEAR_EVE_CODE, COVERT_FUN(ClearEveCode)},
             {EU_IotCmd::IOT_CMD_CTRL_ALGORITHM_FACTORY_TEST, COVERT_FUN(AlgorithmFactoryTest)},
             {EU_IotCmd::IOT_CMD_CTRL_ANTO_LOSS_RADIUS, COVERT_FUN(AntiLossRadius)},
             {EU_IotCmd::IOT_CMD_CTRL_EXIT_REMOTE, COVERT_FUN(ExitRemote)},
