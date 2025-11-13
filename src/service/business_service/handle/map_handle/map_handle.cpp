@@ -341,6 +341,7 @@ void MapHandle::UploadMappingPath() {
     uint64_t last_send_path_time = GetCurrentTickMs();
 
     static uint32_t cur_total_pos = 0;
+    static uint32_t last_total_pos = 0;
 
     while (send_path_thread_status_) {
         if (is_upload_all_path) {
@@ -388,19 +389,21 @@ void MapHandle::UploadMappingPath() {
             //                 ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
             //                 last_start_pos_ + last_send_pos_);
             // uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
-            uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
-                            ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? last_start_pos_ : last_start_pos_ + last_send_pos_);
-            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos :
+
+            uint32_t cur_start_pos = (cur_total_pos < last_total_pos) ? 0 : ((cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? (last_start_pos_ + last_send_pos_) : 
+                            ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? last_start_pos_ : last_start_pos_ + last_send_pos_));
+            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos - cur_start_pos :
                             ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? 0 : 
                             ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? 
                             (cur_total_pos - (last_start_pos_ + last_send_pos_)) :BLE_SEND_CUR_PATH_POINT_NUM));
-
+            
             LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
 
             PackBlePath(buff, cur_start_pos, cur_send_pos);
 
             last_start_pos_ = cur_start_pos;  // xcy add.  要更新这两个，否则APP显示的路径很短。
             last_send_pos_  = cur_send_pos; 
+            last_total_pos  = cur_total_pos;
         }
 
         SleepMs(200);
@@ -541,6 +544,13 @@ int MapHandle::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
     if (data.state == BuildBridgeStr[REMOTE_BUILD_BRIDGE_INIT]) {
         EventBusService::Instance()->SendEvent(EV_APP_START_REMOTE_CTRL_BUILD_BRIDGE);
         ReplyBuildMapCmd("ctl_building_bridge", BuildBridgeStr[REMOTE_BUILD_BRIDGE_INIT]);
+        // 进入电子桥前上报路径，以免app显示机器在充电桩
+        uint32_t pos = 0;
+        MowPath buff = {};
+        PathUtil::Instance()->GetPathData(12, buff, pos, true);
+        if (buff.path_len != 0) {
+            LOGI("EV_PREPROCESS_BUILD_FORBID_CMD buff.path_len[%d] pos[%d]",buff.path_len,pos);
+        }
         StopUploadMappingPathThread();
         return 1;
 
