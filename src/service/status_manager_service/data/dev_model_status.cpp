@@ -480,7 +480,7 @@ namespace DevModelStatus {
         if (dev_model() == EU_DevModel::ZONE_MOWING) {
             if (NowMs() - net_last_send_path_time > 2000) {
                 std::string str_path_data;
-                if (PathUtil::Instance()->GetZonePathData(24, str_path_data)) {
+                if (PathUtil::Instance()->GetZonePathData(12, str_path_data)) {
                     nlohmann::json curpath_json;
                     curpath_json["value"] = str_path_data;
                     curpath_json["time"] = GetSystemTickMs();
@@ -489,9 +489,10 @@ namespace DevModelStatus {
                 }
             }
         } else {
-            if (NowMs() - net_last_send_path_time > 2000) {
+            // TODO:考虑蓝牙负载情况,建图期间不更新curpath
+            if (dev_model() != EU_DevModel::MAPPING && NowMs() - net_last_send_path_time > 2000) {
                 std::string str_path_data;
-                if (PathUtil::Instance()->GetMowPathData(24, str_path_data)) {
+                if (PathUtil::Instance()->GetMowPathData(12, str_path_data)) {
                     nlohmann::json curpath_json;
                     curpath_json["value"] = str_path_data;
                     curpath_json["time"] = GetSystemTickMs();
