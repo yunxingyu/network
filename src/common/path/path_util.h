@@ -24,10 +24,11 @@ typedef struct {
 	uint8_t head_len;     // 头部长度 sizeof(LdPathDataHead)
 	uint8_t version;      // 协议版本号 1->2->3...
 	uint8_t point_size;   // 单个路径点大小 sizeof(Point2D)
+    uint8_t task_type;    // 0-全局割草，1-区域割草
     uint16_t phi;         // -3140 - 3140
     uint32_t total_pos;   // 本包路径点个数 历史路径为全部路径点个数
 	uint32_t start_pos;   // 当前包路径起始点数 0[全部]
-	uint64_t path_id;     // 与一次清扫id绑定
+	uint64_t path_id;     // 与一次清扫id绑定 
 } LdPathDataHead;
 
 // 建图路径

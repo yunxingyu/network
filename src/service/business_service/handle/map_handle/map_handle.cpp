@@ -357,6 +357,17 @@ void MapHandle::UploadMappingPath() {
                 }
                 LOGD("MapHandle::UploadMappingPath() send all path. cur_send_pos:%d pos:%d path_len:%d",
                     cur_send_pos, pos, buff.path_len);
+
+                std::string str;
+                str.reserve(buff.path_points.size() * 20);          // 预分配，减少重分配
+                for (const auto& p : buff.path_points)
+                    str += std::to_string(p.x) + ',' +
+                        std::to_string(p.y) + ',' +
+                        std::to_string(p.phi) + ',' +
+                        std::to_string(static_cast<int>(p.type)) + ' ';
+                if (!str.empty()) str.pop_back();              // 去掉末尾多余空格
+                LOGD("+++++++++++++++++++ UploadMappingPath path_points[%s]",str.c_str());
+
                 // 发送
                 if (buff.path_len != 0) {
                     PackBlePath(buff, cur_send_pos, buff.path_len);
@@ -398,6 +409,16 @@ void MapHandle::UploadMappingPath() {
                             (cur_total_pos - (last_start_pos_ + last_send_pos_)) :BLE_SEND_CUR_PATH_POINT_NUM));
             
             LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
+            
+            std::string str;
+            str.reserve(buff.path_points.size() * 20);          // 预分配，减少重分配
+            for (const auto& p : buff.path_points)
+                str += std::to_string(p.x) + ',' +
+                    std::to_string(p.y) + ',' +
+                    std::to_string(p.phi) + ',' +
+                    std::to_string(static_cast<int>(p.type)) + ' ';
+            if (!str.empty()) str.pop_back();              // 去掉末尾多余空格
+            LOGD("+++++++++++++++++++ UploadMappingPath path_points[%s]",str.c_str());
 
             PackBlePath(buff, cur_start_pos, cur_send_pos);
 
@@ -549,7 +570,8 @@ int MapHandle::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
         MowPath buff = {};
         PathUtil::Instance()->GetPathData(12, buff, pos, true);
         if (buff.path_len != 0) {
-            LOGI("EV_PREPROCESS_BUILD_FORBID_CMD buff.path_len[%d] pos[%d]",buff.path_len,pos);
+            PackBlePath(buff, 0, buff.path_len);
+            LOGI("BridgeMappingCtrl buff.path_len[%d] pos[%d]",buff.path_len,pos);
         }
         StopUploadMappingPathThread();
         return 1;

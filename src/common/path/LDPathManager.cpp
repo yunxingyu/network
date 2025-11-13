@@ -166,6 +166,7 @@ namespace LDSpace {
         out_head.start_pos = original_head.start_pos;
         out_head.path_id = original_head.path_id;
         out_head.phi = 0; // 后面更新
+        out_head.task_type = task_type;
         for (size_t i = 0; i < in_points.size(); ++i) {
             const auto &curr = in_points[i];
             // 由于已经是降采样后的，这里直接填就好了。
