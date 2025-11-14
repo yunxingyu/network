@@ -16,6 +16,7 @@
 #define IOT_MAP_FILE_DIR            "/mnt/UDISK/mp_data/map.txt"
 #define IOT_PATH_FILE_DIR           "/mnt/UDISK/mp_data/path.txt"
 
+#define LD_PATH_DATA_HEAD_VERSION 2 // 修改LdPathDataHead需要增加版本号，2在1的基础上增加了task_type；
 /**
  * @brief 路径数据头
  * 实时路径与历史路径复用
