@@ -24,9 +24,7 @@ namespace LDSpace {
     //  original_head：为原始路径头 。
     //  original_point：原始路径集合
     //  out_path：输出参数。 
-    //  task_type: 0-全局割草，1-区域割草
-    bool PathConversion(const LdPathDataHead &original_head, const std::vector<Point2D> &original_point, const uint8_t &task_type,
-                          LDPath_v1 &out_path);
+    bool PathConversion(const LdPathDataHead &original_head, const std::vector<Point2D> &original_point,LDPath_v1 &out_path);
 
     // 对MowPath降采样
     // 注意：
