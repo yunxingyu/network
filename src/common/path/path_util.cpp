@@ -11,7 +11,6 @@
 #include "dev_param_info.h"
 #include "machine_info.h"
 #include "LDPathManager.h"
-#include "dev_model_status.h"
 #include <fstream>
 #include <filesystem>
 #include <cstring>
@@ -220,12 +219,8 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     std::vector<char> lz4_buffer;
     std::vector<char> base64_buffer;
     LDSpace::LDPath_v1 newPath;
-    uint8_t task_type = 0;
-    if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::ZONE_MOWING)
-    {
-        task_type = 1;
-    }
-    LDSpace::PathConversion(s3_file_head, mow_path_.path_points, task_type, newPath);
+
+    LDSpace::PathConversion(s3_file_head, mow_path_.path_points, newPath);
     LDSpace::SerializationPath(newPath, lz4_buffer);
     int oldPtSize = mow_path_.path_points.size();
     int newPtSize = newPath.vecPt.size();
@@ -314,12 +309,8 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     // LOGI("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d, path_id:%ld", head_len, all_path_len, path_len, total_len, s3_file_head.path_id);
 
     LDSpace::LDPath_v1 newPath;
-    uint8_t task_type = 0;
-    if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::ZONE_MOWING)
-    {
-        task_type = 1;
-    }
-    LDSpace::PathConversion(s3_file_head, mow_path_.path_points, task_type, newPath); // 先降采样
+
+    LDSpace::PathConversion(s3_file_head, mow_path_.path_points, newPath); // 先降采样
     LDSpace::SerializationPath(newPath, lz4_buffer); // 再序列化
     int oldPtSize = mow_path_.path_points.size();
     int newPtSize = newPath.vecPt.size();
@@ -464,12 +455,7 @@ bool PathUtil::GetHistoryPathData(MowPath &mow_path) {
     s3_file_head.path_id        = mow_path.path_id;
 
     LDSpace::LDPath_v1 newPath;
-    uint8_t task_type = 0;
-    if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::ZONE_MOWING)
-    {
-        task_type = 1;
-    }
-    LDSpace::PathConversion(s3_file_head, mow_path.path_points, task_type, newPath);
+    LDSpace::PathConversion(s3_file_head, mow_path.path_points,newPath);
     LDSpace::SerializationPath(newPath, totalpath_buffer);
     int oldPtSize = mow_path.path_points.size();
     int newPtSize = newPath.vecPt.size();
@@ -514,17 +500,15 @@ bool PathUtil::GetPathPoint(uint32_t path_num, const MowPath &mow_path_src, MowP
 
 bool PathUtil::GetMowRecordHistoryPathData(const ModMowRecordFb &mow_record_fb) {
     std::string mow_path_dir = "";
-    uint8_t task_type = 0;
+
     uint8_t mow_type = mow_record_fb.mow_type;
     switch (mow_type)
     {
     case MOW_TOTAL:
         mow_path_dir = TOTAL_TASK_MOW_PATH_FILE;
-        task_type = 0;
         break;
     case MOW_AREA:
         mow_path_dir = AREA_TASK_MOW_PATH_FILE;
-        task_type = 1;
         break;
     case MOW_AUTO_ZONE:
         mow_path_dir = REGION_TASK_MOW_PATH_FILE;
@@ -568,7 +552,7 @@ bool PathUtil::GetMowRecordHistoryPathData(const ModMowRecordFb &mow_record_fb) 
     s3_file_head.path_id        = mow_path.path_id;
 
     LDSpace::LDPath_v1 newPath;
-    LDSpace::PathConversion(s3_file_head, mow_path.path_points, task_type, newPath);
+    LDSpace::PathConversion(s3_file_head, mow_path.path_points,newPath);
     std::vector<char> totalpath_buffer;
     LDSpace::SerializationPath(newPath, totalpath_buffer);
     int oldPtSize = mow_path.path_points.size();
