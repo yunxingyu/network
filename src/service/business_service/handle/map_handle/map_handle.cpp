@@ -339,9 +339,7 @@ int MapHandle::exec_handle(LDCtrlCmd::CleanMode& data)
 void MapHandle::UploadMappingPath() {
     LOGD("MapHandle::UploadMappingPath() =========");
     uint64_t last_send_path_time = GetCurrentTickMs();
-
     static uint32_t cur_total_pos = 0;
-    static uint32_t last_total_pos = 0;
 
     while (send_path_thread_status_) {
         if (is_upload_all_path) {
@@ -358,15 +356,7 @@ void MapHandle::UploadMappingPath() {
                 LOGD("MapHandle::UploadMappingPath() send all path. cur_send_pos:%d pos:%d path_len:%d",
                     cur_send_pos, pos, buff.path_len);
 
-                std::string str;
-                str.reserve(buff.path_points.size() * 20);          // 预分配，减少重分配
-                for (const auto& p : buff.path_points)
-                    str += std::string("(") + std::to_string(p.x) + ',' +
-                        std::to_string(p.y) + ',' +
-                        std::to_string(p.phi) + ',' +
-                        std::to_string(static_cast<int>(p.type)) + std::string("),") + ' ';
-                if (!str.empty()) str.pop_back();              // 去掉末尾多余空格
-                LOGD("+++++++++++++++++++ UploadMappingPath send all path path_points[%s]",str.c_str());
+                PathUtil::Instance()->LogCoordinate(buff,std::string("UploadMappingPath send all path"));
 
                 // 发送
                 if (buff.path_len != 0) {
@@ -396,35 +386,19 @@ void MapHandle::UploadMappingPath() {
                 continue;
             }
 
-            // uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
-            //                 ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
-            //                 last_start_pos_ + last_send_pos_);
-            // uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
-
-            uint32_t cur_start_pos = (cur_total_pos < last_total_pos) ? 0 : ((cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? (last_start_pos_ + last_send_pos_) : 
-                            ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? last_start_pos_ : last_start_pos_ + last_send_pos_));
-            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos - cur_start_pos :
-                            ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? 0 : 
-                            ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? 
-                            (cur_total_pos - (last_start_pos_ + last_send_pos_)) :BLE_SEND_CUR_PATH_POINT_NUM));
+            uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
+                            ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
+                            last_start_pos_ + last_send_pos_);
+            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
             
             LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
             
-            std::string str;
-            str.reserve(buff.path_points.size() * 20);          // 预分配，减少重分配
-            for (const auto& p : buff.path_points)
-                str += std::string("(") + std::to_string(p.x) + ',' +
-                    std::to_string(p.y) + ',' +
-                    std::to_string(p.phi) + ',' +
-                    std::to_string(static_cast<int>(p.type)) + std::string("),") + ' ';
-            if (!str.empty()) str.pop_back();              // 去掉末尾多余空格
-            LOGD("+++++++++++++++++++ UploadMappingPath path_points[%s]",str.c_str());
+            PathUtil::Instance()->LogCoordinate(buff,std::string("UploadMappingPath"));
 
             PackBlePath(buff, cur_start_pos, cur_send_pos);
 
             last_start_pos_ = cur_start_pos;  // xcy add.  要更新这两个，否则APP显示的路径很短。
             last_send_pos_  = cur_send_pos; 
-            last_total_pos  = cur_total_pos;
         }
 
         SleepMs(200);
