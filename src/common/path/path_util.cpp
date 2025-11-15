@@ -188,10 +188,10 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     std::string buf;
     buf.reserve(mow_path_.path_points.size() * 20);          // 预分配，减少重分配
     for (const auto& p : mow_path_.path_points)
-        buf += std::to_string(p.x) + ',' +
+        buf += std::string("(") + std::to_string(p.x) + ',' +
             std::to_string(p.y) + ',' +
             std::to_string(p.phi) + ',' +
-            std::to_string(static_cast<int>(p.type)) + ' ';
+            std::to_string(static_cast<int>(p.type)) + std::string("),") + ' ';
     if (!buf.empty()) buf.pop_back();              // 去掉末尾多余空格
     LOGD("+++++++++++++++++++ GetMowPathData path_points[%s]",buf.c_str());
 
@@ -279,12 +279,12 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     std::string buf;
     buf.reserve(mow_path_.path_points.size() * 20);          // 预分配，减少重分配
     for (const auto& p : mow_path_.path_points)
-        buf += std::to_string(p.x) + ',' +
+        buf += std::string("(") + std::to_string(p.x) + ',' +
             std::to_string(p.y) + ',' +
             std::to_string(p.phi) + ',' +
-            std::to_string(static_cast<int>(p.type)) + ' ';
+            std::to_string(static_cast<int>(p.type)) + std::string("),") + ' ';
     if (!buf.empty()) buf.pop_back();              // 去掉末尾多余空格
-    LOGD("+++++++++++++++++++ GetMowPathData path_points[%s]",buf.c_str());
+    LOGD("+++++++++++++++++++ GetZonePathData path_points[%s]",buf.c_str());
 
     int32_t head_len = sizeof(LdPathDataHead);
     int path_len = cur_send_pos * sizeof(Point2D);

@@ -361,12 +361,12 @@ void MapHandle::UploadMappingPath() {
                 std::string str;
                 str.reserve(buff.path_points.size() * 20);          // 预分配，减少重分配
                 for (const auto& p : buff.path_points)
-                    str += std::to_string(p.x) + ',' +
+                    str += std::string("(") + std::to_string(p.x) + ',' +
                         std::to_string(p.y) + ',' +
                         std::to_string(p.phi) + ',' +
-                        std::to_string(static_cast<int>(p.type)) + ' ';
+                        std::to_string(static_cast<int>(p.type)) + std::string("),") + ' ';
                 if (!str.empty()) str.pop_back();              // 去掉末尾多余空格
-                LOGD("+++++++++++++++++++ UploadMappingPath path_points[%s]",str.c_str());
+                LOGD("+++++++++++++++++++ UploadMappingPath send all path path_points[%s]",str.c_str());
 
                 // 发送
                 if (buff.path_len != 0) {
@@ -413,10 +413,10 @@ void MapHandle::UploadMappingPath() {
             std::string str;
             str.reserve(buff.path_points.size() * 20);          // 预分配，减少重分配
             for (const auto& p : buff.path_points)
-                str += std::to_string(p.x) + ',' +
+                str += std::string("(") + std::to_string(p.x) + ',' +
                     std::to_string(p.y) + ',' +
                     std::to_string(p.phi) + ',' +
-                    std::to_string(static_cast<int>(p.type)) + ' ';
+                    std::to_string(static_cast<int>(p.type)) + std::string("),") + ' ';
             if (!str.empty()) str.pop_back();              // 去掉末尾多余空格
             LOGD("+++++++++++++++++++ UploadMappingPath path_points[%s]",str.c_str());
 
