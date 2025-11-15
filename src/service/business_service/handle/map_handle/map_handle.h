@@ -221,7 +221,7 @@ private:
 
 private:
     std::atomic<bool> send_path_thread_status_  {false};
-    std::atomic<bool> is_upload_all_path {false};
+    std::atomic<bool> is_upload_all_path_ {false};
     std::atomic<bool> mapping_is_close_ {false};
     std::mutex map_mutex_;
 
