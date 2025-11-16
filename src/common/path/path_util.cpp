@@ -265,7 +265,7 @@ void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
     
     std::string buf;
     buf.reserve(mow_path.path_points.size() * 20);          // 预分配，减少重分配
-    LOGD("path_id[%lu],path_len[%lu]\n",mow_path.path_id,mow_path.path_len);
+    LOGD("[%s]path_id[%lu],path_len[%lu]\n",tag.c_str(),mow_path.path_id,mow_path.path_len);
     for (const auto& p : mow_path.path_points)
         buf += std::string("(") + std::to_string(p.x) + ',' +
             std::to_string(p.y) + ',' +

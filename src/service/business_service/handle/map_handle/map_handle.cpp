@@ -383,10 +383,6 @@ void MapHandle::UploadMappingPath() {
                 continue;
             }
 
-            if (last_start_pos_ + last_send_pos_ >= cur_total_pos) {
-                continue;
-            }
-
             uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
                             ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
                             last_start_pos_ + last_send_pos_);
