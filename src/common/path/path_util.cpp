@@ -242,6 +242,8 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
 void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
     static uint32_t last_path_len = 0;
     static uint64_t last_path_id = 0;
+    static std::string last_tag;
+
     if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::IDLE ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::PAUSE ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE ||
@@ -253,12 +255,13 @@ void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
             return;
     }
 
-    if (last_path_len == mow_path.path_len && last_path_id == mow_path.path_id)// 减少日志打印
+    if (last_path_len == mow_path.path_len && last_path_id == mow_path.path_id && last_tag == tag)// 减少日志打印
     {
         return;
     }
     last_path_len = mow_path.path_len;
     last_path_id = mow_path.path_id;
+    last_tag = tag;
     
     std::string buf;
     buf.reserve(mow_path.path_points.size() * 20);          // 预分配，减少重分配
