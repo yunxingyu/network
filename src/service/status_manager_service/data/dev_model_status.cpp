@@ -490,7 +490,9 @@ namespace DevModelStatus {
             }
         } else {
             // TODO:考虑蓝牙负载情况,建图期间不更新curpath
-            if (dev_model() != EU_DevModel::MAPPING && NowMs() - net_last_send_path_time > 2000) {
+            // if ((dev_model() != EU_DevModel::MAPPING && NowMs() - net_last_send_path_time > 2000) ||
+            //      (dev_model() == EU_DevModel::MAPPING && NowMs() - net_last_send_path_time > 500)) {
+            if(dev_model() != EU_DevModel::MAPPING && NowMs() - net_last_send_path_time > 2000){
                 std::string str_path_data;
                 if (PathUtil::Instance()->GetMowPathData(12, str_path_data)) {
                     nlohmann::json curpath_json;

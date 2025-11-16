@@ -11,6 +11,7 @@
 #include "dev_param_info.h"
 #include "machine_info.h"
 #include "LDPathManager.h"
+#include "dev_model_status.h"
 #include <fstream>
 #include <filesystem>
 #include <cstring>
@@ -241,6 +242,17 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
 void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
     static uint32_t last_path_len = 0;
     static uint64_t last_path_id = 0;
+    if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::IDLE ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::PAUSE ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::SLEEP ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::DORMANT ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CAMERA_CLEANING ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::SHUTDOWN){
+            // LOGD("PathUtil::LogCoordinate  curr mow_status:[%s] ",  DevModelStatus::modeToString(DevModelStatus::dev_model()).c_str());
+            return;
+    }
+
     if (last_path_len == mow_path.path_len && last_path_id == mow_path.path_id)// 减少日志打印
     {
         return;
