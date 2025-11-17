@@ -183,6 +183,7 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
         LOGI("finish forbid mapping\n");
         return 1;
     } else if (data.state == BuildMappingStr[REMOTE_BUILD_FORBID_PREPROCESS]) {
+        is_stop_upload_mapping_ = false;
         EventBusService::Instance()->SendEvent(EV_START_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_PREPROCESS]);
         LOGI("preprocess forbid mapping\n");
@@ -258,18 +259,17 @@ void MapHandle::StartUploadMappingPathThread() {
     MowPath mow_path;
     if (SHM_PATH->GetAllPathPoint(mow_path) == false) {
         last_start_pos_ = 0;
-        LOGD("-----1------ last_start_pos_ = %d",last_start_pos_);
+        LOGD("MapHandle::StartUploadMappingPathThread SHM_PATH->GetAllPathPoint[false] last_start_pos_ = %d",last_start_pos_);
     } else {
         last_start_pos_ = mow_path.path_len;
-        LOGD("-----2------ last_start_pos_ = %d",last_start_pos_);
+        is_update_last_start_pos_ = true;
+        LOGD("MapHandle::StartUploadMappingPathThread last_start_pos_ = %d",last_start_pos_);
     }
     
     if (last_start_pos_ >= 1) {
         last_start_pos_ = last_start_pos_ - 1;
-        LOGD("-----3------ last_start_pos_ = %d",last_start_pos_);
     }
     last_send_pos_ = 0;
-    // cur_start_pos_ = last_start_pos_;
 
     if (send_path_thread_status_ == false) {
         send_path_thread_status_ = true;
@@ -283,6 +283,7 @@ void MapHandle::StopUploadMappingPathThread() {
     if (send_path_thread_status_ == true) {
         send_path_thread_status_ = false;
     }
+    is_stop_upload_mapping_ = true;
 }
 
 void MapHandle::SendMappingPathClosed(uint8_t data) {
@@ -378,12 +379,27 @@ void MapHandle::UploadMappingPath() {
                 continue;
             }
 
+            if (is_update_last_start_pos_ && is_stop_upload_mapping_ && (last_start_pos_ + BLE_SEND_CUR_PATH_POINT_NUM >= cur_total_pos)){
+                LOGD("===============is_update_last_start_pos_ last_start_pos_[%d] cur_total_pos[%d]",last_start_pos_,cur_total_pos);
+                continue;      
+            }
+            
+            if (last_start_pos_ + BLE_SEND_CUR_PATH_POINT_NUM < cur_total_pos)
+            {
+                if (is_update_last_start_pos_){
+                    is_update_last_start_pos_ = false;
+                }
+
+                if (is_stop_upload_mapping_){
+                    is_stop_upload_mapping_ = false;
+                }
+            }
+
             if (last_start_pos_ + last_send_pos_ >= cur_total_pos) {
                 if (last_start_pos_ + last_send_pos_ > cur_total_pos)
                     LOGD("[last_start_pos_ + last_send_pos_ > cur_total_pos] last_start_pos_ = %d last_send_pos_ = %d cur_total_pos = %d",last_start_pos_,last_send_pos_,cur_total_pos);
                 continue;
             }
-
             uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
                             ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
                             last_start_pos_ + last_send_pos_);

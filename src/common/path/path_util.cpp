@@ -272,7 +272,18 @@ void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
             std::to_string(p.phi) + ',' +
             std::to_string(static_cast<int>(p.type)) + std::string("),") + ' ';
     if (!buf.empty()) buf.pop_back();              // 去掉末尾多余空格
-    LOGD("************************ %s path_points[%s]",tag.c_str(),buf.c_str());
+    // LOGD("************************ %s path_points[%s]",tag.c_str(),buf.c_str());
+    std::size_t chunk = 4096;
+    const std::size_t total = buf.size();
+    const std::size_t parts = (total + chunk - 1) / chunk;
+    for (std::size_t i = 0; i < parts; ++i) {
+        std::size_t off = i * chunk;
+        std::size_t len = (off + chunk < total) ? chunk : total - off;
+        // // 用任何日志库/printf 均可
+        // printf("[%s][%zu/%zu]%.*s\n", tag, i + 1, parts,
+        //        static_cast<int>(len), str.data() + off);
+        LOGD("************************ %s path_points[%.*s]",tag.c_str(),len,buf.data() + off);
+    }    
 }
 
 bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
