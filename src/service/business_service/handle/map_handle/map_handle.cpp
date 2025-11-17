@@ -258,13 +258,17 @@ void MapHandle::StartUploadMappingPathThread() {
     MowPath mow_path;
     if (SHM_PATH->GetAllPathPoint(mow_path) == false) {
         last_start_pos_ = 0;
+        LOGD("-----1------ last_start_pos_ = %d",last_start_pos_);
     } else {
         last_start_pos_ = mow_path.path_len;
+        LOGD("-----2------ last_start_pos_ = %d",last_start_pos_);
     }
     
     if (last_start_pos_ >= 1) {
         last_start_pos_ = last_start_pos_ - 1;
+        LOGD("-----3------ last_start_pos_ = %d",last_start_pos_);
     }
+    last_send_pos_ = 0;
     // cur_start_pos_ = last_start_pos_;
 
     if (send_path_thread_status_ == false) {
@@ -371,6 +375,12 @@ void MapHandle::UploadMappingPath() {
             MowPath buff = {};
             if (PathUtil::Instance()->GetPathData(BLE_SEND_CUR_PATH_POINT_NUM, buff, cur_total_pos, true) == false) {
                 SleepMs(200);
+                continue;
+            }
+
+            if (last_start_pos_ + last_send_pos_ >= cur_total_pos) {
+                if (last_start_pos_ + last_send_pos_ > cur_total_pos)
+                    LOGD("[last_start_pos_ + last_send_pos_ > cur_total_pos] last_start_pos_ = %d last_send_pos_ = %d cur_total_pos = %d",last_start_pos_,last_send_pos_,cur_total_pos);
                 continue;
             }
 
