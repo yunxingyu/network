@@ -183,15 +183,6 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
         LOGI("finish forbid mapping\n");
         return 1;
     } else if (data.state == BuildMappingStr[REMOTE_BUILD_FORBID_PREPROCESS]) {
-        // 进入禁区前上报路径，以免app显示机器在充电桩
-        uint32_t pos = 0;
-        MowPath buff = {};
-        PathUtil::Instance()->GetPathData(12, buff, pos, true);
-        if (buff.path_len != 0) {
-            LOGI("EV_PREPROCESS_BUILD_FORBID_CMD buff.path_len[%d] pos[%d]",buff.path_len,pos);
-            PackBlePath(buff, 0, buff.path_len);
-        }
-
         EventBusService::Instance()->SendEvent(EV_START_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_PREPROCESS]);
         LOGI("preprocess forbid mapping\n");
