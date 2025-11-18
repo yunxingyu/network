@@ -410,7 +410,8 @@ namespace AwsS3 {
         std::string code_url = url_prefix + "device/v3/code";
 
         std::string response_param;
-        int ret = client.SendPostRequest(code_url, {}, query_param.dump(), response_param, 30, "");
+        // 消息发送超时时间调整为10秒
+        int ret = client.SendPostRequest(code_url, {}, query_param.dump(), response_param, 10, "");
         LOGD("SendDeviceCode: ret[%d], code_url[%s], sn[%s], param[%s]", ret, code_url.c_str(), sn.c_str(), response_param.c_str());
     }
 
