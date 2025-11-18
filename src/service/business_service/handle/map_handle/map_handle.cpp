@@ -154,14 +154,6 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
     if (data.state == BuildMappingStr[REMOTE_BUILD_FORBID_INIT]) {
         EventBusService::Instance()->SendEvent(EV_PREPROCESS_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_INIT]);
-        // 进入禁区前上报路径，以免app显示机器在充电桩
-        uint32_t pos = 0;
-        MowPath buff = {};
-        PathUtil::Instance()->GetPathData(12, buff, pos, true);
-        if (buff.path_len != 0) {
-            LOGI("EV_PREPROCESS_BUILD_FORBID_CMD buff.path_len[%d] pos[%d]",buff.path_len,pos);
-            PackBlePath(buff, 0, buff.path_len);
-        }
         LOGI("start forbid mapping\n");
         return 1;
 
@@ -191,6 +183,7 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
         LOGI("finish forbid mapping\n");
         return 1;
     } else if (data.state == BuildMappingStr[REMOTE_BUILD_FORBID_PREPROCESS]) {
+        is_stop_upload_mapping_ = false;
         EventBusService::Instance()->SendEvent(EV_START_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_PREPROCESS]);
         LOGI("preprocess forbid mapping\n");
@@ -266,14 +259,17 @@ void MapHandle::StartUploadMappingPathThread() {
     MowPath mow_path;
     if (SHM_PATH->GetAllPathPoint(mow_path) == false) {
         last_start_pos_ = 0;
+        LOGD("MapHandle::StartUploadMappingPathThread SHM_PATH->GetAllPathPoint[false] last_start_pos_ = %d",last_start_pos_);
     } else {
         last_start_pos_ = mow_path.path_len;
+        is_update_last_start_pos_ = true;
+        LOGD("MapHandle::StartUploadMappingPathThread last_start_pos_ = %d",last_start_pos_);
     }
     
     if (last_start_pos_ >= 1) {
         last_start_pos_ = last_start_pos_ - 1;
     }
-    // cur_start_pos_ = last_start_pos_;
+    last_send_pos_ = 0;
 
     if (send_path_thread_status_ == false) {
         send_path_thread_status_ = true;
@@ -287,6 +283,7 @@ void MapHandle::StopUploadMappingPathThread() {
     if (send_path_thread_status_ == true) {
         send_path_thread_status_ = false;
     }
+    is_stop_upload_mapping_ = true;
 }
 
 void MapHandle::SendMappingPathClosed(uint8_t data) {
@@ -315,7 +312,7 @@ void MapHandle::SendMappingPathClosed(uint8_t data) {
 
 int MapHandle::GetAllPath(LDCtrlCmd::MappingCtrl &data) {
     LOGD("MapHandle::GetAllPath=========");
-    is_upload_all_path = true;
+    is_upload_all_path_ = true;
     return 0;
 }
 
@@ -325,7 +322,7 @@ int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
     // last_start_pos_ = data.start_pos == 0 ? cur_start_pos_ : data.start_pos;
     // last_send_pos_ = 0;
     last_upload_all_path_pos_ = data.start_pos == 0 ? last_start_pos_ : data.start_pos;
-    is_upload_all_path = true;
+    is_upload_all_path_ = true;
     return 1;
 }
 
@@ -339,18 +336,16 @@ int MapHandle::exec_handle(LDCtrlCmd::CleanMode& data)
 void MapHandle::UploadMappingPath() {
     LOGD("MapHandle::UploadMappingPath() =========");
     uint64_t last_send_path_time = GetCurrentTickMs();
-
     static uint32_t cur_total_pos = 0;
-    static uint32_t last_total_pos = 0;
 
     while (send_path_thread_status_) {
-        if (is_upload_all_path) {
+        if (is_upload_all_path_) {
             uint32_t pos = last_upload_all_path_pos_;
             while (send_path_thread_status_) {
                 MowPath buff = {};
                 uint32_t cur_send_pos = pos;
                 if (!PathUtil::Instance()->GetPathData(12, buff, pos, false)) {
-                    is_upload_all_path = false;
+                    is_upload_all_path_ = false;
                     if (buff.path_len == 0) {
                         break;
                     }
@@ -358,15 +353,7 @@ void MapHandle::UploadMappingPath() {
                 LOGD("MapHandle::UploadMappingPath() send all path. cur_send_pos:%d pos:%d path_len:%d",
                     cur_send_pos, pos, buff.path_len);
 
-                std::string str;
-                str.reserve(buff.path_points.size() * 20);          // 预分配，减少重分配
-                for (const auto& p : buff.path_points)
-                    str += std::to_string(p.x) + ',' +
-                        std::to_string(p.y) + ',' +
-                        std::to_string(p.phi) + ',' +
-                        std::to_string(static_cast<int>(p.type)) + ' ';
-                if (!str.empty()) str.pop_back();              // 去掉末尾多余空格
-                LOGD("+++++++++++++++++++ UploadMappingPath path_points[%s]",str.c_str());
+                PathUtil::Instance()->LogCoordinate(buff,std::string("UploadMappingPath send all path"));
 
                 // 发送
                 if (buff.path_len != 0) {
@@ -374,12 +361,12 @@ void MapHandle::UploadMappingPath() {
                     //PackBlePath(buff, 0, cur_send_pos);
                 }
 
-                if (!is_upload_all_path) {
+                if (!is_upload_all_path_) {
                     break;
                 }
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
-            is_upload_all_path = false;
+            is_upload_all_path_ = false;
         }
 
         uint64_t cur_time = GetCurrentTickMs();
@@ -392,39 +379,40 @@ void MapHandle::UploadMappingPath() {
                 continue;
             }
 
-            if (last_start_pos_ + last_send_pos_ >= cur_total_pos) {
-                continue;
+            if (is_update_last_start_pos_ && is_stop_upload_mapping_ && (last_start_pos_ + BLE_SEND_CUR_PATH_POINT_NUM >= cur_total_pos)){
+                LOGD("===============is_update_last_start_pos_ last_start_pos_[%d] cur_total_pos[%d]",last_start_pos_,cur_total_pos);
+                continue;      
+            }
+            
+            if (last_start_pos_ + BLE_SEND_CUR_PATH_POINT_NUM < cur_total_pos)
+            {
+                if (is_update_last_start_pos_){
+                    is_update_last_start_pos_ = false;
+                }
+
+                if (is_stop_upload_mapping_){
+                    is_stop_upload_mapping_ = false;
+                }
             }
 
-            // uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
-            //                 ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
-            //                 last_start_pos_ + last_send_pos_);
-            // uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
-
-            uint32_t cur_start_pos = (cur_total_pos < last_total_pos) ? 0 : ((cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? (last_start_pos_ + last_send_pos_) : 
-                            ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? last_start_pos_ : last_start_pos_ + last_send_pos_));
-            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos - cur_start_pos :
-                            ((last_start_pos_ + last_send_pos_ > cur_total_pos) ? 0 : 
-                            ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? 
-                            (cur_total_pos - (last_start_pos_ + last_send_pos_)) :BLE_SEND_CUR_PATH_POINT_NUM));
+            if (last_start_pos_ + last_send_pos_ >= cur_total_pos) {
+                if (last_start_pos_ + last_send_pos_ > cur_total_pos)
+                    LOGD("[last_start_pos_ + last_send_pos_ > cur_total_pos] last_start_pos_ = %d last_send_pos_ = %d cur_total_pos = %d",last_start_pos_,last_send_pos_,cur_total_pos);
+                continue;
+            }
+            uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
+                            ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
+                            last_start_pos_ + last_send_pos_);
+            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
             
             LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
             
-            std::string str;
-            str.reserve(buff.path_points.size() * 20);          // 预分配，减少重分配
-            for (const auto& p : buff.path_points)
-                str += std::to_string(p.x) + ',' +
-                    std::to_string(p.y) + ',' +
-                    std::to_string(p.phi) + ',' +
-                    std::to_string(static_cast<int>(p.type)) + ' ';
-            if (!str.empty()) str.pop_back();              // 去掉末尾多余空格
-            LOGD("+++++++++++++++++++ UploadMappingPath path_points[%s]",str.c_str());
+            PathUtil::Instance()->LogCoordinate(buff,std::string("UploadMappingPath"));
 
             PackBlePath(buff, cur_start_pos, cur_send_pos);
 
             last_start_pos_ = cur_start_pos;  // xcy add.  要更新这两个，否则APP显示的路径很短。
             last_send_pos_  = cur_send_pos; 
-            last_total_pos  = cur_total_pos;
         }
 
         SleepMs(200);
