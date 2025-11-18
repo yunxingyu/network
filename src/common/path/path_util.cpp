@@ -11,6 +11,7 @@
 #include "dev_param_info.h"
 #include "machine_info.h"
 #include "LDPathManager.h"
+#include "dev_model_status.h"
 #include <fstream>
 #include <filesystem>
 #include <cstring>
@@ -27,13 +28,16 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath &buffer, uint32_t &pos, b
     bool bret = true;
     // 获取全量路径点
     if (increment <= 0) {
-        return SHM_PATH->GetAllPathPoint(buffer);
+        auto ret = SHM_PATH->GetAllPathPoint(buffer);
+        LogCoordinate(buffer,std::string("GetPathData increment <= 0 SHM_PATH->GetAllPathPoint"));
+        return ret;
     }
-
+    
     MowPath mow_path_;
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
         return false;
     }
+    LogCoordinate(mow_path_,std::string("GetPathData SHM_PATH->GetAllPathPoint"));
 #if 0  // 把这个先屏蔽。防止出现下桩后一直不画路径的情况。
     if (mow_path_.path_len == pos) {
         return false;
@@ -60,6 +64,7 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath &buffer, uint32_t &pos, b
             buffer = mow_path_;
             pos = total_path_len;
         }
+        LogCoordinate(mow_path_,std::string("GetPathData is_new_path SHM_PATH->GetPathPoint"));
     } else {
         std::vector<Point2D>::const_iterator First = mow_path_.path_points.begin() + pos; // 找到第二个迭代器
         std::vector<Point2D>::const_iterator Second;
@@ -75,6 +80,7 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath &buffer, uint32_t &pos, b
         buffer.path_points.assign(First, Second);
         buffer.path_id = mow_path_.path_id;
         buffer.path_len = buffer.path_points.size();
+        LogCoordinate(buffer,std::string("GetPathData not_new_path"));
     }
 
     return bret;
@@ -157,6 +163,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
         return false;
     }
     uint32_t total_pos_old = mow_path_.path_len;
+    LogCoordinate(mow_path_,std::string("GetMowPathData SHM_PATH->GetAllPathPoint"));
 
     MowPath pathTemp;
     LDSpace::PathDownsamplingMowPath(mow_path_, pathTemp);
@@ -168,7 +175,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     if (last_start_pos + last_send_pos == total_pos) {
         return false;
     }
-
+    LogCoordinate(mow_path_,std::string("GetMowPathData PathDownsamplingMowPath"));
     MowPath mow_path_new = mow_path_;
     if (GetPathPoint(increment, mow_path_, mow_path_new) == false) {
         return false;
@@ -176,7 +183,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     
     uint32_t total_pos_new = mow_path_new.path_len;
     mow_path_ = mow_path_new;
-
+    LogCoordinate(mow_path_,std::string("GetMowPathData GetPathPoint"));
     uint32_t cur_send_pos = mow_path_.path_len;
     uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
 
@@ -185,15 +192,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     }
     LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d",total_pos, total_pos_old, total_pos_new, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos);
 
-    std::string buf;
-    buf.reserve(mow_path_.path_points.size() * 20);          // 预分配，减少重分配
-    for (const auto& p : mow_path_.path_points)
-        buf += std::to_string(p.x) + ',' +
-            std::to_string(p.y) + ',' +
-            std::to_string(p.phi) + ',' +
-            std::to_string(static_cast<int>(p.type)) + ' ';
-    if (!buf.empty()) buf.pop_back();              // 去掉末尾多余空格
-    LOGD("+++++++++++++++++++ GetMowPathData path_points[%s]",buf.c_str());
+    LogCoordinate(mow_path_,std::string("GetMowPathData"));
 
     int32_t head_len = sizeof(LdPathDataHead);
     // int path_len = all_path_len * sizeof(Point2D);
@@ -240,6 +239,53 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     return true;
 }
 
+void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
+    static uint32_t last_path_len = 0;
+    static uint64_t last_path_id = 0;
+    static std::string last_tag;
+
+    if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::IDLE ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::PAUSE ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::SLEEP ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::DORMANT ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CAMERA_CLEANING ||
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::SHUTDOWN){
+            // LOGD("PathUtil::LogCoordinate  curr mow_status:[%s] ",  DevModelStatus::modeToString(DevModelStatus::dev_model()).c_str());
+            return;
+    }
+
+    if (last_path_len == mow_path.path_len && last_path_id == mow_path.path_id && last_tag == tag)// 减少日志打印
+    {
+        return;
+    }
+    last_path_len = mow_path.path_len;
+    last_path_id = mow_path.path_id;
+    last_tag = tag;
+    
+    std::string buf;
+    buf.reserve(mow_path.path_points.size() * 20);          // 预分配，减少重分配
+    LOGD("[%s]path_id[%lu],path_len[%lu]\n",tag.c_str(),mow_path.path_id,mow_path.path_len);
+    for (const auto& p : mow_path.path_points)
+        buf += std::string("(") + std::to_string(p.x) + ',' +
+            std::to_string(p.y) + ',' +
+            std::to_string(p.phi) + ',' +
+            std::to_string(static_cast<int>(p.type)) + std::string("),") + ' ';
+    if (!buf.empty()) buf.pop_back();              // 去掉末尾多余空格
+    // LOGD("************************ %s path_points[%s]",tag.c_str(),buf.c_str());
+    std::size_t chunk = 4096;
+    const std::size_t total = buf.size();
+    const std::size_t parts = (total + chunk - 1) / chunk;
+    for (std::size_t i = 0; i < parts; ++i) {
+        std::size_t off = i * chunk;
+        std::size_t len = (off + chunk < total) ? chunk : total - off;
+        // // 用任何日志库/printf 均可
+        // printf("[%s][%zu/%zu]%.*s\n", tag, i + 1, parts,
+        //        static_cast<int>(len), str.data() + off);
+        LOGD("************************ %s path_points[%.*s]",tag.c_str(),len,buf.data() + off);
+    }    
+}
+
 bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     static uint32_t last_start_pos = 0;
     static uint32_t last_send_pos = 0;
@@ -248,12 +294,14 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
         return false;
     }
     uint32_t total_pos_old = mow_path_.path_len;
+    LogCoordinate(mow_path_,std::string("GetZonePathData SHM_PATH->GetAllPathPoint"));
 
     MowPath pathTemp;
     LDSpace::PathDownsamplingMowPath(mow_path_, pathTemp);
     {
         mow_path_ = pathTemp;
     }
+    LogCoordinate(mow_path_,std::string("GetZonePathData PathDownsamplingMowPath"));
 
     uint32_t total_pos = mow_path_.path_len;
     if (last_start_pos + last_send_pos == total_pos) {
@@ -265,8 +313,10 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
         return false;
     }
     
+    
     uint32_t total_pos_new = mow_path_new.path_len;
     mow_path_ = mow_path_new;
+    LogCoordinate(mow_path_,std::string("GetZonePathData GetPathPoint"));
 
     uint32_t cur_send_pos = mow_path_.path_len;
     uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
@@ -275,16 +325,6 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
         return false;
     }
     LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d",total_pos, total_pos_old, total_pos_new, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos);
-
-    std::string buf;
-    buf.reserve(mow_path_.path_points.size() * 20);          // 预分配，减少重分配
-    for (const auto& p : mow_path_.path_points)
-        buf += std::to_string(p.x) + ',' +
-            std::to_string(p.y) + ',' +
-            std::to_string(p.phi) + ',' +
-            std::to_string(static_cast<int>(p.type)) + ' ';
-    if (!buf.empty()) buf.pop_back();              // 去掉末尾多余空格
-    LOGD("+++++++++++++++++++ GetMowPathData path_points[%s]",buf.c_str());
 
     int32_t head_len = sizeof(LdPathDataHead);
     int path_len = cur_send_pos * sizeof(Point2D);

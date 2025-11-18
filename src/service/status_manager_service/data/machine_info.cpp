@@ -50,6 +50,9 @@ void on_init()
         aws_cert_path.reset(str_aws_cert_path);
         aws_key_path.reset(str_aws_key_path);
         aws_ca_path.reset(str_aws_ca_path);
+    } else if (PlatformUtils::GetCurrentPlatformType() == PlatformType::IROBOT_IOT) {
+        std::string str_aws_iot_host = root_json["aws_iot_host"].get<std::string>();
+        aws_iot_host.reset(str_aws_iot_host);
     }
     } catch (nlohmann::json::parse_error &e) {
         std::cout << "parse aws param error: " << e.what() << std::endl;

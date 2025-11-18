@@ -21,6 +21,8 @@ BleClient::~BleClient() {
 }
 
 void BleClient::OnInit() {
+    BleLogInit();
+
     // TODO:蓝牙广播名字 产品型号_SN后4位
     Json::Value machine_info;
     if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info)) {
@@ -143,6 +145,8 @@ void BleClient::WorkThread() {
             LOGW("ble_close:%d", ble_close);
             UpdateConnected(false);
         }
+
+        CheckFileSize();
 
         SleepMs(200);
     }
@@ -308,4 +312,59 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
     }
 
     return;
+}
+
+void BleClient::CreatNewFile() {
+    std::vector<std::string> file;
+    FileUtils::GetRegFileListWaitoutDots(DEVICE_BLE_LOG_FILE_PATH, file);
+    int ble_log_nums = file.size();
+    while (ble_log_nums >= MAX_BLE_LOG_NUM) {
+        char oldest_file_name[128] = {0};
+        FileUtils::GetOldestFile(DEVICE_BLE_LOG_FILE_PATH, oldest_file_name, sizeof(oldest_file_name));
+        FileUtils::RemoveFile(oldest_file_name);
+        ble_log_nums -= 1;
+        LOGD("remove oldest log file %s", oldest_file_name);
+    }
+
+    char buffer[64] = {0};
+    uint64_t now = GetSystemTick();
+    tm *t = GetSystemLocalTime(now);
+    snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d.cfa",
+            t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    log_name_ = buffer;
+    log_path_ = std::string(DEVICE_BLE_LOG_FILE_PATH) + buffer;
+    std::string cmd = "hcidump  -w " + log_path_ + " &";
+    system(cmd.c_str());
+    ble_log_nums += 1;
+
+    LOGD("ble_log_nums:%d, log_name_:%s, log_path_:%s, cmd:%s", ble_log_nums, log_name_.c_str(), log_path_.c_str(), cmd.c_str());
+}
+
+void BleClient::BleLogInit() {
+    system("killall hcidump");
+
+    if (FileUtils::FileDirExists(DEVICE_BLE_LOG_FILE_PATH) == false) {
+        if (FileUtils::CreateDir(DEVICE_BLE_LOG_FILE_PATH) == false) {
+            LOGE("%s mkdir fail, don`t allow write ble_log", DEVICE_BLE_LOG_FILE_PATH);
+            return;
+        }
+    }
+    CreatNewFile();
+}
+
+void BleClient::CheckFileSize() {
+    int size = FileUtils::GetFileSize(log_path_);
+    if (size <= MAX_BLE_LOG_SIZE) {
+        return;
+    }
+
+    system("killall hcidump");
+    std::string cmd = "cd " + std::string(DEVICE_BLE_LOG_FILE_PATH) + " && tar -zcvf " + log_name_ + ".zip " + log_name_;
+    LOGD("cmd:%s", cmd.c_str());
+    system(cmd.c_str());
+    cmd.clear();
+    cmd = "cd " + std::string(DEVICE_BLE_LOG_FILE_PATH) + " && rm " + log_name_;
+    system(cmd.c_str());
+    
+    CreatNewFile();
 }
