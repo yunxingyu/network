@@ -111,7 +111,7 @@ private:
     std::set<std::string> working_ctrl_lst_;  // 正在执行的控制命令列表
     
     std::atomic<bool> is_running_;
-    std::atomic<bool> is_connected_;
+    std::atomic<bool> is_connected_;    // 是否连接，即iRobot-iot是否上线（UDP socket 需要通过实际的数据交互来判断连接是否可用，收到消息表示iRobot上线）
     std::atomic<uint64_t> last_heartbeat_time_;
     
     std::mutex working_commands_mutex_;

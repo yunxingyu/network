@@ -6,11 +6,12 @@
 #include "protocol_covert.h"
 #include "business_service.h"
 #include "status_manager_service.h"
+#include "connect_status.h"
+#include "jsoncpp/json/json.h"
+#include "jsoncpp/jsonparse.h"
 
 namespace iRobot {
 namespace Iot {
-
-
 
 // 静态实例指针定义
 iRobotTaskExecute* iRobotTaskExecute::current_instance_ = nullptr;
@@ -59,7 +60,6 @@ void iRobotTaskExecute::Start() {
     }
     
     is_running_ = true;
-    is_connected_ = true;
     last_heartbeat_time_ = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
     
@@ -92,6 +92,11 @@ void iRobotTaskExecute::ProcessReceivedMessage(const std::string& json_str) {
     if (!is_running_) {
         LOGE("TaskExecute is not running, cannot process message");
         return;
+    }
+
+    if (ConnectedStatus::iot_state() != 1) {
+        ConnectedStatus::iot_state = 1;
+        LOGI("iRobot IPC connection established (received first message)");
     }
     
     LOGD("Processing received message: %s", json_str.c_str());
@@ -193,6 +198,7 @@ void iRobotTaskExecute::SendResponse(const std::string& response) {
     int ret = ipc_wrapper_->send(response);
     if (ret != 0) {
         LOGE("Failed to send response, error code: %d", ret);
+        // TODO: 处理发送失败的情况,发送失败应该重发
     }
 }
 
@@ -239,8 +245,18 @@ void iRobotTaskExecute::InitIpcSdk() {
 
 void iRobotTaskExecute::PubStatus(nlohmann::json &root_json) {
     if (ipc_wrapper_) {
-        LOGD("publish status (iRobot): %s", root_json.dump(4).c_str());
-        ipc_wrapper_->send(root_json.dump());
+        std::string str_state = root_json.dump();
+        Json::Value data;
+        JsoncppParseRead::ReadStringToJson(str_state, data);
+        Json::FastWriter writer;
+        std::string json_string = writer.write(data);
+
+        LOGD("publish status: (iRobot): %s", json_string.c_str());
+        
+        int ret = ipc_wrapper_->send(root_json.dump());
+        if (ret == 0) {
+            LOGI("iRobot IPC connection established (first successful status publish)");
+        }
     }
 }
 
