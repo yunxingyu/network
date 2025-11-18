@@ -20,6 +20,10 @@
 #include <thread>
 #include <map>
 
+#define DEVICE_BLE_LOG_FILE_PATH   "/mnt/UDISK/mp_data/ble_logs/"
+#define MAX_BLE_LOG_SIZE            (30 * 1024 * 1024)
+#define MAX_BLE_LOG_NUM             (5)
+
 class BleClient : public ModelBle {
 public:
 
@@ -96,12 +100,12 @@ private:
     void UpdateHeartTimems(uint64_t heartbeat_time_ms);
 
     /**
-     * @brief 蓝牙广播接口
+     * @brief 蓝牙日志相关
      * 
-     * @return true 成功
-     * @return false 失败
      */
-    bool Broadcast();
+    void BleLogInit();
+    void CreatNewFile();
+    void CheckFileSize();
 
 private:
     // EventBus  evb;
@@ -120,4 +124,7 @@ private:
 
     BlePackageProcessor ble_processor_;
     std::map<uint8_t,LDBleTotalPackage> recv_pack_map_;     //蓝牙协议数据包
+
+    std::string log_name_ = "";             // 蓝牙日志名
+    std::string log_path_ = "";             // 蓝牙日志路径
 };
