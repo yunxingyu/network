@@ -183,7 +183,6 @@ int MapHandle::exec_handle(LDCtrlCmd::ForbidMappingCtrl& data) {
         LOGI("finish forbid mapping\n");
         return 1;
     } else if (data.state == BuildMappingStr[REMOTE_BUILD_FORBID_PREPROCESS]) {
-        is_stop_upload_mapping_ = false;
         EventBusService::Instance()->SendEvent(EV_START_BUILD_FORBID_CMD);
         ReplyBuildMapCmd("ctl_building_forbid", BuildMappingStr[REMOTE_BUILD_FORBID_PREPROCESS]);
         LOGI("preprocess forbid mapping\n");
@@ -270,7 +269,7 @@ void MapHandle::StartUploadMappingPathThread() {
         last_start_pos_ = last_start_pos_ - 1;
     }
     last_send_pos_ = 0;
-
+    
     if (send_path_thread_status_ == false) {
         send_path_thread_status_ = true;
         std::thread(&MapHandle::UploadMappingPath, this).detach();
@@ -282,8 +281,7 @@ void MapHandle::StopUploadMappingPathThread() {
     std::lock_guard<std::mutex> lock(map_mutex_);
     if (send_path_thread_status_ == true) {
         send_path_thread_status_ = false;
-    }
-    is_stop_upload_mapping_ = true;
+    }   
 }
 
 void MapHandle::SendMappingPathClosed(uint8_t data) {
@@ -379,31 +377,28 @@ void MapHandle::UploadMappingPath() {
                 continue;
             }
 
-            if (is_update_last_start_pos_ && is_stop_upload_mapping_ && (last_start_pos_ + BLE_SEND_CUR_PATH_POINT_NUM >= cur_total_pos)){
+            if (is_update_last_start_pos_ && (last_start_pos_ >= cur_total_pos)){ 
                 LOGD("===============is_update_last_start_pos_ last_start_pos_[%d] cur_total_pos[%d]",last_start_pos_,cur_total_pos);
                 continue;      
             }
-            
-            if (last_start_pos_ + BLE_SEND_CUR_PATH_POINT_NUM < cur_total_pos)
-            {
-                if (is_update_last_start_pos_){
-                    is_update_last_start_pos_ = false;
-                }
-
-                if (is_stop_upload_mapping_){
-                    is_stop_upload_mapping_ = false;
-                }
-            }
+            is_update_last_start_pos_ = false;
 
             if (last_start_pos_ + last_send_pos_ >= cur_total_pos) {
                 if (last_start_pos_ + last_send_pos_ > cur_total_pos)
                     LOGD("[last_start_pos_ + last_send_pos_ > cur_total_pos] last_start_pos_ = %d last_send_pos_ = %d cur_total_pos = %d",last_start_pos_,last_send_pos_,cur_total_pos);
                 continue;
             }
-            uint32_t cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
-                            ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
-                            last_start_pos_ + last_send_pos_);
-            uint32_t cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
+
+            uint32_t cur_start_pos = 0,cur_send_pos = 0;
+            if (last_start_pos_ != 0 && last_send_pos_ == 0){
+                cur_start_pos = last_start_pos_;
+                cur_send_pos  = cur_total_pos - last_start_pos_ > 0 ? cur_total_pos - last_start_pos_ : 0;
+            }else{
+                cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
+                                ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
+                                last_start_pos_ + last_send_pos_);
+                cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
+            }
             
             LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
             
@@ -434,7 +429,7 @@ void MapHandle::PackBlePath(MowPath &mow_path, uint32_t cur_start_pos, uint32_t 
     send_buffer.clear();
     send_buffer.resize(headlen + datalen);
     memcpy(send_buffer.data(), &mapping_data_head, headlen);
-    memcpy(send_buffer.data() + headlen, mow_path.path_points.data(), datalen);
+    memcpy(send_buffer.data() + headlen, mow_path.path_points.data() + (mow_path.path_len - cur_send_pos), datalen);
 
     auto ble_obj = ModelManager::Instance()->BleModel();
     if (ble_obj) {
@@ -553,14 +548,6 @@ int MapHandle::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
     if (data.state == BuildBridgeStr[REMOTE_BUILD_BRIDGE_INIT]) {
         EventBusService::Instance()->SendEvent(EV_APP_START_REMOTE_CTRL_BUILD_BRIDGE);
         ReplyBuildMapCmd("ctl_building_bridge", BuildBridgeStr[REMOTE_BUILD_BRIDGE_INIT]);
-        // 进入电子桥前上报路径，以免app显示机器在充电桩
-        uint32_t pos = 0;
-        MowPath buff = {};
-        PathUtil::Instance()->GetPathData(12, buff, pos, true);
-        if (buff.path_len != 0) {
-            PackBlePath(buff, 0, buff.path_len);
-            LOGI("BridgeMappingCtrl buff.path_len[%d] pos[%d]",buff.path_len,pos);
-        }
         StopUploadMappingPathThread();
         return 1;
 
