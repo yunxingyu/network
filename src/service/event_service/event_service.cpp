@@ -175,13 +175,18 @@ void EventBusService::MonitorThread() {
                 LOGD("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                 
                 int event_code = it->second;
+                DevModelStatus::event_code = event_code;
+                DevModelStatus::event_code_change = true;
                 event_list_.push(event_code);
             }
+            
             it = error_map.find(msg.id);
             if (it != error_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
 
                 int err_code = it->second;
+                DevModelStatus::err_code = err_code;
+                DevModelStatus::err_code_change = true;
                 error_list_.push(err_code);
             }
 
@@ -200,25 +205,17 @@ void EventBusService::MessageProcessThread() {
     while (is_monitor_thread_running_) {
         while (event_list_.empty() == false) {
             int code = event_list_.front();
-            DevModelStatus::event_code = code;
-            DevModelStatus::event_code_change = true;
             if (code != 0) {
                 SendDeviceCode("event", code);
             }
-            
-            LOGI("current_event_code:%d\n", code);
             event_list_.pop();
         }
 
         while (error_list_.empty() == false) {
             int code = error_list_.front();
-            DevModelStatus::err_code = code;
-            DevModelStatus::err_code_change = true;
             if (code != 0) {
                 SendDeviceCode("error", code);
             }
-            
-            LOGI("current_err_code:%d\n", code);
             error_list_.pop();
         }
 
@@ -582,13 +579,6 @@ void EventBusService::ev_aws_iot_connect_succeed_handle(EvMsg &msg) {
 
     NET_MODE mode = NETWORK_CONFIG->GetNetMode();
     LOGD("aws-iot connect success, ev_aws_iot_connect_succeed_handle netMode:%d(1-STA 2-4G 3-AP)", (int)mode);
-    if (mode == CNM_STA) {
-        if (NETWORK_CONFIG->GetDistributionFlag() == false) {
-            SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
-        }
-    } else {
-        SendEvent(EV_4G_CONNECTED);
-    }
     StatusManagerService::Instance()->ReqIOTAllProps();
 }
 

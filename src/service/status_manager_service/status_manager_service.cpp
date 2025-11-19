@@ -49,10 +49,6 @@ void StatusManagerService::OnInit() {
             //PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
         }
     });
-
-    nlohmann::json change_status_json;
-    PushStatus(true, EU_PlatformType::BLE_PLATFORM, change_status_json);
-    PushStatus(true, EU_PlatformType::IOT_PLATFORM, change_status_json);
 }
 
 void StatusManagerService::StartMonitor() {
@@ -171,8 +167,10 @@ void StatusManagerService::IsReportStatus() {
             PushStatus(false, EU_PlatformType::IOT_PLATFORM, change_status_json);
         }
     } else if (PlatformUtils::GetCurrentPlatformType() == PlatformType::IROBOT_IOT) {
-        LOGD("IsReportStatus iot (iRobot): %s", change_status_json.dump(4).c_str());
-        PushStatus(false, EU_PlatformType::IOT_PLATFORM, change_status_json);
+        if (ConnectedStatus::iot_state() == 1) {
+            LOGD("IsReportStatus iot (iRobot): %s", change_status_json.dump(4).c_str());
+            PushStatus(false, EU_PlatformType::IOT_PLATFORM, change_status_json);
+        }
     }
 
     if (ConnectedStatus::bt_state() == 1) {

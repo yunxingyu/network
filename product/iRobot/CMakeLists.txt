@@ -29,6 +29,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/mqtt/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/ble/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/4G/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/shm/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/path/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/map/*.cpp"
@@ -74,6 +75,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/common/http/
     ${TOP_CMAKE_DIR}/network/src/common/mqtt/
     ${TOP_CMAKE_DIR}/network/src/common/ble/
+    ${TOP_CMAKE_DIR}/network/src/common/4G/
     ${TOP_CMAKE_DIR}/network/src/common/shm/
     ${TOP_CMAKE_DIR}/network/src/common/path/
     ${TOP_CMAKE_DIR}/network/src/common/map/
