@@ -390,9 +390,9 @@ void MapHandle::UploadMappingPath() {
             }
 
             uint32_t cur_start_pos = 0,cur_send_pos = 0;
-            if (last_start_pos_ != 0 && last_send_pos_ == 0){
-                cur_start_pos = last_start_pos_;
-                cur_send_pos  = cur_total_pos - last_start_pos_ > 0 ? cur_total_pos - last_start_pos_ : 0;
+            if (cur_total_pos - last_start_pos_ < BLE_SEND_CUR_PATH_POINT_NUM){
+                cur_start_pos = last_start_pos_ + last_send_pos_ < cur_total_pos ? last_start_pos_ + last_send_pos_ : cur_total_pos;
+                cur_send_pos  = cur_total_pos - cur_start_pos > 0 ? cur_total_pos - cur_start_pos : 0;
             }else{
                 cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
                                 ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
@@ -400,7 +400,7 @@ void MapHandle::UploadMappingPath() {
                 cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
             }
             
-            LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
+            LOGI("[1]cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
             
             PathUtil::Instance()->LogCoordinate(buff,std::string("UploadMappingPath"));
 
