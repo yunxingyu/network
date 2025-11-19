@@ -142,11 +142,11 @@ namespace Net {
 
     void MqttClient::ReconnectThread() {
         LOGI("ReconnectThread start");
-        uint64_t will_send_time_ms = 0;
         while (is_reconnect_thread_running_) {
             if (need_send_will_) {
-                if (will_send_time_ms == 0 || (will_send_time_ms + 60000) < GetSystemTickMs()) {
-                    will_send_time_ms = GetSystemTickMs();
+                // 连上iot平台后need_send_will_置为true，发送一次遗嘱消息；发送失败后每隔十秒发一次，发送成功将need_send_will_置为false
+                if (will_send_time_ms_ == 0 || (will_send_time_ms_ + 10000) < GetSystemTickMs()) {
+                    will_send_time_ms_ = GetSystemTickMs();
                     std::string will_payload = "{\"state\":{\"reported\":{\"online\":{\"value\":1,\"time\":" + std::to_string(GetSystemTickMs()) + "}}}}";
                     LOGI("ReconnectThread send will msg: %s", will_payload.c_str());
                     Publish(aws_mqtt_config_param_.will_topic, will_payload);
@@ -374,6 +374,7 @@ namespace Net {
             SetConnected(true);
             is_connect_first_msg_ = true;
             need_send_will_ = true;
+            will_send_time_ms_ = 0;
         });
 
         client_options.WithClientConnectionFailureCallback([&](const Mqtt5::OnConnectionFailureEventData &eventData) {

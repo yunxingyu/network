@@ -579,13 +579,6 @@ void EventBusService::ev_aws_iot_connect_succeed_handle(EvMsg &msg) {
 
     NET_MODE mode = NETWORK_CONFIG->GetNetMode();
     LOGD("aws-iot connect success, ev_aws_iot_connect_succeed_handle netMode:%d(1-STA 2-4G 3-AP)", (int)mode);
-    if (mode == CNM_STA) {
-        if (NETWORK_CONFIG->GetDistributionFlag() == false) {
-            SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
-        }
-    } else {
-        SendEvent(EV_4G_CONNECTED);
-    }
     StatusManagerService::Instance()->ReqIOTAllProps();
 }
 

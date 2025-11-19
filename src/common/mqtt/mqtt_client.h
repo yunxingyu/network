@@ -177,6 +177,7 @@ private:
 
     std::atomic<uint64_t> send_msg_ms_          {0};    // 发送消息时间
     std::atomic<uint64_t> publish_success_ms_   {0};    // 消息发送成的时间
+    std::atomic<uint64_t> will_send_time_ms_    {0};    // 遗嘱消息发送时间
 };
 
 }
