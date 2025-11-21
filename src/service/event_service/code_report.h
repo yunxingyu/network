@@ -332,7 +332,7 @@ const std::map<EV_ID, int> error_map {
     {EV_RECORD_REMOTE_FORBID_PATH_FAIL,         2054},      // 遥控禁区失败
     {EV_ERROR_RTK_NOT_PAIR,                     2059},      // Lora模块未配对
     {EV_ERROR_EMERGENCY_STOP_NOT_RECOVERY,      2060},      // 触发安规
-    {EV_ERROR_STOP_KEY,                         2060},      // 急停错误
+    {EV_ERROR_STOP_KEY,                         2061},      // 急停错误
     {EV_ERROR_CAMERA_HARD,                      2070},      // 摄像头硬件异常
     {EV_ERROR_LEAVE_CHARGER_FAIL,               2071},      // 下桩失败
     {EV_DUAL_CAMERA_DIRTY_ERROR,                2072},      // 前视双目相机遮挡
@@ -354,7 +354,7 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_MAIN_BOARD_COMMUNICATION,         2088},      // 主板通讯异常
 };
 
-// TODO. 还需要再发送这种事件给服务器。
+// 相机异常事件码，仅用于后台统计，不提示用户
 const std::map<EV_ID, int> spacial_map {
     {EV_ERROR_CAMERA_FRONT_LEFT,                3000},      // 前视左侧摄像头硬件错误
     {EV_ERROR_CAMERA_FRONT_RIGHT,               3001},      // 前视右侧摄像头硬件错误

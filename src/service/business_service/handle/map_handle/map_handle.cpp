@@ -268,6 +268,7 @@ void MapHandle::StartUploadMappingPathThread() {
     if (last_start_pos_ >= 1) {
         last_start_pos_ = last_start_pos_ - 1;
     }
+    cur_start_pos_ = last_start_pos_;
     last_send_pos_ = 0;
     
     if (send_path_thread_status_ == false) {
@@ -318,7 +319,7 @@ int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
 {
     req_all_mapping_path_start_pos_ = data.start_pos; // 和APP确认，这里的start_pos是上一次发送位置的增量；
     is_upload_all_path_ = true;
-    LOGD("[2]MapHandle::ReqAllMappingPath ========= last_start_pos_[%d] data.start_pos[%d]",req_all_mapping_path_start_pos_,last_start_pos_,data.start_pos);
+    LOGD("MapHandle::ReqAllMappingPath ========= last_start_pos_[%d] data.start_pos[%d]",last_start_pos_,data.start_pos);
     return 1;
 }
 
@@ -336,10 +337,10 @@ void MapHandle::UploadMappingPath() {
 
     while (send_path_thread_status_) {
         if (is_upload_all_path_) {
-            uint32_t pos = 0, last_cur_send_pos = last_start_pos_ + req_all_mapping_path_start_pos_,last_cur_send_len = 0,pos_limit = last_cur_send_pos;
-            LOGD("MapHandle::UploadMappingPath() last_start_pos_[%d] last_cur_send_pos[%d]",last_start_pos_,last_cur_send_pos);
+            uint32_t pos = 0, last_cur_send_pos = cur_start_pos_ + req_all_mapping_path_start_pos_,last_cur_send_len = 0,pos_limit = cur_start_pos_;
+            LOGD("MapHandle::UploadMappingPath() cur_start_pos_[%d] last_cur_send_pos[%d]",cur_start_pos_,last_cur_send_pos);            
             while (send_path_thread_status_) {
-                 MowPath buff = {};
+                MowPath buff = {};
                 if (!PathUtil::Instance()->GetPathData(BLE_SEND_CUR_PATH_POINT_NUM, buff, pos, false)) {
                     is_upload_all_path_ = false;
                     if (buff.path_len == 0) {
@@ -409,7 +410,7 @@ void MapHandle::UploadMappingPath() {
                 cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
             }
             
-            LOGI("[2*]cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
+            LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
             
             PathUtil::Instance()->LogCoordinate(buff,std::string("UploadMappingPath"));
 
