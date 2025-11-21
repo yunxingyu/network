@@ -906,6 +906,8 @@ void NetworkConfig::UiLightCtl() {
                     if (++no_net_times >= WIFI_NO_NET_TIMES) {
                         no_net_times = 0;
                         EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTING);
+                        ConnectedStatus::wifi_state = 3;
+                        LOGW("cur is wlan0, no network, cur_net_model_:%d, cur_wlan0_mode_:%d, cur_usb0_mode_:%d", cur_net_model_.load(), wlan0_model_.load(), usb0_model_.load());
                     }
                 } else {
                     no_net_times = 0;
