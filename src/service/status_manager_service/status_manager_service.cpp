@@ -222,8 +222,7 @@ void StatusManagerService::IsUploadMowReport() {
         return;
 
     if (ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) {
-        std::set<std::string> file_vec;
-        if (record_cloud_handle_obj->IsNeedUpload()) {
+        if (record_cloud_handle_obj->IsThreadFinish() == true && record_cloud_handle_obj->IsNeedUpload()) {
             record_cloud_handle_obj->StartUploadThread();
         }
     } else {

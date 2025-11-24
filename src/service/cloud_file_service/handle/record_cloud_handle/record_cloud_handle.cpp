@@ -32,9 +32,9 @@ bool RecordCloudHandle::IsNeedUpload() {
 }
 
 void RecordCloudHandle::StartUploadThread() {
-    LOGD("RecordCloudHandle::StartUploadThread +++++ ");
     std::lock_guard<std::mutex> lock(map_mutex_);
     if (is_thread_finish_) {
+        LOGD("RecordCloudHandle::StartUploadThread +++++ ");
         stop_thread_ = false;
         is_thread_finish_ = false;
         std::thread(&RecordCloudHandle::UploadThread, this).detach();
