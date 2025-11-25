@@ -31,6 +31,7 @@
 #include <filesystem>
 #include "plan_manager.h"
 #include "remote_map_manager.h"
+#include <unordered_set>
 
 namespace fs = std::filesystem;
 
@@ -173,21 +174,65 @@ void EventBusService::MonitorThread() {
             auto it = event_map.find(msg.id);
             if (it != event_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
-                
                 int event_code = it->second;
-                DevModelStatus::event_code = event_code;
-                DevModelStatus::event_code_change = true;
+                bool is_same_event_code = false;
+                std::unordered_set<int> seen;
+                std::queue<int> out;
                 event_list_.push(event_code);
+                // 对事件去重；
+                while (!event_list_.empty()) {
+                    int v = event_list_.front();
+                    event_list_.pop();
+                    if (event_code == v)
+                    {
+                        is_same_event_code = true;
+                    }
+                    if (seen.insert(v).second)   // 只在第一次插入成功
+                        out.push(v);
+                }
+                event_list_ = out;
+
+                if (!is_same_event_code){
+                    DevModelStatus::event_code = event_code;
+                    DevModelStatus::event_code_change = true;
+                }
+                             
+                // int event_code = it->second;
+                // DevModelStatus::event_code = event_code;
+                // DevModelStatus::event_code_change = true;
+                // event_list_.push(event_code);
             }
             
             it = error_map.find(msg.id);
             if (it != error_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
-
                 int err_code = it->second;
-                DevModelStatus::err_code = err_code;
-                DevModelStatus::err_code_change = true;
+                bool is_same_err_code = false;
+                std::unordered_set<int> seen;
+                std::queue<int> out;
                 error_list_.push(err_code);
+                // 对错误码去重；
+                while (!error_list_.empty()) {
+                    int v = error_list_.front();
+                    error_list_.pop();
+                    if (err_code == v)
+                    {
+                        is_same_err_code = true;
+                    }
+                    if (seen.insert(v).second)   // 只在第一次插入成功
+                        out.push(v);
+                }
+                error_list_ = out;
+
+                if (!is_same_err_code){
+                    DevModelStatus::err_code = err_code;
+                    DevModelStatus::err_code_change = true;
+                }
+
+                // int err_code = it->second;
+                // DevModelStatus::err_code = err_code;
+                // DevModelStatus::err_code_change = true;
+                // error_list_.push(err_code);
             }
 
             LOGD("EV_ID:%d(%s)", msg.id, GetEventStr(msg.id));
