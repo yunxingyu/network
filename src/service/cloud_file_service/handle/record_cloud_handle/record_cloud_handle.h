@@ -29,10 +29,7 @@ public:
 
     void StopUploadThread();
 
-    bool IsThreadFinish()
-    {
-        return is_thread_finish_;
-    }
+    bool IsThreadFinish() { return is_thread_finish_; }
 
     void SaveMowRecord(const ModMowRecordFb& mow_record_fb);
 

@@ -41,7 +41,7 @@ void RecordFileManager::SaveRecordFile(const ModMowRecordFb& mow_record_fb) {
         fs::create_directory(mow_record_dir);
     }
 
-    std::string mow_report_time = TimeUUID::generateUUID();
+    std::string mow_report_time = std::to_string(GetSystemTickMs());   // 时间戳改成毫秒级，避免一秒内多个文件名相同
     std::string mow_record_tar_name = "record_" + mow_report_time + ".tar.gz";
     std::string mow_record_tar_path = mow_record_dir + "/" + mow_record_tar_name;
     std::string mow_record_file_name = "record_data_" + mow_report_time + ".json";

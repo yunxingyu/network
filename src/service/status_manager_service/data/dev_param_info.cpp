@@ -204,6 +204,7 @@ void get_all_status(nlohmann::json& root_json)
 
 void get_changed_status(nlohmann::json& root_json) 
 {
+    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     if (cutter_height || mow_count || mow_mode || mow_head || rid_switch || enable_adaptive_head || nest_switch) {
         mow_count.reset();
         mow_mode.reset();
@@ -347,7 +348,7 @@ void init_config()
     mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("mow_count", 1));
     mow_mode.reset(DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0));
     rain_switch.reset(DevShmObj::dev_cfg_shm.GetInt("rain_switch", 0));
-    rain_continue_time.reset(DevShmObj::dev_cfg_shm.GetInt("rain_continue_time", 10800));
+    rain_continue_time.reset(DevShmObj::dev_cfg_shm.GetInt("rain_end_continue_mow_time", 10800));
     volume.reset(DevShmObj::dev_cfg_shm.GetInt("volume", 100));
     music_package.reset(DevShmObj::dev_cfg_shm.GetInt("music_package", 0));
     dev_pin.reset(DevShmObj::dev_cfg_shm.GetInt("pin_code", 0));
