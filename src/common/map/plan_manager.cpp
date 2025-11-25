@@ -53,7 +53,8 @@ void PlanManager::SavePlanInfo(MapAreaJson::MapPlanInfo& plan_info) {
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     EventBusService::Instance()->SendEvent(EV_SET_TIMETACTICS);
 
-    if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+    // 打tar包时忽略地图文件，因为删除地图时，地图文件不存在，但删除了区域预约任务，因此需要更新预约文件
+    if (RemoteMapManager::Instance()->BuildIotMapTarGz(true) == true) {
         FileParamInfo::cur_used_plan_id = plan_info.plan_id;
         FileParamInfo::sub_plan_state = UPLOAD_IN_PROGRESS;
     } else {

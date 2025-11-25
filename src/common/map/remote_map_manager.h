@@ -158,7 +158,7 @@ public:
      * @return true 
      * @return false 
      */
-    bool BuildIotMapTarGz();
+    bool BuildIotMapTarGz(bool ignore_map_file = false);
 
     /**
      * @brief 获取区域文件id
