@@ -338,6 +338,9 @@ void BleClient::CreatNewFile() {
     ble_log_nums += 1;
 
     LOGD("ble_log_nums:%d, log_name_:%s, log_path_:%s, cmd:%s", ble_log_nums, log_name_.c_str(), log_path_.c_str(), cmd.c_str());
+
+    // hcidump独立进程执行，需要等一会，避免hcidump还没执行完成，system("hciconfig hci0 reset");就执行完了
+    SleepMs(500);
 }
 
 void BleClient::BleLogInit() {
