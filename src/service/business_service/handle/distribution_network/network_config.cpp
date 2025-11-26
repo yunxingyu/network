@@ -388,6 +388,12 @@ void NetworkConfig::CheckNetworkState() {
             // 连接到路由器 或弱网恢复
             LOGD("wlan0_model_ from %d to %d, ip:%s", wlan0_model_.load(), new_wlan0_mode, ip_address);
             Close4G();
+            // TODO:关闭4G后，要更新is_exit_4g和register_status
+            is_exit_4g = IsExist4GNet();
+            if (is_exit_4g) {
+                register_status = Check4GRegisterStatus();
+                LOGE("4G error still exist, is_exit_4g:%d, register_status:%d", is_exit_4g, register_status);
+            }
             ResetMqtt();
         } else {
             if (usb0_model_ == UM_NULL) {
@@ -441,7 +447,7 @@ void NetworkConfig::CheckNetworkState() {
 
     char ip_4g_address[16] = "";
     if (is_exit_4g && (register_status == 1 || register_status == 5)) {
-        SystemUtils::GetIp(ip_4g_address, "usb0", sizeof(ip_4g_address));
+        SystemUtils::GetIp(ip_4g_address, NET4G_NETWORK_INTERFACE, sizeof(ip_4g_address));
         new_usb0_mode = UM_4G;
     } else {
         new_usb0_mode = UM_NULL;
@@ -453,6 +459,7 @@ void NetworkConfig::CheckNetworkState() {
         LOGD("usb0_model_ from %d to %d, ip:%s", usb0_model_.load(), new_usb0_mode, ip_4g_address);
         if (usb0_model_ == UM_4G) {
             EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
+            ConnectedStatus::net4g_state = new_usb0_mode;
         }
         usb0_model_ = new_usb0_mode;
     }

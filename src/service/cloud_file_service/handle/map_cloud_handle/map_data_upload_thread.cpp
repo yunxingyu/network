@@ -46,8 +46,10 @@ void MapDataUploadThread::UploadThread() {
     bool is_need_upload_plan = false;
     bool is_need_upload_backup_map = false;
 
-    LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s",
-         FileParamInfo::cur_used_map_id().c_str(), FileParamInfo::has_uploaded_map_id().c_str());
+    LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s, cur_used_plan_id:%s, has_uploaded_plan_id:%s, cur_used_multi_map_md5:%s, has_uploaded_multi_map_md5:%s",
+         FileParamInfo::cur_used_map_id().c_str(), FileParamInfo::has_uploaded_map_id().c_str(),
+         FileParamInfo::cur_used_plan_id().c_str(), FileParamInfo::has_uploaded_plan_id().c_str(),
+         MapStatus::cur_used_multi_map_md5().c_str(), MapStatus::has_uploaded_multi_map_md5().c_str());
 
     if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() && (!FileParamInfo::cur_used_map_id().empty())) {
         is_need_upload_map = true;

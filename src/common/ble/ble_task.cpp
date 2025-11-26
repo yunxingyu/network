@@ -85,12 +85,13 @@ void BleTask::ReportCommandResult(uint8_t package_type, uint8_t package_cmd, int
     nlohmann::json root_json;
     root_json = {{"state", code}};
 
-    if(ble_ctrl_rst_cb_){
+    if (ble_ctrl_rst_cb_) {
         ble_ctrl_rst_cb_(package_cmd, code);
     }
 
     std::string str_state = root_json.dump();
-    send_data_cb_(PACKAGE_TYPE_CMD_CTL, package_cmd, (char *)str_state.c_str(), str_state.size());
+    int ret = send_data_cb_(PACKAGE_TYPE_CMD_CTL, package_cmd, (char *)str_state.c_str(), str_state.size());
+    LOGD("BleTask::ReportCommandResult. send ret:%d package_cmd:%02x, code:%d", ret, package_cmd, code);
 }
 
 void BleTask::UpdateStatus(nlohmann::json& root_json) {

@@ -710,8 +710,8 @@ bool RemoteMapManager::BuildBridgeFilePacket() {
     return false;
 }
 
-bool RemoteMapManager::BuildIotMapTarGz() {
-    if (BuildMapFilePacket() == false || BuildBridgeFilePacket() == false) {
+bool RemoteMapManager::BuildIotMapTarGz(bool ignore_map_file) {
+    if (ignore_map_file == false && (BuildMapFilePacket() == false || BuildBridgeFilePacket() == false)) {
         LOGE("BuildMapFilePacket or BuildBridgeFilePacket failed");
         return false;
     }
