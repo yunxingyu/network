@@ -199,13 +199,13 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
 
     if (!connect_flag_) {
         // LOGE("BleClient::SendData error. connect_flag:%d", connect_flag_);
-        return 0;
+        return -1; // 未连接，返回错误
     }
 
     if (p_data == nullptr) {
         // LOGE("Error. BleClient::SendData. p_data_len:%d max_len:%d", p_data_len, MAX_PACK_DATA_LEN);
         // printf("ble_limit cmd[0x%x],[%d]:%s", package_cmd, p_data_len, p_data);
-        return 0;
+        return -2; // 数据为空，返回错误
     }
     if (package_cmd != 0xFF) {
         LOGD("SendData:cmd[0x%x], len:[%d]:%s", package_cmd, p_data_len, p_data);
@@ -214,7 +214,7 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
     std::vector<LDBleSendPackage> data_vec;
     if (ble_processor_.BuildAllPacket(p_data, p_data_len, package_type, package_cmd, data_vec) == false) {
         LOGE("pack total data failed");
-        return -1;
+        return -3; // 打包失败，返回错误
     }
 
     ble_mutex_.lock();
