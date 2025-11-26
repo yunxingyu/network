@@ -188,6 +188,8 @@ private:
 
     std::queue<int> event_list_;
     std::queue<int> error_list_;
+    std::mutex event_list_mtx_;
+    std::mutex error_list_mtx_;
 
     void ReplyCleanMode(int ret);
 };

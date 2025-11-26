@@ -178,6 +178,7 @@ void EventBusService::MonitorThread() {
                 bool is_same_event_code = false;
                 std::unordered_set<int> seen;
                 std::queue<int> out;
+                event_list_mtx_.lock();
                 event_list_.push(event_code);
                 // 对事件去重；
                 while (!event_list_.empty()) {
@@ -191,6 +192,7 @@ void EventBusService::MonitorThread() {
                         out.push(v);
                 }
                 event_list_ = out;
+                event_list_mtx_.unlock();
 
                 if (!is_same_event_code){
                     DevModelStatus::event_code = event_code;
@@ -210,6 +212,7 @@ void EventBusService::MonitorThread() {
                 bool is_same_err_code = false;
                 std::unordered_set<int> seen;
                 std::queue<int> out;
+                error_list_mtx_.lock();
                 error_list_.push(err_code);
                 // 对错误码去重；
                 while (!error_list_.empty()) {
@@ -223,6 +226,7 @@ void EventBusService::MonitorThread() {
                         out.push(v);
                 }
                 error_list_ = out;
+                error_list_mtx_.unlock();
 
                 if (!is_same_err_code){
                     DevModelStatus::err_code = err_code;
@@ -248,20 +252,40 @@ void EventBusService::MonitorThread() {
 
 void EventBusService::MessageProcessThread() {
     while (is_monitor_thread_running_) {
+        std::queue<int> event_list;
+        event_list_mtx_.lock();
         while (event_list_.empty() == false) {
             int code = event_list_.front();
             if (code != 0) {
-                SendDeviceCode("event", code);
+                event_list.push(code);
             }
             event_list_.pop();
         }
+        event_list_mtx_.unlock();
 
+        while (event_list.empty() == false)
+        {
+            int code = event_list.front();
+            SendDeviceCode("event", code);
+            event_list.pop();
+        }
+        
+        std::queue<int> error_list;
+        error_list_mtx_.lock();
         while (error_list_.empty() == false) {
             int code = error_list_.front();
             if (code != 0) {
-                SendDeviceCode("error", code);
+                error_list.push(code);
             }
             error_list_.pop();
+        }
+        error_list_mtx_.unlock();
+
+        while (error_list.empty() == false)
+        {
+            int code = error_list.front();
+            SendDeviceCode("error", code);
+            error_list.pop();
         }
 
         SleepMs(1000);
