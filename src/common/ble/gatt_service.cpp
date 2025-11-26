@@ -66,7 +66,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 
     btmg_dev_list_new();
 
-    system(BLE_START_CMD);
+    // system(BLE_START_CMD);
 
     bt_manager_gatt_server_init();
     RegisterBtServer();

@@ -329,22 +329,38 @@ void BleClient::CreatNewFile() {
     char buffer[64] = {0};
     uint64_t now = GetSystemTick();
     tm *t = GetSystemLocalTime(now);
-    snprintf(buffer, sizeof(buffer), "%02d%02d%02d%02d%02d%02d.cfa",
+    snprintf(buffer, sizeof(buffer), "%04d%02d%02d%02d%02d%02d.cfa",
             t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
     log_name_ = buffer;
     log_path_ = std::string(DEVICE_BLE_LOG_FILE_PATH) + buffer;
-    std::string cmd = "hcidump  -w " + log_path_ + " &";
-    system(cmd.c_str());
+    
+    std::string cmd = "hcidump -w " + log_path_ + " &";
+    int ret = system(cmd.c_str());
+    LOGI("CreatNewFile: cmd:%s, system() ret:%d", cmd.c_str(), ret);
+    
     ble_log_nums += 1;
 
     LOGD("ble_log_nums:%d, log_name_:%s, log_path_:%s, cmd:%s", ble_log_nums, log_name_.c_str(), log_path_.c_str(), cmd.c_str());
 
     // hcidump独立进程执行，需要等一会，避免hcidump还没执行完成，system("hciconfig hci0 reset");就执行完了
-    SleepMs(500);
+    SleepMs(1000);
+    
+    // 验证文件是否创建成功
+    if (FileUtils::FileExist(log_path_) == false) {
+        LOGW("CreatNewFile: file not created after 1s, log_path_:%s", log_path_.c_str());
+        // 再等待一段时间，因为hcidump可能需要更多时间
+        SleepMs(2000);
+        if (FileUtils::FileExist(log_path_) == false) {
+            LOGE("CreatNewFile: file still not created after 3s, log_path_:%s", log_path_.c_str());
+        }
+    } else {
+        LOGD("CreatNewFile: file created successfully, log_path_:%s", log_path_.c_str());
+    }
 }
 
 void BleClient::BleLogInit() {
     system("killall hcidump");
+    SleepMs(1000);
 
     if (FileUtils::FileDirExists(DEVICE_BLE_LOG_FILE_PATH) == false) {
         if (FileUtils::CreateDir(DEVICE_BLE_LOG_FILE_PATH) == false) {
@@ -352,6 +368,10 @@ void BleClient::BleLogInit() {
             return;
         }
     }
+    
+    system(BLE_START_CMD);
+    SleepMs(1000);
+
     CreatNewFile();
 }
 
