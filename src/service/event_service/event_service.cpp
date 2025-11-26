@@ -252,25 +252,41 @@ void EventBusService::MonitorThread() {
 
 void EventBusService::MessageProcessThread() {
     while (is_monitor_thread_running_) {
+        std::queue<int> event_list;
         event_list_mtx_.lock();
         while (event_list_.empty() == false) {
             int code = event_list_.front();
             if (code != 0) {
-                SendDeviceCode("event", code);
+                event_list.push(code);
             }
             event_list_.pop();
         }
         event_list_mtx_.unlock();
 
+        while (event_list.empty() == false)
+        {
+            int code = event_list.front();
+            SendDeviceCode("event", code);
+            event_list.pop();
+        }
+        
+        std::queue<int> error_list;
         error_list_mtx_.lock();
         while (error_list_.empty() == false) {
             int code = error_list_.front();
             if (code != 0) {
-                SendDeviceCode("error", code);
+                error_list.push(code);
             }
             error_list_.pop();
         }
         error_list_mtx_.unlock();
+
+        while (error_list.empty() == false)
+        {
+            int code = error_list.front();
+            SendDeviceCode("error", code);
+            error_list.pop();
+        }
 
         SleepMs(1000);
     }
