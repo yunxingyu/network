@@ -65,7 +65,7 @@ struct MappingTask {
     MappingTask() : 
     mapping_task_id(0), 
     mapping_type(MS_SUB_TASK::MSST_NULL), 
-    mapping_sub_state(MOWER_SUB_STATUS::MS_SUB_MAX),
+    mapping_sub_state(MOWER_SUB_STATUS::MS_SUB_NULL),
     mapping_map_acc_sta(0), 
     mapping_map_pending(0), 
     mapping_bridge_startable(0), 
