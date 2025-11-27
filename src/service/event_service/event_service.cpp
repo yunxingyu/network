@@ -175,29 +175,38 @@ void EventBusService::MonitorThread() {
             if (it != event_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                 int event_code = it->second;
-                bool is_same_event_code = false;
                 std::unordered_set<int> seen;
                 std::queue<int> out;
                 event_list_mtx_.lock();
-                event_list_.push(event_code);
-                // 对事件去重；
+                // 判断有无重复，无则增量上报；
+                bool is_same_event_code = false;
                 while (!event_list_.empty()) {
                     int v = event_list_.front();
                     event_list_.pop();
-                    if (event_code == v)
-                    {
+                    if (event_code == v){
                         is_same_event_code = true;
                     }
-                    if (seen.insert(v).second)   // 只在第一次插入成功
-                        out.push(v);
+                    out.push(v);
                 }
-                event_list_ = out;
-                event_list_mtx_.unlock();
 
                 if (!is_same_event_code){
                     DevModelStatus::event_code = event_code;
                     DevModelStatus::event_code_change = true;
                 }
+                event_list_ = out;
+                std::queue<int> empty_queue;
+                std::swap(out, empty_queue);
+
+                // 对事件去重；
+                event_list_.push(event_code);
+                while (!event_list_.empty()) {
+                    int v = event_list_.front();
+                    event_list_.pop();
+                    if (seen.insert(v).second)   // 只在第一次插入成功
+                        out.push(v);
+                }
+                event_list_ = out;
+                event_list_mtx_.unlock();
                              
                 // int event_code = it->second;
                 // DevModelStatus::event_code = event_code;
@@ -209,29 +218,38 @@ void EventBusService::MonitorThread() {
             if (it != error_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                 int err_code = it->second;
-                bool is_same_err_code = false;
                 std::unordered_set<int> seen;
                 std::queue<int> out;
                 error_list_mtx_.lock();
-                error_list_.push(err_code);
-                // 对错误码去重；
+                // 判断有无重复，无则增量上报；
+                bool is_same_err_code  = false;
                 while (!error_list_.empty()) {
                     int v = error_list_.front();
                     error_list_.pop();
-                    if (err_code == v)
-                    {
-                        is_same_err_code = true;
+                    if (err_code == v){
+                        is_same_err_code  = true;
                     }
+                    out.push(v);
+                }
+
+                if (!is_same_err_code ){
+                    DevModelStatus::err_code = err_code;
+                    DevModelStatus::err_code_change = true;
+                }
+                error_list_ = out;
+                std::queue<int> empty_queue;
+                std::swap(out, empty_queue);
+
+                // 对错误码去重；
+                error_list_.push(err_code);
+                while (!error_list_.empty()) {
+                    int v = error_list_.front();
+                    error_list_.pop();
                     if (seen.insert(v).second)   // 只在第一次插入成功
                         out.push(v);
                 }
                 error_list_ = out;
                 error_list_mtx_.unlock();
-
-                if (!is_same_err_code){
-                    DevModelStatus::err_code = err_code;
-                    DevModelStatus::err_code_change = true;
-                }
 
                 // int err_code = it->second;
                 // DevModelStatus::err_code = err_code;
