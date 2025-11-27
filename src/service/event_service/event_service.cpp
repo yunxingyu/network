@@ -22,7 +22,6 @@
 #include "map_status.h"
 #include "ble_file_transfer.h"
 #include "aws_iot_define.h"
-#include "download.h"
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
 #include "platform_param.h"
@@ -30,7 +29,7 @@
 #include "navi_stat.h"
 #include <filesystem>
 #include "plan_manager.h"
-#include "remote_map_manager.h"
+#include "cloud_download_inf.h"
 #include <unordered_set>
 
 namespace fs = std::filesystem;
@@ -791,12 +790,37 @@ void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
 
 void EventBusService::ev_download_firmware(EvMsg& msg) {
     LOGD("++++++++++++++++EventBusService::ev_down_firmware sizeof(DownLoadFile)[%lu] msg.data_len[%d]",sizeof(DownLoadFile),msg.data_len);
+    CloudDownloadInf cloud_download_inf;
     if (msg.data_len > 0){
-        DOWNLOAD->StopDownLoad();
-
         DownLoadFile *file = (DownLoadFile *)msg.data;
         LOGD("++++++++++++++++ file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
-        DOWNLOAD->StartDownLoad(file->file_url, file->file_path, file->flag_str, file->timeout_sec);
+
+        std::string download_param = "";
+        if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+            S3Protocol::DownLoadFileRequest s3_download_file_request;
+            s3_download_file_request.url = file->file_url;
+            s3_download_file_request.file_path = file->file_path;
+            s3_download_file_request.is_silent = 0;
+            s3_download_file_request.category = "";
+            download_param = nlohmann::json(s3_download_file_request).dump();
+        }
+        // 注意：StartDownLoad 里返回false代表下载成功。 返回true代表返回失败。
+        int download_progress = 0;
+        std::string flag_str(file->flag_str);
+        if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
+            progress = progress >= 100 ? 100 : progress;
+            if (progress % 2 == 0 && progress != download_progress) {
+                LOGD("download package progress  progress = %d%%", progress);
+                download_progress = progress;
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS, &download_progress, sizeof(download_progress));
+            }
+        }, file->timeout_sec)){
+            LOGD("Download success");
+            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS, flag_str.c_str(), flag_str.size());
+        }else{
+            LOGD("Download fail");
+            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL, flag_str.c_str(), flag_str.size());            
+        }
     }
 }
 
