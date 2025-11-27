@@ -186,14 +186,9 @@ void StatusManagerService::IsUploadMapData() {
 
     // wifi已连接/4G
     if ((ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) && DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
-        // 地图数据无需上传，并终止上传线程
-        if (FileParamInfo::cur_used_map_id().empty()) {
-            map_cloud_handle_obj->StopUploadMapThread();
-            return;
-        }
         // 判断地图数据是否已上传，未上传则开启上传线程
-        if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() || 
-            FileParamInfo::cur_used_plan_id() != FileParamInfo::has_uploaded_plan_id() ||
+        if ((!FileParamInfo::cur_used_map_id().empty() && FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id()) || 
+            (!FileParamInfo::cur_used_plan_id().empty() && FileParamInfo::cur_used_plan_id() != FileParamInfo::has_uploaded_plan_id()) ||
             MapStatus::cur_used_multi_map_md5() != MapStatus::has_uploaded_multi_map_md5()) {
             map_cloud_handle_obj->StartUploadMapThread();
         }

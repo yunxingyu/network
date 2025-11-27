@@ -92,44 +92,39 @@ void get_all_status(nlohmann::json& root_json) {
     }
 
     {
-        if (current_mapping_task().mapping_task_id != 0) {
-            nlohmann::json mapping_task_json;
-            
-            // 基本属性（必须）
-            mapping_task_json["task_id"] = current_mapping_task().mapping_task_id;
-            mapping_task_json["type"] = MappingTypeStr[current_mapping_task().mapping_type];
-            mapping_task_json["state"] = MappingSubStateStr[current_mapping_task().mapping_sub_state];
+        nlohmann::json mapping_task_json;
 
-            switch (current_mapping_task().mapping_type)
-            {
-            case MS_SUB_TASK::MSST_BUILD_MAP_MANUAL:
-            case MS_SUB_TASK::MSST_BUILD_MAP_AUTO:
-                mapping_task_json["acc_sta"] = current_mapping_task().mapping_map_acc_sta;
-                mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
-                break;
-            case MS_SUB_TASK::MSST_BUILD_FORBOD:
-                mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
-                break;
-            case MS_SUB_TASK::MSST_BUILD_BRIDGE:
-                mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
-                mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
-                break;
-            case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
-                mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;
-                mapping_task_json["stopable"] = current_mapping_task().mapping_border_stopable;
-                break;
-            case MS_SUB_TASK::MSST_BUILD_OUT_DUMP_ZONE:
-                mapping_task_json["pending"] = current_mapping_task().mapping_dump_pending;
-                break;
-            default:
-                break;
-            }
-            
-            // 时间戳
-            mapping_task_json["time"] = GetSystemTickMs();
-            
-            root_json.merge_patch({{"mapping_task", mapping_task_json}});
+        // 基本属性（必须）
+        mapping_task_json["task_id"] = current_mapping_task().mapping_task_id;
+        mapping_task_json["type"] = MappingTypeStr[current_mapping_task().mapping_type];
+        mapping_task_json["state"] = MappingSubStateStr[current_mapping_task().mapping_sub_state];
+        mapping_task_json["time"] = GetSystemTickMs();
+
+        switch (current_mapping_task().mapping_type) {
+        case MS_SUB_TASK::MSST_BUILD_MAP_MANUAL:
+        case MS_SUB_TASK::MSST_BUILD_MAP_AUTO:
+            mapping_task_json["acc_sta"] = current_mapping_task().mapping_map_acc_sta;
+            mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
+            break;
+        case MS_SUB_TASK::MSST_BUILD_FORBOD:
+            mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
+            break;
+        case MS_SUB_TASK::MSST_BUILD_BRIDGE:
+            mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
+            mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
+            break;
+        case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
+            mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;
+            mapping_task_json["stopable"] = current_mapping_task().mapping_border_stopable;
+            break;
+        case MS_SUB_TASK::MSST_BUILD_OUT_DUMP_ZONE:
+            mapping_task_json["pending"] = current_mapping_task().mapping_dump_pending;
+            break;
+        default:
+            break;
         }
+
+        root_json.merge_patch({{"mapping_task", mapping_task_json}});
     }
 
     {

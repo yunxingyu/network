@@ -31,6 +31,7 @@
 #include <filesystem>
 #include "plan_manager.h"
 #include "remote_map_manager.h"
+#include <unordered_set>
 
 namespace fs = std::filesystem;
 
@@ -173,21 +174,87 @@ void EventBusService::MonitorThread() {
             auto it = event_map.find(msg.id);
             if (it != event_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
-                
                 int event_code = it->second;
-                DevModelStatus::event_code = event_code;
-                DevModelStatus::event_code_change = true;
+                std::unordered_set<int> seen;
+                std::queue<int> out;
+                event_list_mtx_.lock();
+                // 判断有无重复，无则增量上报；
+                bool is_same_event_code = false;
+                while (!event_list_.empty()) {
+                    int v = event_list_.front();
+                    event_list_.pop();
+                    if (event_code == v){
+                        is_same_event_code = true;
+                    }
+                    out.push(v);
+                }
+
+                if (!is_same_event_code){
+                    DevModelStatus::event_code = event_code;
+                    DevModelStatus::event_code_change = true;
+                }
+                event_list_ = out;
+                std::queue<int> empty_queue;
+                std::swap(out, empty_queue);
+
+                // 对事件去重；
                 event_list_.push(event_code);
+                while (!event_list_.empty()) {
+                    int v = event_list_.front();
+                    event_list_.pop();
+                    if (seen.insert(v).second)   // 只在第一次插入成功
+                        out.push(v);
+                }
+                event_list_ = out;
+                event_list_mtx_.unlock();
+                             
+                // int event_code = it->second;
+                // DevModelStatus::event_code = event_code;
+                // DevModelStatus::event_code_change = true;
+                // event_list_.push(event_code);
             }
             
             it = error_map.find(msg.id);
             if (it != error_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
-
                 int err_code = it->second;
-                DevModelStatus::err_code = err_code;
-                DevModelStatus::err_code_change = true;
+                std::unordered_set<int> seen;
+                std::queue<int> out;
+                error_list_mtx_.lock();
+                // 判断有无重复，无则增量上报；
+                bool is_same_err_code  = false;
+                while (!error_list_.empty()) {
+                    int v = error_list_.front();
+                    error_list_.pop();
+                    if (err_code == v){
+                        is_same_err_code  = true;
+                    }
+                    out.push(v);
+                }
+
+                if (!is_same_err_code ){
+                    DevModelStatus::err_code = err_code;
+                    DevModelStatus::err_code_change = true;
+                }
+                error_list_ = out;
+                std::queue<int> empty_queue;
+                std::swap(out, empty_queue);
+
+                // 对错误码去重；
                 error_list_.push(err_code);
+                while (!error_list_.empty()) {
+                    int v = error_list_.front();
+                    error_list_.pop();
+                    if (seen.insert(v).second)   // 只在第一次插入成功
+                        out.push(v);
+                }
+                error_list_ = out;
+                error_list_mtx_.unlock();
+
+                // int err_code = it->second;
+                // DevModelStatus::err_code = err_code;
+                // DevModelStatus::err_code_change = true;
+                // error_list_.push(err_code);
             }
 
             LOGD("EV_ID:%d(%s)", msg.id, GetEventStr(msg.id));
@@ -203,20 +270,40 @@ void EventBusService::MonitorThread() {
 
 void EventBusService::MessageProcessThread() {
     while (is_monitor_thread_running_) {
+        std::queue<int> event_list;
+        event_list_mtx_.lock();
         while (event_list_.empty() == false) {
             int code = event_list_.front();
             if (code != 0) {
-                SendDeviceCode("event", code);
+                event_list.push(code);
             }
             event_list_.pop();
         }
+        event_list_mtx_.unlock();
 
+        while (event_list.empty() == false)
+        {
+            int code = event_list.front();
+            SendDeviceCode("event", code);
+            event_list.pop();
+        }
+        
+        std::queue<int> error_list;
+        error_list_mtx_.lock();
         while (error_list_.empty() == false) {
             int code = error_list_.front();
             if (code != 0) {
-                SendDeviceCode("error", code);
+                error_list.push(code);
             }
             error_list_.pop();
+        }
+        error_list_mtx_.unlock();
+
+        while (error_list.empty() == false)
+        {
+            int code = error_list.front();
+            SendDeviceCode("error", code);
+            error_list.pop();
         }
 
         SleepMs(1000);
