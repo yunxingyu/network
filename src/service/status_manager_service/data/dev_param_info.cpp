@@ -357,7 +357,7 @@ void init_config()
     nest_cutter_height.reset(DevShmObj::dev_cfg_shm.GetInt("nest_cutter_height", 50));
     nest_pobctl_switch.reset(DevShmObj::dev_cfg_shm.GetInt("nest_visual_ignore_obstacle_switch", 1));
     nest_pobctl_level.reset(DevShmObj::dev_cfg_shm.GetInt("nest_obstacle_avoid_level", 1));
-    anti_loss_switch.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_mode", 0));
+    anti_loss_switch.reset(DevShmObj::dev_cfg_shm.GetBool("anti_loss_mode", 0));
     anti_loss_radius.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_radius", 50));
     camera_switch.reset(DevShmObj::dev_cfg_shm.GetInt("camera_switch", 0));
 }
@@ -447,9 +447,11 @@ void changed_anti_loss_switch_reset(int value)
     if (value == 1) {
         LOGD("recv app open anti_loss");
         EventBusService::Instance()->SendEvent(EV_ANTI_LOSS_MODE_ON);
+        DevShmObj::dev_cfg_shm.SetBool("anti_loss_mode", true);
     } else {
         LOGD("recv app close anti_loss");
         EventBusService::Instance()->SendEvent(EV_ANTI_LOSS_MODE_OFF);
+        DevShmObj::dev_cfg_shm.SetBool("anti_loss_mode", false);
     }
 }
 
