@@ -204,7 +204,6 @@ void get_all_status(nlohmann::json& root_json)
 
 void get_changed_status(nlohmann::json& root_json) 
 {
-    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     if (cutter_height || mow_count || mow_mode || mow_head || rid_switch || enable_adaptive_head || nest_switch) {
         mow_count.reset();
         mow_mode.reset();
