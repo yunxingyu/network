@@ -13,9 +13,7 @@
 #include <vector>
 #include <array>
 #include "dev_shm.h"
-
-#define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
-#define IMAGE_VERSION_FILE "/oem/bin/sys_data/sysversion"
+#include "comm_version.h"
 
 namespace fs = std::filesystem;
 namespace DevParamInfo
@@ -51,8 +49,8 @@ ParamMonitor<int> voice_progress            {0};
 ParamMonitor<bool> music_cfg_change         {false}; 
 ParamMonitor<std::string> download_music_name ;// 下载语音包的名字
 
-FwVersion fw_version {"", "", 0, 0, 0, 0};
-ParamMonitor<long long> start_factory_reset_ts_sec{0}; 
+FwVersion fw_version {"", "", "", "", "", "", "", "", "", ""};
+ParamMonitor<long long> start_factory_reset_ts_sec{0};
 
 void init_fw_version(); //获取设备版本信息
 
@@ -104,9 +102,9 @@ void changed_camera_switch(int value); //相机异常继续干开关变化回调
 
 void get_music_cfg(nlohmann::json& root_json);
 
-void on_init()
-{
-   
+std::string McuVersionConver(uint32_t version);
+
+void on_init() {
     init_fw_version();
     init_config();
 
@@ -134,8 +132,7 @@ void on_init()
     camera_switch.RegisterChangedCallback([](int value) { changed_camera_switch(value); });
 }
 
-void get_all_status(nlohmann::json& root_json) 
-{
+void get_all_status(nlohmann::json& root_json) {
     {
         nlohmann::json json_temp;
         json_temp["log_switch"]          = log_switch();
@@ -177,6 +174,7 @@ void get_all_status(nlohmann::json& root_json)
     }
 
     {
+        init_fw_version();
         nlohmann::json json_temp = fw_version;
         json_temp["time"]        = GetSystemTickMs();
         root_json.merge_patch({{"fw_version", json_temp}});
@@ -202,8 +200,7 @@ void get_all_status(nlohmann::json& root_json)
     }
 }
 
-void get_changed_status(nlohmann::json& root_json) 
-{
+void get_changed_status(nlohmann::json& root_json) {
     if (cutter_height || mow_count || mow_mode || mow_head || rid_switch || enable_adaptive_head || nest_switch) {
         mow_count.reset();
         mow_mode.reset();
@@ -300,43 +297,63 @@ void get_changed_status(nlohmann::json& root_json)
     }
 }
 
-void init_fw_version()
-{
-    char system_version[128] = {0};
-    FileUtils::ReadBinaryFile(SYSTEM_VERSION_FILE, system_version, sizeof(system_version));
-    std::string ver(system_version);
-    size_t pos = ver.find('_');
-    if (pos != std::string::npos) {
-        std::string version_number = ver.substr(0, pos);
-        memset(system_version, 0, sizeof(system_version));
-        snprintf(system_version, sizeof(system_version), version_number.c_str());
+void init_fw_version() {
+    // 1.获取算法板软件版本号
+    char system_version[64] = {0};
+    char buildTime[20];
+    GetBuildTime(buildTime, sizeof(buildTime));
+    snprintf(system_version, sizeof(system_version), "%s_%d_%s", MOWER_PACK_VERSION_NUMBER, GetGitCnt(), buildTime);
+
+    // 2.获取镜像版本号
+    char image_version[16] = {0};
+    constexpr char IMG_VERSION_PATH[] = "/oem/bin/sys_data/";
+    constexpr char IMG_VERSION_FILE_NAME[] = "sysversion";
+    std::string img_version_path = std::string(IMG_VERSION_PATH) + IMG_VERSION_FILE_NAME;
+    if (std::filesystem::exists(img_version_path)) {
+        std::ifstream file(img_version_path);
+        if (file.is_open()) {
+            std::string version;
+            if (std::getline(file, version)) {
+                snprintf(image_version, sizeof(image_version), "%s", version.c_str());
+            }
+        } else {
+            LOGE("image_version file open failed: %s", img_version_path.c_str());
+        }
+    } else {
+        LOGE("image_version file does not exist: %s", img_version_path.c_str());
     }
 
-    // 读取镜像版本
-    char image_version[128] = {0};
-    FileUtils::ReadBinaryFile(IMAGE_VERSION_FILE, image_version, sizeof(image_version));
-    std::string img_ver(image_version);
-    size_t end_pos = img_ver.find_first_of("\r\n");
-    if (end_pos != std::string::npos) {
-        img_ver = img_ver.substr(0, end_pos);
-    }
+    // 3.获取各子系统mcu版本号
+    ModBoardMainVerInfoFb main_board_info;
+    ModBoardExtenVerInfoFb exten_board_info;
+    ModRtkDebugFb rtk_debug_info;
+    ModBoardChargeBaseVerInfoFb charge_base_info;
+    ModBoardUiVerInfoFb ui_board_info;
+    ModBoardCutterVerInfoFb cutter_board_info;
+    ModBoardCollectorVerInfoFb collector_board_info;
 
-    ModInfoFb main_board_info;
-    ModInfoFb exten_board_info;
-    ModRTKbase_heartbeat_data_st rtk_base;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_INFO_FB, &main_board_info);
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_SENSOR_BOARD_INFO_FB, &exten_board_info);
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_RTK_HEARTBEAT_FB, &rtk_base);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_VERSION_INFO_FB, &main_board_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_EXTEN_BOARD_VERSION_INFO_FB, &exten_board_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_RTK_DEBUG_FB, &rtk_debug_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_CHARGEBASE_VERINFO_FB, &charge_base_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_UI_VERINFO_FB, &ui_board_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_CUTTER_VERINFO_FB, &cutter_board_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_COLLECTOR_VERINFO_FB, &collector_board_info);
 
-    fw_version.system_version = system_version;
-    fw_version.image_version = img_ver;
-    fw_version.main_board = main_board_info.sw_board_ver;
-    fw_version.exten_board = exten_board_info.sw_board_ver;
-    fw_version.rtk_base = rtk_base.app_version;
+    fw_version.system_version   = system_version;
+    fw_version.image_version    = image_version;
+    fw_version.main_board       = McuVersionConver(main_board_info.app_version);
+    fw_version.exten_board      = McuVersionConver(exten_board_info.app_version);
+    fw_version.rtk_base         = McuVersionConver(rtk_debug_info.RTKlorabase_version);
+    fw_version.rtk_base_module  = (rtk_debug_info.RTK_base_version);
+    fw_version.rtk_mobile       = (rtk_debug_info.RTK_mobile_version);
+    fw_version.charge_board     = McuVersionConver(charge_base_info.app_version);
+    fw_version.ui_board         = McuVersionConver(ui_board_info.app_version);
+    fw_version.cutter_board     = McuVersionConver(cutter_board_info.app_version);
+    fw_version.collector_board  = McuVersionConver(collector_board_info.app_version);
 }
 
-void init_config()
-{
+void init_config() {
     cutter_height.reset(DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50));
     mow_head.reset(DevShmObj::dev_cfg_shm.GetInt("mow_head", 0));
     rid_switch.reset(DevShmObj::dev_cfg_shm.GetInt("mow_ride_border", 0));
@@ -502,6 +519,19 @@ void changed_pobctl_level(int value) {
 void changed_camera_switch(int value) {
     LOGI("changed_camera_switch:%d", value);
     DevShmObj::dev_cfg_shm.SetInt("camera_switch", value);
+}
+
+std::string McuVersionConver(uint32_t version) {
+    if (version == 0) {
+        return "";
+    }
+
+    char version_str[16] = {0};
+    uint8_t major = (version >> 16) & 0xFF;
+    uint8_t minor = (version >> 8) & 0xFF;
+    uint8_t patch = (version >> 0) & 0xFF;
+    snprintf(version_str, sizeof(version_str), "%X.%X.%X", major, minor, patch);
+    return std::string(version_str);
 }
 
 }
