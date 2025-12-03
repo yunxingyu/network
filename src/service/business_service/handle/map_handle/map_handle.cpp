@@ -729,7 +729,6 @@ int MapHandle::exec_handle(LDCtrlCmd::MultiMapCtl data) {
         }
     } else if (data.sub_cmd == "restore_map") {
         if (data.id >= 0) {
-            DevModelStatus::is_restore_map = true;
             if (MULTI_MAP_MANAGER->ParaseMap(data.id) == 0) {
                 // TODO:还原地图成功后等待导航加载完成，上传地图
                 if (MULTI_MAP_MANAGER->LoadMap(data.id) == 0) {
