@@ -56,6 +56,18 @@ void MapAreaUploadThread::UploadThread()
     }
 
     while (!stop_thread_) {
+        // 1.判断文件是否存在 2.判断文件大小是否大于0
+        bool is_file_exist = FileUtils::FileExist(IOT_MAP_ZIP_FILE_DIR);
+        int64_t file_size = 0;
+        if (is_file_exist) {
+            file_size = FileUtils::GetFileSize(IOT_MAP_ZIP_FILE_DIR);
+        }
+        if (is_file_exist == false || file_size <= 0) {
+            LOGI("file not exist or size is 0, file_path[%s]", IOT_MAP_ZIP_FILE_DIR);
+            SleepMs(2000);
+            continue;
+        }
+
         if (upload_inf_ptr_->StartUpload(upload_param, IOT_MAP_ZIP_FILE_DIR) == 0) {
             LOGI("MapAreaUploadThread::UploadThread success.");
             FileParamInfo::sub_area_state = UPLOAD_SUCCESS;
@@ -64,7 +76,7 @@ void MapAreaUploadThread::UploadThread()
         } else {
             LOGE("MapAreaUploadThread::UploadThread upload fail");
         }
-        SleepMs(100);
+        SleepMs(500);
     }
 
     is_thread_finish_ = true;
