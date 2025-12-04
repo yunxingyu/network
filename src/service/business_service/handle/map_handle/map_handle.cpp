@@ -678,19 +678,7 @@ int MapHandle::exec_handle(LDCtrlCmd::BorderMappingCtrl data) {
 
 int MapHandle::exec_handle(LDCtrlCmd::MowRegularCtrl data) {
     LOGD("===========exec_handle(LDCtrlCmd::MowRegularCtrl)===========");
-    if (!data.no_disturb.empty()){ // 取消勿扰后取消静音
-        if (data.no_disturb[0].active == 0){
-            LOGD("=========== cancel MowRegular EV_MUSIC_ON===========");
-            EventBusService::Instance()->SendEvent(EV_MUSIC_ON);
-        }else{
-            LOGD("=========== cancel MowRegular EV_MUSIC_OFF===========");
-            EventBusService::Instance()->SendEvent(EV_MUSIC_OFF);                
-        }
-    }else{
-        LOGD("=========== cancel MowRegular EV_MUSIC_OFF===========");
-        EventBusService::Instance()->SendEvent(EV_MUSIC_OFF);        
-    }
-    
+
     PlanManager::Instance()->LoadPlanToFile(data.timezone, data.timezone_sec, data.appointment, data.no_disturb, data.delete_appointment, data.delete_no_disturb);
     return 1;
 }
