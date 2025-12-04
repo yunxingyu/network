@@ -373,7 +373,7 @@ void init_config() {
     nest_cutter_height.reset(DevShmObj::dev_cfg_shm.GetInt("nest_cutter_height", 50));
     nest_pobctl_switch.reset(DevShmObj::dev_cfg_shm.GetInt("nest_visual_ignore_obstacle_switch", 1));
     nest_pobctl_level.reset(DevShmObj::dev_cfg_shm.GetInt("nest_obstacle_avoid_level", 1));
-    anti_loss_switch.reset(DevShmObj::dev_cfg_shm.GetBool("anti_loss_mode", 0));
+    anti_loss_switch.reset(DevShmObj::dev_cfg_shm.GetBool("anti_loss_mode", false));
     anti_loss_radius.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_radius", 50));
     camera_switch.reset(DevShmObj::dev_cfg_shm.GetInt("camera_switch", 0));
 }
