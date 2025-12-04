@@ -82,6 +82,10 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
             LOGE("get file size failed: %s", e.what());
         }
     }
+    if (timeout <= 0) {
+        LOGE("file_path[%s] size is 0, error", file_path.c_str());
+        return false;
+    }
     LOGD("upload set timeout= %d", timeout);
 
     int ret = http_client_.UploadFromFile(s3_data.url, headers, file_path, form_map, response, timeout);

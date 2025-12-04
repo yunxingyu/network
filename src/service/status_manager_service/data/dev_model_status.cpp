@@ -13,7 +13,6 @@ namespace DevModelStatus {
     ParamMonitor<OtaStatus> ota_status{{EU_OtaState::NONE, 0}};
     ParamMonitor<MowingStatus> mowing_status{{0, 0}};
     ParamMonitor<bool> mowing_status_changed{false};
-    ParamMonitor<bool> is_restore_map{false};
 
     ParamMonitor<bool> mow_remote_flag(false); 
     int mow_remote_cutter_height = 50;
@@ -500,17 +499,7 @@ namespace DevModelStatus {
                     net_last_send_path_time = NowMs();
                 }
             }
-        }
-
-        if (is_restore_map)// 恢复备份地图时消除割草涂抹；
-        {
-            is_restore_map.reset();
-            nlohmann::json curpath_json;
-            curpath_json["value"] = "";
-            curpath_json["time"] = GetSystemTickMs();
-            root_json.merge_patch({{"curpath", curpath_json}});
-        }
-        
+        }        
     }
 
     void get_pose(nlohmann::json &root_json) {
