@@ -202,79 +202,102 @@ LDSpace::LD4GModuleManager::LD4GModuleManager() {
 LDSpace::LD4GModuleManager::~LD4GModuleManager()  {  }
 
 void LDSpace::LD4GModuleManager::Run() {
-    static long long prev = 0;        // 初始化为0，确保第一次调用时能够执行检测
+    static uint64_t prev = 0;        // 初始化为0，确保第一次调用时能够执行检测
     static bool is_first_run = true;  // 标记是否为第一次调用
-    auto curr = GetSystemTickMs();
-    const int NORMAL_INTERVAL_SEC = 30;     // 正常检测周期
-    const int ERROR_INTERVAL_SEC = 18;      // 错误状态下的检测周期
-    int waitts = (m_net_error_count_ > 0) ? ERROR_INTERVAL_SEC : NORMAL_INTERVAL_SEC;
     
-    // 第一次调用时，直接执行检测；后续调用才检查时间间隔
-    if (is_first_run == false && curr - prev < waitts * 1000ULL) {
+    const int NORMAL_INTERVAL_SEC = 30;     // 正常检测周期（秒）
+    const int MAX_ERROR_COUNT = 10;         // 连续失败次数阈值
+    
+    uint64_t curr = GetSystemTickMs();
+    
+    // 计算检测间隔：错误状态下逐步累加（1秒、2秒、4秒、8秒、8秒...）
+    uint64_t check_interval_ms = NORMAL_INTERVAL_SEC * 1000;
+    if (m_net_error_count_ > 0) {
+        if (m_net_error_count_ == 1) {
+            check_interval_ms = 1 * 1000;      // 第1次失败：1秒
+        } else if (m_net_error_count_ == 2) {
+            check_interval_ms = 2 * 1000;      // 第2次失败：2秒
+        } else if (m_net_error_count_ == 3) {
+            check_interval_ms = 4 * 1000;      // 第3次失败：4秒
+        } else {
+            check_interval_ms = 8 * 1000;      // 第4次及以后：8秒
+        }
+    }
+    
+    // 检查时间间隔，第一次调用直接执行
+    if (!is_first_run && (curr - prev < check_interval_ms)) {
         return;
     }
     is_first_run = false;
     prev = curr;
-    if (0 == m_reset_ts_ms_) { // m_reset_ts_ms_ 不等于0，说明正在重启。不获取状态。
-        if(!check4GFdIsOpen()){
+    
+    // 1. 管理4G串口文件描述符
+    if (m_reset_ts_ms_ == 0) {  // 不在重启状态时，检查并打开串口
+        if (!check4GFdIsOpen()) {
             auto rrr = OpenOrClose4GFd(true);
             LOGI("OpenOrClose4GFd:%d ...", rrr);
         }
         checkout4GStatus();
     }
-    if (is_need_open_4g_fd_) { // 延时打开串口文件描述符的逻辑
+    
+    // 延时打开串口文件描述符的逻辑（重启后20秒再打开）
+    if (is_need_open_4g_fd_) {
         auto diff = GetSystemTickMs() - m_reset_ts_ms_;
         if (diff > 1000 * 20) { // 20秒后再打开串口
             OpenOrClose4GFd(true);
             is_need_open_4g_fd_ = false;
             m_reset_ts_ms_ = 0; // 重置时间
         }
-    }    
-
-    bool bcurrswitch4g = false;
-    auto diff = GetSystemTickMs() - n_connect_to_4g_net_ts_ms_;
-    if(diff < 3000) {   // 3秒内认为4G处于切换中
-        bcurrswitch4g = true;
     }
-
-    LOGI("LD4GModuleManager::Run() currCNM:%d(1:STA 2:4G 3:AP) iotConnect:%d bcurrswitch4g:%d m_net_error_count_:%d ... ", 
-        m_curr_cnm_, is_iot_connect_, bcurrswitch4g, m_net_error_count_);
-
-    if (bcurrswitch4g) {
-        // 切换4G时也检测
-    } else {
-        if (m_curr_cnm_ != 2 && m_curr_cnm_ != 0) {
-            cleanResetParam();
-            if(m_net_error_count_){
-                LOGI("LD4GModuleManager::Run() m_net_error_count_ set 0 ... ");
-            }
-            m_net_error_count_ = 0;
-            return;
+    
+    // 2. 检查是否正在切换到4G网络（3秒内认为处于切换中）
+    bool is_switching_to_4g = false;
+    auto switch_diff = GetSystemTickMs() - n_connect_to_4g_net_ts_ms_;
+    if (switch_diff < 3000) {
+        is_switching_to_4g = true;
+    }
+    
+    LOGI("LD4GModuleManager::Run() currCNM:%d(1:STA 2:4G 3:AP) iotConnect:%d isSwitching4G:%d m_net_error_count_:%d ... ", 
+        m_curr_cnm_, is_iot_connect_, is_switching_to_4g, m_net_error_count_);
+    
+    // 3. 检查网络模式：非4G模式且不在切换中时，直接返回
+    if (!is_switching_to_4g && m_curr_cnm_ != 2 && m_curr_cnm_ != 0) {
+        cleanResetParam();
+        if (m_net_error_count_ > 0) {
+            LOGI("LD4GModuleManager::Run() m_net_error_count_ set 0 (non-4G mode) ... ");
         }
+        m_net_error_count_ = 0;
+        return;
     }
-
+    
+    // 4. 如果IoT已连接，无需检测网络
     if (is_iot_connect_) {
         cleanResetParam();
-        if(m_net_error_count_){
-            LOGI("LD4GModuleManager::Run() m_net_error_count_ set 0 ... ");
-         }
-        m_net_error_count_ = 0;
-        return;
-    }
-
-    auto tt0 = GetSystemTickMs();
-    if (netStatusIsOk()) {
-        cleanResetParam();
-        if(m_net_error_count_){
-            LOGI("LD4GModuleManager::Run() m_net_error_count_ set 0 ... ");
+        if (m_net_error_count_ > 0) {
+            LOGI("LD4GModuleManager::Run() m_net_error_count_ set 0 (IoT connected) ... ");
         }
         m_net_error_count_ = 0;
         return;
     }
+    
+    // 5. 检测网络状态
+    auto check_start_time = GetSystemTickMs();
+    if ((m_4g_register_status_ == 1 || m_4g_register_status_ == 5) && netStatusIsOk()) {
+        cleanResetParam();
+        if (m_net_error_count_ > 0) {
+            LOGI("LD4GModuleManager::Run() m_net_error_count_ set 0 (network OK) ... ");
+        }
+        m_net_error_count_ = 0;
+        return;
+    }
+    
+    // 6. 网络检测失败，处理错误
     m_net_error_count_++;
-    auto spend = GetSystemTickMs() - tt0;
-    LOGI("LD4GModuleManager::Run() m_net_error_count_:%d. netStatusIsOk spend:[%lld]ms ... ", m_net_error_count_, spend);
-    if (m_net_error_count_ > 4) {
+    auto check_spend = GetSystemTickMs() - check_start_time;
+    LOGI("LD4GModuleManager::Run() network check failed. m_net_error_count_:%d, check_spend:[%lld]ms ... ", 
+        m_net_error_count_, check_spend);
+    
+    if (m_net_error_count_ > MAX_ERROR_COUNT) {
         dealResetOpt();
     }
     dealRebootAlgorithmBoard();
@@ -375,9 +398,11 @@ void LDSpace::LD4GModuleManager::checkout4GStatus() {
     if (sendATCommandAndCheckResult("AT+cereg?", response)) {
         praseCEREG(response);
     }
+    SleepMs(100);
     if (sendATCommandAndCheckResult("AT+CSQ", response)) {
         praseCSQ(response);
     }
+    SleepMs(100);
     sendATCommandAndCheckResult("AT+CGDCONT?", response); // 德达要求，仅仅输出即可。
 }
 
