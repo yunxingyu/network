@@ -180,6 +180,22 @@ private:
 
     inline void ev_user_shutdown_handle(EvMsg& msg);
 
+    /**
+     * @brief 检查错误码是否在队列中
+     * @param err_code 要检查的错误码
+     * @return true 如果错误码不在队列中（需要更新），false 如果已在队列中（不需要更新）
+     */
+    bool ShouldUpdateErrorCode(int err_code);
+
+    /**
+     * @brief 检查事件码是否在队列中
+     * @param event_code 要检查的事件码
+     * @return true 如果事件码不在队列中（需要更新），false 如果已在队列中（不需要更新）
+     */
+    bool ShouldUpdateEventCode(int event_code);
+
+    void ReplyCleanMode(int ret);
+
 private:
     bool is_monitor_thread_running_ {true};
     std::map<EV_ID, std::function<void(EvMsg&)>> event_map_handle_;
@@ -190,6 +206,4 @@ private:
     std::queue<int> error_list_;
     std::mutex event_list_mtx_;
     std::mutex error_list_mtx_;
-
-    void ReplyCleanMode(int ret);
 };

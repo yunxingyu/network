@@ -21,6 +21,8 @@
 
 #include <filesystem>
 #include <cctype>
+#include <atomic>
+#include <fstream>
 
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
 #define OTA_DIR_PATH "/tmp/mowpack_tmp"
@@ -133,6 +135,7 @@ static bool CompareVersion(const std::string &ver, const std::string &ver2) {
             LOGW("ver segment has no leading digits: %s, return true", seg.c_str());
             return true;
         }
+        LOGW("seg:%s, digits:%s", seg.c_str(), digits.c_str());
     }
     for (const auto &seg : arr2) {
         std::string digits = ExtractLeadingDigits(seg);
@@ -140,6 +143,7 @@ static bool CompareVersion(const std::string &ver, const std::string &ver2) {
             LOGW("ver2 segment has no leading digits: %s, return true", seg.c_str());
             return true;
         }
+        LOGW("seg2:%s, digits:%s", seg.c_str(), digits.c_str());
     }
     
     int len1 = arr1.size();
@@ -162,6 +166,12 @@ static bool CompareVersion(const std::string &ver, const std::string &ver2) {
 
 // TaskExecute::ReceiveAwsMessage 会开线程来处理 OtaStart
 int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
+    // TODO:已在OTA过程中，不进行重复升级
+    if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::OTA) {
+        LOGE("already in ota process, operation not allow");
+        return -1;
+    }
+
     LOGD("recv otastart. category:[%s] version:[%s] md5:[%s] silent_upgrade:[%d]",
          data.category.c_str(), data.version.c_str(), data.md5.c_str(), data.silent_upgrade);
 
@@ -195,6 +205,12 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
             }
         }
     } else {
+        // 非静默升级的OTA任务，需要停止静默升级下载
+        if (IsDownloadingSilentOta()) {
+            LOGW("OTA task started, stopping silent OTA download");
+            StopSilentOtaDownload();
+        }
+        
         if(DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::IDLE &&
             DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::CHARGE){
             LOGE("not allow to ota when device is busy");
@@ -334,7 +350,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
         fs::create_directories(str_root_dir);
     }
 
-    CloudDownloadInf cloud_download_inf;
+    std::shared_ptr<CloudDownloadInf> download_inf = std::make_shared<CloudDownloadInf>();;
     std::string download_param;
 
     S3Protocol::DownLoadFileRequest s3_download_file_request;
@@ -347,14 +363,19 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
         s3_download_file_request.category = category;
         s3_download_file_request.sub_category = category;
         s3_download_file_request.file_name = url;
+        
+        // 保存静默升级下载对象，以便外部可以停止
+        std::lock_guard<std::mutex> lock(silent_ota_download_mutex_);
+        silent_ota_download_inf_ = download_inf;
+        is_downloading_silent_ota_ = true;
     }
 
     download_param = nlohmann::json(s3_download_file_request).dump();
     LOGD("start download. download_param:%s", download_param.c_str());
 
     int download_time_out = OTA_DOWNLOAD_TIME_OUT;
-    cloud_download_inf.StopDownload();
-    cloud_download_inf.ResetDownload();
+    download_inf->StopDownload();
+    download_inf->ResetDownload();
     
     int download_times = 0;
     int total_times = 3;
@@ -362,16 +383,36 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     uint64_t start_t = GetSystemTickSec();
 
     while (is_download_success != 0 && download_times++ < total_times) {
+        // 静默升级时，检查是否被外部停止
+        if (data.silent_upgrade == 1) {
+            std::lock_guard<std::mutex> lock(silent_ota_download_mutex_);
+            if (!is_downloading_silent_ota_ || !silent_ota_download_inf_) {
+                LOGW("silent upgrade download stopped by external request");
+                if (download_inf) {
+                    download_inf->StopDownload();
+                }
+                is_download_success = -1;
+                return -1;
+            }
+        }
+
         int32_t consuming_t = GetSystemTickSec() - start_t;
         if (download_time_out < consuming_t) {
             LOGD("download timeout");
             break;
         }
-        is_download_success = cloud_download_inf.StartDownLoad(download_param, [this](int progress) { ota_download_progress(progress); }, download_time_out - consuming_t);
+        is_download_success = download_inf->StartDownLoad(download_param, [this](int progress) { ota_download_progress(progress); }, download_time_out - consuming_t);
 
         LOGW("download_times:%d, is_download_success[%d]",download_times, is_download_success);
 
         SleepMs(2000);
+    }
+    
+    // 清理静默升级下载对象
+    if (data.silent_upgrade == 1) {
+        std::lock_guard<std::mutex> lock(silent_ota_download_mutex_);
+        is_downloading_silent_ota_ = false;
+        silent_ota_download_inf_.reset();
     }
     LOGD("aws_s3_download_ota end. spend:%lld(s)", GetSystemTickSec() - start_t);
 
@@ -427,6 +468,12 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     if (ota_upgrade_type_ == 0) {
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
     } else {
+        // 静默升级下载成功，记录版本号
+        if (SaveSilentOtaVersion(data.version)) {
+            LOGD("silent OTA version saved: %s", data.version.c_str());
+        } else {
+            LOGW("failed to save silent OTA version: %s", data.version.c_str());
+        }
         EventBusService::Instance()->SendEvent(EV_START_SILENT_UPGRADE_CMD);
     }
     return 0;
@@ -440,6 +487,43 @@ void CtrlHandle::ota_download_progress(int progress) {
         if (0 == ota_upgrade_type_) {
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_PROCESS, &progress, sizeof(progress));
         }
+    }
+}
+
+void CtrlHandle::StopSilentOtaDownload() {
+    std::lock_guard<std::mutex> lock(silent_ota_download_mutex_);
+    if (is_downloading_silent_ota_ && silent_ota_download_inf_) {
+        LOGW("StopSilentOtaDownload: stopping silent OTA download");
+        silent_ota_download_inf_->StopDownload();
+        is_downloading_silent_ota_ = false;
+        silent_ota_download_inf_.reset();
+    }
+}
+
+bool CtrlHandle::IsDownloadingSilentOta() const {
+    return is_downloading_silent_ota_;
+}
+
+bool CtrlHandle::SaveSilentOtaVersion(const std::string& version) {
+    try {
+        Json::Value root;
+        root["version"] = version;
+        
+        Json::StreamWriterBuilder builder;
+        builder["indentation"] = "";
+        std::string json_str = Json::writeString(builder, root);
+        
+        std::ofstream file(SILENT_OTA_VERSION_PATH, std::ios::out | std::ios::trunc);
+        if (!file.is_open()) {
+            LOGE("failed to open file: %s", SILENT_OTA_VERSION_PATH);
+            return false;
+        }
+        file << json_str;
+        file.close();
+        return true;
+    } catch (const std::exception& e) {
+        LOGE("failed to save silent OTA version: %s", e.what());
+        return false;
     }
 }
 

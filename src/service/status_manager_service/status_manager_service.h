@@ -44,8 +44,12 @@ public:
      */
     void RegisterStatusReportCallback(EU_PlatformType platform_type, std::function<void(nlohmann::json&)> callback);
 
-    // 主动推送service消息，订阅documents影子服务，获取最近的消息
-    // 比如：开机后要获取有没有静默升级
+    /**
+     * @brief 主动推送service消息，订阅documents影子服务，获取最近的消息
+     *
+     * @note 比如：开机后要获取有没有静默升级
+     * @note 注意：每次联网时都会检查，同时凌晨0:00~3:00也会每小时检查一次
+     */
     void ReqIOTAllProps();
 
     void SendImportProps(EU_PlatformType platform_type);
@@ -68,6 +72,11 @@ private:
     void IsUploadMowReport();
 
     /**
+     * @brief 检查静默升级定时任务（凌晨0:00~3:00每小时检查一次）
+     */
+    void CheckSilentOtaUpgrade();
+
+    /**
      * @brief 属性推送
      * 
      * @param is_push_all 是否推送全量属性
@@ -86,4 +95,7 @@ private:
     bool is_first_start_monitor_ {true};
 
     std::shared_ptr<ModelCloudStorage> upload_obj_     {nullptr};
+
+    // 静默升级检查相关
+    int last_check_hour_ {-1};  // 上次检查的小时数，避免同一小时重复检查
 };
