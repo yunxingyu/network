@@ -174,86 +174,40 @@ void EventBusService::MonitorThread() {
             if (it != event_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                 int event_code = it->second;
-                std::unordered_set<int> seen;
-                std::queue<int> out;
-                event_list_mtx_.lock();
-                // 判断有无重复，无则增量上报；
-                bool is_same_event_code = false;
-                while (!event_list_.empty()) {
-                    int v = event_list_.front();
-                    event_list_.pop();
-                    if (event_code == v){
-                        is_same_event_code = true;
-                    }
-                    out.push(v);
-                }
 
-                if (!is_same_event_code){
+                event_list_mtx_.lock();
+                // 判断是否需要更新：检查事件码是否已在队列中
+                bool need_update = ShouldUpdateEventCode(event_code);
+                
+                if (need_update) {
+                    // 1. 把事件码加入到队列
+                    event_list_.push(event_code);
+
+                    // 2. 更新 event_code
                     DevModelStatus::event_code = event_code;
                     DevModelStatus::event_code_change = true;
                 }
-                event_list_ = out;
-                std::queue<int> empty_queue;
-                std::swap(out, empty_queue);
-
-                // 对事件去重；
-                event_list_.push(event_code);
-                while (!event_list_.empty()) {
-                    int v = event_list_.front();
-                    event_list_.pop();
-                    if (seen.insert(v).second)   // 只在第一次插入成功
-                        out.push(v);
-                }
-                event_list_ = out;
                 event_list_mtx_.unlock();
-                             
-                // int event_code = it->second;
-                // DevModelStatus::event_code = event_code;
-                // DevModelStatus::event_code_change = true;
-                // event_list_.push(event_code);
             }
             
             it = error_map.find(msg.id);
             if (it != error_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                 int err_code = it->second;
-                std::unordered_set<int> seen;
-                std::queue<int> out;
+                
                 error_list_mtx_.lock();
-                // 判断有无重复，无则增量上报；
-                bool is_same_err_code  = false;
-                while (!error_list_.empty()) {
-                    int v = error_list_.front();
-                    error_list_.pop();
-                    if (err_code == v){
-                        is_same_err_code  = true;
-                    }
-                    out.push(v);
-                }
-
-                if (!is_same_err_code ){
+                // 判断是否需要更新：检查错误码是否已在队列中
+                bool need_update = ShouldUpdateErrorCode(err_code);
+                
+                if (need_update) {
+                    // 1. 把错误码加入到队列
+                    error_list_.push(err_code);
+                    
+                    // 2. 更新 err_code
                     DevModelStatus::err_code = err_code;
                     DevModelStatus::err_code_change = true;
                 }
-                error_list_ = out;
-                std::queue<int> empty_queue;
-                std::swap(out, empty_queue);
-
-                // 对错误码去重；
-                error_list_.push(err_code);
-                while (!error_list_.empty()) {
-                    int v = error_list_.front();
-                    error_list_.pop();
-                    if (seen.insert(v).second)   // 只在第一次插入成功
-                        out.push(v);
-                }
-                error_list_ = out;
                 error_list_mtx_.unlock();
-
-                // int err_code = it->second;
-                // DevModelStatus::err_code = err_code;
-                // DevModelStatus::err_code_change = true;
-                // error_list_.push(err_code);
             }
 
             LOGD("EV_ID:%d(%s)", msg.id, GetEventStr(msg.id));
@@ -307,6 +261,31 @@ void EventBusService::MessageProcessThread() {
 
         SleepMs(1000);
     }
+}
+
+bool EventBusService::ShouldUpdateErrorCode(int err_code) {
+    // 检查错误码是否已在队列中，遍历队列中的所有元素
+    std::queue<int> temp_queue = error_list_;
+    while (!temp_queue.empty()) {
+        int code = temp_queue.front();
+        temp_queue.pop();
+        if (code == err_code) {
+            return false;  // 错误码已在队列中，不需要更新
+        }
+    }
+    return true;  // 错误码不在队列中，需要更新
+}
+
+bool EventBusService::ShouldUpdateEventCode(int event_code) {
+    std::queue<int> temp_queue = event_list_;
+    while (!temp_queue.empty()) {
+        int code = temp_queue.front();
+        temp_queue.pop();
+        if (code == event_code) {
+            return false;  // 事件码已在队列中，不需要更新
+        }
+    }
+    return true;  // 事件码不在队列中，需要更新
 }
 
 void EventBusService::SendDeviceCode(const std::string &code_type, int code) {
