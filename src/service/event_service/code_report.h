@@ -353,6 +353,7 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_CUT_MOTOR_HALL,                   2086},      // 刀盘电机霍尔异常
     {EV_ERROR_CUT_MOTOR_OVERSPEED,              2087},      // 刀盘电机超速
     {EV_ERROR_MAIN_BOARD_COMMUNICATION,         2088},      // 主板通讯异常
+    {EV_ERROR_LIFT_TOP_LOSS,                    2089},      // 升降电机到顶检测故障
 };
 
 // 相机异常事件码，仅用于后台统计，不提示用户
