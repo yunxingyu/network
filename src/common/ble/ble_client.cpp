@@ -343,13 +343,13 @@ void BleClient::CreatNewFile() {
     LOGD("ble_log_nums:%d, log_name_:%s, log_path_:%s, cmd:%s", ble_log_nums, log_name_.c_str(), log_path_.c_str(), cmd.c_str());
 
     // hcidump独立进程执行，需要等一会，避免hcidump还没执行完成，system("hciconfig hci0 reset");就执行完了
-    SleepMs(1000);
+    SleepMs(200);
     
     // 验证文件是否创建成功
     if (FileUtils::FileExist(log_path_) == false) {
         LOGW("CreatNewFile: file not created after 1s, log_path_:%s", log_path_.c_str());
         // 再等待一段时间，因为hcidump可能需要更多时间
-        SleepMs(2000);
+        SleepMs(400);
         if (FileUtils::FileExist(log_path_) == false) {
             LOGE("CreatNewFile: file still not created after 3s, log_path_:%s", log_path_.c_str());
         }
@@ -360,7 +360,7 @@ void BleClient::CreatNewFile() {
 
 void BleClient::BleLogInit() {
     system("killall hcidump");
-    SleepMs(1000);
+    SleepMs(200);
 
     if (FileUtils::FileDirExists(DEVICE_BLE_LOG_FILE_PATH) == false) {
         if (FileUtils::CreateDir(DEVICE_BLE_LOG_FILE_PATH) == false) {
@@ -370,7 +370,7 @@ void BleClient::BleLogInit() {
     }
     
     system(BLE_START_CMD);
-    SleepMs(1000);
+    SleepMs(200);
 
     CreatNewFile();
 }

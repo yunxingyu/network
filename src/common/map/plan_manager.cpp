@@ -152,6 +152,12 @@ void PlanManager::AppointmentDisableOnceTask(time_t now_time) {
 
     std::lock_guard<std::mutex> lock(plan_mutex_);
 
+    // 判断预约文件是否存在，不存在无需创建
+    if (FileUtils::FileExist(TIMING_CONFIG) == false) {
+        LOGI("AppointmentDisableOnceTask file not exist, file_path[%s]", TIMING_CONFIG);
+        return;
+    }
+
     MapAreaJson::MapPlanInfo plan_info;
     GetPlanInfo(plan_info);
 
@@ -189,6 +195,12 @@ void PlanManager::AppointmentDisableOnceTask(time_t now_time) {
 void PlanManager::DeleteMapPlanTask() {
     std::lock_guard<std::mutex> lock(plan_mutex_);
 
+    // 判断预约文件是否存在，不存在无需创建
+    if (FileUtils::FileExist(TIMING_CONFIG) == false) {
+        LOGI("DeleteMapPlanTask file not exist, file_path[%s]", TIMING_CONFIG);
+        return;
+    }
+
     MapAreaJson::MapPlanInfo plan_info;
     GetPlanInfo(plan_info);
     std::vector<MapAreaJson::PlanValue> new_appointment;
@@ -211,6 +223,12 @@ void PlanManager::DeleteMapPlanTask() {
 }
 
 std::string PlanManager::GetPlanId() {
+    // 判断预约文件是否存在，不存在无需创建
+    if (FileUtils::FileExist(TIMING_CONFIG) == false) {
+        LOGI("GetPlanId file not exist, file_path[%s]", TIMING_CONFIG);
+        return "";
+    }
+
     MapAreaJson::MapPlanInfo map_plan_info;
     GetPlanInfo(map_plan_info);
 
