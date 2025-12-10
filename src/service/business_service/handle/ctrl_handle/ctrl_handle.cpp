@@ -20,6 +20,7 @@
 #include "jsoncpp/jsonparse.h"
 
 #include <filesystem>
+#include <cctype>
 
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
 #define OTA_DIR_PATH "/tmp/mowpack_tmp"
@@ -50,16 +51,103 @@ static std::vector<std::string> Split(const std::string &str, char delimiter) {
     return tokens;
 }
 
+/**
+ * @brief 检查字符串是否只包含数字
+ * @param str 待检查的字符串
+ * @return true 如果只包含数字，false 否则
+ */
+static bool IsNumeric(const std::string &str) {
+    if (str.empty()) {
+        return false;
+    }
+    for (char c : str) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * @brief 从字符串中提取开头的数字部分
+ * @param str 待处理的字符串（如 "156_1196_20251208-121223"）
+ * @return 提取的数字部分（如 "156"），如果开头不是数字则返回空字符串
+ */
+static std::string ExtractLeadingDigits(const std::string &str) {
+    if (str.empty()) {
+        return "";
+    }
+    std::string result;
+    for (char c : str) {
+        if (std::isdigit(static_cast<unsigned char>(c))) {
+            result += c;
+        } else {
+            // 遇到第一个非数字字符就停止
+            break;
+        }
+    }
+    return result;
+}
+
+/**
+ * @brief 安全地将字符串转换为整数
+ * @param str 待转换的字符串
+ * @param default_value 转换失败时的默认值
+ * @return 转换后的整数值
+ */
+static int SafeStoi(const std::string &str, int default_value = 0) {
+    if (str.empty()) {
+        return default_value;
+    }
+    // 如果字符串是纯数字，直接转换
+    if (IsNumeric(str)) {
+        try {
+            return std::stoi(str);
+        } catch (const std::exception &e) {
+            LOGE("SafeStoi failed: %s, str:%s", e.what(), str.c_str());
+            return default_value;
+        }
+    }
+    // 如果包含非数字字符，提取开头的数字部分
+    std::string digits = ExtractLeadingDigits(str);
+    if (digits.empty()) {
+        return default_value;
+    }
+    try {
+        return std::stoi(digits);
+    } catch (const std::exception &e) {
+        LOGE("SafeStoi failed: %s, str:%s, digits:%s", e.what(), str.c_str(), digits.c_str());
+        return default_value;
+    }
+}
+
 static bool CompareVersion(const std::string &ver, const std::string &ver2) {
     LOGI("ver:%s, ver2:%s", ver.c_str(), ver2.c_str());
     auto arr1 = Split(ver, '.');
     auto arr2 = Split(ver2, '.');
+    
+    // 检查每个分段是否至少包含一个数字（允许包含构建信息）
+    for (const auto &seg : arr1) {
+        std::string digits = ExtractLeadingDigits(seg);
+        if (digits.empty()) {
+            LOGW("ver segment has no leading digits: %s, return true", seg.c_str());
+            return true;
+        }
+    }
+    for (const auto &seg : arr2) {
+        std::string digits = ExtractLeadingDigits(seg);
+        if (digits.empty()) {
+            LOGW("ver2 segment has no leading digits: %s, return true", seg.c_str());
+            return true;
+        }
+    }
+    
     int len1 = arr1.size();
     int len2 = arr2.size();
     int len = std::max(len1, len2);
     for (int i = 0; i < len; i++) {
-        int num1 = i < len1 ? std::stoi(arr1[i]) : 0;
-        int num2 = i < len2 ? std::stoi(arr2[i]) : 0;
+        int num1 = i < len1 ? SafeStoi(arr1[i], 0) : 0;
+        int num2 = i < len2 ? SafeStoi(arr2[i], 0) : 0;
         if (num1 < num2) {
             LOGI("%s is smaller than %s", ver.c_str(), ver2.c_str());
             return true;
