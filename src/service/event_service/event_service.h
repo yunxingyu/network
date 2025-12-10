@@ -179,6 +179,7 @@ private:
     inline void ev_active_mow_auto_region_handle(EvMsg& msg);
 
     inline void ev_user_shutdown_handle(EvMsg& msg);
+    inline void ev_ui_info_request_handle(EvMsg& msg);
 
 private:
     bool is_monitor_thread_running_ {true};
