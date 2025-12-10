@@ -9,6 +9,7 @@
 #include "file_utils.h"
 #include "ld_log.h"
 #include "ld_ble_protocol.h"
+#include "date_time.h"
 
 GattServer *GattServer::instance_ = nullptr;
 std::mutex GattServer::instance_mutex_;
@@ -34,7 +35,10 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 
     if (FileUtils::CreateEmptyFile(LD_BLE_LOG) == true) {   // 蓝牙日志
         LOGD("Create %s ble_log path", LD_BLE_LOG);
+        btmg_set_debug_level(MSG_EXCESSIVE);
         btmg_set_log_file_path((char *)(LD_BLE_LOG));
+        SleepMs(500);
+        system("echo type=4 > /tmp/log_btmg_io");
     }
 
     bt_manager_preinit(&bt_callback);   // 蓝牙预初使化
