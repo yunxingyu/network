@@ -415,6 +415,7 @@ void MapHandle::PackBlePath(MowPath &mow_path, uint32_t cur_start_pos, uint32_t 
 int MapHandle::exec_handle(LDCtrlCmd::DumpMappingCtrl data) {
     LOGD("MapHandle::DumpMappingCtrl=========");
     if (data.state == BuildDumpStr[REMOTE_BUILD_DUMP_INIT]) {
+        StopUploadMappingPathThread();
         EventBusService::Instance()->SendEvent(EV_BUILD_OUT_DUMP_ZONE_CMD);
         ReplyBuildMapCmd("ctl_building_dump", BuildDumpStr[REMOTE_BUILD_DUMP_INIT]);
         LOGI("start dump mapping\n");
