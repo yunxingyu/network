@@ -152,6 +152,7 @@ extern std::string multi_maps_info_file_name;               // 多地图信息�
 extern ParamMonitor<std::string> cur_used_multi_map_md5;     // 当前使用的多地图id
 extern ParamMonitor<std::string> has_uploaded_multi_map_md5; // 已经上传的多地图id
 extern ParamMonitor<int> sub_multi_map_state;               // 子多地图文件上传状态
+extern ParamMonitor<int> multi_maps_changed;                // 多地图状态变化标志
 
 // 函数声明
 void on_init();

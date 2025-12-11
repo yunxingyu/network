@@ -126,6 +126,15 @@ public:
     {
         return is_connected_;
     }
+
+    /**
+     * @brief 设置连接首次消息标志
+     * @param value true-设置为首次消息，false-清除首次消息标志
+     * @note 在调用ReqIOTAllProps之前，需要将此标志设置为true，以便能够接收documents消息
+     */
+    void SetConnectFirstMsg(bool value) {
+        is_connect_first_msg_ = value;
+    }
 private:
     void ReconnectThread();
 

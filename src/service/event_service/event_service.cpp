@@ -174,86 +174,40 @@ void EventBusService::MonitorThread() {
             if (it != event_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                 int event_code = it->second;
-                std::unordered_set<int> seen;
-                std::queue<int> out;
-                event_list_mtx_.lock();
-                // 判断有无重复，无则增量上报；
-                bool is_same_event_code = false;
-                while (!event_list_.empty()) {
-                    int v = event_list_.front();
-                    event_list_.pop();
-                    if (event_code == v){
-                        is_same_event_code = true;
-                    }
-                    out.push(v);
-                }
 
-                if (!is_same_event_code){
+                event_list_mtx_.lock();
+                // 判断是否需要更新：检查事件码是否已在队列中
+                bool need_update = ShouldUpdateEventCode(event_code);
+                
+                if (need_update) {
+                    // 1. 把事件码加入到队列
+                    event_list_.push(event_code);
+
+                    // 2. 更新 event_code
                     DevModelStatus::event_code = event_code;
                     DevModelStatus::event_code_change = true;
                 }
-                event_list_ = out;
-                std::queue<int> empty_queue;
-                std::swap(out, empty_queue);
-
-                // 对事件去重；
-                event_list_.push(event_code);
-                while (!event_list_.empty()) {
-                    int v = event_list_.front();
-                    event_list_.pop();
-                    if (seen.insert(v).second)   // 只在第一次插入成功
-                        out.push(v);
-                }
-                event_list_ = out;
                 event_list_mtx_.unlock();
-                             
-                // int event_code = it->second;
-                // DevModelStatus::event_code = event_code;
-                // DevModelStatus::event_code_change = true;
-                // event_list_.push(event_code);
             }
             
             it = error_map.find(msg.id);
             if (it != error_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
                 int err_code = it->second;
-                std::unordered_set<int> seen;
-                std::queue<int> out;
+                
                 error_list_mtx_.lock();
-                // 判断有无重复，无则增量上报；
-                bool is_same_err_code  = false;
-                while (!error_list_.empty()) {
-                    int v = error_list_.front();
-                    error_list_.pop();
-                    if (err_code == v){
-                        is_same_err_code  = true;
-                    }
-                    out.push(v);
-                }
-
-                if (!is_same_err_code ){
+                // 判断是否需要更新：检查错误码是否已在队列中
+                bool need_update = ShouldUpdateErrorCode(err_code);
+                
+                if (need_update) {
+                    // 1. 把错误码加入到队列
+                    error_list_.push(err_code);
+                    
+                    // 2. 更新 err_code
                     DevModelStatus::err_code = err_code;
                     DevModelStatus::err_code_change = true;
                 }
-                error_list_ = out;
-                std::queue<int> empty_queue;
-                std::swap(out, empty_queue);
-
-                // 对错误码去重；
-                error_list_.push(err_code);
-                while (!error_list_.empty()) {
-                    int v = error_list_.front();
-                    error_list_.pop();
-                    if (seen.insert(v).second)   // 只在第一次插入成功
-                        out.push(v);
-                }
-                error_list_ = out;
                 error_list_mtx_.unlock();
-
-                // int err_code = it->second;
-                // DevModelStatus::err_code = err_code;
-                // DevModelStatus::err_code_change = true;
-                // error_list_.push(err_code);
             }
 
             LOGD("EV_ID:%d(%s)", msg.id, GetEventStr(msg.id));
@@ -307,6 +261,31 @@ void EventBusService::MessageProcessThread() {
 
         SleepMs(1000);
     }
+}
+
+bool EventBusService::ShouldUpdateErrorCode(int err_code) {
+    // 检查错误码是否已在队列中，遍历队列中的所有元素
+    std::queue<int> temp_queue = error_list_;
+    while (!temp_queue.empty()) {
+        int code = temp_queue.front();
+        temp_queue.pop();
+        if (code == err_code) {
+            return false;  // 错误码已在队列中，不需要更新
+        }
+    }
+    return true;  // 错误码不在队列中，需要更新
+}
+
+bool EventBusService::ShouldUpdateEventCode(int event_code) {
+    std::queue<int> temp_queue = event_list_;
+    while (!temp_queue.empty()) {
+        int code = temp_queue.front();
+        temp_queue.pop();
+        if (code == event_code) {
+            return false;  // 事件码已在队列中，不需要更新
+        }
+    }
+    return true;  // 事件码不在队列中，需要更新
 }
 
 void EventBusService::SendDeviceCode(const std::string &code_type, int code) {
@@ -789,12 +768,71 @@ void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
 }
 
 void EventBusService::ev_download_firmware(EvMsg& msg) {
-    LOGD("++++++++++++++++EventBusService::ev_down_firmware sizeof(DownLoadFile)[%lu] msg.data_len[%d]",sizeof(DownLoadFile),msg.data_len);
+    LOGD("EventBusService::ev_down_firmware sizeof(DownLoadFile)[%lu] msg.data_len[%d]",sizeof(DownLoadFile),msg.data_len);
     CloudDownloadInf cloud_download_inf;
     if (msg.data_len > 0){
         DownLoadFile *file = (DownLoadFile *)msg.data;
-        LOGD("++++++++++++++++ file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
+        LOGD("file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
+        // URL 校验
+        if (file->file_url[0] == '\0') {
+            LOGE("file_url error start!");
+            return;
+        }
+        size_t len = strnlen(file->file_url, sizeof(file->file_url));
+        if (len >= sizeof(file->file_url)) { // 未终止或超长
+            LOGE("file_url len error! len[%lu]",len);
+            return;          
+        }
+        /* 1. 协议白名单 */
+        if (!(strncmp(file->file_url, "https://", 8) == 0 || strncmp(file->file_url, "ftp://", 6) == 0)) {
+            LOGE("file_url must start with [https://] or [ftp://]!");
+            return;
+        }
+        /* 2. 禁止目录跳转与空格 */
+        if (strstr(file->file_url, "..") != NULL || strchr(file->file_url, ' ') != NULL) {
+            LOGE("file_url must not has [..] or [ ]!");
+            return;
+        }
+        /* 3. 字符白名单 */
+        for (size_t i = 0; i < len; ++i) { // 字符只允许 字母数字 - . / _ :
+            char c = file->file_url[i];
+            if (!isalnum((unsigned char)c) && c != '-' && c != '.' && c != '/' && c != '_' && c != ':') {
+                LOGE("file_url error! c[%s]",&c);
+                return;
+            }      
+        }
 
+        // 文件路径校验
+        if (file->file_path[0] != '/') { // 必须绝对路径
+            LOGE("file_path must start with [/]!");
+            return;
+        }
+        len = strnlen(file->file_path, sizeof(file->file_path));
+        if (len >= sizeof(file->file_path)) { // 未终止或超长
+            LOGE("file_path len error! len[%lu]",len);
+            return;          
+        }
+        /* 1. 禁止目录跳转 */
+        if (strstr(file->file_path, "..") != NULL) {
+            LOGE("file_path must not has [..]!");
+            return;            
+        }
+        /* 2. 字符白名单（Linux 文件名合法字符）无 ..、无空格、无控制字符*/
+        for (size_t i = 0; i < len; ++i) {
+            char c = file->file_path[i];
+            if (!isalnum((unsigned char)c) && c != '-' && c != '_' && c != '/' && c != '.') {
+                LOGE("file_path error! c[%s]",&c);
+                return;                
+            }
+        }
+
+        // Flag 字符串校验
+        len = strnlen(file->flag_str, sizeof(file->flag_str));
+        if (len == 0 || len >= sizeof(file->flag_str)) {
+            LOGE("flag_str len error! len[%lu]",len);
+            return;               
+        }       
+        
         std::string download_param = "";
         if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
             S3Protocol::DownLoadFileRequest s3_download_file_request;
@@ -804,7 +842,13 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             s3_download_file_request.category = "";
             download_param = nlohmann::json(s3_download_file_request).dump();
         }
-        // 注意：StartDownLoad 里返回false代表下载成功。 返回true代表返回失败。
+
+        if (download_param.empty()) {
+            LOGE("download_param is empty!");
+            return;
+        }
+        
+        
         int download_progress = 0;
         std::string flag_str(file->flag_str);
         if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){

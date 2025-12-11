@@ -12,7 +12,11 @@
 #include "ld_log.h"
 #include "model_manager.h"
 #include "platform_type.h"
+#include "date_time.h"
+#include "ctrl_handle.h"
+#include "business_service.h"
 #include <chrono>
+#include "aws_iot_platform.h"
 
 StatusManagerService::StatusManagerService() {
     ConnectedStatus::on_init();
@@ -96,6 +100,9 @@ void StatusManagerService::ParamMonitorThread() {
         IsUploadMowReport();
 
         IsStartUploadLog();
+
+        // 检查静默升级（凌晨0:00~3:00每小时检查一次）
+        CheckSilentOtaUpgrade();
 
         // TODO: 该流程放置在结尾，因为上报状态会重置状态更改标志位
         IsReportStatus();
@@ -273,13 +280,20 @@ void StatusManagerService::GetAllStatus(nlohmann::json &status_json) {
     MapStatus::get_all_status(status_json);
 }
 
-    // 主动推送service消息，订阅documents影子服务，获取最近的消息
-    // 比如：开机后要获取有没有静默升级
 void StatusManagerService::ReqIOTAllProps() {
-    // std::string req_data = "{\"state\":{\"desired\":{\"req_data\":\"test111\"}}}";
+    // 在发送请求之前，将is_connect_first_msg_置为true，以便能够接收documents消息
+    auto iot_model_obj = ModelManager::Instance()->IotNetWorkModel();
+    if (iot_model_obj) {
+        auto aws_iot_platform = std::dynamic_pointer_cast<Aws::Iot::AwsIotPlatFrom>(iot_model_obj);
+        if (aws_iot_platform) {
+            aws_iot_platform->SetConnectFirstMsg(true);
+            LOGD("ReqIOTAllProps: SetConnectFirstMsg(true) called");
+        }
+    }
+
     nlohmann::json root;
     root["state"]["desired"]["req_data"] = "test111";
-    //LOGD("pub status: %s", root.dump(4).c_str());
+    // LOGD("pub status: %s", root.dump(4).c_str());
     ReqUpdateStatus(root);
 }
 
@@ -311,4 +325,51 @@ void StatusManagerService::SendImportProps(EU_PlatformType platform_type)
     }
     LOGD(" SendImportProps SendData:%s", send_data.dump(4).c_str());
     PushStatus(false, platform_type, send_data);
+}
+
+void StatusManagerService::CheckSilentOtaUpgrade() {
+    // 只在联网状态下检查
+    if (ConnectedStatus::iot_state() != 1) {
+        return;
+    }
+
+    // 获取当前时间
+    tm* local_time = GetSystemLocalTime();
+    if (local_time == nullptr) {
+        return;
+    }
+
+    int current_hour = local_time->tm_hour;
+
+    // 只在凌晨0:00~3:00之间检查
+    if (current_hour < 0 || current_hour > 3) {
+        last_check_hour_ = -1;  // 重置，以便下次进入时间段时能检查
+        return;
+    }
+
+    // 每小时只检查一次
+    if (last_check_hour_ == current_hour) {
+        return;
+    }
+
+    // 检查是否已经在下载静默升级，如果是则不需要再次触发
+    auto ctrl_handle = BusinessService::Instance()->GetCtrlHandle();
+    if (ctrl_handle != nullptr && ctrl_handle->IsDownloadingSilentOta()) {
+        LOGD("CheckSilentOtaUpgrade: silent OTA is already downloading, skip check");
+        last_check_hour_ = current_hour;  // 记录当前小时，避免重复检查
+        return;
+    }
+
+    last_check_hour_ = current_hour;
+    LOGD("CheckSilentOtaUpgrade: current hour=%d, checking for silent OTA upgrade", current_hour);
+    ReqIOTAllProps();
+
+    // TODO: 测试代码，每分钟检查一次
+    // static uint64_t last_check_time_ms = 0;
+    // uint64_t current_time_ms = GetSystemTickMs();
+    // if (current_time_ms - last_check_time_ms > 1000 * 60) {
+    //     last_check_time_ms = current_time_ms;
+
+    //     ReqIOTAllProps();
+    // }
 }

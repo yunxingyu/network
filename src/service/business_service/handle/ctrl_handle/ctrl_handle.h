@@ -2,10 +2,14 @@
 
 #include "ld_ctrl_cmd_define.h"
 #include <mutex>
+#include <memory>
+#include <atomic>
 
 #if IOT_PLATFORM == AWS_IOT
 #include "s3_protocol_define.h"
 #endif
+
+class CloudDownloadInf;
 
 class CtrlHandle
 {
@@ -51,13 +55,34 @@ public:
     int exec_handle(LDCtrlCmd::NestMowStart data);
     int exec_handle(LDCtrlCmd::NestMowStop data);
 
+    /**
+     * @brief 停止静默升级下载（当地图上传或OTA任务开始时调用）
+     */
+    void StopSilentOtaDownload();
+
+    /**
+     * @brief 检查是否正在下载静默升级
+     * @return true 正在下载，false 未在下载
+     */
+    bool IsDownloadingSilentOta() const;
+
 private:
     int aws_s3_download_ota(LDCtrlCmd::OtaStart& data); // 下载固件
 
     void ota_download_progress(int progress);
 
+    /**
+     * @brief 保存静默升级版本号到文件
+     * @param version 版本号
+     * @return true 保存成功，false 保存失败
+     */
+    bool SaveSilentOtaVersion(const std::string& version);
+
 private:
     std::mutex ota_mutex_;
     int ota_upgrade_type_;  // 1-是静默升级  0是普通下载
     bool factory_test_flag_;
+    std::atomic<bool> is_downloading_silent_ota_ {false};  // 是否正在下载静默升级
+    std::shared_ptr<CloudDownloadInf> silent_ota_download_inf_;  // 静默升级下载对象
+    std::mutex silent_ota_download_mutex_;  // 保护静默升级下载对象的互斥锁
 };
