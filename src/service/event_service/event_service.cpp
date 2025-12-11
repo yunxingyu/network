@@ -115,6 +115,7 @@ EventBusService::EventBusService() {
         {EV_ACTIVE_MOW_REGION, std::bind(&EventBusService::ev_active_mow_region_handle, this, std::placeholders::_1)},
         {EV_ACTIVE_MOW_AUTO_REGION, std::bind(&EventBusService::ev_active_mow_auto_region_handle, this, std::placeholders::_1)},
         {EV_USER_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
+        {EV_UI_BORAD_INFO_REQUEST, std::bind(&EventBusService::ev_ui_info_request_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -979,4 +980,31 @@ void EventBusService::ev_active_mow_auto_region_handle(EvMsg& msg) {
 void EventBusService::ev_user_shutdown_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_user_shutdown_handle");
     DevModelStatus::dev_model = DevModelStatus::EU_DevModel::SHUTDOWN;
+}
+
+void EventBusService::ev_ui_info_request_handle(EvMsg& msg) {
+    // LOGD("EventBusService::ev_ui_info_request_handle");
+    nlohmann::json root;
+    ConnectedStatus::get_all_status(root);
+    
+    ModBatteryFb bat;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BATTERY_FB, &bat);
+    nlohmann::json bat_json;
+    bat_json["charge_status"] = bat.charge_status;
+    // bat_level_ = (bat_mod.real_battery_level * 3 + 1) / 100 + 1;
+    bat_json["battery_level"] = (bat.real_battery_level * 3 + 1) / 100 + 1;
+    root["battery"] = bat_json; 
+
+    nlohmann::json device_params;
+    device_params["vision_sensitivity"] = DevParamInfo::pobctl_level();
+    device_params["obstacle_level"] = DevParamInfo::pobctl_level();
+    device_params["cutter_height"] = DevParamInfo::cutter_height();
+    device_params["mow_count"] = DevParamInfo::mow_count();
+    device_params["ride_line"] = DevParamInfo::rid_switch();
+    device_params["mow_direction"] = DevParamInfo::mow_head();
+    
+    root["global_params"] = device_params;
+    std::string str = root.dump();
+    event_bus_ptr_->SendEvent(EV_UI_BORAD_INFO_RESPONSE,str.c_str(),str.size());
+    // LOGI("network: EV_UI_BORAD_INFO_RESPONSE sent, SendEvent returned: %d", send_ret);
 }
