@@ -179,6 +179,7 @@ private:
     inline void ev_active_mow_auto_region_handle(EvMsg& msg);
 
     inline void ev_user_shutdown_handle(EvMsg& msg);
+    inline void ev_ui_info_request_handle(EvMsg& msg);
 
     /**
      * @brief 检查错误码是否在队列中
