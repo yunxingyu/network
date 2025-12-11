@@ -250,7 +250,7 @@ void BleFileTransfer::SendBridgeFileThread() {
 }
 
 void BleFileTransfer::SendAreaFileThread() {
-    LOGD("BleFileTransfer::SendMapFileThread");
+    LOGD("BleFileTransfer::SendAreaFileThread");
 
     std::ifstream ifs;
     uint8_t send_buf[256];
@@ -320,7 +320,7 @@ void BleFileTransfer::SendAreaFileThread() {
 }
 
 void BleFileTransfer::SendPlanFileThread() {
-    LOGD("BleFileTransfer::SendMapFileThread");
+    LOGD("BleFileTransfer::SendPlanFileThread");
 
     std::ifstream ifs;
     uint8_t send_buf[256];
@@ -390,7 +390,7 @@ void BleFileTransfer::SendPlanFileThread() {
 }
 
 void BleFileTransfer::SendBackupFileThread() {
-    LOGD("BleFileTransfer::SendMapFileThread");
+    LOGD("BleFileTransfer::SendBackupFileThread");
 
     std::ifstream ifs;
     uint8_t send_buf[256];
