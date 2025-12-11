@@ -20,8 +20,10 @@ ParamMonitor<std::string> has_uploaded_multi_map_md5    {""};
 ParamMonitor<int> sub_multi_map_state                   {0};
 void changed_used_multi_map_md5_cb(std::string value);
 void changed_upload_multi_map_md5_cb(std::string value);
+void changed_sub_multi_map_state_cb(int value);
 std::string multi_maps_info_file_path     {""};
 std::string multi_maps_info_file_name     {""};
+ParamMonitor<int> multi_maps_changed      {0};
 
 void on_init() {
     current_mapping_task.RegisterChangedCallback([](MappingTask value) { changed_mapping_task_cb(value); });
@@ -29,6 +31,7 @@ void on_init() {
     has_uploaded_multi_map_md5.reset( DevShmObj::dev_cfg_shm.GetString("uploaded_multi_map_md5", ""));
     cur_used_multi_map_md5.RegisterChangedCallback( [](std::string value) { changed_used_multi_map_md5_cb(value); });
     has_uploaded_multi_map_md5.RegisterChangedCallback( [](std::string value) { changed_upload_multi_map_md5_cb(value); });
+    sub_multi_map_state.RegisterChangedCallback( [](int value) { changed_sub_multi_map_state_cb(value); });
 
     if (cur_used_multi_map_md5() == has_uploaded_multi_map_md5() && (!cur_used_multi_map_md5().empty())) {
         // 多地图文件上传成功
@@ -229,7 +232,8 @@ void get_changed_status(nlohmann::json& root_json) {
         }
     }
 
-    if (sub_multi_map_state || cur_used_multi_map_md5 || has_uploaded_multi_map_md5) {
+    if (sub_multi_map_state || cur_used_multi_map_md5 || has_uploaded_multi_map_md5 || multi_maps_changed) {
+        multi_maps_changed.reset(0);
         sub_multi_map_state.reset();
         cur_used_multi_map_md5.reset();
         has_uploaded_multi_map_md5.reset();
@@ -249,11 +253,18 @@ void changed_mapping_task_cb(MappingTask value) {
 void changed_used_multi_map_md5_cb(std::string value) {
     LOGD("changed_used_multi_map_md5_cb used_multi_map_md5:%s", value.c_str());
     DevShmObj::dev_cfg_shm.SetString("used_multi_map_md5", value.c_str());
+    multi_maps_changed = 1;
 }
 
 void changed_upload_multi_map_md5_cb(std::string value) {
     LOGD("changed_upload_multi_map_md5_cb uploaded_multi_map_md5:%s", value.c_str());
     DevShmObj::dev_cfg_shm.SetString("uploaded_multi_map_md5", value.c_str());
+    multi_maps_changed = 1;
+}
+
+void changed_sub_multi_map_state_cb(int value) {
+    LOGD("changed_sub_multi_map_state_cb sub_multi_map_state:%d", value);
+    multi_maps_changed = 1;
 }
 
 }
