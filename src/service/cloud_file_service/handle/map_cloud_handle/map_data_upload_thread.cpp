@@ -12,6 +12,7 @@
 #include <filesystem>
 #include "platform_type.h"
 #include "map_status.h"
+#include "default_config.h"
 
 MapDataUploadThread::MapDataUploadThread() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
@@ -76,6 +77,18 @@ void MapDataUploadThread::UploadThread() {
         map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
     }
     if (is_need_upload_backup_map && PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        // TODO:重启后/tmp/pack_map_tmp/没有备份地图，则需要重新打包地图，并上传
+        bool is_file_exist = FileUtils::FileExist(MapStatus::multi_maps_info_file_path);
+        if (is_file_exist == false) {
+            MapStatus::multi_maps_info_file_name = "map_" + MachineInfo::dev_sn + "_0";
+            MapStatus::multi_maps_info_file_path = std::string(MULTI_MAP_DIR) + MapStatus::multi_maps_info_file_name;
+            if (FileUtils::FileExist(MapStatus::multi_maps_info_file_path) == false) {
+                LOGW("multi_maps file not exist");
+                is_thread_finish_ = true;
+                return;
+            }
+        }
+
         S3Protocol::UploadFileRequest map_data_upload_req; // 上传文件请求
         map_data_upload_req.category = "device";
         map_data_upload_req.sub_category = "multi_maps";
