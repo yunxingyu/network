@@ -168,7 +168,7 @@ void LogCloudHandle::SendOneFile(int file_type) {
     FileUtils::GetRegFileListWaitoutDots(root_dir, file);
 
     int cnt = file.size();
-    if (cnt < 2) {
+    if (cnt < 1) {
         return;
     }
 
