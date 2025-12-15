@@ -5,7 +5,7 @@
 // 数据闭环图像日志
 #define CLOSED_LOOP_FILE_DIR        "/mnt/UDISK/mp_data/closed_loops"
 // drc日志
-#define DRC_FILE_DIR                "/mnt/UDISK/mp_data/unsensitive_drcs/"
+#define DRC_FILE_DIR                "/mnt/UDISK/mp_data/unsensitive_drcs"
 // rtk原始数据日志
 #define DEVICE_RTK_LOG_FILE_DIR     "/mnt/UDISK/mp_data/rtks"
 // 崩溃日志

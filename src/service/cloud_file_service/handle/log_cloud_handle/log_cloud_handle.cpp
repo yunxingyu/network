@@ -195,6 +195,7 @@ void LogCloudHandle::SendOneFile(int file_type) {
             } else {
                 LOGE("upload log file %s fail. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
             }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1000));
         }
     }
 }

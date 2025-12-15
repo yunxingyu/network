@@ -76,7 +76,7 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
     if (timeout <= 0) {
         try {
             fs::path p(file_path);
-            timeout = fs::file_size(p) / 10;
+            timeout = fs::file_size(p) / (10 * 1024);
             LOGD("upload set timeout= %d, size= %ld", timeout, fs::file_size(p));
         } catch (fs::filesystem_error &e) {
             LOGE("get file size failed: %s", e.what());
