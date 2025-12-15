@@ -300,9 +300,10 @@ void get_changed_status(nlohmann::json& root_json) {
 void init_fw_version() {
     // 1.获取算法板软件版本号
     char system_version[64] = {0};
-    char buildTime[20];
-    GetBuildTime(buildTime, sizeof(buildTime));
-    snprintf(system_version, sizeof(system_version), "%s_%d_%s", MOWER_PACK_VERSION_NUMBER, GetGitCnt(), buildTime);
+    // char buildTime[20];
+    // GetBuildTime(buildTime, sizeof(buildTime));
+    // snprintf(system_version, sizeof(system_version), "%s_%d_%s", MOWER_PACK_VERSION_NUMBER, GetGitCnt(), buildTime);
+    snprintf(system_version, sizeof(system_version), "%s", MOWER_PACK_VERSION_NUMBER);
 
     // 2.获取镜像版本号
     char image_version[16] = {0};

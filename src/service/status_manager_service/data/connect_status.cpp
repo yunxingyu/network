@@ -28,13 +28,10 @@ ParamMonitor<std::string> system_boot_time {"19700101000000"};
 void get_ipaddr(std::string& str_sta_ip_addr);
 void set_rtk_move_sta(int value);
 
-std::string get_4g_ccid();
 std::string get_system_boot_time();
 int GetRtkState();
 
-void on_init()
-{
-    net_4g_ccid = get_4g_ccid();
+void on_init() {
     system_boot_time = get_system_boot_time();
     rtk_state = GetRtkState();
 }
@@ -156,32 +153,6 @@ void get_ipaddr(std::string& str_sta_ip_addr)
     }else{
         str_sta_ip_addr = "0.0.0.0";
     }
-}
-
-std::string get_4g_ccid()
-{
-    std::string ccid = "";
-    std::string get_cmd = "echo -e \"AT+QCCID\\r\\n\" | microcom /dev/ttyUSB2 > /tmp/ccid 2>&1 &";
-    std::string kill_cmd = "killall microcom";
-    system(get_cmd.c_str());
-    SleepMs(1000);
-    system(kill_cmd.c_str());
-
-    std::string file_name = "/tmp/ccid";
-    std::ifstream file(file_name);
-    if (file.is_open() == true) {
-        std::string line;
-        std::regex pattern("QCCID: \\s*(\\S+)");    // 正则表达式
-        std::smatch match;
-
-        while (std::getline(file, line)) {
-            if (std::regex_search(line, match, pattern)) {
-                ccid = match[1].str();
-            }
-        }
-    }
-    file.close();
-    return ccid;
 }
 
 std::string get_system_boot_time()
