@@ -221,12 +221,13 @@ private:
 
 private:
     std::atomic<bool> send_path_thread_status_  {false};
-    std::atomic<bool> is_upload_all_path {false};
+    std::atomic<bool> is_upload_all_path_ {false};
     std::atomic<bool> mapping_is_close_ {false};
     std::mutex map_mutex_;
 
     uint32_t last_start_pos_        {0};        // 前一次发送的路径起始点位
     uint32_t last_send_pos_         {0};        // 前一次发送的路径点数
     uint32_t cur_start_pos_         {0};        // 当前建图路径起始点位
-    uint32_t last_upload_all_path_pos_  {0};    // 前一次上报所有路径的起始点位
+    uint32_t req_all_mapping_path_start_pos_  {0};    // 前一次上报所有路径的起始点
+    std::atomic<bool> is_update_last_start_pos_{false}; // 更新last_start_pos_
 };

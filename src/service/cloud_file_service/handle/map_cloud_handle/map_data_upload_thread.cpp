@@ -46,8 +46,10 @@ void MapDataUploadThread::UploadThread() {
     bool is_need_upload_plan = false;
     bool is_need_upload_backup_map = false;
 
-    LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s",
-         FileParamInfo::cur_used_map_id().c_str(), FileParamInfo::has_uploaded_map_id().c_str());
+    LOGI("cur_used_map_id:%s, has_uploaded_map_id:%s, cur_used_plan_id:%s, has_uploaded_plan_id:%s, cur_used_multi_map_md5:%s, has_uploaded_multi_map_md5:%s",
+         FileParamInfo::cur_used_map_id().c_str(), FileParamInfo::has_uploaded_map_id().c_str(),
+         FileParamInfo::cur_used_plan_id().c_str(), FileParamInfo::has_uploaded_plan_id().c_str(),
+         MapStatus::cur_used_multi_map_md5().c_str(), MapStatus::has_uploaded_multi_map_md5().c_str());
 
     if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id() && (!FileParamInfo::cur_used_map_id().empty())) {
         is_need_upload_map = true;
@@ -85,6 +87,18 @@ void MapDataUploadThread::UploadThread() {
     // 上传地图
     if (is_need_upload_map || is_need_upload_plan) {
         while (!stop_thread_) {
+            // 1.判断文件是否存在 2.判断文件大小是否大于0
+            bool is_file_exist = FileUtils::FileExist(IOT_MAP_ZIP_FILE_DIR);
+            int64_t file_size = 0;
+            if (is_file_exist) {
+                file_size = FileUtils::GetFileSize(IOT_MAP_ZIP_FILE_DIR);
+            }
+            if (is_file_exist == false || file_size <= 0) {
+                LOGI("file not exist or size is 0, file_path[%s]", IOT_MAP_ZIP_FILE_DIR);
+                SleepMs(2000);
+                continue;
+            }
+
             if (upload_inf_ptr_->StartUpload(map_data_upload_param, IOT_MAP_ZIP_FILE_DIR) != 0) {
                 LOGE("upload map data is fail");
             } else {
@@ -99,15 +113,22 @@ void MapDataUploadThread::UploadThread() {
                 LOGD("MapDataUploadThread::UploadThread End, upload map data is success");
                 break;
             }
-            if (stop_thread_) {
-                LOGI("MapDataUploadThread::UploadThread End, upload map data is fail, by other stop thread");
-                is_thread_finish_ = true;
-                return;
-            }
-            SleepMs(200);
+            SleepMs(500);
         }
     } else if (is_need_upload_backup_map) {
         while (!stop_thread_) {
+            // 1.判断文件是否存在 2.判断文件大小是否大于0
+            bool is_file_exist = FileUtils::FileExist(MapStatus::multi_maps_info_file_path);
+            int64_t file_size = 0;
+            if (is_file_exist) {
+                file_size = FileUtils::GetFileSize(MapStatus::multi_maps_info_file_path);
+            }
+            if (is_file_exist == false || file_size <= 0) {
+                LOGI("file not exist or size is 0, file_path[%s]", MapStatus::multi_maps_info_file_path.c_str());
+                SleepMs(2000);
+                continue;
+            }
+
             if (upload_inf_ptr_->StartUpload(map_data_upload_param, MapStatus::multi_maps_info_file_path) != 0) {
                 LOGE("upload map data is fail");
             } else {
@@ -121,7 +142,7 @@ void MapDataUploadThread::UploadThread() {
                 is_thread_finish_ = true;
                 return;
             }
-            SleepMs(200);
+            SleepMs(500);
         }
     }
     if (MapInfoIsChanged()) {

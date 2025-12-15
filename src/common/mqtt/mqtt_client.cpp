@@ -142,11 +142,11 @@ namespace Net {
 
     void MqttClient::ReconnectThread() {
         LOGI("ReconnectThread start");
-        uint64_t will_send_time_ms = 0;
         while (is_reconnect_thread_running_) {
             if (need_send_will_) {
-                if (will_send_time_ms == 0 || (will_send_time_ms + 60000) < GetSystemTickMs()) {
-                    will_send_time_ms = GetSystemTickMs();
+                // 连上iot平台后need_send_will_置为true，发送一次遗嘱消息；发送失败后每隔十秒发一次，发送成功将need_send_will_置为false
+                if (will_send_time_ms_ == 0 || (will_send_time_ms_ + 10000) < GetSystemTickMs()) {
+                    will_send_time_ms_ = GetSystemTickMs();
                     std::string will_payload = "{\"state\":{\"reported\":{\"online\":{\"value\":1,\"time\":" + std::to_string(GetSystemTickMs()) + "}}}}";
                     LOGI("ReconnectThread send will msg: %s", will_payload.c_str());
                     Publish(aws_mqtt_config_param_.will_topic, will_payload);
@@ -334,19 +334,37 @@ namespace Net {
             return false;
         }
 
-        tlsConnectionOptions.SetMinimumTlsVersion(AWS_IO_TLSv1_2);
+        // 设置最小 TLS 版本为 1.3，将使用 "AWS-CRT-SDK-TLSv1.3-2023" 策略
+        // 该策略仅支持 TLS 1.3，优先使用 AES-128-GCM (TLS_AES_128_GCM_SHA256)
+        // 注意：如果服务器不支持 TLS 1.3，连接将失败
+        tlsConnectionOptions.SetMinimumTlsVersion(AWS_IO_TLSv1_3);
+        // 设置密码套件偏好：使用系统默认策略
+        // TLS 1.3 策略包含的 cipher suite（按优先级）：
+        // 1. TLS_AES_128_GCM_SHA256 (最高优先级，AES-128-GCM)
+        // 2. TLS_AES_256_GCM_SHA384
+        // 3. TLS_CHACHA20_POLY1305_SHA256
+        tlsConnectionOptions.SetTlsCipherPreference(AWS_IO_TLS_CIPHER_PREF_SYSTEM_DEFAULT);
         return true;
     }
 
     inline void MqttClient::ConnectionOptionInit(Mqtt5::Mqtt5ClientOptions &client_options) {
         client_options.WithHostName(Aws::Crt::String(aws_mqtt_config_param_.host));
         client_options.WithPort(aws_mqtt_config_param_.host_port);
-        /**MQTT 无数据时会发送Ping码去确认通信 */
-        client_options.WithPingTimeoutMs(1000);
+        /**MQTT 无数据时会发送Ping码去确认通信 
+         * PingTimeoutMs: 发送PINGREQ后等待PINGRESP响应的超时时间(毫秒)
+         * 设置为5秒，给网络和服务器足够的响应时间，避免因网络延迟导致的频繁断连，断连报错[Remote endpoint did not respond to a PINGREQ before timeout exceeded]
+         * 注意：此值必须小于KeepAliveIntervalSec的值 */
+        client_options.WithPingTimeoutMs(5000);
 
         std::shared_ptr<Mqtt5::ConnectPacket> connectOptions_ptr = std::make_shared<Mqtt5::ConnectPacket>();
         connectOptions_ptr->WithClientId(Aws::Crt::String(aws_mqtt_config_param_.sn));
-        /**Mqtt 无数据通信最大保持时间，超过会断开连接 */
+        /**Mqtt 无数据通信最大保持时间，超过会断开连接 
+         * KeepAliveIntervalSec: 客户端发送PINGREQ的最大时间间隔(秒)
+         * 如果在这个时间内没有发送任何数据包，客户端会自动发送PINGREQ来保持连接
+         * 服务器端也会用这个值来判断客户端是否还活着，如果超过这个时间没有收到任何数据包，
+         * 服务器会断开连接并触发遗嘱消息
+         * 设置为30秒，可以在快速检测离线(触发遗嘱)和减少网络负载之间取得平衡
+         * 注意：此值必须大于PingTimeoutMs的值 */
         connectOptions_ptr->WithKeepAliveIntervalSec(30);
 
         const Aws::Crt::String topic = Aws::Crt::String(aws_mqtt_config_param_.will_topic);
@@ -365,6 +383,7 @@ namespace Net {
             SetConnected(true);
             is_connect_first_msg_ = true;
             need_send_will_ = true;
+            will_send_time_ms_ = 0;
         });
 
         client_options.WithClientConnectionFailureCallback([&](const Mqtt5::OnConnectionFailureEventData &eventData) {

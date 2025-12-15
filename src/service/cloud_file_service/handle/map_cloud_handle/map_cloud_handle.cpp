@@ -8,6 +8,7 @@
 #include "map_data.h"
 #include "dev_shm.h"
 #include "default_config.h"
+#include "business_service.h"
 
 MapCloudHandle::MapCloudHandle() : map_data_upload_ptr_(std::make_shared<MapDataUploadThread>()), 
                                    map_forbid_upload_ptr_(std::make_shared<MapAreaUploadThread>()) {}
@@ -19,6 +20,13 @@ void MapCloudHandle::OnInit()
 
 void MapCloudHandle::StartUploadMapThread()
 {
+    // 地图上传开始时，停止静默升级下载
+    auto ctrl_handle = BusinessService::Instance()->GetCtrlHandle();
+    if (ctrl_handle != nullptr && ctrl_handle->IsDownloadingSilentOta()) {
+        LOGW("Map upload started, stopping silent OTA download");
+        ctrl_handle->StopSilentOtaDownload();
+    }
+    
     map_data_upload_ptr_->StartUploadThread();
 }
 

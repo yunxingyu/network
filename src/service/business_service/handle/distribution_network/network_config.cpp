@@ -301,8 +301,8 @@ void NetworkConfig::CheckNetworkState() {
             if (strcmp(ip_address, "192.168.78.1") == 0) {
                 new_wlan0_mode = WM_AP;
             } else if (strncmp(ip_address, "169.254", 7) != 0) {
-                // TODO:检测本地网关，需要常驻线程检测
-                CheckLocalNetworkConnection();
+                // TODO:检测本地网关，驱动实现，iot节点停止检测
+                // CheckLocalNetworkConnection();
 
                 static int last_wifi_rssi = -1;
                 if (wifi_rssi < WIFI_POOR_RSSI_THRESHOLD) {
@@ -388,6 +388,12 @@ void NetworkConfig::CheckNetworkState() {
             // 连接到路由器 或弱网恢复
             LOGD("wlan0_model_ from %d to %d, ip:%s", wlan0_model_.load(), new_wlan0_mode, ip_address);
             Close4G();
+            // TODO:关闭4G后，要更新is_exit_4g和register_status
+            is_exit_4g = IsExist4GNet();
+            if (is_exit_4g) {
+                register_status = Check4GRegisterStatus();
+                LOGE("4G error still exist, is_exit_4g:%d, register_status:%d", is_exit_4g, register_status);
+            }
             ResetMqtt();
         } else {
             if (usb0_model_ == UM_NULL) {
@@ -441,7 +447,7 @@ void NetworkConfig::CheckNetworkState() {
 
     char ip_4g_address[16] = "";
     if (is_exit_4g && (register_status == 1 || register_status == 5)) {
-        SystemUtils::GetIp(ip_4g_address, "usb0", sizeof(ip_4g_address));
+        SystemUtils::GetIp(ip_4g_address, NET4G_NETWORK_INTERFACE, sizeof(ip_4g_address));
         new_usb0_mode = UM_4G;
     } else {
         new_usb0_mode = UM_NULL;
@@ -453,6 +459,7 @@ void NetworkConfig::CheckNetworkState() {
         LOGD("usb0_model_ from %d to %d, ip:%s", usb0_model_.load(), new_usb0_mode, ip_4g_address);
         if (usb0_model_ == UM_4G) {
             EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
+            ConnectedStatus::net4g_state = new_usb0_mode;
         }
         usb0_model_ = new_usb0_mode;
     }
@@ -645,11 +652,9 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
 }
 
 int NetworkConfig::Check4GRegisterStatus() {
-    SleepMs(1000); // 之前本函数运行大概耗时1秒。先加个延时，避免log过多。
     auto status = ld4g_module_manager_.Check4GRegisterStatus();
-    LOGD("++++++++++++++++++++++++ ld4g_module_manager_.Check4GRegisterStatus() [%d]",status);
-    // Check4GApnInfo();  // 这里只是输出一些信息，放到 ld4g_module_manager_ 去输出。
-    return status;    
+    // LOGD("++++++++++++++++++++++++ ld4g_module_manager_.Check4GRegisterStatus() [%d]",status);
+    return status;
 }
 
 bool NetworkConfig::PingAwsIotHost(const std::string &type, const std::string &host, uint8_t cnt, uint8_t recv, float loss, uint8_t time) {
@@ -848,6 +853,7 @@ void NetworkConfig::UiLightCtl() {
     static bool error_4G = false;
     static uint8_t no_net_times = 0;
     static uint64_t last_connect_time_ms = GetSystemTickMs();
+    static int last_iot_state = 0;
 
     // LOGD("iot_connect:%d,wlan0_model_:%d,usb0_model_:%d,cur_net_model_:%d", iot_->IsConnected(),wlan0_model_.load(),usb0_model_.load(),cur_net_model_.load());
 
@@ -907,6 +913,8 @@ void NetworkConfig::UiLightCtl() {
                     if (++no_net_times >= WIFI_NO_NET_TIMES) {
                         no_net_times = 0;
                         EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTING);
+                        ConnectedStatus::wifi_state = 3;
+                        LOGW("cur is wlan0, no network, cur_net_model_:%d, cur_wlan0_mode_:%d, cur_usb0_mode_:%d", cur_net_model_.load(), wlan0_model_.load(), usb0_model_.load());
                     }
                 } else {
                     no_net_times = 0;
@@ -922,8 +930,8 @@ void NetworkConfig::UiLightCtl() {
                     EventBusService::Instance()->SendEvent(EV_4G_CONNECTING); // 只要连不上iot就闪烁
                     SleepMs(50);
                     EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
-                    ConnectedStatus::wifi_state = wlan0_model_;
-                    ConnectedStatus::net4g_state = usb0_model_;
+                    ConnectedStatus::wifi_state = 0;
+                    ConnectedStatus::net4g_state = 3;
                     LOGW("cur is usb0");
                 }
             }
@@ -937,8 +945,8 @@ void NetworkConfig::UiLightCtl() {
                 EventBusService::Instance()->SendEvent(EV_4G_CONNECTING);
                 SleepMs(50);
                 EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
-                ConnectedStatus::wifi_state = wlan0_model_;
-                ConnectedStatus::net4g_state = usb0_model_;
+                ConnectedStatus::wifi_state = 0;
+                ConnectedStatus::net4g_state = 3;
                 LOGW("wlan0 & 4G error");
             }
             break;
@@ -946,6 +954,37 @@ void NetworkConfig::UiLightCtl() {
         }
     }
 
+    bool cur_net_model_error = false;
+    if (last_iot_state == 0 && ConnectedStatus::iot_state() == 1) {
+        // TODO:添加mqtt首次连接成功处理逻辑，修复在使用4G或WiFi网络时，mqtt连接成功后，4G或WiFi图标为闪烁非常亮问题
+        switch (cur_net_model_) {
+        case CNM_STA: {
+            EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
+            EventBusService::Instance()->SendEvent(EV_4G_DISCONNECTED);
+            ConnectedStatus::wifi_state = 1;
+            ConnectedStatus::net4g_state = 0;
+            LOGW("cur is wlan0, cur_net_model_:%d, cur_wlan0_mode_:%d, cur_usb0_mode_:%d, mqtt first connected success", cur_net_model_.load(), wlan0_model_.load(), usb0_model_.load());
+            break;
+        }
+        case CNM_4G: {
+            EventBusService::Instance()->SendEvent(EV_4G_CONNECTED);
+            EventBusService::Instance()->SendEvent(EV_WIFI_STA_DISCONNECTED);
+            ConnectedStatus::wifi_state = 0;
+            ConnectedStatus::net4g_state = 1;
+            LOGW("cur is usb0, cur_net_model_:%d, cur_wlan0_mode_:%d, cur_usb0_mode_:%d, mqtt first connected success", cur_net_model_.load(), wlan0_model_.load(), usb0_model_.load());
+            break;
+        }
+        default: {
+            LOGW("cur is error, cur_net_model_:%d, cur_wlan0_mode_:%d, cur_usb0_mode_:%d, mqtt first connected success", cur_net_model_.load(), wlan0_model_.load(), usb0_model_.load());
+            cur_net_model_error = true;
+            break;
+        }
+        }
+    }
+
     last_wlan0_mode = wlan0_model_.load();
     last_usb0_mode = usb0_model_.load();
+    if (cur_net_model_error == false) {
+        last_iot_state = ConnectedStatus::iot_state();
+    }
 }

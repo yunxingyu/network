@@ -53,9 +53,13 @@ void PlanManager::SavePlanInfo(MapAreaJson::MapPlanInfo& plan_info) {
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     EventBusService::Instance()->SendEvent(EV_SET_TIMETACTICS);
 
-    FileParamInfo::sub_plan_state = UPLOAD_IN_PROGRESS;
-    FileParamInfo::cur_used_plan_id = plan_info.plan_id;
-    RemoteMapManager::Instance()->BuildIotMapTarGz();
+    // 打tar包时忽略地图文件，因为删除地图时，地图文件不存在，但删除了区域预约任务，因此需要更新预约文件
+    if (RemoteMapManager::Instance()->BuildIotMapTarGz(true) == true) {
+        FileParamInfo::cur_used_plan_id = plan_info.plan_id;
+        FileParamInfo::sub_plan_state = UPLOAD_IN_PROGRESS;
+    } else {
+        LOGE("SavePlanInfo build iot map tar gz failed");
+    }
 }
 
 void PlanManager::LoadPlanToFile(int timezone, int timezone_sec, 
@@ -148,6 +152,12 @@ void PlanManager::AppointmentDisableOnceTask(time_t now_time) {
 
     std::lock_guard<std::mutex> lock(plan_mutex_);
 
+    // 判断预约文件是否存在，不存在无需创建
+    if (FileUtils::FileExist(TIMING_CONFIG) == false) {
+        LOGI("AppointmentDisableOnceTask file not exist, file_path[%s]", TIMING_CONFIG);
+        return;
+    }
+
     MapAreaJson::MapPlanInfo plan_info;
     GetPlanInfo(plan_info);
 
@@ -185,6 +195,12 @@ void PlanManager::AppointmentDisableOnceTask(time_t now_time) {
 void PlanManager::DeleteMapPlanTask() {
     std::lock_guard<std::mutex> lock(plan_mutex_);
 
+    // 判断预约文件是否存在，不存在无需创建
+    if (FileUtils::FileExist(TIMING_CONFIG) == false) {
+        LOGI("DeleteMapPlanTask file not exist, file_path[%s]", TIMING_CONFIG);
+        return;
+    }
+
     MapAreaJson::MapPlanInfo plan_info;
     GetPlanInfo(plan_info);
     std::vector<MapAreaJson::PlanValue> new_appointment;
@@ -207,6 +223,12 @@ void PlanManager::DeleteMapPlanTask() {
 }
 
 std::string PlanManager::GetPlanId() {
+    // 判断预约文件是否存在，不存在无需创建
+    if (FileUtils::FileExist(TIMING_CONFIG) == false) {
+        LOGI("GetPlanId file not exist, file_path[%s]", TIMING_CONFIG);
+        return "";
+    }
+
     MapAreaJson::MapPlanInfo map_plan_info;
     GetPlanInfo(map_plan_info);
 

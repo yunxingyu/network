@@ -21,6 +21,8 @@ BleClient::~BleClient() {
 }
 
 void BleClient::OnInit() {
+    BleLogInit();
+
     // TODO:蓝牙广播名字 产品型号_SN后4位
     Json::Value machine_info;
     if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info)) {
@@ -144,6 +146,8 @@ void BleClient::WorkThread() {
             UpdateConnected(false);
         }
 
+        CheckFileSize();
+
         SleepMs(200);
     }
 }
@@ -195,13 +199,13 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
 
     if (!connect_flag_) {
         // LOGE("BleClient::SendData error. connect_flag:%d", connect_flag_);
-        return 0;
+        return -1; // 未连接，返回错误
     }
 
     if (p_data == nullptr) {
         // LOGE("Error. BleClient::SendData. p_data_len:%d max_len:%d", p_data_len, MAX_PACK_DATA_LEN);
         // printf("ble_limit cmd[0x%x],[%d]:%s", package_cmd, p_data_len, p_data);
-        return 0;
+        return -2; // 数据为空，返回错误
     }
     if (package_cmd != 0xFF) {
         LOGD("SendData:cmd[0x%x], len:[%d]:%s", package_cmd, p_data_len, p_data);
@@ -210,7 +214,7 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
     std::vector<LDBleSendPackage> data_vec;
     if (ble_processor_.BuildAllPacket(p_data, p_data_len, package_type, package_cmd, data_vec) == false) {
         LOGE("pack total data failed");
-        return -1;
+        return -3; // 打包失败，返回错误
     }
 
     ble_mutex_.lock();
@@ -308,4 +312,82 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
     }
 
     return;
+}
+
+void BleClient::CreatNewFile() {
+    std::vector<std::string> file;
+    FileUtils::GetRegFileListWaitoutDots(DEVICE_BLE_LOG_FILE_PATH, file);
+    int ble_log_nums = file.size();
+    while (ble_log_nums >= MAX_BLE_LOG_NUM) {
+        char oldest_file_name[128] = {0};
+        FileUtils::GetOldestFile(DEVICE_BLE_LOG_FILE_PATH, oldest_file_name, sizeof(oldest_file_name));
+        FileUtils::RemoveFile(oldest_file_name);
+        ble_log_nums -= 1;
+        LOGD("remove oldest log file %s", oldest_file_name);
+    }
+
+    char buffer[64] = {0};
+    uint64_t now = GetSystemTick();
+    tm *t = GetSystemLocalTime(now);
+    snprintf(buffer, sizeof(buffer), "%04d%02d%02d%02d%02d%02d.cfa",
+            t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    log_name_ = buffer;
+    log_path_ = std::string(DEVICE_BLE_LOG_FILE_PATH) + buffer;
+    
+    std::string cmd = "hcidump -w " + log_path_ + " &";
+    int ret = system(cmd.c_str());
+    LOGI("CreatNewFile: cmd:%s, system() ret:%d", cmd.c_str(), ret);
+    
+    ble_log_nums += 1;
+
+    LOGD("ble_log_nums:%d, log_name_:%s, log_path_:%s, cmd:%s", ble_log_nums, log_name_.c_str(), log_path_.c_str(), cmd.c_str());
+
+    // hcidump独立进程执行，需要等一会，避免hcidump还没执行完成，system("hciconfig hci0 reset");就执行完了
+    SleepMs(200);
+    
+    // 验证文件是否创建成功
+    if (FileUtils::FileExist(log_path_) == false) {
+        LOGW("CreatNewFile: file not created after 1s, log_path_:%s", log_path_.c_str());
+        // 再等待一段时间，因为hcidump可能需要更多时间
+        SleepMs(400);
+        if (FileUtils::FileExist(log_path_) == false) {
+            LOGE("CreatNewFile: file still not created after 3s, log_path_:%s", log_path_.c_str());
+        }
+    } else {
+        LOGD("CreatNewFile: file created successfully, log_path_:%s", log_path_.c_str());
+    }
+}
+
+void BleClient::BleLogInit() {
+    system("killall hcidump");
+    SleepMs(200);
+
+    if (FileUtils::FileDirExists(DEVICE_BLE_LOG_FILE_PATH) == false) {
+        if (FileUtils::CreateDir(DEVICE_BLE_LOG_FILE_PATH) == false) {
+            LOGE("%s mkdir fail, don`t allow write ble_log", DEVICE_BLE_LOG_FILE_PATH);
+            return;
+        }
+    }
+    
+    system(BLE_START_CMD);
+    SleepMs(200);
+
+    CreatNewFile();
+}
+
+void BleClient::CheckFileSize() {
+    int size = FileUtils::GetFileSize(log_path_);
+    if (size <= MAX_BLE_LOG_SIZE) {
+        return;
+    }
+
+    system("killall hcidump");
+    std::string cmd = "cd " + std::string(DEVICE_BLE_LOG_FILE_PATH) + " && tar -zcvf " + log_name_ + ".zip " + log_name_;
+    LOGD("cmd:%s", cmd.c_str());
+    system(cmd.c_str());
+    cmd.clear();
+    cmd = "cd " + std::string(DEVICE_BLE_LOG_FILE_PATH) + " && rm " + log_name_;
+    system(cmd.c_str());
+    
+    CreatNewFile();
 }

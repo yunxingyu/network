@@ -219,6 +219,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
 
     MapAreaJson::MapAreaInfo map_area_info;
     GetMapAreaInfo(map_area_info);
+    bool dump_grass_areas_changed = false;  // 操作倒草区域时，需要发送事件给导航
 
     // 删除相关ID
     for(auto itor : delete_custom_areas){
@@ -346,6 +347,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
 
         LOGI("update dump_grass_areas id = %d", id);
+        dump_grass_areas_changed = true;
     }
 
     for (auto itor : delete_dump_areas) {
@@ -358,6 +360,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
                 ++target_element;
             }
         }
+        dump_grass_areas_changed = true;
     }
 
     for(auto area : region_areas){
@@ -384,6 +387,11 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
     
     map_area_info.area_id = GetCurrTsStr();
     SaveMapAreaInfo(map_area_info);
+
+    if (dump_grass_areas_changed) {
+        LOGI("dump_grass_areas_changed, send event EV_APP_UPDATE_DUMP_AREA");
+        EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
+    }
 }
 
 void RemoteMapManager::LoadMapRidAreaToFile(std::vector<MapAreaJson::RidArea> &ridable_areas, std::vector<int>& delete_ridable_area) {
@@ -616,7 +624,7 @@ bool RemoteMapManager::BuildMapFilePacket() {
     std::vector<uint8_t> source_buffer;
     source_buffer.resize(size);
 
-    if (FileUtils::ReadBinaryFile(file_path.c_str(), (uint8_t *)source_buffer.data(), source_buffer.size()) < 0) {
+    if (FileUtils::ReadBinaryFile(file_path.c_str(), (uint8_t *)source_buffer.data(), source_buffer.size()) <= 0) {
         LOGE("ReadBinaryFile %s failed", file_path.c_str());
         return false;
     }
@@ -710,8 +718,8 @@ bool RemoteMapManager::BuildBridgeFilePacket() {
     return false;
 }
 
-bool RemoteMapManager::BuildIotMapTarGz() {
-    if (BuildMapFilePacket() == false || BuildBridgeFilePacket() == false) {
+bool RemoteMapManager::BuildIotMapTarGz(bool ignore_map_file) {
+    if (ignore_map_file == false && (BuildMapFilePacket() == false || BuildBridgeFilePacket() == false)) {
         LOGE("BuildMapFilePacket or BuildBridgeFilePacket failed");
         return false;
     }
@@ -800,9 +808,12 @@ void RemoteMapManager::NaviUpdateParam(void){
     map_area_info.region_areas = tmp;
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
-    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-    RemoteMapManager::Instance()->BuildIotMapTarGz();
+    if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+    } else {
+        LOGE("NaviUpdateRidableBorderParam build iot map tar gz failed");
+    }
 }
 
 void RemoteMapManager::NaviUpdateRidableBorderParam(){
@@ -841,7 +852,10 @@ void RemoteMapManager::NaviUpdateRidableBorderParam(){
     map_area_info.ridable_areas = tmp;
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
-    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-    RemoteMapManager::Instance()->BuildIotMapTarGz();
+    if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+    } else {
+        LOGE("NaviUpdateRidableBorderParam build iot map tar gz failed");
+    }
 }

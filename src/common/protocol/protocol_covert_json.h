@@ -511,6 +511,10 @@ public:
         LOGD("ClearErrCode recv msg: %s", data);
         return true;
     }
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ClearEveCode &protocol_data) {
+        LOGD("ClearEveCode recv msg: %s", data);
+        return true;
+    }
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, AlgorithmFactoryTest &protocol_data) {
         LOGD("AlgorithmFactoryTest recv msg: %s", data);
         return true;

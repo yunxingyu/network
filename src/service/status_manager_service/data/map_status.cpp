@@ -20,8 +20,10 @@ ParamMonitor<std::string> has_uploaded_multi_map_md5    {""};
 ParamMonitor<int> sub_multi_map_state                   {0};
 void changed_used_multi_map_md5_cb(std::string value);
 void changed_upload_multi_map_md5_cb(std::string value);
+void changed_sub_multi_map_state_cb(int value);
 std::string multi_maps_info_file_path     {""};
 std::string multi_maps_info_file_name     {""};
+ParamMonitor<int> multi_maps_changed      {0};
 
 void on_init() {
     current_mapping_task.RegisterChangedCallback([](MappingTask value) { changed_mapping_task_cb(value); });
@@ -29,6 +31,7 @@ void on_init() {
     has_uploaded_multi_map_md5.reset( DevShmObj::dev_cfg_shm.GetString("uploaded_multi_map_md5", ""));
     cur_used_multi_map_md5.RegisterChangedCallback( [](std::string value) { changed_used_multi_map_md5_cb(value); });
     has_uploaded_multi_map_md5.RegisterChangedCallback( [](std::string value) { changed_upload_multi_map_md5_cb(value); });
+    sub_multi_map_state.RegisterChangedCallback( [](int value) { changed_sub_multi_map_state_cb(value); });
 
     if (cur_used_multi_map_md5() == has_uploaded_multi_map_md5() && (!cur_used_multi_map_md5().empty())) {
         // 多地图文件上传成功
@@ -92,44 +95,39 @@ void get_all_status(nlohmann::json& root_json) {
     }
 
     {
-        if (current_mapping_task().mapping_task_id != 0) {
-            nlohmann::json mapping_task_json;
-            
-            // 基本属性（必须）
-            mapping_task_json["task_id"] = current_mapping_task().mapping_task_id;
-            mapping_task_json["type"] = MappingTypeStr[current_mapping_task().mapping_type];
-            mapping_task_json["state"] = MappingSubStateStr[current_mapping_task().mapping_sub_state];
+        nlohmann::json mapping_task_json;
 
-            switch (current_mapping_task().mapping_type)
-            {
-            case MS_SUB_TASK::MSST_BUILD_MAP_MANUAL:
-            case MS_SUB_TASK::MSST_BUILD_MAP_AUTO:
-                mapping_task_json["acc_sta"] = current_mapping_task().mapping_map_acc_sta;
-                mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
-                break;
-            case MS_SUB_TASK::MSST_BUILD_FORBOD:
-                mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
-                break;
-            case MS_SUB_TASK::MSST_BUILD_BRIDGE:
-                mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
-                mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
-                break;
-            case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
-                mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;
-                mapping_task_json["stopable"] = current_mapping_task().mapping_border_stopable;
-                break;
-            case MS_SUB_TASK::MSST_BUILD_OUT_DUMP_ZONE:
-                mapping_task_json["pending"] = current_mapping_task().mapping_dump_pending;
-                break;
-            default:
-                break;
-            }
-            
-            // 时间戳
-            mapping_task_json["time"] = GetSystemTickMs();
-            
-            root_json.merge_patch({{"mapping_task", mapping_task_json}});
+        // 基本属性（必须）
+        mapping_task_json["task_id"] = current_mapping_task().mapping_task_id;
+        mapping_task_json["type"] = MappingTypeStr[current_mapping_task().mapping_type];
+        mapping_task_json["state"] = MappingSubStateStr[current_mapping_task().mapping_sub_state];
+        mapping_task_json["time"] = GetSystemTickMs();
+
+        switch (current_mapping_task().mapping_type) {
+        case MS_SUB_TASK::MSST_BUILD_MAP_MANUAL:
+        case MS_SUB_TASK::MSST_BUILD_MAP_AUTO:
+            mapping_task_json["acc_sta"] = current_mapping_task().mapping_map_acc_sta;
+            mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
+            break;
+        case MS_SUB_TASK::MSST_BUILD_FORBOD:
+            mapping_task_json["pending"] = current_mapping_task().mapping_map_pending;
+            break;
+        case MS_SUB_TASK::MSST_BUILD_BRIDGE:
+            mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
+            mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
+            break;
+        case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
+            mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;
+            mapping_task_json["stopable"] = current_mapping_task().mapping_border_stopable;
+            break;
+        case MS_SUB_TASK::MSST_BUILD_OUT_DUMP_ZONE:
+            mapping_task_json["pending"] = current_mapping_task().mapping_dump_pending;
+            break;
+        default:
+            break;
         }
+
+        root_json.merge_patch({{"mapping_task", mapping_task_json}});
     }
 
     {
@@ -234,7 +232,8 @@ void get_changed_status(nlohmann::json& root_json) {
         }
     }
 
-    if (sub_multi_map_state || cur_used_multi_map_md5 || has_uploaded_multi_map_md5) {
+    if (sub_multi_map_state || cur_used_multi_map_md5 || has_uploaded_multi_map_md5 || multi_maps_changed) {
+        multi_maps_changed.reset(0);
         sub_multi_map_state.reset();
         cur_used_multi_map_md5.reset();
         has_uploaded_multi_map_md5.reset();
@@ -254,11 +253,18 @@ void changed_mapping_task_cb(MappingTask value) {
 void changed_used_multi_map_md5_cb(std::string value) {
     LOGD("changed_used_multi_map_md5_cb used_multi_map_md5:%s", value.c_str());
     DevShmObj::dev_cfg_shm.SetString("used_multi_map_md5", value.c_str());
+    multi_maps_changed = 1;
 }
 
 void changed_upload_multi_map_md5_cb(std::string value) {
     LOGD("changed_upload_multi_map_md5_cb uploaded_multi_map_md5:%s", value.c_str());
     DevShmObj::dev_cfg_shm.SetString("uploaded_multi_map_md5", value.c_str());
+    multi_maps_changed = 1;
+}
+
+void changed_sub_multi_map_state_cb(int value) {
+    LOGD("changed_sub_multi_map_state_cb sub_multi_map_state:%d", value);
+    multi_maps_changed = 1;
 }
 
 }

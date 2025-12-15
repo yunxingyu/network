@@ -151,8 +151,6 @@ private:
 
     inline void ev_factory_reset_success(EvMsg& msg);
 
-    inline void ev_aws_connect_fail(EvMsg& msg);
-
     inline void ev_aws_publish_timeout(EvMsg& msg);
 
     inline void ev_ota_firmware_satrt(EvMsg& msg);
@@ -181,6 +179,23 @@ private:
     inline void ev_active_mow_auto_region_handle(EvMsg& msg);
 
     inline void ev_user_shutdown_handle(EvMsg& msg);
+    inline void ev_ui_info_request_handle(EvMsg& msg);
+
+    /**
+     * @brief 检查错误码是否在队列中
+     * @param err_code 要检查的错误码
+     * @return true 如果错误码不在队列中（需要更新），false 如果已在队列中（不需要更新）
+     */
+    bool ShouldUpdateErrorCode(int err_code);
+
+    /**
+     * @brief 检查事件码是否在队列中
+     * @param event_code 要检查的事件码
+     * @return true 如果事件码不在队列中（需要更新），false 如果已在队列中（不需要更新）
+     */
+    bool ShouldUpdateEventCode(int event_code);
+
+    void ReplyCleanMode(int ret);
 
 private:
     bool is_monitor_thread_running_ {true};
@@ -190,6 +205,6 @@ private:
 
     std::queue<int> event_list_;
     std::queue<int> error_list_;
-
-    void ReplyCleanMode(int ret);
+    std::mutex event_list_mtx_;
+    std::mutex error_list_mtx_;
 };

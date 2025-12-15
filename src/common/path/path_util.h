@@ -7,6 +7,7 @@
 #include <vector>
 #include <nlohmann/json.hpp>
 #include <navi_stat.h>
+#include "data_common.h"
 #include "map_data.h"
 
 #pragma pack(push, 1)
@@ -15,6 +16,7 @@
 #define IOT_MAP_FILE_DIR            "/mnt/UDISK/mp_data/map.txt"
 #define IOT_PATH_FILE_DIR           "/mnt/UDISK/mp_data/path.txt"
 
+#define LD_PATH_DATA_HEAD_VERSION 2 // 修改LdPathDataHead需要增加版本号，2在1的基础上增加了task_type；
 /**
  * @brief 路径数据头
  * 实时路径与历史路径复用
@@ -23,10 +25,11 @@ typedef struct {
 	uint8_t head_len;     // 头部长度 sizeof(LdPathDataHead)
 	uint8_t version;      // 协议版本号 1->2->3...
 	uint8_t point_size;   // 单个路径点大小 sizeof(Point2D)
+    uint8_t task_type;    // 0-全局割草，1-区域割草, 2-自动区域割草， 3-定点割草， 4-骑线割草， 5-窝边割草
     uint16_t phi;         // -3140 - 3140
     uint32_t total_pos;   // 本包路径点个数 历史路径为全部路径点个数
 	uint32_t start_pos;   // 当前包路径起始点数 0[全部]
-	uint64_t path_id;     // 与一次清扫id绑定
+	uint64_t path_id;     // 与一次清扫id绑定 
 } LdPathDataHead;
 
 // 建图路径
@@ -68,6 +71,15 @@ private:
      * @return false 
      */
     bool GetPathPoint(uint32_t path_num, const MowPath &mow_path_src, MowPath &mow_path_dst);
+
+    /**
+     * @brief 从二进制文件中读取路径数据
+     * 
+     * @param file_name 
+     * @return MowPath 路径数据
+     */
+    MowPath ReadFromBinary(const std::string &file_name);
+
 public:
     ~PathUtil(){}
 
@@ -139,6 +151,16 @@ public:
 
     bool GetEditBorderEnd(bool &is_border_close);
     bool GetHistoryPathData(MowPath &mow_path);
+
+    /**
+     * @brief 获取割草记录历史路径数据
+     * @param mow_record_fb 割草记录对象
+     * @return true 成功
+     * @return false 失败
+     */
+    bool GetMowRecordHistoryPathData(const ModMowRecordFb &mow_record_fb);
+
+    void LogCoordinate(MowPath& mow_path,const std::string& tag);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

@@ -22,7 +22,6 @@
 #include "map_status.h"
 #include "ble_file_transfer.h"
 #include "aws_iot_define.h"
-#include "download.h"
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
 #include "platform_param.h"
@@ -30,7 +29,8 @@
 #include "navi_stat.h"
 #include <filesystem>
 #include "plan_manager.h"
-#include "remote_map_manager.h"
+#include "cloud_download_inf.h"
+#include <unordered_set>
 
 namespace fs = std::filesystem;
 
@@ -95,11 +95,11 @@ EventBusService::EventBusService() {
         {EV_ERROR_RTK_BASE_SLOPE, std::bind(&EventBusService::ev_recv_rtk_base_handle, this, std::placeholders::_1)},
         {EV_VSLAM_FACTORY_ARUCO_RESULT, std::bind(&EventBusService::ev_vslam_factory_aruco_handle, this, std::placeholders::_1)},
         {EV_TIMER_NET_TIME_UPDATE, std::bind(&EventBusService::ev_recv_time_update_handle, this, std::placeholders::_1)},
+        {EV_UPDATE_SYSTEM_TIME_DONE, std::bind(&EventBusService::ev_recv_time_update_handle, this, std::placeholders::_1)},
         {EV_AWS_IOT_CONNECT_SUCCEED, std::bind(&EventBusService::ev_aws_iot_connect_succeed_handle, this, std::placeholders::_1)},
         {EV_ERROR_CLEARCODE, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
         {EV_UI_SCREEN_ERROR_CLEAR, std::bind(&EventBusService::ev_error_clearcode, this, std::placeholders::_1)},
         {EV_FACTORY_RESET_SUCCESS, std::bind(&EventBusService::ev_factory_reset_success, this, std::placeholders::_1)},
-        {EV_AWS_IOT_CONNECT_FAIL, std::bind(&EventBusService::ev_aws_connect_fail, this, std::placeholders::_1)},
         {EV_AWS_IOT_PUBLISH_TIMEOUT, std::bind(&EventBusService::ev_aws_publish_timeout, this, std::placeholders::_1)},     
         {EV_OTA_FIRMWARE_START, std::bind(&EventBusService::ev_ota_firmware_satrt, this, std::placeholders::_1)},     
         {EV_MOW_STATUS_CHANGE, std::bind(&EventBusService::ev_mow_status_change_handle, this, std::placeholders::_1)},
@@ -115,6 +115,7 @@ EventBusService::EventBusService() {
         {EV_ACTIVE_MOW_REGION, std::bind(&EventBusService::ev_active_mow_region_handle, this, std::placeholders::_1)},
         {EV_ACTIVE_MOW_AUTO_REGION, std::bind(&EventBusService::ev_active_mow_auto_region_handle, this, std::placeholders::_1)},
         {EV_USER_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
+        {EV_UI_BORAD_INFO_REQUEST, std::bind(&EventBusService::ev_ui_info_request_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -173,16 +174,41 @@ void EventBusService::MonitorThread() {
             auto it = event_map.find(msg.id);
             if (it != event_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report event_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
-                
                 int event_code = it->second;
-                event_list_.push(event_code);
+
+                event_list_mtx_.lock();
+                // 判断是否需要更新：检查事件码是否已在队列中
+                bool need_update = ShouldUpdateEventCode(event_code);
+                
+                if (need_update) {
+                    // 1. 把事件码加入到队列
+                    event_list_.push(event_code);
+
+                    // 2. 更新 event_code
+                    DevModelStatus::event_code = event_code;
+                    DevModelStatus::event_code_change = true;
+                }
+                event_list_mtx_.unlock();
             }
+            
             it = error_map.find(msg.id);
             if (it != error_map.end()) {
                 LOGD("EV_ID:%d(%s),from:%s, report err_code:%d to app", msg.id, GetEventStr(msg.id), msg.from, it->second);
-
                 int err_code = it->second;
-                error_list_.push(err_code);
+                
+                error_list_mtx_.lock();
+                // 判断是否需要更新：检查错误码是否已在队列中
+                bool need_update = ShouldUpdateErrorCode(err_code);
+                
+                if (need_update) {
+                    // 1. 把错误码加入到队列
+                    error_list_.push(err_code);
+                    
+                    // 2. 更新 err_code
+                    DevModelStatus::err_code = err_code;
+                    DevModelStatus::err_code_change = true;
+                }
+                error_list_mtx_.unlock();
             }
 
             LOGD("EV_ID:%d(%s)", msg.id, GetEventStr(msg.id));
@@ -198,32 +224,69 @@ void EventBusService::MonitorThread() {
 
 void EventBusService::MessageProcessThread() {
     while (is_monitor_thread_running_) {
+        std::queue<int> event_list;
+        event_list_mtx_.lock();
         while (event_list_.empty() == false) {
             int code = event_list_.front();
-            DevModelStatus::event_code = code;
-            DevModelStatus::event_code_change = true;
             if (code != 0) {
-                SendDeviceCode("event", code);
+                event_list.push(code);
             }
-            
-            LOGI("current_event_code:%d\n", code);
             event_list_.pop();
         }
+        event_list_mtx_.unlock();
 
+        while (event_list.empty() == false)
+        {
+            int code = event_list.front();
+            SendDeviceCode("event", code);
+            event_list.pop();
+        }
+        
+        std::queue<int> error_list;
+        error_list_mtx_.lock();
         while (error_list_.empty() == false) {
             int code = error_list_.front();
-            DevModelStatus::err_code = code;
-            DevModelStatus::err_code_change = true;
             if (code != 0) {
-                SendDeviceCode("error", code);
+                error_list.push(code);
             }
-            
-            LOGI("current_err_code:%d\n", code);
             error_list_.pop();
+        }
+        error_list_mtx_.unlock();
+
+        while (error_list.empty() == false)
+        {
+            int code = error_list.front();
+            SendDeviceCode("error", code);
+            error_list.pop();
         }
 
         SleepMs(1000);
     }
+}
+
+bool EventBusService::ShouldUpdateErrorCode(int err_code) {
+    // 检查错误码是否已在队列中，遍历队列中的所有元素
+    std::queue<int> temp_queue = error_list_;
+    while (!temp_queue.empty()) {
+        int code = temp_queue.front();
+        temp_queue.pop();
+        if (code == err_code) {
+            return false;  // 错误码已在队列中，不需要更新
+        }
+    }
+    return true;  // 错误码不在队列中，需要更新
+}
+
+bool EventBusService::ShouldUpdateEventCode(int event_code) {
+    std::queue<int> temp_queue = event_list_;
+    while (!temp_queue.empty()) {
+        int code = temp_queue.front();
+        temp_queue.pop();
+        if (code == event_code) {
+            return false;  // 事件码已在队列中，不需要更新
+        }
+    }
+    return true;  // 事件码不在队列中，需要更新
 }
 
 void EventBusService::SendDeviceCode(const std::string &code_type, int code) {
@@ -404,11 +467,15 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
         map_handle->SendRemoteForbidComplete(); // xcy add.
     }
     // 加载禁区数据到文件
-    RemoteMapManager::Instance()->LoadShmMapForbidToFile();
-    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-    RemoteMapManager::Instance()->BuildIotMapTarGz();
-    EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
+    if (RemoteMapManager::Instance()->LoadShmMapForbidToFile() == true) {
+        EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
+        if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+            FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+            FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+        } else {
+            LOGE("ev_mapping_forbid_path_done_handle build iot map tar gz failed");
+        }
+    }
 }
 
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg &msg) {
@@ -505,11 +572,6 @@ void EventBusService::ev_req_save_mow_record_handle(EvMsg &msg) {
             record_cloud_obj->SaveMowRecord(mow_record_fb);
         }
     }
-    else
-    {
-        LOGE("ev_req_save_mow_record_handle error ...... ");
-    }
-
 }
 
 void EventBusService::EvRemoteClearPathDoneHandle(EvMsg &msg) {
@@ -556,10 +618,10 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
     }
 }
 
-void EventBusService::ev_recv_time_update_handle(EvMsg& msg)
-{
+void EventBusService::ev_recv_time_update_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_recv_time_update_handle");
     StatusManagerService::Instance()->ReqIOTAllProps();
+    StatusManagerService::Instance()->ReqUpdateAllStatus();
 }
 
 void EventBusService::ev_error_clearcode(EvMsg& msg){
@@ -583,37 +645,7 @@ void EventBusService::ev_aws_iot_connect_succeed_handle(EvMsg &msg) {
 
     NET_MODE mode = NETWORK_CONFIG->GetNetMode();
     LOGD("aws-iot connect success, ev_aws_iot_connect_succeed_handle netMode:%d(1-STA 2-4G 3-AP)", (int)mode);
-    if (mode == CNM_STA) {
-        if (NETWORK_CONFIG->GetDistributionFlag() == false) {
-            SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
-        }
-    } else {
-        SendEvent(EV_4G_CONNECTED);
-    }
     StatusManagerService::Instance()->ReqIOTAllProps();
-}
-
-void EventBusService::ev_aws_connect_fail(EvMsg &msg) {
-
-    NET_MODE mode = NETWORK_CONFIG->GetNetMode();
-    LOGD("EventBusService::ev_aws_connect_fail netMode:%d(1-STA 2-4G 3-AP)", (int)mode);
-    if (mode == CNM_STA) {
-        SendEvent(EV_WIFI_STA_CONNECTING);
-
-        if (NETWORK_CONFIG->GetDistributionFlag()) {
-            NETWORK_CONFIG->CleanDistributionFlag();
-            nlohmann::json root;
-            root["state"] = (int)DISTRIBUT_NET_CONNECT_IOT_FAIL; // 再发送配网失败
-            auto ble_obj = ModelManager::Instance()->BleModel();
-            if (ble_obj) {
-                std::string json_string = root.dump();
-                ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_DISTRIBUTION_NETWORK, (char *)json_string.c_str(), json_string.size());
-            }
-        }
-
-    } else if (mode == CNM_4G) {
-        SendEvent(EV_4G_DISCONNECTED);
-    }
 }
 
 void EventBusService::ev_aws_publish_timeout(EvMsg &msg) {
@@ -737,13 +769,103 @@ void EventBusService::ev_mower_debuger_area_set(EvMsg& msg) {
 }
 
 void EventBusService::ev_download_firmware(EvMsg& msg) {
-    LOGD("++++++++++++++++EventBusService::ev_down_firmware sizeof(DownLoadFile)[%lu] msg.data_len[%d]",sizeof(DownLoadFile),msg.data_len);
+    LOGD("EventBusService::ev_down_firmware sizeof(DownLoadFile)[%lu] msg.data_len[%d]",sizeof(DownLoadFile),msg.data_len);
+    CloudDownloadInf cloud_download_inf;
     if (msg.data_len > 0){
-        DOWNLOAD->StopDownLoad();
-
         DownLoadFile *file = (DownLoadFile *)msg.data;
-        LOGD("++++++++++++++++ file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
-        DOWNLOAD->StartDownLoad(file->file_url, file->file_path, file->flag_str, file->timeout_sec);
+        LOGD("file_url[%s] file_path[%s] flag_str[%s] timeout_sec[%d]",file->file_url,file->file_path,file->flag_str,file->timeout_sec);
+        // URL 校验
+        if (file->file_url[0] == '\0') {
+            LOGE("file_url error start!");
+            return;
+        }
+        size_t len = strnlen(file->file_url, sizeof(file->file_url));
+        if (len >= sizeof(file->file_url)) { // 未终止或超长
+            LOGE("file_url len error! len[%lu]",len);
+            return;          
+        }
+        /* 1. 协议白名单 */
+        if (!(strncmp(file->file_url, "https://", 8) == 0 || strncmp(file->file_url, "ftp://", 6) == 0)) {
+            LOGE("file_url must start with [https://] or [ftp://]!");
+            return;
+        }
+        /* 2. 禁止目录跳转与空格 */
+        if (strstr(file->file_url, "..") != NULL || strchr(file->file_url, ' ') != NULL) {
+            LOGE("file_url must not has [..] or [ ]!");
+            return;
+        }
+        /* 3. 字符白名单 */
+        for (size_t i = 0; i < len; ++i) { // 字符只允许 字母数字 - . / _ :
+            char c = file->file_url[i];
+            if (!isalnum((unsigned char)c) && c != '-' && c != '.' && c != '/' && c != '_' && c != ':') {
+                LOGE("file_url error! c[%s]",&c);
+                return;
+            }      
+        }
+
+        // 文件路径校验
+        if (file->file_path[0] != '/') { // 必须绝对路径
+            LOGE("file_path must start with [/]!");
+            return;
+        }
+        len = strnlen(file->file_path, sizeof(file->file_path));
+        if (len >= sizeof(file->file_path)) { // 未终止或超长
+            LOGE("file_path len error! len[%lu]",len);
+            return;          
+        }
+        /* 1. 禁止目录跳转 */
+        if (strstr(file->file_path, "..") != NULL) {
+            LOGE("file_path must not has [..]!");
+            return;            
+        }
+        /* 2. 字符白名单（Linux 文件名合法字符）无 ..、无空格、无控制字符*/
+        for (size_t i = 0; i < len; ++i) {
+            char c = file->file_path[i];
+            if (!isalnum((unsigned char)c) && c != '-' && c != '_' && c != '/' && c != '.') {
+                LOGE("file_path error! c[%s]",&c);
+                return;                
+            }
+        }
+
+        // Flag 字符串校验
+        len = strnlen(file->flag_str, sizeof(file->flag_str));
+        if (len == 0 || len >= sizeof(file->flag_str)) {
+            LOGE("flag_str len error! len[%lu]",len);
+            return;               
+        }       
+        
+        std::string download_param = "";
+        if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+            S3Protocol::DownLoadFileRequest s3_download_file_request;
+            s3_download_file_request.url = file->file_url;
+            s3_download_file_request.file_path = file->file_path;
+            s3_download_file_request.is_silent = 0;
+            s3_download_file_request.category = "";
+            download_param = nlohmann::json(s3_download_file_request).dump();
+        }
+
+        if (download_param.empty()) {
+            LOGE("download_param is empty!");
+            return;
+        }
+        
+        
+        int download_progress = 0;
+        std::string flag_str(file->flag_str);
+        if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
+            progress = progress >= 100 ? 100 : progress;
+            if (progress % 2 == 0 && progress != download_progress) {
+                LOGD("download package progress  progress = %d%%", progress);
+                download_progress = progress;
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS, &download_progress, sizeof(download_progress));
+            }
+        }, file->timeout_sec)){
+            LOGD("Download success");
+            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS, flag_str.c_str(), flag_str.size());
+        }else{
+            LOGD("Download fail");
+            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL, flag_str.c_str(), flag_str.size());            
+        }
     }
 }
 
@@ -849,13 +971,40 @@ void EventBusService::ev_active_mow_region_handle(EvMsg& msg) {
 
 void EventBusService::ev_active_mow_auto_region_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_active_mow_auto_region_handle");
-    // if (msg.data_len > 0) {
-    //     std::string area_params(reinterpret_cast<const char*>(msg.data), msg.data_len);
-    //     DevModelStatus::region_area = area_params;
-    // }
+    if (msg.data_len > 0) {
+        std::string area_params(reinterpret_cast<const char*>(msg.data), msg.data_len);
+        DevModelStatus::region_area = area_params;
+    }
 }
 
 void EventBusService::ev_user_shutdown_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_user_shutdown_handle");
     DevModelStatus::dev_model = DevModelStatus::EU_DevModel::SHUTDOWN;
+}
+
+void EventBusService::ev_ui_info_request_handle(EvMsg& msg) {
+    // LOGD("EventBusService::ev_ui_info_request_handle");
+    nlohmann::json root;
+    ConnectedStatus::get_all_status(root);
+    
+    ModBatteryFb bat;
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BATTERY_FB, &bat);
+    nlohmann::json bat_json;
+    bat_json["charge_status"] = bat.charge_status;
+    // bat_level_ = (bat_mod.real_battery_level * 3 + 1) / 100 + 1;
+    bat_json["battery_level"] = (bat.real_battery_level * 3 + 1) / 100 + 1;
+    root["battery"] = bat_json; 
+
+    nlohmann::json device_params;
+    device_params["vision_sensitivity"] = DevParamInfo::pobctl_level();
+    device_params["obstacle_level"] = DevParamInfo::pobctl_level();
+    device_params["cutter_height"] = DevParamInfo::cutter_height();
+    device_params["mow_count"] = DevParamInfo::mow_count();
+    device_params["ride_line"] = DevParamInfo::rid_switch();
+    device_params["mow_direction"] = DevParamInfo::mow_head();
+    
+    root["global_params"] = device_params;
+    std::string str = root.dump();
+    event_bus_ptr_->SendEvent(EV_UI_BORAD_INFO_RESPONSE,str.c_str(),str.size());
+    // LOGI("network: EV_UI_BORAD_INFO_RESPONSE sent, SendEvent returned: %d", send_ret);
 }

@@ -126,6 +126,15 @@ public:
     {
         return is_connected_;
     }
+
+    /**
+     * @brief 设置连接首次消息标志
+     * @param value true-设置为首次消息，false-清除首次消息标志
+     * @note 在调用ReqIOTAllProps之前，需要将此标志设置为true，以便能够接收documents消息
+     */
+    void SetConnectFirstMsg(bool value) {
+        is_connect_first_msg_ = value;
+    }
 private:
     void ReconnectThread();
 
@@ -177,6 +186,7 @@ private:
 
     std::atomic<uint64_t> send_msg_ms_          {0};    // 发送消息时间
     std::atomic<uint64_t> publish_success_ms_   {0};    // 消息发送成的时间
+    std::atomic<uint64_t> will_send_time_ms_    {0};    // 遗嘱消息发送时间
 };
 
 }

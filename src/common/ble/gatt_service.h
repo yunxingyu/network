@@ -17,7 +17,7 @@
 #include <functional>
 #include <mutex>
 
-#define LD_BLE_LOG              "/tmp/mp_data/logs/ble.log"
+#define LD_BLE_LOG              "/mnt/UDISK/mp_data/ble_logs/btmg.log"
 #define BLE_START_CMD           "/etc/bluetooth/bt_init.sh ble_start"
 #define BLE_STOP_CMD            "/etc/bluetooth/bt_init.sh stop"
 #define MACHINE_INFO_PATH       "/oem/bin/sys_data/factory/machine_info.json"

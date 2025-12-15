@@ -248,6 +248,13 @@ int BusinessService::exec_handle(LDCtrlCmd::ClearErrCode data) {
     return -1;
 }
 
+int BusinessService::exec_handle(LDCtrlCmd::ClearEveCode data) {
+    if (ctrl_handle_ptr_) {
+        return ctrl_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
 int BusinessService::exec_handle(LDCtrlCmd::AlgorithmFactoryTest data) {
     if (ctrl_handle_ptr_) {
         return ctrl_handle_ptr_->exec_handle(data);

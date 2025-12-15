@@ -12,21 +12,24 @@
 #include "param_monitor.h"
 #include "data_common.h"
 
-namespace DevParamInfo
-{
+namespace DevParamInfo{
 
 // 版本信息
-struct FwVersion
-{
-    /* data */
-    std::string system_version; // 系统版本
-    std::string image_version;  // 镜像版本
-    int main_board;             // 主板
-    int exten_board;            // 扩展板
-    int rtk_base;               // RTK基站版本
-    int charger_board;          // 充电板
+struct FwVersion {
+    std::string system_version;         // 系统版本
+    std::string image_version;          // 镜像版本
+    std::string main_board;             // 主板版本
+    std::string exten_board;            // 扩展板版本
+    std::string rtk_base;               // RTK基站版本
+    std::string rtk_base_module;        // RTK基站模块版本
+    std::string rtk_mobile;             // RTK移动站版本
+    std::string charge_board;           // 充电板版本
+    std::string ui_board;               // UI板版本
+    std::string cutter_board;           // 割草板版本
+    std::string collector_board;        // 集草框板版本
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FwVersion, system_version, image_version, main_board, exten_board, rtk_base, charger_board)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FwVersion, system_version, image_version, 
+    main_board, exten_board, rtk_base, rtk_base_module, rtk_mobile, charge_board, ui_board, cutter_board, collector_board)
 
 extern FwVersion fw_version;                        // 固件版本
 extern ParamMonitor<int> dev_pin;                   // 设备pin码

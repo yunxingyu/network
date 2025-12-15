@@ -197,6 +197,8 @@ const EV_ID iot_events_list[] = {
     EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS,     // OTA固件下载进度
     EV_ACTIVE_MOW_REGION,                      // 激活预约割草区域
     EV_ACTIVE_MOW_AUTO_REGION,                 // 激活预约自动割草区域
+    EV_UPDATE_SYSTEM_TIME_DONE,                // 更新系统时间完成
+    EV_UI_BORAD_INFO_REQUEST,                  //ui面板信息获取请求
 };
 
 /**
@@ -268,6 +270,12 @@ const std::map<EV_ID, int> event_map {
     {EV_ERROR_RTK_QUAL_LOW,                     1059},      // RTK信号差
     {EV_ERROR_START_POINT_ON_CHARGER,           1060},      // 桩上不能启动定点割草
     {EV_SCHEDULE_MOW_END,                       1061},      // 预约割草时间到了 结束预约割草提示
+    // {EV_4G_DATA_PLAN_EXPIRED,                   1062},      // 4G数据套餐过期,后台发出消息,占位避免消息码定义重复
+    {EV_CAN_NOT_OPERATE_DURING_OTA,             1063},      // OTA升级中不能操作
+    // {EV_4G_DATA_PLAN_EXPIRING,                  1064},      // 4G套餐即将到期
+    {EV_GRASS_BOX_FULL,                         1065},      // 集草框已满
+    {EV_MOW_START_WITH_GRASS_BAG,               1066},      // 带集草袋开始割草
+    {EV_MOW_FINISH_WITH_GRASS_BAG,              1067},      // 带集草袋完成割草
 };
 
 /**
@@ -330,7 +338,7 @@ const std::map<EV_ID, int> error_map {
     {EV_RECORD_REMOTE_FORBID_PATH_FAIL,         2054},      // 遥控禁区失败
     {EV_ERROR_RTK_NOT_PAIR,                     2059},      // Lora模块未配对
     {EV_ERROR_EMERGENCY_STOP_NOT_RECOVERY,      2060},      // 触发安规
-    {EV_ERROR_STOP_KEY,                         2060},      // 急停错误
+    {EV_ERROR_STOP_KEY,                         2061},      // 急停错误
     {EV_ERROR_CAMERA_HARD,                      2070},      // 摄像头硬件异常
     {EV_ERROR_LEAVE_CHARGER_FAIL,               2071},      // 下桩失败
     {EV_DUAL_CAMERA_DIRTY_ERROR,                2072},      // 前视双目相机遮挡
@@ -349,9 +357,21 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_CUT_MOTOR_BASEVOLTAGE,            2085},      // 刀盘电机基准电压异常
     {EV_ERROR_CUT_MOTOR_HALL,                   2086},      // 刀盘电机霍尔异常
     {EV_ERROR_CUT_MOTOR_OVERSPEED,              2087},      // 刀盘电机超速
+    {EV_ERROR_MAIN_BOARD_COMMUNICATION,         2088},      // 主板通讯异常
+    {EV_ERROR_RX_STATE,                         2089},      // 倒草电机接收总线断线
+    {EV_ERROR_MOTORBREAK_300MA_UP,              2090},      // 倒草电机上行失效
+    {EV_ERROR_MOTORBREAK_300MA_DOWN,            2091},      // 倒草电机下行失效
+    {EV_ERROR_OVER_CURRENT,                     2092},      // 倒草电机过流
+    {EV_ERROR_MOTORBREAK_ADC,                   2093},      // 倒草电机ADC检测线断
+    {EV_ERROR_MOTORBREAK_MOTOR_6000MA,          2094},      // 倒草电机motord断线6A
+    {EV_ERROR_POWLOW_FG,                        2095},      // 倒草电机低电压标志位
+    {EV_ERROR_NO_DUMP_AREA_TO_DO_WORK,          2096},      // 无倒草区无法工作
+    {EV_ERROR_NO_GRASS_BAG_AND_SHIELD_TO_DO_WORK,2097},     // 无集草器无挡草板无法工作
+    {EV_ERROR_NO_GRASS_BAG_TO_DO_WORK,          2098},      // 点了集草，但无集草袋无法工作
+    {EV_ERROR_LIFT_TOP_LOSS,                    2099},      // 升降电机到顶检测故障
 };
 
-// TODO. 还需要再发送这种事件给服务器。
+// 相机异常事件码，仅用于后台统计，不提示用户
 const std::map<EV_ID, int> spacial_map {
     {EV_ERROR_CAMERA_FRONT_LEFT,                3000},      // 前视左侧摄像头硬件错误
     {EV_ERROR_CAMERA_FRONT_RIGHT,               3001},      // 前视右侧摄像头硬件错误
