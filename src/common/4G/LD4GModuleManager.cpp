@@ -1,4 +1,5 @@
 #include "LD4GModuleManager.h"
+#include "connect_status.h"
 
 #ifdef _WIN32
 #include "MyCommon.h"
@@ -393,6 +394,17 @@ void LDSpace::LD4GModuleManager::praseCSQ(const std::string &str) {
     }
 }
 
+void LDSpace::LD4GModuleManager::praseQCCID(const std::string &str) {
+    std::regex pattern(R"(\+QCCID:\s*(\d+))");
+    std::smatch match;
+    if (std::regex_search(str, match, pattern) && match.size() > 1) {
+        ConnectedStatus::net_4g_ccid = match[1].str();
+        LOGI("praseQCCID.  ConnectedStatus::net_4g_ccid:[%s] ...  ", ConnectedStatus::net_4g_ccid.c_str());
+    } else {
+        LOGE("praseQCCID.  222 error ...  ");
+    }
+}
+
 void LDSpace::LD4GModuleManager::checkout4GStatus() {
     std::string response;
     if (sendATCommandAndCheckResult("AT+cereg?", response)) {
@@ -403,6 +415,12 @@ void LDSpace::LD4GModuleManager::checkout4GStatus() {
         praseCSQ(response);
     }
     SleepMs(100);
+    if (ConnectedStatus::net_4g_ccid.empty()) {
+        if (sendATCommandAndCheckResult("AT+QCCID", response)) {
+            praseQCCID(response);
+        }
+        SleepMs(100);
+    }
     sendATCommandAndCheckResult("AT+CGDCONT?", response); // 德达要求，仅仅输出即可。
 }
 
