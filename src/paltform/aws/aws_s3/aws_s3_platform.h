@@ -144,7 +144,7 @@ private:
 
     std::mutex mutex_;
 
-    bool is_log_ {false};   // 在上传日志
+    std::atomic<bool> is_log_   {false};   // 在上传日志
 };
 
 class AwsS3Factory : public CloudStorageFactory

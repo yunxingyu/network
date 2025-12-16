@@ -65,6 +65,7 @@ namespace LDSpace {
 
         void praseCEREG(const std::string &str);
         void praseCSQ(const std::string &str);
+        void praseQCCID(const std::string &str);
 
         void dealRebootAlgorithmBoard();
         long long getPrevResetTime();

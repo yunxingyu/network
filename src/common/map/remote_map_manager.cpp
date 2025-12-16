@@ -810,6 +810,7 @@ void RemoteMapManager::NaviUpdateParam(void){
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
         FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     } else {
         LOGE("NaviUpdateRidableBorderParam build iot map tar gz failed");
@@ -854,6 +855,7 @@ void RemoteMapManager::NaviUpdateRidableBorderParam(){
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
         FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     } else {
         LOGE("NaviUpdateRidableBorderParam build iot map tar gz failed");

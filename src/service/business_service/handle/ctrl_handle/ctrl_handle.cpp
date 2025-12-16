@@ -176,10 +176,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
          data.category.c_str(), data.version.c_str(), data.md5.c_str(), data.silent_upgrade);
 
     std::string ota_version = data.version;
-    if (CompareVersion(ota_version, DevParamInfo::fw_version.system_version) == true) {
-        LOGD("version[%s], don`t need upgrade", ota_version.c_str());
-        return -1;
-    }
+    ota_upgrade_type_ = data.silent_upgrade;
 
     std::unique_lock<std::mutex> lock(ota_mutex_, std::defer_lock);
     if (!lock.try_lock()) {
@@ -187,11 +184,14 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
         return -1;
     }
 
-    ota_upgrade_type_ = data.silent_upgrade;
-    DevModelStatus::ota_upgrade_type = ota_upgrade_type_;
-
     if (ota_upgrade_type_ == 1) {
         // 静默升级
+        // 1. 版本号比当前版本号大，则不进行升级
+        if (CompareVersion(ota_version, DevParamInfo::fw_version.system_version) == true) {
+            LOGD("version[%s], don`t need upgrade", ota_version.c_str());
+            return -1;
+        }
+        // 2. 已经下载过该版本，则不进行重复下载
         if (FileUtils::FileExist(SILENT_OTA_VERSION_PATH)) {
             Json::Value ver;
             if (JsoncppParseRead().ReadFileToJson(SILENT_OTA_VERSION_PATH, ver)) {

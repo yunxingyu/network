@@ -12,9 +12,7 @@
 
 namespace fs = std::filesystem;
 
-LogCloudHandle::LogCloudHandle() {
-    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
-}
+LogCloudHandle::LogCloudHandle() : upload_inf_ptr_(std::make_shared<CloudUploadInf>()) {}
 
 void LogCloudHandle::OnInit() {
 }
@@ -168,7 +166,7 @@ void LogCloudHandle::SendOneFile(int file_type) {
     FileUtils::GetRegFileListWaitoutDots(root_dir, file);
 
     int cnt = file.size();
-    if (cnt < 2) {
+    if (cnt < 1) {
         return;
     }
 
@@ -195,6 +193,7 @@ void LogCloudHandle::SendOneFile(int file_type) {
             } else {
                 LOGE("upload log file %s fail. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
             }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1000));
         }
     }
 }
