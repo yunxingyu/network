@@ -170,9 +170,10 @@ public:
 
     void NaviUpdateRidableBorderParam();
 
-private:
     void GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
 
+private:
+    
     void SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
 
     void GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info);

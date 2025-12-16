@@ -31,6 +31,7 @@
 #include "plan_manager.h"
 #include "cloud_download_inf.h"
 #include <unordered_set>
+#include "map_area_json.h"
 
 namespace fs = std::filesystem;
 
@@ -470,7 +471,11 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     if (RemoteMapManager::Instance()->LoadShmMapForbidToFile() == true) {
         EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
         if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-            FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+            // FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+            MapAreaJson::MapAreaInfo map_area_info;
+            RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+            FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
+            LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
             FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
         } else {
             LOGE("ev_mapping_forbid_path_done_handle build iot map tar gz failed");
@@ -481,6 +486,7 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
 void EventBusService::ev_mapping_forbid_path_fail_handle(EvMsg &msg) {
     LOGI("EventBusService Mapping: ev_mapping_forbid_path_fail_handle=======");
     FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+    LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
 }
 
 void EventBusService::ev_start_mapping_remote_ctrl_path_handle(EvMsg &msg) {
@@ -903,6 +909,7 @@ void EventBusService::ev_navi_map_load_success_handle(EvMsg& msg) {
     if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id) && RemoteMapManager::Instance()->BuildIotMapTarGz()) {
         FileParamInfo::cur_used_map_id = map_id;
         FileParamInfo::cur_used_area_id = RemoteMapManager::Instance()->GetAreaId();
+        LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::cur_used_plan_id = PlanManager::Instance()->GetPlanId();
         if (FileParamInfo::cur_used_area_id().empty() == false) {
             if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {

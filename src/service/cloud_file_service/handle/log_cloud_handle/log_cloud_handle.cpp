@@ -12,9 +12,7 @@
 
 namespace fs = std::filesystem;
 
-LogCloudHandle::LogCloudHandle() {
-    upload_inf_ptr_ = std::make_shared<CloudUploadInf>();
-}
+LogCloudHandle::LogCloudHandle() : upload_inf_ptr_(std::make_shared<CloudUploadInf>()) {}
 
 void LogCloudHandle::OnInit() {
 }
@@ -168,7 +166,7 @@ void LogCloudHandle::SendOneFile(int file_type) {
     FileUtils::GetRegFileListWaitoutDots(root_dir, file);
 
     int cnt = file.size();
-    if (cnt < 2) {
+    if (cnt < 1) {
         return;
     }
 
