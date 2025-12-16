@@ -336,7 +336,7 @@ void MapHandle::UploadMappingPath() {
 
     while (send_path_thread_status_) {
         if (is_upload_all_path_) {
-            uint32_t pos = 0, last_cur_send_pos = cur_start_pos_ + req_all_mapping_path_start_pos_,last_cur_send_len = 0,pos_limit = cur_start_pos_;
+            uint32_t pos = 0, last_cur_send_pos = cur_start_pos_ + req_all_mapping_path_start_pos_,last_cur_send_len = 0,pos_limit = cur_start_pos_ + req_all_mapping_path_start_pos_;
             LOGD("MapHandle::UploadMappingPath() cur_start_pos_[%d] last_cur_send_pos[%d]",cur_start_pos_,last_cur_send_pos);            
             while (send_path_thread_status_) {
                 MowPath buff = {};
