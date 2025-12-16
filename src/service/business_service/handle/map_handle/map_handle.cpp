@@ -337,7 +337,7 @@ void MapHandle::UploadMappingPath() {
 
     while (send_path_thread_status_) {
         if (is_upload_all_path_) {
-            uint32_t pos = 0, last_cur_send_pos = cur_start_pos_ + req_all_mapping_path_start_pos_,last_cur_send_len = 0,pos_limit = cur_start_pos_;
+            uint32_t pos = 0, last_cur_send_pos = cur_start_pos_ + req_all_mapping_path_start_pos_,last_cur_send_len = 0,pos_limit = cur_start_pos_ + req_all_mapping_path_start_pos_;
             LOGD("MapHandle::UploadMappingPath() cur_start_pos_[%d] last_cur_send_pos[%d]",cur_start_pos_,last_cur_send_pos);            
             while (send_path_thread_status_) {
                 MowPath buff = {};
@@ -450,6 +450,7 @@ void MapHandle::PackBlePath(MowPath &mow_path, uint32_t cur_start_pos, uint32_t 
 int MapHandle::exec_handle(LDCtrlCmd::DumpMappingCtrl data) {
     LOGD("MapHandle::DumpMappingCtrl=========");
     if (data.state == BuildDumpStr[REMOTE_BUILD_DUMP_INIT]) {
+        StopUploadMappingPathThread();
         EventBusService::Instance()->SendEvent(EV_BUILD_OUT_DUMP_ZONE_CMD);
         ReplyBuildMapCmd("ctl_building_dump", BuildDumpStr[REMOTE_BUILD_DUMP_INIT]);
         LOGI("start dump mapping\n");
