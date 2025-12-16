@@ -149,7 +149,7 @@ namespace LDSpace {
     }
 
     // 路径转换
-    static uint8_t task_type_ = 0; //记录路径任务状态
+    static std::atomic<uint8_t> task_type_ = 0; //记录路径任务状态
     bool PathConversion(const LdPathDataHead &original_head,
                         const std::vector<Point2D> &original_point,
                         LDPath_v1 &out_path) {
@@ -182,7 +182,7 @@ namespace LDSpace {
             task_type_ = task_type;
         }
         
-        LOGD("PathConversion task_type[%d] (0:GLOBAL_MOWING,1:ZONE_MOWING,2:MOW_REGION,3:POINT_MOWING,4:MOW_BORDER,5:MOW_NEST)",task_type_);
+        LOGD("PathConversion task_type[%d] (0:GLOBAL_MOWING,1:ZONE_MOWING,2:MOW_REGION,3:POINT_MOWING,4:MOW_BORDER,5:MOW_NEST)",task_type_.load());
         // 初始化新版 header
         LdPathDataHead &out_head = out_path.head;
         out_head.head_len = sizeof(LdPathDataHead);
