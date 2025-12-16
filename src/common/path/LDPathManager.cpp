@@ -161,24 +161,24 @@ namespace LDSpace {
 
         out_path.vecPt.clear();
 
-        static uint64_t path_id_last = 0;
-        static uint64_t task_type = 0;
-        LOGD("PathConversion path_id_last[%lu] original_head.path_id[%lu]",path_id_last,original_head.path_id );
+        static std::atomic<uint64_t> path_id_last = 0;
+        static std::atomic<uint64_t> task_type = 0;
+        LOGD("PathConversion path_id_last[%lu] original_head.path_id[%lu]",path_id_last.load(),original_head.path_id );
         if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::GLOBAL_MOWING) {
-            task_type = 0;
+            task_type.store(0, std::memory_order_release);
         } else if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::ZONE_MOWING) {
-            task_type = 1;
+            task_type.store(1, std::memory_order_release);
         } else if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MOW_REGION) {
-            task_type = 2;
+            task_type.store(2, std::memory_order_release);
         } else if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::POINT_MOWING) {
-            task_type = 3;
+            task_type.store(3, std::memory_order_release);
         } else if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MOW_BORDER) {
-            task_type = 4;
+            task_type.store(4, std::memory_order_release);
         } else if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MOW_NEST) {
-            task_type = 5;
+            task_type.store(5, std::memory_order_release);
         }
-        if (path_id_last != original_head.path_id) { // path_id改变才改变割草类型，没有改变则维持上一次割草类型；
-            path_id_last = original_head.path_id;
+        if (path_id_last.load() != original_head.path_id) { // path_id改变才改变割草类型，没有改变则维持上一次割草类型；
+            path_id_last.store(original_head.path_id, std::memory_order_release);
             task_type_ = task_type;
         }
         
