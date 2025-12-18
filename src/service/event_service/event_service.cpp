@@ -795,8 +795,8 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             return;          
         }
         /* 1. 协议白名单 */
-        if (!(strncmp(file->file_url, "https://", 8) == 0 || strncmp(file->file_url, "ftp://", 6) == 0)) {
-            LOGE("file_url must start with [https://] or [ftp://]!");
+        if (!(strncmp(file->file_url, "http://", 7) == 0 || strncmp(file->file_url, "ftp://", 6) == 0)) {
+            LOGE("file_url must start with [http://] or [ftp://]!");
             return;
         }
         /* 2. 禁止目录跳转与空格 */
