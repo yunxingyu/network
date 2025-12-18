@@ -166,11 +166,11 @@ namespace LDSpace {
         auto it_end = DevModelStatus::pathid_type_map.end();
         DevModelStatus::pathid_type_map_mutx.unlock();
         if (it != it_end) {
-            if (it->second < 0) {
+            if (it->second < 0) { // 这里避免负数导致未定义行为或逻辑错误；
                 LOGE("PathConversion task_type[%d] is wrong!!!",it->second);
                 return false;
             }
-            task_type = static_cast<uint8_t>(it->second);
+            task_type = static_cast<uint8_t>(it->second); // 这里强制类型转换无风险；
         } else {
             LOGE("PathConversion original_head.path_id[%lu] dont have a type!!!",original_head.path_id);
             return false;
