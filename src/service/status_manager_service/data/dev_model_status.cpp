@@ -6,6 +6,7 @@
 #include "dev_shm.h"
 #include "ld_ble_protocol.h"
 #include "model_manager.h"
+#include <map>
 
 namespace DevModelStatus {
     ParamMonitor<EU_DevModel> dev_model{EU_DevModel::IDLE};
@@ -36,6 +37,8 @@ namespace DevModelStatus {
     ParamMonitor<bool> err_code_change{false};
     ModAntiLossPose anti_loss_pose{0, {0, 0}};
     ParamMonitor<bool> anti_loss_pose_change{false};
+
+    std::map<uint64_t,int> pathid_type_map;
 
     void update_battery(nlohmann::json &root_json); // 更新电池数据
 

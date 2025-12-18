@@ -161,28 +161,33 @@ namespace LDSpace {
 
         out_path.vecPt.clear();
 
-        static std::atomic<uint64_t> path_id_last = 0;
-        static std::atomic<uint64_t> task_type = 0;
-        LOGD("PathConversion path_id_last[%lu] original_head.path_id[%lu]",path_id_last.load(),original_head.path_id );
-        if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::GLOBAL_MOWING) {
-            task_type.store(0, std::memory_order_release);
-        } else if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::ZONE_MOWING) {
-            task_type.store(1, std::memory_order_release);
-        } else if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MOW_REGION) {
-            task_type.store(2, std::memory_order_release);
-        } else if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::POINT_MOWING) {
-            task_type.store(3, std::memory_order_release);
-        } else if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MOW_BORDER) {
-            task_type.store(4, std::memory_order_release);
-        } else if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MOW_NEST) {
-            task_type.store(5, std::memory_order_release);
+        LOGD("PathConversion original_head.path_id[%lu]",original_head.path_id);
+        auto it = DevModelStatus::pathid_type_map.find(original_head.path_id);
+        if (it != DevModelStatus::pathid_type_map.end()) {
+            task_type_ = it->second;
+            if (it->second == NaviSubMode::NAVI_MOW_TOTAL) {
+                task_type_.store(0, std::memory_order_release);
+            } else if(it->second == NaviSubMode::NAVI_MOW_AREA) {
+                task_type_.store(1, std::memory_order_release);
+            } else if(it->second == NaviSubMode::NAVI_MOW_REGION) {
+                task_type_.store(2, std::memory_order_release);
+            } else if(it->second == NaviSubMode::NAVI_MOW_TARGET) {
+                task_type_.store(3, std::memory_order_release);
+            } else if(it->second == NaviSubMode::NAVI_MOW_RIDE_ON_BORDER) {
+                task_type_.store(4, std::memory_order_release);
+            } else if(it->second == NaviSubMode::NAVI_MOW_CHARGER_REGION) {
+                task_type_.store(5, std::memory_order_release);
+            } else {
+                LOGE("PathConversion task_type[%d] is wrong!!!",it->second);
+                return false;
+            }
+        } else {
+            LOGE("PathConversion original_head.path_id[%lu] dont have a type!!!",original_head.path_id);
+            return false;
         }
-        if (path_id_last.load() != original_head.path_id) { // path_id改变才改变割草类型，没有改变则维持上一次割草类型；
-            path_id_last.store(original_head.path_id, std::memory_order_release);
-            task_type_ = task_type;
-        }
-        
         LOGD("PathConversion task_type[%d] (0:GLOBAL_MOWING,1:ZONE_MOWING,2:MOW_REGION,3:POINT_MOWING,4:MOW_BORDER,5:MOW_NEST)",task_type_.load());
+
+
         // 初始化新版 header
         LdPathDataHead &out_head = out_path.head;
         out_head.head_len = sizeof(LdPathDataHead);

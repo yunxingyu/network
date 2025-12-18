@@ -700,6 +700,10 @@ void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
         std::pair<int, uint64_t> mow_path_id_pair = *(std::pair<int, uint64_t> *)(msg.data);
         int type = mow_path_id_pair.first;
         LOGD("EventBusService::ev_mow_path_id_change_handle type:%d, path_id:%llu", type, mow_path_id_pair.second);
+        if (type < NaviSubMode::NAVI_MOW_MAX) {
+            DevModelStatus::pathid_type_map.insert({mow_path_id_pair.second,type}); //将path与task_type关联；
+        }
+        
         switch (type)
         {
         case NaviSubMode::NAVI_MOW_TOTAL:

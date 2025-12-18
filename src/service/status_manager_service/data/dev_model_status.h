@@ -162,6 +162,7 @@ extern ParamMonitor<bool> mow_remote_flag;
 extern int mow_remote_cutter_height;
 extern int mow_remote_cutter_ctl;
 extern int mow_remote_state;
+extern std::map<uint64_t,int> pathid_type_map;
 
 struct SubMowStatus {
     uint64_t path_id;
