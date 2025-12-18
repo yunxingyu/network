@@ -153,7 +153,7 @@ namespace LDSpace {
                         const std::vector<Point2D> &original_point,
                         LDPath_v1 &out_path) {
         const auto &in_points = original_point;
-        int task_type = 0;
+        uint8_t task_type = 0;
         if (in_points.empty()) {
             return false;
         }
@@ -166,28 +166,16 @@ namespace LDSpace {
         auto it_end = DevModelStatus::pathid_type_map.end();
         DevModelStatus::pathid_type_map_mutx.unlock();
         if (it != it_end) {
-            if (it->second == NaviSubMode::NAVI_MOW_TOTAL) {
-                task_type = 0;
-            } else if(it->second == NaviSubMode::NAVI_MOW_AREA) {
-                task_type = 1;
-            } else if(it->second == NaviSubMode::NAVI_MOW_REGION) {
-                task_type = 2;
-            } else if(it->second == NaviSubMode::NAVI_MOW_TARGET) {
-                task_type = 3;
-            } else if(it->second == NaviSubMode::NAVI_MOW_RIDE_ON_BORDER) {
-                task_type = 4;
-            } else if(it->second == NaviSubMode::NAVI_MOW_CHARGER_REGION) {
-                task_type = 5;
-            } else {
+            if (it->second < 0) {
                 LOGE("PathConversion task_type[%d] is wrong!!!",it->second);
                 return false;
             }
+            task_type = static_cast<uint8_t>(it->second);
         } else {
             LOGE("PathConversion original_head.path_id[%lu] dont have a type!!!",original_head.path_id);
             return false;
         }
-        LOGD("PathConversion task_type[%d] (0:GLOBAL_MOWING,1:ZONE_MOWING,2:MOW_REGION,3:POINT_MOWING,4:MOW_BORDER,5:MOW_NEST)",task_type);
-
+        LOGD("PathConversion task_type[%d]",task_type);
 
         // 初始化新版 header
         LdPathDataHead &out_head = out_path.head;
