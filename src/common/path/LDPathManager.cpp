@@ -164,7 +164,6 @@ namespace LDSpace {
         LOGD("PathConversion original_head.path_id[%lu]",original_head.path_id);
         auto it = DevModelStatus::pathid_type_map.find(original_head.path_id);
         if (it != DevModelStatus::pathid_type_map.end()) {
-            task_type_ = it->second;
             if (it->second == NaviSubMode::NAVI_MOW_TOTAL) {
                 task_type_.store(0, std::memory_order_release);
             } else if(it->second == NaviSubMode::NAVI_MOW_AREA) {
