@@ -700,6 +700,12 @@ void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
         std::pair<int, uint64_t> mow_path_id_pair = *(std::pair<int, uint64_t> *)(msg.data);
         int type = mow_path_id_pair.first;
         LOGD("EventBusService::ev_mow_path_id_change_handle type:%d, path_id:%llu", type, mow_path_id_pair.second);
+        if (type < NaviSubMode::NAVI_MOW_MAX) {
+            DevModelStatus::pathid_type_map_mutx.lock();
+            DevModelStatus::pathid_type_map.insert({mow_path_id_pair.second,type}); //将path与task_type关联；
+            DevModelStatus::pathid_type_map_mutx.unlock();
+        }
+        
         switch (type)
         {
         case NaviSubMode::NAVI_MOW_TOTAL:
@@ -791,8 +797,8 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             return;          
         }
         /* 1. 协议白名单 */
-        if (!(strncmp(file->file_url, "https://", 8) == 0 || strncmp(file->file_url, "ftp://", 6) == 0)) {
-            LOGE("file_url must start with [https://] or [ftp://]!");
+        if (!(strncmp(file->file_url, "http://", 7) == 0 || strncmp(file->file_url, "ftp://", 6) == 0)) { //这里是内部上位机使用，使用http不存在安全风险；
+            LOGE("file_url must start with [http://] or [ftp://]!");
             return;
         }
         /* 2. 禁止目录跳转与空格 */
