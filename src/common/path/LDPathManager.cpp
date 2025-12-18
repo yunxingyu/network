@@ -149,12 +149,11 @@ namespace LDSpace {
     }
 
     // 路径转换
-    static std::atomic<uint8_t> task_type_ = 0; //记录路径任务状态
     bool PathConversion(const LdPathDataHead &original_head,
                         const std::vector<Point2D> &original_point,
                         LDPath_v1 &out_path) {
         const auto &in_points = original_point;
-
+        int task_type = 0;
         if (in_points.empty()) {
             return false;
         }
@@ -162,22 +161,24 @@ namespace LDSpace {
         out_path.vecPt.clear();
 
         LOGD("PathConversion original_head.path_id[%lu]",original_head.path_id);
+        DevModelStatus::pathid_type_map_mutx.lock();
         auto it = DevModelStatus::pathid_type_map.find(original_head.path_id);
-        if (it != DevModelStatus::pathid_type_map.end()) {
+        auto it_end = DevModelStatus::pathid_type_map.end();
+        DevModelStatus::pathid_type_map_mutx.unlock();
+        if (it != it_end) {
             if (it->second == NaviSubMode::NAVI_MOW_TOTAL) {
-                task_type_.store(0, std::memory_order_release);
+                task_type = 0;
             } else if(it->second == NaviSubMode::NAVI_MOW_AREA) {
-                task_type_.store(1, std::memory_order_release);
+                task_type = 1;
             } else if(it->second == NaviSubMode::NAVI_MOW_REGION) {
-                task_type_.store(2, std::memory_order_release);
+                task_type = 2;
             } else if(it->second == NaviSubMode::NAVI_MOW_TARGET) {
-                task_type_.store(3, std::memory_order_release);
+                task_type = 3;
             } else if(it->second == NaviSubMode::NAVI_MOW_RIDE_ON_BORDER) {
-                task_type_.store(4, std::memory_order_release);
+                task_type = 4;
             } else if(it->second == NaviSubMode::NAVI_MOW_CHARGER_REGION) {
-                task_type_.store(5, std::memory_order_release);
+                task_type = 5;
             } else {
-                task_type_.store(0, std::memory_order_release);
                 LOGE("PathConversion task_type[%d] is wrong!!!",it->second);
                 return false;
             }
@@ -185,7 +186,7 @@ namespace LDSpace {
             LOGE("PathConversion original_head.path_id[%lu] dont have a type!!!",original_head.path_id);
             return false;
         }
-        LOGD("PathConversion task_type[%d] (0:GLOBAL_MOWING,1:ZONE_MOWING,2:MOW_REGION,3:POINT_MOWING,4:MOW_BORDER,5:MOW_NEST)",task_type_.load());
+        LOGD("PathConversion task_type[%d] (0:GLOBAL_MOWING,1:ZONE_MOWING,2:MOW_REGION,3:POINT_MOWING,4:MOW_BORDER,5:MOW_NEST)",task_type);
 
 
         // 初始化新版 header
@@ -195,7 +196,7 @@ namespace LDSpace {
         out_head.start_pos = original_head.start_pos;
         out_head.path_id = original_head.path_id;
         out_head.phi = 0; // 后面更新
-        out_head.task_type = task_type_;
+        out_head.task_type = task_type;
         for (size_t i = 0; i < in_points.size(); ++i) {
             const auto &curr = in_points[i];
             // 由于已经是降采样后的，这里直接填就好了。

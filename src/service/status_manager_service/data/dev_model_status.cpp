@@ -38,6 +38,7 @@ namespace DevModelStatus {
     ModAntiLossPose anti_loss_pose{0, {0, 0}};
     ParamMonitor<bool> anti_loss_pose_change{false};
 
+    std::mutex pathid_type_map_mutx;
     std::map<uint64_t,int> pathid_type_map;
 
     void update_battery(nlohmann::json &root_json); // 更新电池数据
