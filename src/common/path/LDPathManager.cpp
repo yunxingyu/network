@@ -177,6 +177,7 @@ namespace LDSpace {
             } else if(it->second == NaviSubMode::NAVI_MOW_CHARGER_REGION) {
                 task_type_.store(5, std::memory_order_release);
             } else {
+                task_type_.store(0, std::memory_order_release);
                 LOGE("PathConversion task_type[%d] is wrong!!!",it->second);
                 return false;
             }
