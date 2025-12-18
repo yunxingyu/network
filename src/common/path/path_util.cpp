@@ -30,11 +30,13 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath &buffer, uint32_t &pos, b
     if (increment <= 0) {
         auto ret = SHM_PATH->GetAllPathPoint(buffer);
         LogCoordinate(buffer,std::string("GetPathData increment <= 0 SHM_PATH->GetAllPathPoint"));
+        LOGE("SHM_PATH->GetAllPathPoint ret[%d]",ret ? 1 : 0);
         return ret;
     }
     
     MowPath mow_path_;
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        LOGE("SHM_PATH->GetAllPathPoint ret[false]");
         return false;
     }
     LogCoordinate(mow_path_,std::string("GetPathData SHM_PATH->GetAllPathPoint"));
@@ -59,6 +61,7 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath &buffer, uint32_t &pos, b
     int32_t total_path_len = mow_path_.path_len;
     if (is_new_path) {
         if (SHM_PATH->GetPathPoint(increment, mow_path_) == false) {
+            LOGE("SHM_PATH->GetPathPoint ret[false]");
             return false;
         } else {
             buffer = mow_path_;
