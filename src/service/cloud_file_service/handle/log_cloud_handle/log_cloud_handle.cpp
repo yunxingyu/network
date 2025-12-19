@@ -9,6 +9,7 @@
 #include <future>
 #include <nlohmann/json.hpp>
 #include "platform_type.h"
+#include "default_config.h"
 
 namespace fs = std::filesystem;
 
@@ -60,6 +61,11 @@ void LogCloudHandle::UploadThread() {
         }
 
         SendAllFile(IMAGE_LOG_TYPE);
+        if (thread_status_ == false) {
+            break;
+        }
+
+        SendBackupOneFile(DRC_LOG_TYPE);
         if (thread_status_ == false) {
             break;
         }
@@ -197,6 +203,56 @@ void LogCloudHandle::SendOneFile(int file_type) {
         }
     }
 }
+
+void LogCloudHandle::SendBackupOneFile(int file_type) {
+    std::string root_dir = "";
+    switch (file_type)
+    {
+    case DRC_LOG_TYPE:
+        root_dir = UNSENSITIVE_BACKUP_DRC_FILE_DIR;
+        break;
+    default:
+        break;
+    }
+    if (root_dir == "") {
+        return;
+    }
+    std::vector<std::string> file;
+    FileUtils::GetRegFileListWaitoutDots(root_dir, file);
+
+    int cnt = file.size();
+    if (cnt < 1) {
+        return;
+    }
+
+    std::string err_msg;
+    std::string upload_file_path;
+
+    if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
+        S3Protocol::UploadFileRequest upload_req; // 上传文件请求
+
+        std::sort(file.begin(), file.end(), compareTimestamps);
+
+        for (int index = 0; index < cnt; index++) {
+            upload_file_path = root_dir + "/" + file.at(index);
+            if (GetUploadLogInfo(DRC_LOG_TYPE, root_dir, file.at(index), upload_req, err_msg) == false) {
+                continue;
+            }
+
+            LOGW("upload_file_path:%s", upload_file_path.c_str());
+            std::string upload_param = nlohmann::json(upload_req).dump();
+            if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path) == 0) {
+                FileUtils::RemoveFile(upload_file_path);
+                LOGD("upload log file %s success. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
+                break;
+            } else {
+                LOGE("upload log file %s fail. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+        }
+    }
+}
+
 
 int LogCloudHandle::UploadDataToCloud(const std::string &upload_param, const std::string &file_path) {
     bool upload_result = false; // 上传结果
