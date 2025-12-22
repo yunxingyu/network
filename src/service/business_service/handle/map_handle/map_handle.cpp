@@ -333,7 +333,7 @@ int MapHandle::exec_handle(LDCtrlCmd::CleanMode& data)
 void MapHandle::UploadMappingPath() {
     LOGD("MapHandle::UploadMappingPath() =========");
     uint64_t last_send_path_time = GetCurrentTickMs();
-    static uint32_t cur_total_pos = 0;
+    uint32_t cur_total_pos = 0;
 
     while (send_path_thread_status_) {
         if (is_upload_all_path_) {
@@ -386,6 +386,12 @@ void MapHandle::UploadMappingPath() {
                 SleepMs(200);
                 continue;
             }
+
+            if (cur_total_pos == cur_total_pos_last_) { // 避免重复上报相同的路径；
+                SleepMs(200);
+                continue;
+            }
+            cur_total_pos_last_ = cur_total_pos;
 
             if (is_update_last_start_pos_ && (last_start_pos_ >= cur_total_pos)){ 
                 LOGD("===============is_update_last_start_pos_ last_start_pos_[%d] cur_total_pos[%d]",last_start_pos_,cur_total_pos);
