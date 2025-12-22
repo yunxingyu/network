@@ -141,6 +141,7 @@ void EventBusService::OnInit() {
 void EventBusService::StartMonitor() {
     std::thread(&EventBusService::MonitorThread, this).detach();
     std::thread(&EventBusService::MessageProcessThread, this).detach();
+    MowerStatusHandle();
     SendEvent(EV_IOT_START);
     LOGD("EventBusService::StartMonitor, send EV_IOT_START");
 }
@@ -307,6 +308,10 @@ void EventBusService::ev_rtk_disconnect_handle(EvMsg &msg) {
 }
 
 void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
+    MowerStatusHandle();
+}
+
+void EventBusService::MowerStatusHandle() {
     static ModUIBoardStatusFb prev_mow_status;
     ModUIBoardStatusFb mow_status;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
@@ -314,9 +319,9 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
 
     LOGD("EV_MS_UPDATA. prev mow_status:%d[%s] sub:%d[%s] ---> curr mow_status:%d[%s] sub:%d[%s] ...  ", 
         prev_mow_status.MowerStatus, DevModelStatus::modeToString((DevModelStatus::EU_DevModel)prev_mow_status.MowerStatus).c_str(), 
-        prev_mow_status.sub_status,  MapStatus::MappingSubStateStr[(MOWER_SUB_STATUS)prev_mow_status.sub_status],
+        prev_mow_status.sub_status,  MapStatus::MappingSubStateStr[(MOWER_SUB_STATUS)prev_mow_status.sub_status].c_str(),
         mow_status.MowerStatus, DevModelStatus::modeToString(DevModelStatus::dev_model()).c_str(), 
-        mow_status.sub_status,  MapStatus::MappingSubStateStr[(MOWER_SUB_STATUS)mow_status.sub_status]);
+        mow_status.sub_status,  MapStatus::MappingSubStateStr[(MOWER_SUB_STATUS)mow_status.sub_status].c_str());
 
     if(prev_mow_status.MowerStatus ==  (int)DevModelStatus::EU_DevModel::MOW_BORDER && 
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MOW_BORDER){
