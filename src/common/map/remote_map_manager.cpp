@@ -388,7 +388,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
     // 判断选中的划区数组是否存在  
     try {
         nlohmann::json active_area_json = nlohmann::json::parse(DevModelStatus::active_area()); 
-        LOGD("active_area_json:%s", active_area_json.dump().c_str());
+        LOGD("active_area_json:%s", active_area_json.dump().c_str()); // 日志打印方式不会有性能影响，经过实测，此处的json数据最多几十个字节；
         auto active_area_array = active_area_json["id"];
         nlohmann::json new_active_area_array;
         new_active_area_array["id"] = nlohmann::json::array();
@@ -412,7 +412,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
             LOGD("new_active_area_array:%s", new_active_area_array.dump().c_str());
             DevModelStatus::active_area = new_active_area_array.dump();
         }
-    } catch (const std::exception& e) {
+    } catch (const std::exception& e) { // 对 nlohmann::json::parse() 返回值进行验证；
         LOGE("active_area error[%s]",e.what());
     }
     
