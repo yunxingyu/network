@@ -9,6 +9,7 @@
 #include "file_param_info.h"
 #include "event_service.h"
 #include "time_uuid.h"
+#include "dev_model_status.h"
 
 #define  MOW_MAP_PATH_DIR "/mnt/UDISK/mow_map"  //地图文件文件缓存存储位置
 
@@ -383,7 +384,37 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }else{
             LOGI("region_areas id is exist, need update.  id = %d", id);
         }
-    }    
+    } 
+    // 判断选中的划区数组是否存在  
+    try {
+        nlohmann::json active_area_json = nlohmann::json::parse(DevModelStatus::active_area()); 
+        LOGD("active_area_json:%s", active_area_json.dump().c_str());
+        auto active_area_array = active_area_json["id"];
+        nlohmann::json new_active_area_array;
+        new_active_area_array["id"] = nlohmann::json::array();
+        bool active_area_change = false;
+        for (const auto &it_active :active_area_array) {
+            LOGD("it_active:%d", it_active.get<int>());
+            bool find_active_ok = false;
+            for(const auto &item : delete_custom_areas){
+                if (item == it_active) {
+                    LOGD("find delete active_area id:%d", it_active.get<int>());
+                    active_area_change = true;
+                    find_active_ok = true;
+                    break;
+                }                
+            }
+            if (find_active_ok == false) {
+                new_active_area_array["id"].push_back(it_active.get<int>());
+            }
+        }
+        if (active_area_change == true) {
+            LOGD("new_active_area_array:%s", new_active_area_array.dump().c_str());
+            DevModelStatus::active_area = new_active_area_array.dump();
+        }
+    } catch (const std::exception& e) {
+        LOGE("active_area error[%s]",e.what());
+    }
     
     map_area_info.area_id = GetCurrTsStr();
     SaveMapAreaInfo(map_area_info);
