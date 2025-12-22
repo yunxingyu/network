@@ -230,5 +230,5 @@ private:
     uint32_t cur_start_pos_         {0};        // 当前建图路径起始点位
     uint32_t req_all_mapping_path_start_pos_  {0};    // 前一次上报所有路径的起始点
     std::atomic<bool> is_update_last_start_pos_{false}; // 更新last_start_pos_
-    uint32_t cur_total_pos_last_ {0}; // 记录上一次发送路径总数
+    std::atomic<uint32_t> cur_total_pos_last_ {0}; // 记录上一次发送路径总数
 };

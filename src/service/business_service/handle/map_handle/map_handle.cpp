@@ -382,7 +382,7 @@ void MapHandle::UploadMappingPath() {
             last_send_path_time = cur_time;
 
             MowPath buff = {};
-            // cur_total_pos 初始化为局部变量不会导致状态丢失，因为它会在下面的接口函数中被赋值；
+            // cur_total_pos 初始化为局部变量不会导致状态丢失，因为它会在下面的接口函数中被赋值，不会在多线程中使用，不会导致数据竞争；
             if (PathUtil::Instance()->GetPathData(BLE_SEND_CUR_PATH_POINT_NUM, buff, cur_total_pos, true) == false) { 
                 SleepMs(200);
                 continue;
