@@ -839,8 +839,13 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             }
         }
 
-        // Flag 字符串校验: 此处Flag没有用到，无需校验；     
-        
+        // Flag 字符串校验
+        len = strnlen(file->flag_str, sizeof(file->flag_str));
+        if (len >= sizeof(file->flag_str)) {
+            LOGE("flag_str len error! len[%lu]",len);
+            return;
+        }
+    
         std::string download_param = "";
         if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
             S3Protocol::DownLoadFileRequest s3_download_file_request;
