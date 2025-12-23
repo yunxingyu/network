@@ -838,8 +838,6 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
                 return;                
             }
         }
-
-        //  经实测，删除 Flag 校验逻辑无潜在风险,文件路径处理逻辑不存在潜在目录遍历风险，事件发送未携带 flag_str 参数是因为设计原本如此；
     
         std::string download_param = "";
         if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
@@ -855,7 +853,6 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             LOGE("download_param is empty!");
             return;
         }
-        
         
         int download_progress = 0;
         std::string str_root_dir = std::filesystem::path(std::string(file->file_path)).parent_path().string(); 
@@ -875,20 +872,18 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             }, file->timeout_sec)){
                 if (FileUtils::FileExist(file->file_path)) {
                     LOGD("Download[%s] success",file->file_path);
-                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS);// 不需要flag_str参数；
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS);
                 } else {
                     LOGD("Download[%s] fail",file->file_path);
-                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL); // 不需要flag_str参数；                   
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);               
                 }
             }else{
                 LOGD("Download fail");     
-                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);  // 不需要flag_str参数；      
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);    
             }
         } else {
             LOGE("ev_download_firmware FileUtils::CreateEmptyFile[%s] fail!",file->file_path);
         }
-        
-
     }
 }
 
