@@ -839,7 +839,7 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             }
         }
 
-        // Flag 字符串校验
+        // Flag 字符串校验,flag_str为空不会影响后续逻辑；
         len = strnlen(file->flag_str, sizeof(file->flag_str));
         if (len >= sizeof(file->flag_str)) {
             LOGE("flag_str len error! len[%lu]",len);
@@ -864,23 +864,16 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
         
         int download_progress = 0;
         std::string flag_str(file->flag_str);
-        char dir[128] = {0};
-        const char *last_slash = strrchr(file->file_path, '/');
-        if (last_slash) {                       
-            size_t dir_len = last_slash - file->file_path; 
-            memcpy(dir, file->file_path, dir_len);         
-            dir[dir_len] = '\0';                     
-            std::string str_root_dir = dir;
-            LOGD("ev_download_firmware str_root_dir[%s]",str_root_dir.c_str());
-            if (!fs::exists(str_root_dir)) {
-                fs::create_directories(str_root_dir);
-            }
+        std::string str_root_dir = std::filesystem::path(std::string(file->file_path)).parent_path().string(); 
+        LOGD("ev_download_firmware str_root_dir[%s]",str_root_dir.c_str());
+        if (!fs::exists(str_root_dir)) {
+            fs::create_directories(str_root_dir);
         }
 
         if (FileUtils::CreateEmptyFile(file->file_path)) {
-            LOGD("ev_download_firmware FileUtils::CreateEmptyFile success!");
+            LOGD("ev_download_firmware FileUtils::CreateEmptyFile[%s] success!",file->file_path);
         } else {
-            LOGE("ev_download_firmware FileUtils::CreateEmptyFile fail!");
+            LOGE("ev_download_firmware FileUtils::CreateEmptyFile[%s] fail!",file->file_path);
         }
         
         if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
@@ -892,10 +885,10 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             }
         }, file->timeout_sec)){
             if (FileUtils::FileExist(file->file_path)) {
-                LOGD("================Download success");
+                LOGD("Download[%s] success",file->file_path);
                 SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS, flag_str.c_str(), flag_str.size());
             } else {
-                LOGD("================Download fail");
+                LOGD("Download[%s] fail",file->file_path);
                 SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL, flag_str.c_str(), flag_str.size());                    
             }
         }else{
