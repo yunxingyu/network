@@ -873,14 +873,14 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             }, file->timeout_sec)){
                 if (FileUtils::FileExist(file->file_path)) {
                     LOGD("Download[%s] success",file->file_path);
-                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS);
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS);// 不需要flag_str 参数；
                 } else {
                     LOGD("Download[%s] fail",file->file_path);
-                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);                    
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL); // 不需要flag_str 参数；                   
                 }
             }else{
                 LOGD("Download fail");     
-                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);        
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);  // 不需要flag_str 参数；      
             }
         } else {
             LOGE("ev_download_firmware FileUtils::CreateEmptyFile[%s] fail!",file->file_path);
