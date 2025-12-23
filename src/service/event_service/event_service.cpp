@@ -863,30 +863,30 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
         }
 
         if (FileUtils::CreateEmptyFile(file->file_path)) {
-            LOGD("ev_download_firmware FileUtils::CreateEmptyFile[%s] success!",file->file_path);
+            if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
+                progress = progress >= 100 ? 100 : progress;
+                if (progress % 2 == 0 && progress != download_progress) {
+                    LOGD("download package progress  progress = %d%%", progress);
+                    download_progress = progress;
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS, &download_progress, sizeof(download_progress));
+                }
+            }, file->timeout_sec)){
+                if (FileUtils::FileExist(file->file_path)) {
+                    LOGD("Download[%s] success",file->file_path);
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS);
+                } else {
+                    LOGD("Download[%s] fail",file->file_path);
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);                    
+                }
+            }else{
+                LOGD("Download fail");     
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);        
+            }
         } else {
             LOGE("ev_download_firmware FileUtils::CreateEmptyFile[%s] fail!",file->file_path);
         }
         
-        if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
-            progress = progress >= 100 ? 100 : progress;
-            if (progress % 2 == 0 && progress != download_progress) {
-                LOGD("download package progress  progress = %d%%", progress);
-                download_progress = progress;
-                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS, &download_progress, sizeof(download_progress));
-            }
-        }, file->timeout_sec)){
-            if (FileUtils::FileExist(file->file_path)) {
-                LOGD("Download[%s] success",file->file_path);
-                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS);
-            } else {
-                LOGD("Download[%s] fail",file->file_path);
-                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);                    
-            }
-        }else{
-            LOGD("Download fail");     
-            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);        
-        }
+
     }
 }
 
