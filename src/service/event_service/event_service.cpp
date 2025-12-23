@@ -851,7 +851,6 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             S3Protocol::DownLoadFileRequest s3_download_file_request;
             s3_download_file_request.url = file->file_url;
             s3_download_file_request.file_path = file->file_path;
-            LOGD("===============s3_download_file_request.file_path[%s]",s3_download_file_request.file_path.c_str());
             s3_download_file_request.is_silent = 0;
             s3_download_file_request.category = "";
             download_param = nlohmann::json(s3_download_file_request).dump();
@@ -865,10 +864,23 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
         
         int download_progress = 0;
         std::string flag_str(file->flag_str);
+        char dir[128] = {0};
+        const char *last_slash = strrchr(file->file_path, '/');
+        if (last_slash) {                       
+            size_t dir_len = last_slash - file->file_path; 
+            memcpy(dir, file->file_path, dir_len);         
+            dir[dir_len] = '\0';                     
+            std::string str_root_dir = dir;
+            LOGD("ev_download_firmware str_root_dir[%s]",str_root_dir.c_str());
+            if (!fs::exists(str_root_dir)) {
+                fs::create_directories(str_root_dir);
+            }
+        }
+
         if (FileUtils::CreateEmptyFile(file->file_path)) {
-            LOGD("============= FileUtils::CreateEmptyFile success!");
+            LOGD("ev_download_firmware FileUtils::CreateEmptyFile success!");
         } else {
-            LOGE("============= FileUtils::CreateEmptyFile fail!");
+            LOGE("ev_download_firmware FileUtils::CreateEmptyFile fail!");
         }
         
         if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
