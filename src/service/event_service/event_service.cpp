@@ -851,6 +851,7 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             S3Protocol::DownLoadFileRequest s3_download_file_request;
             s3_download_file_request.url = file->file_url;
             s3_download_file_request.file_path = file->file_path;
+            LOGD("===============s3_download_file_request.file_path[%s]",s3_download_file_request.file_path.c_str());
             s3_download_file_request.is_silent = 0;
             s3_download_file_request.category = "";
             download_param = nlohmann::json(s3_download_file_request).dump();
@@ -864,6 +865,12 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
         
         int download_progress = 0;
         std::string flag_str(file->flag_str);
+        if (FileUtils::CreateEmptyFile(file->file_path)) {
+            LOGD("============= FileUtils::CreateEmptyFile success!");
+        } else {
+            LOGE("============= FileUtils::CreateEmptyFile fail!");
+        }
+        
         if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
             progress = progress >= 100 ? 100 : progress;
             if (progress % 2 == 0 && progress != download_progress) {
@@ -872,8 +879,13 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
                 SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS, &download_progress, sizeof(download_progress));
             }
         }, file->timeout_sec)){
-            LOGD("Download success");
-            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS, flag_str.c_str(), flag_str.size());
+            if (FileUtils::FileExist(file->file_path)) {
+                LOGD("================Download success");
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS, flag_str.c_str(), flag_str.size());
+            } else {
+                LOGD("================Download fail");
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL, flag_str.c_str(), flag_str.size());                    
+            }
         }else{
             LOGD("Download fail");
             SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL, flag_str.c_str(), flag_str.size());            
