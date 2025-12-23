@@ -838,13 +838,6 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
                 return;                
             }
         }
-
-        // Flag 字符串校验,flag_str为空不会影响后续逻辑；
-        len = strnlen(file->flag_str, sizeof(file->flag_str));
-        if (len >= sizeof(file->flag_str)) {
-            LOGE("flag_str len error! len[%lu]",len);
-            return;
-        }
     
         std::string download_param = "";
         if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
@@ -863,7 +856,6 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
         
         
         int download_progress = 0;
-        std::string flag_str(file->flag_str);
         std::string str_root_dir = std::filesystem::path(std::string(file->file_path)).parent_path().string(); 
         LOGD("ev_download_firmware str_root_dir[%s]",str_root_dir.c_str());
         if (!fs::exists(str_root_dir)) {
@@ -886,14 +878,14 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
         }, file->timeout_sec)){
             if (FileUtils::FileExist(file->file_path)) {
                 LOGD("Download[%s] success",file->file_path);
-                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS, flag_str.c_str(), flag_str.size());
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS);
             } else {
                 LOGD("Download[%s] fail",file->file_path);
-                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL, flag_str.c_str(), flag_str.size());                    
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);                    
             }
         }else{
-            LOGD("Download fail");
-            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL, flag_str.c_str(), flag_str.size());            
+            LOGD("Download fail");     
+            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);        
         }
     }
 }
