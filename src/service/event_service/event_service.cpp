@@ -116,6 +116,7 @@ EventBusService::EventBusService() {
         {EV_ACTIVE_MOW_REGION, std::bind(&EventBusService::ev_active_mow_region_handle, this, std::placeholders::_1)},
         {EV_ACTIVE_MOW_AUTO_REGION, std::bind(&EventBusService::ev_active_mow_auto_region_handle, this, std::placeholders::_1)},
         {EV_USER_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
+        {EV_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
         {EV_UI_BORAD_INFO_REQUEST, std::bind(&EventBusService::ev_ui_info_request_handle, this, std::placeholders::_1)},
     };
 
