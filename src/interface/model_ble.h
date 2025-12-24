@@ -11,12 +11,10 @@
 #include <string>
 #include <memory>
 
-class ModelBle
-{
+class ModelBle {
 public:
-
-    ModelBle(){}
-    virtual ~ModelBle(){}
+    ModelBle() {}
+    virtual ~ModelBle() {}
 
     virtual void OnInit() = 0;
 
@@ -32,9 +30,8 @@ public:
 
     /**
      * @brief 发送消息
-     * @param path 
-     * @param len 
+     * @param path
+     * @param len
      */
-    virtual void PubData(uint8_t cmd, const char* data, uint32_t len) = 0;
-
+    virtual void PubData(uint8_t cmd, const char *data, uint32_t len) = 0;
 };

@@ -11,13 +11,11 @@
 #include <string>
 #include <memory>
 
-class ModelIotNetwork
-{
+class ModelIotNetwork {
 public:
-
     ModelIotNetwork() {}
 
-    virtual ~ModelIotNetwork(){}
+    virtual ~ModelIotNetwork() {}
 
     virtual void OnInit() = 0;
 
@@ -38,15 +36,15 @@ public:
 
     /**
      * @brief 推送数据
-     * @param data 
-     * @param len 
+     * @param data
+     * @param len
      */
     virtual void PushData(const char *data, int len) = 0;
 
     /**
      * @brief 是否连接
-     * @return true 
-     * @return false 
+     * @return true
+     * @return false
      */
     virtual bool IsConnected() = 0;
 };

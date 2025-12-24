@@ -843,14 +843,7 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
                 return;                
             }
         }
-
-        // Flag 字符串校验
-        len = strnlen(file->flag_str, sizeof(file->flag_str));
-        if (len == 0 || len >= sizeof(file->flag_str)) {
-            LOGE("flag_str len error! len[%lu]",len);
-            return;               
-        }       
-        
+    
         std::string download_param = "";
         if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
             S3Protocol::DownLoadFileRequest s3_download_file_request;
@@ -866,22 +859,35 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             return;
         }
         
-        
         int download_progress = 0;
-        std::string flag_str(file->flag_str);
-        if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
-            progress = progress >= 100 ? 100 : progress;
-            if (progress % 2 == 0 && progress != download_progress) {
-                LOGD("download package progress  progress = %d%%", progress);
-                download_progress = progress;
-                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS, &download_progress, sizeof(download_progress));
+        std::string str_root_dir = std::filesystem::path(std::string(file->file_path)).parent_path().string(); 
+        LOGD("ev_download_firmware str_root_dir[%s]",str_root_dir.c_str());
+        if (!fs::exists(str_root_dir)) {
+            fs::create_directories(str_root_dir);
+        }
+
+        if (FileUtils::CreateEmptyFile(file->file_path)) {
+            if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
+                progress = progress >= 100 ? 100 : progress;
+                if (progress % 2 == 0 && progress != download_progress) {
+                    LOGD("download package progress  progress = %d%%", progress);
+                    download_progress = progress;
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS, &download_progress, sizeof(download_progress));
+                }
+            }, file->timeout_sec)){
+                if (FileUtils::FileExist(file->file_path)) {
+                    LOGD("Download[%s] success",file->file_path);
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS);
+                } else {
+                    LOGD("Download[%s] fail",file->file_path);
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);               
+                }
+            }else{
+                LOGD("Download fail");     
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);    
             }
-        }, file->timeout_sec)){
-            LOGD("Download success");
-            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS, flag_str.c_str(), flag_str.size());
-        }else{
-            LOGD("Download fail");
-            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL, flag_str.c_str(), flag_str.size());            
+        } else {
+            LOGE("ev_download_firmware FileUtils::CreateEmptyFile[%s] fail!",file->file_path);
         }
     }
 }
