@@ -297,13 +297,29 @@ void get_changed_status(nlohmann::json& root_json) {
     }
 }
 
+#define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
 void init_fw_version() {
     // 1.获取算法板软件版本号
     char system_version[64] = {0};
     // char buildTime[20];
     // GetBuildTime(buildTime, sizeof(buildTime));
     // snprintf(system_version, sizeof(system_version), "%s_%d_%s", MOWER_PACK_VERSION_NUMBER, GetGitCnt(), buildTime);
-    snprintf(system_version, sizeof(system_version), "%s", MOWER_PACK_VERSION_NUMBER);
+    // snprintf(system_version, sizeof(system_version), "%s", MOWER_PACK_VERSION_NUMBER);
+    if (FileUtils::ReadBinaryFile(SYSTEM_VERSION_FILE, system_version, sizeof(system_version)) > 0) {
+        LOGD("Read system version file success: %s", system_version);
+        std::string ver(system_version);
+        size_t pos = ver.find('_');
+        if (pos != std::string::npos) {
+            std::string version_number = ver.substr(0, pos);
+            memset(system_version, 0, sizeof(system_version));
+            snprintf(system_version, sizeof(system_version), "%s", version_number.c_str());
+        }
+    } else {
+        LOGE("Read system version %s file failed", SYSTEM_VERSION_FILE);
+    }
+    if (strcmp(system_version, "") == 0) {
+        strcpy(system_version, MOWER_PACK_VERSION_NUMBER);
+    }
 
     // 2.获取镜像版本号
     char image_version[16] = {0};
