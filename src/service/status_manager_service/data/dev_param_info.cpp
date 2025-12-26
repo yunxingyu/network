@@ -317,7 +317,8 @@ void init_fw_version() {
             size_t pos = system_version_str.find('_');
             if (pos != std::string::npos) {
                 std::string version_number = system_version_str.substr(0, pos);
-                strcpy(system_version, version_number.c_str());
+                strncpy(system_version, version_number.c_str(), sizeof(system_version) - 1);
+                system_version[sizeof(system_version) - 1] = '\0';
             }
         }
     }
