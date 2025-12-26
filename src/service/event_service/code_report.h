@@ -199,6 +199,7 @@ const EV_ID iot_events_list[] = {
     EV_ACTIVE_MOW_AUTO_REGION,                 // 激活预约自动割草区域
     EV_UPDATE_SYSTEM_TIME_DONE,                // 更新系统时间完成
     EV_UI_BORAD_INFO_REQUEST,                  //ui面板信息获取请求
+    EV_SHUTDOWN,                               // 关机
 };
 
 /**
