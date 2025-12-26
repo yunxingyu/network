@@ -305,18 +305,23 @@ void init_fw_version() {
     // GetBuildTime(buildTime, sizeof(buildTime));
     // snprintf(system_version, sizeof(system_version), "%s_%d_%s", MOWER_PACK_VERSION_NUMBER, GetGitCnt(), buildTime);
     // snprintf(system_version, sizeof(system_version), "%s", MOWER_PACK_VERSION_NUMBER);
-    if (FileUtils::ReadBinaryFile(SYSTEM_VERSION_FILE, system_version, sizeof(system_version)) > 0) {
-        LOGD("Read system version file success: %s", system_version);
-        std::string ver(system_version);
-        size_t pos = ver.find('_');
-        if (pos != std::string::npos) {
-            std::string version_number = ver.substr(0, pos);
-            memset(system_version, 0, sizeof(system_version));
-            snprintf(system_version, sizeof(system_version), "%s", version_number.c_str());
+
+    if (FileUtils::FileExist(SYSTEM_VERSION_FILE) == true) {
+        int size = FileUtils::GetFileSize(SYSTEM_VERSION_FILE);
+        std::vector<uint8_t> source_buffer;
+        source_buffer.resize(size);
+        if (FileUtils::ReadBinaryFile(SYSTEM_VERSION_FILE, (uint8_t *)source_buffer.data(), source_buffer.size()) <= 0) {
+            LOGE("ReadBinaryFile %s failed", SYSTEM_VERSION_FILE);
+        } else {
+            std::string system_version_str(source_buffer.begin(), source_buffer.end());
+            size_t pos = system_version_str.find('_');
+            if (pos != std::string::npos) {
+                std::string version_number = system_version_str.substr(0, pos);
+                strcpy(system_version, version_number.c_str());
+            }
         }
-    } else {
-        LOGE("Read system version %s file failed", SYSTEM_VERSION_FILE);
     }
+
     if (strcmp(system_version, "") == 0) {
         strcpy(system_version, MOWER_PACK_VERSION_NUMBER);
     }
@@ -339,6 +344,8 @@ void init_fw_version() {
     } else {
         LOGE("image_version file does not exist: %s", img_version_path.c_str());
     }
+
+    LOGI("system_version: %s, image_version: %s", system_version, image_version);
 
     // 3.获取各子系统mcu版本号
     ModBoardMainVerInfoFb main_board_info;
