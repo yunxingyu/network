@@ -178,6 +178,12 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
     std::string ota_version = data.version;
     ota_upgrade_type_ = data.silent_upgrade;
 
+    // TODO:已在静默升级过程中，不重复下载固件
+    if (ota_upgrade_type_ == 1 && IsDownloadingSilentOta() == true) {
+        LOGD("already in silent ota process, operation not allow");
+        return -1;
+    }
+
     std::unique_lock<std::mutex> lock(ota_mutex_, std::defer_lock);
     if (!lock.try_lock()) {
         LOGE("ota is busy, operation not allow");
@@ -231,7 +237,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
     std::thread download_thread(std::bind(&CtrlHandle::aws_s3_download_ota, this, data));
     download_thread.detach();
 
-    return 0;
+    return 1;
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::PinInput &data) {
@@ -350,7 +356,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
         fs::create_directories(str_root_dir);
     }
 
-    std::shared_ptr<CloudDownloadInf> download_inf = std::make_shared<CloudDownloadInf>();;
+    std::shared_ptr<CloudDownloadInf> download_inf = std::make_shared<CloudDownloadInf>();
     std::string download_param;
 
     S3Protocol::DownLoadFileRequest s3_download_file_request;
@@ -414,7 +420,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
         is_downloading_silent_ota_ = false;
         silent_ota_download_inf_.reset();
     }
-    LOGD("aws_s3_download_ota end. spend:%lld(s)", GetSystemTickSec() - start_t);
+    LOGD("ota download package end. spend:%lld(s)", GetSystemTickSec() - start_t);
 
     // 下载失败，删除临时文件
     fs::path dest_temp_path = str_dest_temp_file;
