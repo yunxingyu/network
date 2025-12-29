@@ -496,6 +496,7 @@ void RemoteMapManager::GetMapAllAreaInfo(std::string& str_map_area_info)
 void RemoteMapManager::GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
 {    
     if (FileUtils::FileExist(AREA_SETTING) == false) {
+        LOGD("%s dont exist,create empty file",AREA_SETTING);
         FileUtils::CreateEmptyFile(AREA_SETTING);
         nlohmann::json root_json = {
             {"remote_forbid_areas", nlohmann::json::array()}, 
@@ -536,12 +537,22 @@ int RemoteMapManager::SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
         LOGE("WriteBinaryFile %s failed!!!",AREA_SETTING);
         return -1;
     }
+    // 写完之后回读，确保写入成功；
+    char read_buffer[512] = {0};
+    FileUtils::ReadBinaryFile(AREA_SETTING,read_buffer,sizeof(read_buffer));
+    if (FileUtils::ReadBinaryFile(AREA_SETTING,read_buffer,sizeof(read_buffer)) < 0) {
+        LOGE("ReadBinaryFile %s failed!!!",AREA_SETTING);
+        return -1;
+    }
+    LOGD("RemoteMapManager::SaveMapAreaInfo ReadBinaryFile[%s]",read_buffer);
+    
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     return 0;
 }
 
 void RemoteMapManager::GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info) {
     if (FileUtils::FileExist(AREA_SETTING) == false) {
+        LOGD("%s dont exist,create empty file",AREA_SETTING);
         FileUtils::CreateEmptyFile(AREA_SETTING);
         nlohmann::json root_json = {{"ridable_areas", nlohmann::json::array()}};
         std::string area_info_json = root_json.dump();
@@ -572,6 +583,7 @@ void RemoteMapManager::GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_i
 
 void RemoteMapManager::SaveMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info){
     if (FileUtils::FileExist(AREA_SETTING) == false) {
+        LOGD("%s dont exist,create empty file",AREA_SETTING);
         FileUtils::CreateEmptyFile(AREA_SETTING);
         nlohmann::json root_json = rid_area_info;
         std::string area_info_json = root_json.dump();
