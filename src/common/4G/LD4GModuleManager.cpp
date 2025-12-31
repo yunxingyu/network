@@ -336,7 +336,7 @@ void LDSpace::LD4GModuleManager::SetIOTConnect(bool state) {
 static bool is_response_match_command(const std::string& at_cmd, const std::string& response) {
     // 提取AT命令的关键部分（去掉AT前缀和参数）
     std::string cmd_key;
-    if (at_cmd.find("AT+") == 0) {
+    if (at_cmd.starts_with("AT+")) {
         size_t pos = at_cmd.find('?');
         size_t pos2 = at_cmd.find('=');
         size_t end_pos = std::string::npos;
@@ -352,7 +352,7 @@ static bool is_response_match_command(const std::string& at_cmd, const std::stri
         } else {
             cmd_key = at_cmd.substr(3); // 去掉"AT+"
         }
-    } else if (at_cmd.find("AT") == 0) {
+    } else if (at_cmd.starts_with("AT")) {
         // 处理简单的AT命令（如AT+CFUN=1,1）
         size_t pos = at_cmd.find('=');
         if (pos != std::string::npos) {
