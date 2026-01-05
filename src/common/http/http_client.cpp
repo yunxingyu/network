@@ -14,36 +14,20 @@ HttpClient::~HttpClient() {
 }
 
 /**
- * @brief 配置 TLS 1.3 选项
+ * @brief 配置 TLS 选项（兼容性版本）
  * @param curl curl 句柄
  * @param cert_file CA 证书文件路径（可选，如果为空则使用系统默认证书）
  * @return 0-成功，-1-失败
+ * @note 使用 curl 默认 TLS 设置，仅配置证书文件（如果提供）
  */
-static int ConfigureTls13(CURL *curl, const std::string &cert_file) {
+static int ConfigureTls(CURL *curl, const std::string &cert_file) {
     if (curl == nullptr) {
         return -1;
     }
 
-    // 设置最小 TLS 版本为 1.3
-    // 注意：如果服务器不支持 TLS 1.3，连接可能会失败
-    // 如果需要兼容性，可以改为 CURL_SSLVERSION_TLSv1_2 或使用 CURL_SSLVERSION_MAX_TLSv1_3
-    CURLcode res = curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_3);
-    if (res != CURLE_OK) {
-        LOGE("Failed to set TLS 1.3: %s", curl_easy_strerror(res));
-        // 如果系统不支持 TLS 1.3，尝试使用 TLS 1.2 作为备选
-        res = curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
-        if (res != CURLE_OK) {
-            LOGE("Failed to set TLS 1.2: %s", curl_easy_strerror(res));
-            return -1;
-        }
-        LOGW("TLS 1.3 not supported, falling back to TLS 1.2");
-    } else {
-        LOGD("TLS 1.3 configured successfully");
-    }
-
     // 如果提供了证书文件，使用它来验证服务器证书
     if (!cert_file.empty()) {
-        res = curl_easy_setopt(curl, CURLOPT_CAINFO, cert_file.c_str());
+        CURLcode res = curl_easy_setopt(curl, CURLOPT_CAINFO, cert_file.c_str());
         if (res != CURLE_OK) {
             LOGE("Failed to set CA certificate file: %s", curl_easy_strerror(res));
             return -1;
@@ -51,7 +35,7 @@ static int ConfigureTls13(CURL *curl, const std::string &cert_file) {
         LOGD("Using CA certificate file: %s", cert_file.c_str());
     }
 
-    // 启用证书验证（默认已启用，但显式设置更安全）
+    // 启用证书验证（使用 curl 默认 TLS 版本，保证兼容性）
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
 
@@ -77,10 +61,10 @@ int HttpClient::SendGetRequest(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
-    // 如果是 HTTPS 请求，配置 TLS 1.3
+    // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
     if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
-        if (ConfigureTls13(curl, cert_file) != 0) {
-            LOGE("Failed to configure TLS 1.3 for HTTPS request");
+        if (ConfigureTls(curl, cert_file) != 0) {
+            LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
             return -1;
         }
@@ -124,10 +108,10 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
-    // 如果是 HTTPS 请求，配置 TLS 1.3
+    // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
     if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
-        if (ConfigureTls13(curl, cert_file) != 0) {
-            LOGE("Failed to configure TLS 1.3 for HTTPS request");
+        if (ConfigureTls(curl, cert_file) != 0) {
+            LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
             return -1;
         }
@@ -144,6 +128,13 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
     if (res != CURLE_OK) {
         LOGE("curl_easy_perform() failed: %s", curl_easy_strerror(res));
         curl_easy_cleanup(curl);
+
+        // 获取更详细的 SSL 错误信息
+        if (res == CURLE_SSL_CONNECT_ERROR) {
+            char *ssl_error = nullptr;
+            curl_easy_getinfo(curl, CURLINFO_SSL_VERIFYRESULT, &ssl_error);
+            LOGE("SSL connect error details: %s", ssl_error ? ssl_error : "unknown");
+        }
         return -1;
     }
 
@@ -187,10 +178,10 @@ int HttpClient::SendPostFromRequest(const std::string &url, std::vector<std::str
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
-    // 如果是 HTTPS 请求，配置 TLS 1.3
+    // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
     if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
-        if (ConfigureTls13(curl, cert_file) != 0) {
-            LOGE("Failed to configure TLS 1.3 for HTTPS request");
+        if (ConfigureTls(curl, cert_file) != 0) {
+            LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
             return -1;
         }
@@ -267,10 +258,10 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
-    // 如果是 HTTPS 请求，配置 TLS 1.3
+    // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
     if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
-        if (ConfigureTls13(curl, cert_file) != 0) {
-            LOGE("Failed to configure TLS 1.3 for HTTPS request");
+        if (ConfigureTls(curl, cert_file) != 0) {
+            LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
             return -1;
         }
@@ -352,10 +343,10 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
-    // 如果是 HTTPS 请求，配置 TLS 1.3
+    // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
     if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
-        if (ConfigureTls13(curl, cert_file) != 0) {
-            LOGE("Failed to configure TLS 1.3 for HTTPS request");
+        if (ConfigureTls(curl, cert_file) != 0) {
+            LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
             return -1;
         }
@@ -442,10 +433,10 @@ int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> he
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
-    // 如果是 HTTPS 请求，配置 TLS 1.3
+    // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
     if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
-        if (ConfigureTls13(curl, cert_file) != 0) {
-            LOGE("Failed to configure TLS 1.3 for HTTPS request");
+        if (ConfigureTls(curl, cert_file) != 0) {
+            LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
             return -1;
         }
