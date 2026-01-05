@@ -14,14 +14,18 @@ bool CloudUploadInf::StartUpload(const std::string &upload_param, const std::str
 
     std::lock_guard<std::mutex> lock(upload_mutex_);
 
-    return upload_obj_->UploadFile(upload_param, file_path, timeout);
+    // UploadFile 返回 int: 0 表示成功，-1 表示失败
+    // 转换为 bool: 0 -> true (成功), 非0 -> false (失败)
+    return upload_obj_->UploadFile(upload_param, file_path, timeout) == 0;
 }
 
 bool CloudUploadInf::StartUpload(const std::string &upload_param, const char *file_data, uint64_t len, int timeout) {
     LOGD("StartUpload data %s", upload_param.c_str());
     std::lock_guard<std::mutex> lock(upload_mutex_);
 
-    return upload_obj_->UploadFile(upload_param, file_data, len, timeout);
+    // UploadFile 返回 int: 0 表示成功，-1 表示失败
+    // 转换为 bool: 0 -> true (成功), 非0 -> false (失败)
+    return upload_obj_->UploadFile(upload_param, file_data, len, timeout) == 0;
 }
 
 bool CloudUploadInf::IsUploadFinished(bool &is_success) {

@@ -67,9 +67,9 @@ private:
 
     void IsUploadForbidData();
 
-    void IsUploadRidData();
-
     void IsUploadMowReport();
+    
+    void IsUploadDataPoint();
 
     /**
      * @brief 检查静默升级定时任务（凌晨0:00~3:00每小时检查一次）

@@ -55,6 +55,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/log_cloud_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/map_cloud_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/record_cloud_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/data_point_cloud_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/event_service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/main.cpp"
@@ -101,6 +102,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/log_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/map_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/record_cloud_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/data_point_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/
     ${TOP_CMAKE_DIR}/network/src/service/event_service/
 )

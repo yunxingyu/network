@@ -68,7 +68,7 @@ void MapAreaUploadThread::UploadThread()
             continue;
         }
 
-        if (upload_inf_ptr_->StartUpload(upload_param, IOT_MAP_ZIP_FILE_DIR) == 0) {
+        if (upload_inf_ptr_->StartUpload(upload_param, IOT_MAP_ZIP_FILE_DIR)) {
             LOGI("MapAreaUploadThread::UploadThread success.");
             FileParamInfo::sub_area_state = UPLOAD_SUCCESS;
             FileParamInfo::has_uploaded_area_id = FileParamInfo::cur_used_area_id();

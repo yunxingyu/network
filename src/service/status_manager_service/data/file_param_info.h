@@ -48,6 +48,7 @@ extern ParamMonitor<int> sub_map_state;         // 子地图文件上传状态
 extern ParamMonitor<int> sub_area_state;        // 子区域文件上传状态
 extern ParamMonitor<int> sub_plan_state;        // 子预约勿扰计划文件上传状态
 extern ParamMonitor<bool> map_status_changed;   // 地图状态变化标志
+extern ParamMonitor<bool> need_upload_data_point; // 是否需要上传数据点标志
 
 /**
  * @brief 历史路径信息
