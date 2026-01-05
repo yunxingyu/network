@@ -4,9 +4,9 @@
 #include "model_manager.h"
 #include "time_uuid.h"
 
-CloudUploadInf::CloudUploadInf() {
-    upload_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
-    LOGW("upload_obj_:%p", upload_obj_.get());
+CloudUploadInf::CloudUploadInf() : 
+    upload_obj_(ModelManager::Instance()->CreateCloudStorageModel()) {
+    LOGI("CloudUploadInf: upload_obj_:%p", upload_obj_.get());
 }
 
 bool CloudUploadInf::StartUpload(const std::string &upload_param, const std::string &file_path, int timeout) {

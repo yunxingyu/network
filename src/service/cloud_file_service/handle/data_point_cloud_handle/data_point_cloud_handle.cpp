@@ -8,9 +8,10 @@
 #include "default_config.h"
 #include <nlohmann/json.hpp>
 
-DataPointCloudHandle::DataPointCloudHandle() : upload_inf_ptr_(std::make_shared<CloudUploadInf>()) {
-    upload_obj_ = ModelManager::Instance()->CreateCloudStorageModel();
-    LOGW("upload_obj_:%p", upload_obj_.get());
+DataPointCloudHandle::DataPointCloudHandle() : 
+    upload_inf_ptr_(std::make_shared<CloudUploadInf>()), 
+    upload_obj_(ModelManager::Instance()->CreateCloudStorageModel()) {
+    LOGW("DataPointCloudHandle: upload_obj_:%p", upload_obj_.get());
 }
 
 void DataPointCloudHandle::OnInit() {}
