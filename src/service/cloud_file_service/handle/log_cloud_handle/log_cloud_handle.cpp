@@ -137,7 +137,7 @@ void LogCloudHandle::SendAllFile(int file_type) {
             LOGW("upload_file_path:%s", upload_file_path.c_str());
 
             std::string upload_param = nlohmann::json(upload_req).dump();
-            if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path) == 0) {
+            if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path)) {
                 FileUtils::RemoveFile(upload_file_path);
                 LOGD("upload log file %s success", upload_req.file_name.c_str());
             } else {
@@ -186,7 +186,7 @@ void LogCloudHandle::SendOneFile(int file_type) {
 
             LOGW("upload_file_path:%s", upload_file_path.c_str());
             std::string upload_param = nlohmann::json(upload_req).dump();
-            if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path) == 0) {
+            if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path)) {
                 FileUtils::RemoveFile(upload_file_path);
                 LOGD("upload log file %s success. upload_param:[%s]", upload_req.file_name.c_str(), upload_param.c_str());
                 break;

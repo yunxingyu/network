@@ -102,7 +102,7 @@ int RecordCloudHandle::UploadRecord(std::string file_path) {
                 LOGW("upload mow_record is fail, file:[%s] not exists", file_path.c_str());
                 break;
             }
-            if (upload_inf_ptr_->StartUpload(upload_mow_record_param, file_path) != 0) {
+            if (!upload_inf_ptr_->StartUpload(upload_mow_record_param, file_path)) {
                 LOGE("upload mow_record is fail, file:[%s]  param:[%s]", file_path.c_str(), upload_mow_record_param.c_str());
                 if (stop_thread_) {
                     LOGE("upload mow_record is fail, by other stop thread");

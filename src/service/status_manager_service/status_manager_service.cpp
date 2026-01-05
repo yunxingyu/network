@@ -17,6 +17,7 @@
 #include "business_service.h"
 #include <chrono>
 #include "aws_iot_platform.h"
+#include "default_config.h"
 
 StatusManagerService::StatusManagerService() {
     ConnectedStatus::on_init();
@@ -98,6 +99,8 @@ void StatusManagerService::ParamMonitorThread() {
         IsUploadForbidData();
 
         IsUploadMowReport();
+
+        IsUploadDataPoint();
 
         IsStartUploadLog();
 
@@ -229,6 +232,35 @@ void StatusManagerService::IsUploadMowReport() {
         }
     } else {
         record_cloud_handle_obj->StopUploadThread();
+    }
+}
+
+void StatusManagerService::IsUploadDataPoint() {
+    // 检查是否需要上传数据点
+    if (!FileParamInfo::need_upload_data_point()) {
+        return;
+    }
+
+    // 检查网络状态
+    if (ConnectedStatus::wifi_state() != 1 && ConnectedStatus::net4g_state() != 1) {
+        LOGD("IsUploadDataPoint: network not connected, skip upload");
+        return;
+    }
+
+    auto data_point_cloud_handle_obj = CloudFileService::Instance()->GetDataPointCloudHandle();
+    if (data_point_cloud_handle_obj == nullptr) {
+        return;
+    }
+
+    // 执行上传
+    bool result = data_point_cloud_handle_obj->UploadDataPoint(TRACK_POINTS_PATH);
+    
+    if (result) {
+        LOGI("IsUploadDataPoint: upload success, file: %s", TRACK_POINTS_PATH);
+        FileParamInfo::need_upload_data_point = false;
+    } else {
+        LOGE("IsUploadDataPoint: upload failed, file: %s", TRACK_POINTS_PATH);
+        // 上传失败时保持标志位，下次继续尝试
     }
 }
 

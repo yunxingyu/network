@@ -118,6 +118,7 @@ EventBusService::EventBusService() {
         {EV_USER_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
         {EV_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
         {EV_UI_BORAD_INFO_REQUEST, std::bind(&EventBusService::ev_ui_info_request_handle, this, std::placeholders::_1)},
+        {EV_UPDATE_TRACK_POINT, std::bind(&EventBusService::ev_update_track_point_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -1032,4 +1033,9 @@ void EventBusService::ev_ui_info_request_handle(EvMsg& msg) {
     std::string str = root.dump();
     event_bus_ptr_->SendEvent(EV_UI_BORAD_INFO_RESPONSE,str.c_str(),str.size());
     // LOGI("network: EV_UI_BORAD_INFO_RESPONSE sent, SendEvent returned: %d", send_ret);
+}
+
+void EventBusService::ev_update_track_point_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_update_track_point_handle");
+    FileParamInfo::need_upload_data_point = true;
 }
