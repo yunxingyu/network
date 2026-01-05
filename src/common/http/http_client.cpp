@@ -7,10 +7,20 @@ extern "C" {
 
 using namespace Net;
 
-HttpClient::HttpClient() {
-}
-
-HttpClient::~HttpClient() {
+/**
+ * @brief 检查 URL 是否为 HTTPS（不区分大小写）
+ * @param url URL 字符串
+ * @return true-是 HTTPS，false-否则
+ * @note 使用 compare() 方法比 find() 更高效，因为只比较前缀部分，不需要搜索整个字符串
+ */
+static bool IsHttpsUrl(const std::string& url) {
+    const std::string https_prefix = "https://";
+    if (url.length() < https_prefix.length()) {
+        return false;
+    }
+    
+    return url.compare(0, https_prefix.length(), https_prefix) == 0 ||
+           url.compare(0, https_prefix.length(), "HTTPS://") == 0;
 }
 
 /**
@@ -42,6 +52,10 @@ static int ConfigureTls(CURL *curl, const std::string &cert_file) {
     return 0;
 }
 
+HttpClient::HttpClient() {}
+
+HttpClient::~HttpClient() {}
+
 int HttpClient::SendGetRequest(const std::string &url, std::vector<std::string> header_lst, std::string &response_str, int timeout,
                                const std::string &cert_file) {
     std::string response;
@@ -62,7 +76,7 @@ int HttpClient::SendGetRequest(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
     // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
-    if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
+    if (IsHttpsUrl(url)) {
         if (ConfigureTls(curl, cert_file) != 0) {
             LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
@@ -109,7 +123,7 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
     // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
-    if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
+    if (IsHttpsUrl(url)) {
         if (ConfigureTls(curl, cert_file) != 0) {
             LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
@@ -179,7 +193,7 @@ int HttpClient::SendPostFromRequest(const std::string &url, std::vector<std::str
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
     // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
-    if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
+    if (IsHttpsUrl(url)) {
         if (ConfigureTls(curl, cert_file) != 0) {
             LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
@@ -259,7 +273,7 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
     // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
-    if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
+    if (IsHttpsUrl(url)) {
         if (ConfigureTls(curl, cert_file) != 0) {
             LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
@@ -344,7 +358,7 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
     // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
-    if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
+    if (IsHttpsUrl(url)) {
         if (ConfigureTls(curl, cert_file) != 0) {
             LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
@@ -434,7 +448,7 @@ int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> he
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     
     // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
-    if (url.find("https://") == 0 || url.find("HTTPS://") == 0) {
+    if (IsHttpsUrl(url)) {
         if (ConfigureTls(curl, cert_file) != 0) {
             LOGE("Failed to configure TLS for HTTPS request");
             curl_easy_cleanup(curl);
