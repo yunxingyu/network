@@ -37,10 +37,7 @@ bool DataPointCloudHandle::UploadDataPoint(const std::string& file_path) {
         upload_req.category = "device";
         upload_req.sub_category = "data_point";
         
-        // 生成文件名：data_point_设备SN_时间戳.json
-        std::string file_name = "data_point_" + MachineInfo::dev_sn + "_" + 
-                               std::to_string(GetSystemTickSec()) + ".json";
-        upload_req.file_name = file_name;
+        upload_req.file_name = "data_point_collection.json";
         upload_req.file_type = S3_FILE_TYPE_DATA_POINT;
         upload_param = nlohmann::json(upload_req).dump();
     } else {
