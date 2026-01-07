@@ -176,10 +176,10 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
          data.category.c_str(), data.version.c_str(), data.md5.c_str(), data.silent_upgrade);
 
     std::string ota_version = data.version;
-    ota_upgrade_type_ = data.silent_upgrade;
+    int ota_upgrade_type = data.silent_upgrade;
 
     // TODO:已在静默升级过程中，不重复下载固件
-    if (ota_upgrade_type_ == 1 && IsDownloadingSilentOta() == true) {
+    if (ota_upgrade_type == 1 && IsDownloadingSilentOta() == true) {
         LOGD("already in silent ota process, operation not allow");
         return -1;
     }
@@ -190,6 +190,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
         return -1;
     }
 
+    ota_upgrade_type_ = ota_upgrade_type;
     if (ota_upgrade_type_ == 1) {
         // 静默升级
         // 1. 版本号比当前版本号大，则不进行升级
