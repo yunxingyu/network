@@ -112,7 +112,7 @@ void MapDataUploadThread::UploadThread() {
                 continue;
             }
 
-            if (upload_inf_ptr_->StartUpload(map_data_upload_param, IOT_MAP_ZIP_FILE_DIR) != 0) {
+            if (!upload_inf_ptr_->StartUpload(map_data_upload_param, IOT_MAP_ZIP_FILE_DIR)) {
                 LOGE("upload map data is fail");
             } else {
                 if (is_need_upload_plan) {
@@ -142,7 +142,7 @@ void MapDataUploadThread::UploadThread() {
                 continue;
             }
 
-            if (upload_inf_ptr_->StartUpload(map_data_upload_param, MapStatus::multi_maps_info_file_path) != 0) {
+            if (!upload_inf_ptr_->StartUpload(map_data_upload_param, MapStatus::multi_maps_info_file_path)) {
                 LOGE("upload map data is fail");
             } else {
                 MapStatus::has_uploaded_multi_map_md5 = MapStatus::cur_used_multi_map_md5();

@@ -8,45 +8,43 @@
  */
 #pragma once
 
-#include <string>
-#include <memory>
 #include <functional>
+#include <memory>
+#include <string>
 
 /**
  * @brief 云存储服务接口对象
  */
-class ModelCloudStorage
-{
+class ModelCloudStorage {
 public:
+    ModelCloudStorage() {}
 
-    ModelCloudStorage(){}
-
-    virtual ~ModelCloudStorage(){}
+    virtual ~ModelCloudStorage() {}
 
     virtual int OnInit() = 0;
 
     /**
      * @brief 上传文件接口
-     * @param param 
-     * @return int 
+     * @param param
+     * @return int
      */
-    virtual int UploadFile(const std::string& param, const std::string& file_path, int timeout = 0) = 0;
+    virtual int UploadFile(const std::string &param, const std::string &file_path, int timeout = 0) = 0;
 
     /**
      * @brief 上传文件接口
      * @param param 参数列表
      * @param data 上传数据
      * @param len 数据长度
-     * @return int 
+     * @return int
      */
-    virtual int UploadFile(const std::string& param, const char* data, long len, int timeout = 0) = 0;
+    virtual int UploadFile(const std::string &param, const char *data, long len, int timeout = 0) = 0;
 
     /**
      * @brief 下载文件接口
-     * @param param 
-     * @return int 
+     * @param param
+     * @return int
      */
-    virtual int DownLoadFile(const std::string& param, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>()) = 0;
+    virtual int DownLoadFile(const std::string &param, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>()) = 0;
 
     /**
      * @brief 结束当前传输任务
@@ -62,13 +60,11 @@ public:
 /**
  * @brief 创建云存储服务接口对象
  */
-class CloudStorageFactory
-{
+class CloudStorageFactory {
 public:
-    CloudStorageFactory(){}
+    CloudStorageFactory() {}
 
     virtual ~CloudStorageFactory() {}
 
     virtual std::shared_ptr<ModelCloudStorage> CreateObj() = 0;
-
 };

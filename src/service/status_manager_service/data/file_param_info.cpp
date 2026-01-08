@@ -25,6 +25,7 @@ ParamMonitor<int> sub_map_state     {0};
 ParamMonitor<int> sub_area_state    {0};
 ParamMonitor<int> sub_plan_state    {0};
 ParamMonitor<bool> map_status_changed {false};
+ParamMonitor<bool> need_upload_data_point {false};
 
 ParamMonitor<HistoryPathInfo> history_path_info{HistoryPathInfo{}};
 ParamMonitor<int> history_path_info_changed{0};

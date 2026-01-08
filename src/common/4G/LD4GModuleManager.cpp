@@ -30,11 +30,13 @@ using namespace LDCommonSpace;
 #include <ctime>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <regex>
 #include <fstream>
 #include <vector>
 #include <sstream>
+#include <algorithm>
 
 std::string minutesToTimeString(long long minutesSinceUtcEpoch) {
     // 将分钟转换为秒
@@ -323,6 +325,74 @@ void LDSpace::LD4GModuleManager::SetIOTConnect(bool state) {
     is_iot_connect_ = state;
 }
 
+/**
+ * @brief 检查响应是否匹配发送的AT命令
+ * 
+ * @param at_cmd AT命令
+ * @param response 响应
+ * @return true 匹配
+ * @return false 不匹配
+ */
+static bool is_response_match_command(const std::string& at_cmd, const std::string& response) {
+    // 提取AT命令的关键部分（去掉AT前缀和参数）
+    std::string cmd_key;
+    if (at_cmd.length() >= 3 && at_cmd.compare(0, 3, "AT+") == 0) {
+        size_t pos = at_cmd.find('?');
+        size_t pos2 = at_cmd.find('=');
+        size_t end_pos = std::string::npos;
+        if (pos != std::string::npos && pos2 != std::string::npos) {
+            end_pos = std::min(pos, pos2);
+        } else if (pos != std::string::npos) {
+            end_pos = pos;
+        } else if (pos2 != std::string::npos) {
+            end_pos = pos2;
+        }
+        if (end_pos != std::string::npos) {
+            cmd_key = at_cmd.substr(3, end_pos - 3); // 去掉"AT+"
+        } else {
+            cmd_key = at_cmd.substr(3); // 去掉"AT+"
+        }
+    } else if (at_cmd.length() >= 2 && at_cmd.compare(0, 2, "AT") == 0) {
+        // 处理简单的AT命令（如AT+CFUN=1,1）
+        size_t pos = at_cmd.find('=');
+        if (pos != std::string::npos) {
+            cmd_key = at_cmd.substr(2, pos - 2);
+        } else {
+            cmd_key = at_cmd.substr(2);
+        }
+    } else {
+        return false;
+    }
+    
+    // 转换为大写进行比较
+    std::string cmd_key_upper = cmd_key;
+    std::transform(cmd_key_upper.begin(), cmd_key_upper.end(), cmd_key_upper.begin(), ::toupper);
+    
+    // 检查响应中是否包含对应的响应标识（如+CEREG:, +CSQ:等）
+    // 响应格式通常是：+COMMAND: 或 +COMMAND
+    std::string expected_response = "+" + cmd_key_upper;
+    
+    // 对于某些命令，响应可能只包含OK（如AT+CFUN=1,1）
+    // 这种情况下，如果响应包含OK且没有其他命令的响应标识，也认为匹配
+    if (cmd_key_upper == "CFUN") {
+        // CFUN命令可能只返回OK，检查响应中是否有其他命令的响应
+        bool has_other_command_response = (response.find("+CEREG:") != std::string::npos ||
+                                       response.find("+CSQ:") != std::string::npos ||
+                                       response.find("+QCCID:") != std::string::npos ||
+                                       response.find("+CGDCONT:") != std::string::npos);
+        if (!has_other_command_response && response.find("OK") != std::string::npos) {
+            return true;
+        }
+    }
+    
+    // 检查响应中是否包含期望的响应标识
+    if (response.find(expected_response) != std::string::npos) {
+        return true;
+    }
+    
+    return false;
+}
+
 bool LDSpace::LD4GModuleManager::sendATCommandAndCheckResult(const std::string& atCmd, std::string& response){
     if(!check4GFdIsOpen()){
         LOGE("check4GFdIsOpen error. m_4g_fd_:[%d] ----- ", m_4g_fd_);
@@ -336,24 +406,66 @@ bool LDSpace::LD4GModuleManager::sendATCommandAndCheckResult(const std::string& 
     ssize_t n;
     response.clear();
 
+    const int max_rounds = 3; // 最多读取3轮
+    int round = 0;
+    bool found_match = false;
+    
     auto curr = GetSystemTickMs();
-    do {
-        n = read(m_4g_fd_, buffer, sizeof(buffer) - 1); // 读取响应（带超时）
-        if (n > 0) {
-            response += buffer;
+    auto round_start_time = curr;
+    
+    for (round = 0; round < max_rounds; round++) {
+        std::string round_response;
+        round_start_time = GetSystemTickMs();
+        bool has_data = false; // 标记是否读到了数据
+        
+        // 每轮读取响应，直到超时或收到OK/ERROR
+        do {
+            memset(buffer, 0, sizeof(buffer)); // 清空buffer
+            n = read(m_4g_fd_, buffer, sizeof(buffer) - 1);
+            if (n > 0) {
+                has_data = true; // 标记读到了数据
+                buffer[n] = '\0'; // 确保字符串结束
+                round_response.append(buffer, n); // 只添加实际读取的字节
+            }
+            
+            if (GetSystemTickMs() - round_start_time > 2000) {
+                break; // 单轮超时
+            }
+            
+            if (round_response.find("OK") != std::string::npos ||
+                round_response.find("ERROR") != std::string::npos) {
+                break; // 收到 OK 或 ERROR
+            }
+            
+            SleepMs(10);
+        } while (1);
+        
+        // 如果超时且没有读到任何数据，直接结束，不再继续下一轮
+        if (!has_data && round_response.empty()) {
+            LOGW("ATCmd:[%s] round:%d timeout with no data, stop reading", atCmd.c_str(), round + 1);
+            break; // 超时且无数据，直接退出循环
         }
-        if (GetSystemTickMs() - curr > 2000) {
-            break; // 超时
+        
+        response = round_response;
+        
+        // 检查这一轮的响应是否匹配发送的命令
+        if (is_response_match_command(atCmd, round_response)) {
+            found_match = true;
+            break; // 找到匹配的响应，退出循环
         }
-        if (response.find("OK") != std::string::npos ||
-            response.find("ERROR") != std::string::npos) {
-            break; // 收到 OK 或 ERROR，立即退出
-        }
-        SleepMs(10);
 
-    } while (1);
-    auto spendTime = GetSystemTickMs() - curr;
-    LOGI("ATCmd:[%s] spend:[%lld]ms Response:[%s]", atCmd.c_str(), spendTime, response.c_str());
+        LOGI("ATCmd:[%s] round:%d response not match, continue reading... Response:[%s]", atCmd.c_str(), round + 1, round_response.c_str());
+        SleepMs(50);
+    }
+    
+    auto spend_time = GetSystemTickMs() - curr;
+    if (found_match) {
+        LOGI("ATCmd:[%s] spend:[%lld]ms Response:[%s] (matched)", atCmd.c_str(), spend_time, response.c_str());
+    } else {
+        LOGW("ATCmd:[%s] spend:[%lld]ms Response:[%s] (not matched after %d rounds)", 
+             atCmd.c_str(), spend_time, response.c_str(), max_rounds);
+    }
+    
     return (response.find("OK") != std::string::npos);
 }
 

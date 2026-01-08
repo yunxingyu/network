@@ -116,7 +116,9 @@ EventBusService::EventBusService() {
         {EV_ACTIVE_MOW_REGION, std::bind(&EventBusService::ev_active_mow_region_handle, this, std::placeholders::_1)},
         {EV_ACTIVE_MOW_AUTO_REGION, std::bind(&EventBusService::ev_active_mow_auto_region_handle, this, std::placeholders::_1)},
         {EV_USER_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
+        {EV_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
         {EV_UI_BORAD_INFO_REQUEST, std::bind(&EventBusService::ev_ui_info_request_handle, this, std::placeholders::_1)},
+        {EV_UPDATE_TRACK_POINT, std::bind(&EventBusService::ev_update_track_point_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -141,6 +143,7 @@ void EventBusService::OnInit() {
 void EventBusService::StartMonitor() {
     std::thread(&EventBusService::MonitorThread, this).detach();
     std::thread(&EventBusService::MessageProcessThread, this).detach();
+    MowerStatusHandle();
     SendEvent(EV_IOT_START);
     LOGD("EventBusService::StartMonitor, send EV_IOT_START");
 }
@@ -307,6 +310,10 @@ void EventBusService::ev_rtk_disconnect_handle(EvMsg &msg) {
 }
 
 void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
+    MowerStatusHandle();
+}
+
+void EventBusService::MowerStatusHandle() {
     static ModUIBoardStatusFb prev_mow_status;
     ModUIBoardStatusFb mow_status;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
@@ -314,9 +321,9 @@ void EventBusService::ev_mow_status_update_handle(EvMsg &msg) {
 
     LOGD("EV_MS_UPDATA. prev mow_status:%d[%s] sub:%d[%s] ---> curr mow_status:%d[%s] sub:%d[%s] ...  ", 
         prev_mow_status.MowerStatus, DevModelStatus::modeToString((DevModelStatus::EU_DevModel)prev_mow_status.MowerStatus).c_str(), 
-        prev_mow_status.sub_status,  MapStatus::MappingSubStateStr[(MOWER_SUB_STATUS)prev_mow_status.sub_status],
+        prev_mow_status.sub_status,  MapStatus::MappingSubStateStr[(MOWER_SUB_STATUS)prev_mow_status.sub_status].c_str(),
         mow_status.MowerStatus, DevModelStatus::modeToString(DevModelStatus::dev_model()).c_str(), 
-        mow_status.sub_status,  MapStatus::MappingSubStateStr[(MOWER_SUB_STATUS)mow_status.sub_status]);
+        mow_status.sub_status,  MapStatus::MappingSubStateStr[(MOWER_SUB_STATUS)mow_status.sub_status].c_str());
 
     if(prev_mow_status.MowerStatus ==  (int)DevModelStatus::EU_DevModel::MOW_BORDER && 
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MOW_BORDER){
@@ -838,14 +845,7 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
                 return;                
             }
         }
-
-        // Flag 字符串校验
-        len = strnlen(file->flag_str, sizeof(file->flag_str));
-        if (len == 0 || len >= sizeof(file->flag_str)) {
-            LOGE("flag_str len error! len[%lu]",len);
-            return;               
-        }       
-        
+    
         std::string download_param = "";
         if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
             S3Protocol::DownLoadFileRequest s3_download_file_request;
@@ -861,22 +861,35 @@ void EventBusService::ev_download_firmware(EvMsg& msg) {
             return;
         }
         
-        
         int download_progress = 0;
-        std::string flag_str(file->flag_str);
-        if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
-            progress = progress >= 100 ? 100 : progress;
-            if (progress % 2 == 0 && progress != download_progress) {
-                LOGD("download package progress  progress = %d%%", progress);
-                download_progress = progress;
-                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS, &download_progress, sizeof(download_progress));
+        std::string str_root_dir = std::filesystem::path(std::string(file->file_path)).parent_path().string(); 
+        LOGD("ev_download_firmware str_root_dir[%s]",str_root_dir.c_str());
+        if (!fs::exists(str_root_dir)) {
+            fs::create_directories(str_root_dir);
+        }
+
+        if (FileUtils::CreateEmptyFile(file->file_path)) {
+            if(!cloud_download_inf.StartDownLoad(download_param, [&](int progress){
+                progress = progress >= 100 ? 100 : progress;
+                if (progress % 2 == 0 && progress != download_progress) {
+                    LOGD("download package progress  progress = %d%%", progress);
+                    download_progress = progress;
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_PROGRESS, &download_progress, sizeof(download_progress));
+                }
+            }, file->timeout_sec)){
+                if (FileUtils::FileExist(file->file_path)) {
+                    LOGD("Download[%s] success",file->file_path);
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS);
+                } else {
+                    LOGD("Download[%s] fail",file->file_path);
+                    SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);               
+                }
+            }else{
+                LOGD("Download fail");     
+                SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL);    
             }
-        }, file->timeout_sec)){
-            LOGD("Download success");
-            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_SUCCESS, flag_str.c_str(), flag_str.size());
-        }else{
-            LOGD("Download fail");
-            SendEvent(EV_DEBUGER_FIRMWARE_DOWNLOAD_FAIL, flag_str.c_str(), flag_str.size());            
+        } else {
+            LOGE("ev_download_firmware FileUtils::CreateEmptyFile[%s] fail!",file->file_path);
         }
     }
 }
@@ -1020,4 +1033,9 @@ void EventBusService::ev_ui_info_request_handle(EvMsg& msg) {
     std::string str = root.dump();
     event_bus_ptr_->SendEvent(EV_UI_BORAD_INFO_RESPONSE,str.c_str(),str.size());
     // LOGI("network: EV_UI_BORAD_INFO_RESPONSE sent, SendEvent returned: %d", send_ret);
+}
+
+void EventBusService::ev_update_track_point_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_update_track_point_handle");
+    FileParamInfo::need_upload_data_point = true;
 }

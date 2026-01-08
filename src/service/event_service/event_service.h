@@ -180,6 +180,7 @@ private:
 
     inline void ev_user_shutdown_handle(EvMsg& msg);
     inline void ev_ui_info_request_handle(EvMsg& msg);
+    inline void ev_update_track_point_handle(EvMsg& msg);
 
     /**
      * @brief 检查错误码是否在队列中
@@ -196,6 +197,8 @@ private:
     bool ShouldUpdateEventCode(int event_code);
 
     void ReplyCleanMode(int ret);
+
+    void MowerStatusHandle();
 
 private:
     bool is_monitor_thread_running_ {true};

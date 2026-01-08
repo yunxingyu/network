@@ -333,11 +333,11 @@ int MapHandle::exec_handle(LDCtrlCmd::CleanMode& data)
 void MapHandle::UploadMappingPath() {
     LOGD("MapHandle::UploadMappingPath() =========");
     uint64_t last_send_path_time = GetCurrentTickMs();
-    static uint32_t cur_total_pos = 0;
+    uint32_t cur_total_pos = 0;
 
     while (send_path_thread_status_) {
         if (is_upload_all_path_) {
-            uint32_t pos = 0, last_cur_send_pos = cur_start_pos_ + req_all_mapping_path_start_pos_,last_cur_send_len = 0,pos_limit = cur_start_pos_ + req_all_mapping_path_start_pos_;
+            uint32_t last_cur_send_pos = cur_start_pos_ + req_all_mapping_path_start_pos_,last_cur_send_len = 0,pos_limit = cur_start_pos_ + req_all_mapping_path_start_pos_,pos = pos_limit;
             LOGD("MapHandle::UploadMappingPath() cur_start_pos_[%d] last_cur_send_pos[%d]",cur_start_pos_,last_cur_send_pos);            
             while (send_path_thread_status_) {
                 MowPath buff = {};
@@ -382,13 +382,23 @@ void MapHandle::UploadMappingPath() {
             last_send_path_time = cur_time;
 
             MowPath buff = {};
-            if (PathUtil::Instance()->GetPathData(BLE_SEND_CUR_PATH_POINT_NUM, buff, cur_total_pos, true) == false) {
+            // cur_total_pos 初始化为局部变量不会导致状态丢失，因为它会在下面的接口函数中被赋值，不会在多线程中使用，不会导致数据竞争；
+            if (PathUtil::Instance()->GetPathData(BLE_SEND_CUR_PATH_POINT_NUM, buff, cur_total_pos, true) == false) { 
+                LOGW("PathUtil::Instance()->GetPathData failed!!!");
                 SleepMs(200);
                 continue;
             }
 
+            if (cur_total_pos == cur_total_pos_last_ && buff.path_id == path_id_last_) { // 避免重复上报相同的路径；
+                LOGW("cur_total_pos dont change!!!cur_total_pos[%u] cur_total_pos[%lu]",cur_total_pos,buff.path_id);
+                SleepMs(200);
+                continue;
+            }
+            path_id_last_ = buff.path_id;
+            cur_total_pos_last_ = cur_total_pos;
+
             if (is_update_last_start_pos_ && (last_start_pos_ >= cur_total_pos)){ 
-                LOGD("===============is_update_last_start_pos_ last_start_pos_[%d] cur_total_pos[%d]",last_start_pos_,cur_total_pos);
+                LOGD("is_update_last_start_pos_ last_start_pos_[%d] cur_total_pos[%d]",last_start_pos_,cur_total_pos);
                 continue;      
             }
             is_update_last_start_pos_ = false;

@@ -220,9 +220,12 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
 
     std::vector<char> lz4_buffer;
     std::vector<char> base64_buffer;
-    LDSpace::LDPath_v1 newPath;
-
-    LDSpace::PathConversion(s3_file_head, mow_path_.path_points, newPath);
+    LDSpace::LDPath_v1 newPath{0};
+    if (!LDSpace::PathConversion(s3_file_head, mow_path_.path_points, newPath)) {
+        LOGE("LDSpace::PathConversion failed!!!");
+        return false;
+    }
+    
     LDSpace::SerializationPath(newPath, lz4_buffer);
     int oldPtSize = mow_path_.path_points.size();
     int newPtSize = newPath.vecPt.size();
