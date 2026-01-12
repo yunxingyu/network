@@ -356,6 +356,7 @@ void init_fw_version() {
     ModBoardUiVerInfoFb ui_board_info;
     ModBoardCutterVerInfoFb cutter_board_info;
     ModBoardCollectorVerInfoFb collector_board_info;
+    ModLidarInfoFb lidar_info;
 
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_VERSION_INFO_FB, &main_board_info);
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_EXTEN_BOARD_VERSION_INFO_FB, &exten_board_info);
@@ -364,6 +365,7 @@ void init_fw_version() {
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_UI_VERINFO_FB, &ui_board_info);
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_CUTTER_VERINFO_FB, &cutter_board_info);
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_COLLECTOR_VERINFO_FB, &collector_board_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_LIDAR_INFO_FB, &lidar_info);
 
     fw_version.system_version   = system_version;
     fw_version.image_version    = image_version;
@@ -376,6 +378,7 @@ void init_fw_version() {
     fw_version.ui_board         = McuVersionConver(ui_board_info.app_version);
     fw_version.cutter_board     = McuVersionConver(cutter_board_info.app_version);
     fw_version.collector_board  = McuVersionConver(collector_board_info.app_version);
+    fw_version.lidar_board      = lidar_info.firmware_version;
 }
 
 void init_config() {

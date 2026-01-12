@@ -27,9 +27,10 @@ struct FwVersion {
     std::string ui_board;               // UI板版本
     std::string cutter_board;           // 割草板版本
     std::string collector_board;        // 集草框板版本
+    std::string lidar_board;            // 激光雷达板版本
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FwVersion, system_version, image_version, 
-    main_board, exten_board, rtk_base, rtk_base_module, rtk_mobile, charge_board, ui_board, cutter_board, collector_board)
+    main_board, exten_board, rtk_base, rtk_base_module, rtk_mobile, charge_board, ui_board, cutter_board, collector_board, lidar_board)
 
 extern FwVersion fw_version;                        // 固件版本
 extern ParamMonitor<int> dev_pin;                   // 设备pin码
