@@ -311,7 +311,7 @@ int TaskHandle::UploadDataToCloud(const std::string& upload_param, const char* d
 {
     LOGD("TaskHandle::UploadDataToCloud Start %s", upload_param.c_str());
 
-    if (upload_inf_ptr_->StartUpload(upload_param, data, len) == 0) {
+    if (upload_inf_ptr_->StartUpload(upload_param, data, len)) {
         LOGD("TaskHandle::UploadDataToCloud Success");
         return 0;
     } else {
@@ -324,7 +324,7 @@ int TaskHandle::UploadDataToCloud(const std::string& upload_param,const std::str
 {
     LOGD("TaskHandle::UploadDataToCloud Start %s,file_path[%s]", upload_param.c_str(),file_path.c_str());
 
-    if (upload_inf_ptr_->StartUpload(upload_param, file_path) == 0) {
+    if (upload_inf_ptr_->StartUpload(upload_param, file_path)) {
         LOGD("TaskHandle::UploadDataToCloud Success");
         return 0;
     } else {
