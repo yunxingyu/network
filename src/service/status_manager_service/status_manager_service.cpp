@@ -252,15 +252,12 @@ void StatusManagerService::IsUploadDataPoint() {
         return;
     }
 
-    // 执行上传
-    bool result = data_point_cloud_handle_obj->UploadDataPoint(TRACK_POINTS_PATH);
-    
-    if (result) {
-        LOGI("IsUploadDataPoint: upload success, file: %s", TRACK_POINTS_PATH);
-        FileParamInfo::need_upload_data_point = false;
+    if (ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) {
+        if (data_point_cloud_handle_obj->IsThreadRunning() == false) {
+            data_point_cloud_handle_obj->StartUploadThread();
+        }
     } else {
-        LOGE("IsUploadDataPoint: upload failed, file: %s", TRACK_POINTS_PATH);
-        // 上传失败时保持标志位，下次继续尝试
+        data_point_cloud_handle_obj->StopUploadThread();
     }
 }
 
