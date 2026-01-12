@@ -4,6 +4,8 @@
 #include <thread>
 #include <atomic>
 #include <mutex>
+#include <chrono>
+#include <future>
 #include "cloud_upload_inf.h"
 #include "data_common.h"
 #include "aws_s3_platform.h"
@@ -54,6 +56,6 @@ private:
     std::shared_ptr<ModelCloudStorage> upload_obj_    {nullptr};
     std::atomic<bool> thread_running_status_          {false};
     std::mutex upload_mutex_;
-    std::unique_ptr<std::thread> upload_thread_;       // 保存线程对象，用于析构时等待线程退出
+    std::future<void> upload_future_;                  // 使用 future 管理线程，支持超时等待
 };
 

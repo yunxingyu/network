@@ -18,10 +18,19 @@ DataPointCloudHandle::DataPointCloudHandle() :
 DataPointCloudHandle::~DataPointCloudHandle() {
     thread_running_status_ = false;
 
-    if (upload_thread_ && upload_thread_->joinable()) {
+    // 使用 future 的 wait_for 方法，支持超时等待
+    if (upload_future_.valid()) {
         LOGD("DataPointCloudHandle::~DataPointCloudHandle: waiting for upload thread to finish");
-        upload_thread_->join();
-        LOGD("DataPointCloudHandle::~DataPointCloudHandle: upload thread finished");
+        
+        auto status = upload_future_.wait_for(std::chrono::milliseconds(5000));
+        if (status == std::future_status::ready) {
+            try {
+                upload_future_.get();  // 获取结果，清理资源
+                LOGD("DataPointCloudHandle::~DataPointCloudHandle: upload thread finished");
+            } catch (...) {
+                LOGE("DataPointCloudHandle::~DataPointCloudHandle: exception in upload thread");
+            }
+        }
     }
 }
 
@@ -33,14 +42,31 @@ void DataPointCloudHandle::StartUploadThread() {
     if (thread_running_status_ == false) {
         LOGD("DataPointCloudHandle::StartUploadThread: starting upload thread");
         
-        // 如果之前的线程还在运行，先等待它结束
-        if (upload_thread_ && upload_thread_->joinable()) {
+        // 如果之前的线程还在运行，先等待它结束（带超时）
+        if (upload_future_.valid()) {
             LOGW("DataPointCloudHandle::StartUploadThread: previous thread still running, waiting...");
-            upload_thread_->join();
+            
+            // 设置停止标志
+            thread_running_status_ = false;
+            
+            // 使用 future 的 wait_for 方法，支持超时等待
+            auto status = upload_future_.wait_for(std::chrono::milliseconds(3000));
+            if (status == std::future_status::ready) {
+                try {
+                    upload_future_.get();  // 获取结果，清理资源
+                    LOGD("DataPointCloudHandle::StartUploadThread: previous thread finished");
+                } catch (...) {
+                    LOGE("DataPointCloudHandle::StartUploadThread: exception in previous thread");
+                }
+            } else {
+                LOGE("DataPointCloudHandle::StartUploadThread: previous thread timeout, starting new thread anyway");
+                // 超时后继续启动新线程（旧线程可能仍在运行，但会被新线程标志覆盖）
+            }
         }
         
         thread_running_status_ = true;
-        upload_thread_ = std::make_unique<std::thread>(&DataPointCloudHandle::UploadThread, this);
+        // 使用 std::async 启动线程，返回 future 对象用于管理
+        upload_future_ = std::async(std::launch::async, &DataPointCloudHandle::UploadThread, this);
     }
 }
 
