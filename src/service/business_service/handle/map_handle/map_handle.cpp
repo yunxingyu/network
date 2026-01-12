@@ -418,9 +418,10 @@ void MapHandle::UploadMappingPath() {
                 cur_start_pos = last_start_pos_ + last_send_pos_ < cur_total_pos ? last_start_pos_ + last_send_pos_ : cur_total_pos;
                 cur_send_pos  = cur_total_pos - cur_start_pos > 0 ? cur_total_pos - cur_start_pos : 0;
             }else{
-                cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
-                                ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
-                                last_start_pos_ + last_send_pos_);
+                // cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
+                //                 ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
+                //                 last_start_pos_ + last_send_pos_);
+                cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM);
                 cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
             }
             
