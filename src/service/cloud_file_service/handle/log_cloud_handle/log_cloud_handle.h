@@ -42,6 +42,13 @@ private:
      */
     void SendOneFile(int file_type);
 
+    /**
+     * @brief 上传备份DRC数据
+     * 
+     * @param file_type 
+     */
+    void SendBackupOneFile(int file_type);
+
     int UploadDataToCloud(const std::string &upload_param, const std::string &file_path);
 
     bool GetUploadLogInfo(int file_type, const std::string &root_dir, const std::string &filename, S3Protocol::UploadFileRequest &upload_request, std::string &err_msg);
