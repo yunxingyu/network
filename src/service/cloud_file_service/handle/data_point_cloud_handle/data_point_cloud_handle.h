@@ -16,9 +16,7 @@ class DataPointCloudHandle
 {
 public:
     DataPointCloudHandle();
-    ~DataPointCloudHandle() {
-        thread_running_status_ = false;
-    }
+    ~DataPointCloudHandle();
 
     void OnInit();
 
@@ -56,5 +54,6 @@ private:
     std::shared_ptr<ModelCloudStorage> upload_obj_    {nullptr};
     std::atomic<bool> thread_running_status_          {false};
     std::mutex upload_mutex_;
+    std::unique_ptr<std::thread> upload_thread_;       // 保存线程对象，用于析构时等待线程退出
 };
 

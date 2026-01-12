@@ -15,6 +15,16 @@ DataPointCloudHandle::DataPointCloudHandle() :
     LOGW("DataPointCloudHandle: upload_obj_:%p", upload_obj_.get());
 }
 
+DataPointCloudHandle::~DataPointCloudHandle() {
+    thread_running_status_ = false;
+
+    if (upload_thread_ && upload_thread_->joinable()) {
+        LOGD("DataPointCloudHandle::~DataPointCloudHandle: waiting for upload thread to finish");
+        upload_thread_->join();
+        LOGD("DataPointCloudHandle::~DataPointCloudHandle: upload thread finished");
+    }
+}
+
 void DataPointCloudHandle::OnInit() {}
 
 void DataPointCloudHandle::StartUploadThread() {
@@ -22,8 +32,15 @@ void DataPointCloudHandle::StartUploadThread() {
     
     if (thread_running_status_ == false) {
         LOGD("DataPointCloudHandle::StartUploadThread: starting upload thread");
+        
+        // 如果之前的线程还在运行，先等待它结束
+        if (upload_thread_ && upload_thread_->joinable()) {
+            LOGW("DataPointCloudHandle::StartUploadThread: previous thread still running, waiting...");
+            upload_thread_->join();
+        }
+        
         thread_running_status_ = true;
-        std::thread(&DataPointCloudHandle::UploadThread, this).detach();
+        upload_thread_ = std::make_unique<std::thread>(&DataPointCloudHandle::UploadThread, this);
     }
 }
 
