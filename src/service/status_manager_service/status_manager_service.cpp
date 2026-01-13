@@ -66,6 +66,8 @@ void StatusManagerService::StartMonitor() {
     }
 
     std::thread(&StatusManagerService::ParamMonitorThread, this).detach();
+
+    std::thread(&StatusManagerService::FileTransferManagerThread, this).detach();
 }
 
 void StatusManagerService::ReqUpdateAllStatus() {
@@ -94,6 +96,23 @@ void StatusManagerService::ParamMonitorThread() {
             continue;
         }
 
+        // 检查静默升级（凌晨0:00~3:00每小时检查一次）
+        CheckSilentOtaUpgrade();
+
+        // TODO: 该流程放置在结尾，因为上报状态会重置状态更改标志位
+        IsReportStatus();
+        std::this_thread::sleep_for(std::chrono::milliseconds(200)); // 太慢会影响按钮反馈
+    }
+}
+
+void StatusManagerService::FileTransferManagerThread() {
+    LOGD("FileTransferManagerThread start");
+    while (is_monitor_thread_running_) {
+        if (MachineInfo::url_prefix == "") {
+            SleepMs(1000);
+            continue;
+        }
+
         IsUploadMapData();
 
         IsUploadForbidData();
@@ -104,12 +123,7 @@ void StatusManagerService::ParamMonitorThread() {
 
         IsStartUploadLog();
 
-        // 检查静默升级（凌晨0:00~3:00每小时检查一次）
-        CheckSilentOtaUpgrade();
-
-        // TODO: 该流程放置在结尾，因为上报状态会重置状态更改标志位
-        IsReportStatus();
-        std::this_thread::sleep_for(std::chrono::milliseconds(200)); // 太慢会影响按钮反馈
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
     }
 }
 
