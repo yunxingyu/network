@@ -59,6 +59,8 @@ private:
 
     void RequestDevEnvThread();
 
+    void FileTransferManagerThread();
+
     void IsStartUploadLog();
 
     void IsReportStatus();
