@@ -337,7 +337,7 @@ namespace Net {
         // 设置最小 TLS 版本为 1.3，将使用 "AWS-CRT-SDK-TLSv1.3-2023" 策略
         // 该策略仅支持 TLS 1.3，优先使用 AES-128-GCM (TLS_AES_128_GCM_SHA256)
         // 注意：如果服务器不支持 TLS 1.3，连接将失败
-        tlsConnectionOptions.SetMinimumTlsVersion(AWS_IO_TLSv1_3);
+        tlsConnectionOptions.SetMinimumTlsVersion(AWS_IO_TLSv1_2);
         // 设置密码套件偏好：使用系统默认策略
         // TLS 1.3 策略包含的 cipher suite（按优先级）：
         // 1. TLS_AES_128_GCM_SHA256 (最高优先级，AES-128-GCM)
