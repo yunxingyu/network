@@ -330,6 +330,7 @@ int MapHandle::exec_handle(LDCtrlCmd::CleanMode& data)
     return 1;
 }
 
+// 1、已删除冗余逻辑与变量；2、条件判断逻辑作了优化；
 void MapHandle::UploadMappingPath() {
     LOGD("MapHandle::UploadMappingPath() =========");
     uint64_t last_send_path_time = GetCurrentTickMs();
