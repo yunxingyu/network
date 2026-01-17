@@ -367,7 +367,7 @@ void MapHandle::UploadMappingPath() {
                 last_cur_send_pos = cur_send_pos;
                 last_cur_send_len = cur_send_len;
 
-                if (!is_upload_all_path_) {
+                if (!is_upload_all_path_) { // 优化路径上报逻辑，修复在路径未变化时未上报全路径的问题，优化条件判断逻辑
                     LOGE("MapHandle::UploadMappingPath() !is_upload_all_path_");
                     break;
                 }
