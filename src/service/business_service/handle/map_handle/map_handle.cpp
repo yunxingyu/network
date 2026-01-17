@@ -334,7 +334,6 @@ void MapHandle::UploadMappingPath() {
     LOGD("MapHandle::UploadMappingPath() =========");
     uint64_t last_send_path_time = GetCurrentTickMs();
     uint32_t cur_total_pos = 0;
-    bool is_break_upload_all_path = false; // 解决路径不变时APP需要全路径却没上报的问题；
     while (send_path_thread_status_) {
         if (is_upload_all_path_) {
             uint32_t last_cur_send_pos = cur_start_pos_ + req_all_mapping_path_start_pos_,last_cur_send_len = 0,pos_limit = cur_start_pos_ + req_all_mapping_path_start_pos_,pos = pos_limit;
@@ -345,15 +344,8 @@ void MapHandle::UploadMappingPath() {
                     is_upload_all_path_ = false;
                     if (buff.path_len == 0) {
                         LOGW("MapHandle::UploadMappingPath() buff.path_len = 0!!!");
-                        is_break_upload_all_path = true;
                         break;
                     }
-                }
-
-                if (!is_upload_all_path_) {
-                    is_break_upload_all_path = true;
-                    LOGE("MapHandle::UploadMappingPath() !is_upload_all_path_");
-                    break;
                 }
 
                 if (pos_limit >= pos) // 等待路径更新
@@ -375,6 +367,11 @@ void MapHandle::UploadMappingPath() {
                 last_cur_send_pos = cur_send_pos;
                 last_cur_send_len = cur_send_len;
 
+                if (!is_upload_all_path_) {
+                    LOGE("MapHandle::UploadMappingPath() !is_upload_all_path_");
+                    break;
+                }
+
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
             is_upload_all_path_ = false;
@@ -392,8 +389,7 @@ void MapHandle::UploadMappingPath() {
                 continue;
             }
 
-            if (cur_total_pos == cur_total_pos_last_ && buff.path_id == path_id_last_ && !is_break_upload_all_path) { // 避免重复上报相同的路径；
-                is_break_upload_all_path = false;
+            if (cur_total_pos == cur_total_pos_last_ && buff.path_id == path_id_last_) { // 避免重复上报相同的路径；
                 LOGW("cur_total_pos dont change!!!cur_total_pos[%u] cur_total_pos[%lu]",cur_total_pos,buff.path_id);
                 SleepMs(200);
                 continue;
