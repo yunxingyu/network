@@ -378,7 +378,7 @@ void init_fw_version() {
     fw_version.ui_board         = McuVersionConver(ui_board_info.app_version);
     fw_version.cutter_board     = McuVersionConver(cutter_board_info.app_version);
     fw_version.collector_board  = McuVersionConver(collector_board_info.app_version);
-    fw_version.lidar_board      = lidar_info.firmware_version;
+    fw_version.lidar_board      = lidar_info.trans_firmware_version;
 }
 
 void init_config() {
