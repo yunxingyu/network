@@ -4,6 +4,13 @@
 #include <string>
 
 namespace LDSpace {
+    // AT指令执行结果
+    enum AT_CMD_RESULT {
+        AT_CMD_RESULT_NULL = 0,      // 无效
+        AT_CMD_RESULT_SUCCESS = 1,   // 成功
+        AT_CMD_RESULT_FAILED = 2,    // 失败
+        AT_CMD_RESULT_TIMEOUT = 3,   // 超时
+    };
 
     class LD4GModuleManager {
     public:
@@ -43,8 +50,14 @@ namespace LDSpace {
         int Check4GRegisterStatus()  {return m_4g_register_status_;}
 
     private:
-        // 发送AT指令，回复放在response中
-        bool sendATCommandAndCheckResult(const std::string &atCmd, std::string &response);
+        /**
+         * @brief 发送AT指令，回复放在response中
+         * 
+         * @param atCmd 
+         * @param response 
+         * @return AT_CMD_RESULT 
+         */
+        AT_CMD_RESULT sendATCommandAndCheckResult(const std::string &atCmd, std::string &response);
 
         // 重启4G模块
         bool reset4GModule();
@@ -61,13 +74,28 @@ namespace LDSpace {
         // 检测网络状态 .为true表示网络正常
         bool netStatusIsOk();
 
-        void checkout4GStatus();
+        /**
+         * @brief 读取4G模块状态
+         * 读取+CEREG: 注册状态
+         * 读取+CSQ: 信号强度
+         * 读取+QCCID: 卡号
+         * 读取+CGDCONT: 网络配置
+         * 
+         * @return AT_CMD_RESULT 
+         */
+        AT_CMD_RESULT checkout4GStatus();
 
         void praseCEREG(const std::string &str);
         void praseCSQ(const std::string &str);
         void praseQCCID(const std::string &str);
 
-        void dealRebootAlgorithmBoard();
+        /**
+         * @brief 处理重启算法板逻辑
+         * 
+         * @param is_force_reset 是否强制重启 true: 强制重启 false: 正常重启
+         * @return void
+         */
+        void dealRebootAlgorithmBoard(bool is_force_reset = false);
         long long getPrevResetTime();
         bool setResetTime(long long ts, int flag);
 
