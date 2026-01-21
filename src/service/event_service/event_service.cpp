@@ -611,22 +611,46 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
         if (ctrl_handle) {
             ctrl_handle->Set_factory_test_flag(false);
         }
-        ModVslamFactoryTestFb *data = (ModVslamFactoryTestFb *)(msg.data);
-        LOGD("VslamFactoryTestFb: %d, %f, %f, %f, %f, %f, %f, %f, %f", data->status, data->err_dis[0], data->err_dis[1], data->err_dis[2], data->err_dis[3],
-             data->err_angle[0], data->err_angle[1], data->err_angle[2], data->err_angle[3]);
 
-        nlohmann::json vslamTest;
-        vslamTest["status"] = data->status;
-        vslamTest["err_dis"] = nlohmann::json::array();  // 初始化一个空数组
-        vslamTest["err_angle"] = nlohmann::json::array(); 
-        for (int i = 0; i < 4; i++) {
-            vslamTest["err_dis"].push_back(data->err_dis[i]);
-            vslamTest["err_angle"].push_back(data->err_angle[i]);
-        }
-        auto ble_obj = ModelManager::Instance()->BleModel();
-        if (ble_obj) {
-            std::string json_string = vslamTest.dump();
-            ble_obj->PubData(LD_BLE_CMD_ALGORITHM_FACTORY_TEST, (char *)json_string.c_str(), json_string.size());
+        ModProductInfoFb product_info_{0};
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info_);
+        if (product_info_.is_use_rtk != 0) {
+            ModVslamFactoryTestFb *data = (ModVslamFactoryTestFb *)(msg.data);
+            LOGD("VslamFactoryTestFb: %d, %f, %f, %f, %f, %f, %f, %f, %f", data->status, data->err_dis[0], data->err_dis[1], data->err_dis[2], data->err_dis[3],
+                 data->err_angle[0], data->err_angle[1], data->err_angle[2], data->err_angle[3]);
+
+            nlohmann::json vslamTest;
+            vslamTest["status"] = data->status;
+            vslamTest["err_dis"] = nlohmann::json::array(); // 初始化一个空数组
+            vslamTest["err_angle"] = nlohmann::json::array();
+            for (int i = 0; i < 4; i++) {
+                vslamTest["err_dis"].push_back(data->err_dis[i]);
+                vslamTest["err_angle"].push_back(data->err_angle[i]);
+            }
+            auto ble_obj = ModelManager::Instance()->BleModel();
+            if (ble_obj) {
+                std::string json_string = vslamTest.dump();
+                ble_obj->PubData(LD_BLE_CMD_ALGORITHM_FACTORY_TEST, (char *)json_string.c_str(), json_string.size());
+            }
+        } else if (product_info_.is_use_lidar != 0) {
+            ModLSlamFactoryTestFb *data = (ModLSlamFactoryTestFb *)(msg.data);
+            LOGI("%d, %f, %f, %f, %f, %f, %f, %f", data->status, data->error_radius, data->error_x, data->error_y, data->direction_z,
+                data->inliers_weight_ratio,data->surface_distance,data->surface_distance_rmse);
+            nlohmann::json lslamTest;
+            lslamTest["status"] = data->status;
+            lslamTest["error_radius"] = data->error_radius;
+            lslamTest["error_x"] = data->error_x;
+            lslamTest["error_y"] = data->error_y;
+            lslamTest["direction_z"] = data->direction_z;
+            lslamTest["inliers_weight_ratio"] = data->inliers_weight_ratio;
+            lslamTest["surface_distance"] = data->surface_distance;
+            lslamTest["surface_distance_rmse"] = data->surface_distance_rmse;
+
+            auto ble_obj = ModelManager::Instance()->BleModel();
+            if (ble_obj) {
+                std::string json_string = lslamTest.dump();
+                ble_obj->PubData(LD_BLE_CMD_ALGORITHM_FACTORY_TEST, (char *)json_string.c_str(), json_string.size());
+            }
         }
     }
 }
