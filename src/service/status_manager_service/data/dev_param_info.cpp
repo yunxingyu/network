@@ -192,7 +192,9 @@ void get_all_status(nlohmann::json& root_json) {
     {
         ModUIKeyFb ui_key_mod;
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_KEY_FB, &ui_key_mod);
-        ui_lock_key = ui_key_mod.lock_key;
+        ModKeyPinFb key_pin_mod;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_KEY_PIN_FB, &key_pin_mod);
+        ui_lock_key = ui_key_mod.lock_key || key_pin_mod.lock_key;
         nlohmann::json json_temp;
         json_temp["value"] = ui_lock_key();
         json_temp["time"] = GetSystemTickMs();
@@ -286,7 +288,9 @@ void get_changed_status(nlohmann::json& root_json) {
     {
         ModUIKeyFb ui_key_mod;
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_KEY_FB, &ui_key_mod);
-        ui_lock_key = ui_key_mod.lock_key;
+        ModKeyPinFb key_pin_mod;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_KEY_PIN_FB, &key_pin_mod);
+        ui_lock_key = ui_key_mod.lock_key || key_pin_mod.lock_key;
         if (ui_lock_key) {
             ui_lock_key.reset();
             nlohmann::json json_temp;
