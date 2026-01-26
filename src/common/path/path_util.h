@@ -16,20 +16,27 @@
 #define IOT_MAP_FILE_DIR            "/mnt/UDISK/mp_data/map.txt"
 #define IOT_PATH_FILE_DIR           "/mnt/UDISK/mp_data/path.txt"
 
-#define LD_PATH_DATA_HEAD_VERSION 2 // 修改LdPathDataHead需要增加版本号，2在1的基础上增加了task_type；
+/**
+ * @brief 修改LdPathDataHead需要增加版本号
+ * 1.初始版本
+ * 2.增加了task_type
+ * 3.增加了clean_time
+ */
+#define LD_PATH_DATA_HEAD_VERSION 3
+
 /**
  * @brief 路径数据头
  * 实时路径与历史路径复用
  */
 typedef struct {
 	uint8_t head_len;     // 头部长度 sizeof(LdPathDataHead)
-	uint8_t version;      // 协议版本号 1->2->3...
-	uint8_t point_size;   // 单个路径点大小 sizeof(Point2D)
+	uint8_t version;      // 协议版本号 LD_PATH_DATA_HEAD_VERSION
+	uint8_t point_size;   // 单个路径点大小 sizeof(Point2DForShow_v2)
     uint8_t task_type;    // 参考NaviSubMode
     uint16_t phi;         // -3140 - 3140
     uint32_t total_pos;   // 本包路径点个数 历史路径为全部路径点个数
 	uint32_t start_pos;   // 当前包路径起始点数 0[全部]
-	uint64_t path_id;     // 与一次清扫id绑定 
+	uint64_t path_id;     // 与一次清扫id绑定
 } LdPathDataHead;
 
 // 建图路径
