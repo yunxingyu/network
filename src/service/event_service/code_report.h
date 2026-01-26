@@ -384,6 +384,13 @@ const std::map<EV_ID, int> error_map {
     {EV_LIDAR_LOW_TEMP,                         2111},      // 雷达低温异常
     {EV_LIDAR_HIGH_TEMP,                        2112},      // 雷达高温异常
     {EV_LIDAR_INTENSITY_19_ERROR,               2113},      // 雷达近距离障碍物
+    {EV_ERROR_MILLIMETER_WAVE_BREAK,               2114},      // 毫米波损坏或断线
+    {EV_ERROR_MILLIMETER_WAVE_BLIND_LONGTIME,      2115},      // 毫米波长时间盲区触发
+    {EV_ERROR_MILLIMETER_WAVE_NO_IRON,             2116},      // 毫米波无底部铁片
+    {EV_ERROR_UP_OC_BREAK,                         2118},      // 上行光耦损坏 
+    {EV_ERROR_DOWN_OC_BREAK,                       2119},      // 下行光耦损坏
+    {EV_ERROR_GRASS_HALL_BREAK,                    2120},      // 集草框霍尔损坏
+    {EV_ERROR_DEFLECTOR_HALL_BREAK,                2121},      // 挡草板霍尔损坏
 
 };
 
