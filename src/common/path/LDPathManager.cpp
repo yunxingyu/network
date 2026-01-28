@@ -190,7 +190,8 @@ namespace LDSpace {
             // 由于已经是降采样后的，这里直接填就好了。
             out_path.vecPt.push_back({static_cast<int16_t>(curr.x / 10),
                                       static_cast<int16_t>(curr.y / 10),
-                                      curr.type});
+                                      curr.type,
+                                      curr.clean_time});
         }
         // 更新 header 字段
         out_head.total_pos = static_cast<int32_t>(out_path.vecPt.size());

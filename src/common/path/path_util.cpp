@@ -193,7 +193,8 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
         return false;
     }
-    LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d",total_pos, total_pos_old, total_pos_new, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos);
+    LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d,shmpath_len:%d",
+        total_pos, total_pos_old, total_pos_new, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos, sizeof(Point2DForShow));
 
     LogCoordinate(mow_path_,std::string("GetMowPathData"));
 
@@ -279,17 +280,17 @@ void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
             std::to_string(static_cast<int>(p.type)) + std::string("),") + ' ';
     if (!buf.empty()) buf.pop_back();              // 去掉末尾多余空格
     // LOGD("************************ %s path_points[%s]",tag.c_str(),buf.c_str());
-    std::size_t chunk = 4096;
-    const std::size_t total = buf.size();
-    const std::size_t parts = (total + chunk - 1) / chunk;
-    for (std::size_t i = 0; i < parts; ++i) {
-        std::size_t off = i * chunk;
-        std::size_t len = (off + chunk < total) ? chunk : total - off;
-        // // 用任何日志库/printf 均可
-        // printf("[%s][%zu/%zu]%.*s\n", tag, i + 1, parts,
-        //        static_cast<int>(len), str.data() + off);
-        LOGD("************************ %s path_points[%.*s]",tag.c_str(),len,buf.data() + off);
-    }    
+    // std::size_t chunk = 4096;
+    // const std::size_t total = buf.size();
+    // const std::size_t parts = (total + chunk - 1) / chunk;
+    // for (std::size_t i = 0; i < parts; ++i) {
+    //     std::size_t off = i * chunk;
+    //     std::size_t len = (off + chunk < total) ? chunk : total - off;
+    //     // // 用任何日志库/printf 均可
+    //     // printf("[%s][%zu/%zu]%.*s\n", tag, i + 1, parts,
+    //     //        static_cast<int>(len), str.data() + off);
+    //     LOGD("************************ %s path_points[%.*s]",tag.c_str(),len,buf.data() + off);
+    // }
 }
 
 bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
