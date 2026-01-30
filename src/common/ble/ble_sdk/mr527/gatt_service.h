@@ -16,11 +16,12 @@
 #include "bluetooth/hci_lib.h"
 #include <functional>
 #include <mutex>
+#include "gatt_abstract.h"
 
-#define LD_BLE_LOG              "/mnt/UDISK/mp_data/ble_logs/btmg.log"
-#define BLE_START_CMD           "/etc/bluetooth/bt_init.sh ble_start"
-#define BLE_STOP_CMD            "/etc/bluetooth/bt_init.sh stop"
-#define MACHINE_INFO_PATH       "/oem/bin/sys_data/factory/machine_info.json"
+// #define LD_BLE_LOG              "/mnt/UDISK/mp_data/ble_logs/btmg.log"
+// #define BLE_START_CMD           "/etc/bluetooth/bt_init.sh ble_start"
+// #define BLE_STOP_CMD            "/etc/bluetooth/bt_init.sh stop"
+// #define MACHINE_INFO_PATH       "/oem/bin/sys_data/factory/machine_info.json"
 
 #define DEFAULT_SERVICE_UUID    ((char *)"FFF0")
 #define DEFAULT_CHAR_UUID1      ((char *)"FFF2")
@@ -37,7 +38,7 @@ typedef std::function<void(gatts_desc_read_req_t *desc_read)>                   
 typedef std::function<void(gatts_desc_write_req_t *desc_write)>                     BTDescWriteReqCallback;
 typedef std::function<void(gatts_send_indication_t *send_ind)>                      BTSendIndicationCallback;
 
-class GattServer {
+class GattServer : GattAbstract {
 public:
     GattServer(const GattServer &GattServer) = delete;
     GattServer &operator=(const GattServer &GattServer) = delete;
@@ -50,19 +51,19 @@ public:
      * @param ble_name_chr 蓝牙名字
      * @param ble_broadcast 蓝牙广播内容
      */
-    void Init(char *ble_name_chr = nullptr, char *ble_broadcast = nullptr);
+    void Init(char *ble_name_chr = nullptr, char *ble_broadcast = nullptr) override;
 
     /**
      * @brief 关闭蓝牙服务
      */
-    void Stop();
+    void Stop() override;
 
     /**
      * @brief 打开蓝牙广播
      * @return true 成功
      * @return false 失败
      */
-    bool BroadCast();
+    bool BroadCast() override;
 
     /**
      * @brief 构造一个新的 bt gatt 服务器注册
@@ -104,7 +105,7 @@ public:
      * @param len 
      * @return int 
      */
-    int BtSendNotify(int attr_handle, char *data, int len);
+    int BtSendNotify(int attr_handle, char *data, int len) override;
 
     /**
      * @brief Server回复Client写请求
@@ -116,7 +117,7 @@ public:
      * @brief 注册GATT蓝牙连接事件相关回调函数
      * @param callback 
      */
-    void RegisterBtConnectionCallback(BTConnectionCallBack callback);
+    void RegisterBtConnectionCallback(BTConnectionCallBack callback) override;
 
     /**
      * @brief 注册添加GATT服务回调函数
@@ -146,7 +147,7 @@ public:
      * @brief 注册远程设备写入特征数据回调函数
      * @param callback 
      */
-    void RegisterBTWriteMsgCallback(BTWriteMsgCallback callback);
+    void RegisterBTWriteMsgCallback(BTWriteMsgCallback callback) override;
 
     /**
      * @brief 注册远程设备读取描述符数据回调函数
@@ -254,5 +255,3 @@ private:
     char ble_name_[16]           = {0};
     char broadcast_info_[64]     = {0};
 };
-
-#define BLE_SERVICE GattServer::GetInstance()

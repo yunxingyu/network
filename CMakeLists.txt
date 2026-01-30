@@ -26,5 +26,23 @@ ELSE()
     add_subdirectory(${TOP_CMAKE_DIR}/network/product/aws)
 ENDIF()
 
+#对平台进行判断
+IF(NOT DEFINED PLATFORM_rk3576)
+    option (PLATFORM_rk3576       "Use Pockchip  rk3576 Platform"       OFF)
+ENDIF()
+IF(NOT DEFINED PLATFORM_mr527)
+    option (PLATFORM_mr527        "Use SigmaStar mr527 Platform"        OFF)
+ENDIF()
+if(PLATFORM_rk3576)
+    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
+    ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/include/)
+    MESSAGE(STATUS "============== Building with PLATFORM_rk3576")
+elseif(PLATFORM_mr527)
+    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
+    ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/mr527/include/
+    ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/mr527/)
+    MESSAGE(STATUS "============== Building with PLATFORM_mr527")
+endif()
+
 MESSAGE(STATUS "Building with IoT platform: ${IOT_PLATFORM} (${IOT_PLATFORM_NAME})")
 

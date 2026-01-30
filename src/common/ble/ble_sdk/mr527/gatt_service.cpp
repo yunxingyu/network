@@ -171,23 +171,23 @@ bool GattServer::BroadCast() {
 }
 
 void GattServer::BtConnectionCb(char *addr, gatts_connection_event_t event, int err) {
-    BLE_SERVICE->bt_connection_callback_(addr, event, err);
+    GattServer::GetInstance()->bt_connection_callback_(addr, event, err);
 }
 
 void GattServer::BtAddSvcMsgCb(gatts_add_svc_msg_t *p_data) {
-    BLE_SERVICE->bt_gatts_add_service_callback_(p_data);
+    GattServer::GetInstance()->bt_gatts_add_service_callback_(p_data);
 }
 
 void GattServer::BtAddCharMsgCb(gatts_add_char_msg_t *p_data) {
-    BLE_SERVICE->bt_gatts_add_char_callback_(p_data);
+    GattServer::GetInstance()->bt_gatts_add_char_callback_(p_data);
 }
 
 void GattServer::BtAddDescMsgCb(gatts_add_desc_msg_t *p_data) {
-    BLE_SERVICE->bt_gatts_add_desc_callback_(p_data);
+    GattServer::GetInstance()->bt_gatts_add_desc_callback_(p_data);
 }
 
 void GattServer::BtReadMsgCb(gatts_char_read_req_t *char_read) {
-    BLE_SERVICE->bt_gatts_char_read_req_callback_(char_read);
+    GattServer::GetInstance()->bt_gatts_char_read_req_callback_(char_read);
 }
 
 void GattServer::BtWriteRequestCb(gatts_char_write_req_t *char_write) {
@@ -201,23 +201,23 @@ void GattServer::BtWriteRequestCb(gatts_char_write_req_t *char_write) {
     //     bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
     // }
 
-    BLE_SERVICE->bt_gatts_char_write_req_callback_(char_write);
+    GattServer::GetInstance()->bt_gatts_char_write_req_callback_(char_write);
 
     if (char_write->need_rsp) {
-        BLE_SERVICE->SendWriteResponse(char_write);
+        GattServer::GetInstance()->SendWriteResponse(char_write);
     }
 }
 
 void GattServer::BtDescReadReqCb(gatts_desc_read_req_t *desc_read) {
-    BLE_SERVICE->bt_gatts_desc_read_req_callback_(desc_read);
+    GattServer::GetInstance()->bt_gatts_desc_read_req_callback_(desc_read);
 }
 
 void GattServer::BtDescWriteReqCb(gatts_desc_write_req_t *desc_write) {
-    BLE_SERVICE->bt_gatts_desc_write_req_callback_(desc_write);
+    GattServer::GetInstance()->bt_gatts_desc_write_req_callback_(desc_write);
 }
 
 void GattServer::BtSendIndicationCb(gatts_send_indication_t *send_ind) {
-    BLE_SERVICE->bt_gatts_send_indication_callback_(send_ind);
+    GattServer::GetInstance()->bt_gatts_send_indication_callback_(send_ind);
 }
 
 void GattServer::RegisterBtServer() {
@@ -428,7 +428,7 @@ void GattServer::DefaultBtWriteRequestCb(gatts_char_write_req_t *char_write) {
     }
 
     if (char_write->need_rsp) {
-        BLE_SERVICE->SendWriteResponse(char_write);
+        GattServer::GetInstance()->SendWriteResponse(char_write);
     }
 }
 

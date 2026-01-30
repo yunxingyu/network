@@ -12,7 +12,7 @@
 #include "ld_ble_protocol.h"
 #include "event_bus.h"
 #include "model_ble.h"
-#include "gatt_service.h"
+#include "ble_service.h"
 #include "ble_task.h"
 #include "ble_package_processor.h"
 #include <functional>

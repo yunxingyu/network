@@ -6,7 +6,7 @@
 #include "date_time.h"
 #include "event_service.h"
 #include "file_utils.h"
-#include "gatt_service.h"
+#include "ble_service.h"
 #include "ld_log.h"
 #include <cstdio>
 #include "ble_file_transfer.h"
