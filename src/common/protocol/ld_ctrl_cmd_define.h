@@ -61,7 +61,9 @@ REGISTER_PROTOCOL (
     MultiMapCtl,
     NestMowStart,
     NestMowStop,
-    MowRegularCtrl
+    MowRegularCtrl,
+    CtlRtkBaseSet,
+    ReqRtkBaseInfo
 )
 
 } // namespace name

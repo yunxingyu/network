@@ -32,6 +32,7 @@
 #include "cloud_download_inf.h"
 #include <unordered_set>
 #include "map_area_json.h"
+#include "rtk_manager.h"
 
 namespace fs = std::filesystem;
 
@@ -119,6 +120,7 @@ EventBusService::EventBusService() {
         {EV_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
         {EV_UI_BORAD_INFO_REQUEST, std::bind(&EventBusService::ev_ui_info_request_handle, this, std::placeholders::_1)},
         {EV_UPDATE_TRACK_POINT, std::bind(&EventBusService::ev_update_track_point_handle, this, std::placeholders::_1)},
+        {EV_UPDATE_RTK_BASE_INFO, std::bind(&EventBusService::ev_update_rtk_base_info_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -1062,4 +1064,18 @@ void EventBusService::ev_ui_info_request_handle(EvMsg& msg) {
 void EventBusService::ev_update_track_point_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_update_track_point_handle");
     FileParamInfo::need_upload_data_point = true;
+}
+
+void EventBusService::ev_update_rtk_base_info_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_update_rtk_base_info_handle");
+    if (msg.data_len > 0) {
+        uint64_t rtk_id = GetSystemTickMs();
+        if (RTK_MANAGER_OBJ->BuildRtkFilePacket(msg.data, msg.data_len, rtk_id) == true) {
+            LOGD("BuildRtkFilePacket success");
+            FileParamInfo::rtk_id = rtk_id;
+            FileParamInfo::rtk_state = UPLOAD_IN_PROGRESS;
+        } else {
+            LOGD("BuildRtkFilePacket fail");
+        }
+    }
 }

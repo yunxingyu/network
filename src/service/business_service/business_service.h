@@ -104,6 +104,9 @@ public:
     int exec_handle(LDCtrlCmd::MowRegularCtrl data);
 
     int exec_handle(LDCtrlCmd::MultiMapCtl data);
+
+    int exec_handle(LDCtrlCmd::CtlRtkBaseSet data);
+    int exec_handle(LDCtrlCmd::ReqRtkBaseInfo data);
     
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};

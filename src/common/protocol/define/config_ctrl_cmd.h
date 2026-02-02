@@ -119,6 +119,22 @@ struct VoiceSet
 struct GetAllProperty
 {};
 
+/**
+ * @brief 设置RTK基站
+ * @param rtk_base_state RTK基站选择 1 自建站| 2 nrtk站| 3 自建站+nrtk站
+ * @param nrtk_base_sdk NRTK基站厂商选择 1 六分SDK| 2 华测SDK| 3 真点SDK
+ */
+struct CtlRtkBaseSet {
+    std::optional<int> rtk_base_state;
+    std::optional<int> nrtk_base_sdk;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CtlRtkBaseSet, rtk_base_state, nrtk_base_sdk)
+
+/**
+ * @brief 请求RTK星图信息
+ */
+struct ReqRtkBaseInfo {};
+
 }
 
 #pragma pack(pop)

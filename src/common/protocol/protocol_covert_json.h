@@ -648,6 +648,16 @@ public:
         LOGD("MultiMapCtl. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         JSON_TO_PROTOCOL(protocol_data, data)
     }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, CtlRtkBaseSet &protocol_data) {
+        LOGD("CtlRtkBaseSet recv msg: %s", data);
+        JSON_TO_PROTOCOL(protocol_data, data)
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqRtkBaseInfo &protocol_data) {
+        LOGD("ReqRtkBaseInfo recv msg: %s", data);
+        return true;
+    }
 };
 
 }

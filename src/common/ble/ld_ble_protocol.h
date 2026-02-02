@@ -69,6 +69,8 @@ typedef enum {
     LD_BLE_CMD_PERCEPTION_OBSTACLE          = 0x1B,     // 感知障碍物配置
     LD_BLE_CMD_CTL_NEST_PARAM               = 0x1C,     // 窝边草参数调节
     LD_BLE_CMD_CTL_DEVICE_CONFIG            = 0x1D,     // 设备配置
+    LD_BLE_CMD_CTL_RTK_BASE_SET             = 0x1E,     // RTK基站设置
+    LD_BLE_CMD_REQ_RTK_BASE_INFO            = 0x1F,     // 请求RTK基站信息
 
     LD_BLE_CMD_BUILD_MAPPING                = 0x30,     // 建图指令
     LD_BLE_CMD_BUILD_FORBID                 = 0x31,     // 禁区指令
@@ -173,6 +175,8 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_SET_AREA,                 Protocol::EU_IotCmd::IOT_CMD_MAP_AREA_SET},
     {LdBleByteCmd::LD_BLE_CMD_SET_REGULAR,              Protocol::EU_IotCmd::IOT_CMD_TASK_MOW_REGULAR},
     {LdBleByteCmd::LD_BLE_CMD_MULTI_MAP,                Protocol::EU_IotCmd::IOT_CMD_MULTI_MAP_CTL},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_RTK_BASE_SET,         Protocol::EU_IotCmd::IOT_CMD_CTL_RTK_BASE_SET},
+    {LdBleByteCmd::LD_BLE_CMD_REQ_RTK_BASE_INFO,        Protocol::EU_IotCmd::IOT_CMD_REQ_RTK_BASE_INFO},
 };
 
 struct LDBleData {
