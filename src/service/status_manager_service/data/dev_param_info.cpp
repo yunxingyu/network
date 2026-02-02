@@ -14,6 +14,7 @@
 #include <array>
 #include "dev_shm.h"
 #include "comm_version.h"
+#include "carrier_io.h"
 
 namespace fs = std::filesystem;
 namespace DevParamInfo
@@ -42,6 +43,8 @@ ParamMonitor<int> nest_cutter_height    {50};
 ParamMonitor<int> nest_pobctl_switch    {1};
 ParamMonitor<int> nest_pobctl_level     {1};
 ParamMonitor<int> ui_lock_key           {0};
+ParamMonitor<int> grass_bag_in_position     {0};
+ParamMonitor<int> grass_shield_in_position  {0};
 
 ParamMonitor<int> voice_status_id           {0};  
 ParamMonitor<std::string> voice_status      {""};
@@ -200,6 +203,14 @@ void get_all_status(nlohmann::json& root_json) {
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"ui_lock", json_temp} });
     }
+
+    {
+        nlohmann::json json_temp;
+        json_temp["grass_bag_in_position"] = CarrierIo::IsGrassBagInPosition();
+        json_temp["grass_shield_in_position"] = CarrierIo::IsGrassShieldInPosition();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({ {"grass_state", json_temp} });
+    }
 }
 
 void get_changed_status(nlohmann::json& root_json) {
@@ -297,6 +308,20 @@ void get_changed_status(nlohmann::json& root_json) {
             json_temp["value"] = ui_lock_key();
             json_temp["time"] = GetSystemTickMs();
             root_json.merge_patch({{"ui_lock", json_temp}});
+        }
+    }
+
+    {
+        grass_bag_in_position = CarrierIo::IsGrassBagInPosition();
+        grass_shield_in_position = CarrierIo::IsGrassShieldInPosition();
+        if (grass_bag_in_position || grass_shield_in_position) {
+            grass_bag_in_position.reset();
+            grass_shield_in_position.reset();
+            nlohmann::json json_temp;
+            json_temp["grass_bag_in_position"] = grass_bag_in_position();
+            json_temp["grass_shield_in_position"] = grass_shield_in_position();
+            json_temp["time"] = GetSystemTickMs();
+            root_json.merge_patch({ {"grass_state", json_temp} });
         }
     }
 }
