@@ -515,6 +515,12 @@ int ParamHandle::exec_handle(LDCtrlCmd::DeviceConfig& data) {
         nret = 1;
         LOGD("camera_switch:%d", value);
     }
+    if (data.child_lock_switch) {
+        int value = data.child_lock_switch.value();
+        DevParamInfo::child_lock_switch = value;
+        nret = 1;
+        LOGD("child_lock_switch:%d", value);
+    }
     return nret;
 }
 
@@ -532,6 +538,20 @@ int ParamHandle::exec_handle(LDCtrlCmd::NetConfig& data) {
         nret = 1;
         LOGD("fourg_switch:%d", value);
         ConnectedStatus::net4g_switch = value;
+    }
+    return nret;
+}
+
+int ParamHandle::exec_handle(LDCtrlCmd::SyncPosition& data) {
+    int nret = -1;
+    LOGD("ParamHandle::exec_handle SyncPosition");
+    if (data.lat != "" && data.lon != "" && data.time > 0) {
+        nret = 1;
+        LOGD("lat:%s, lon:%s, time:%d", data.lat.c_str(), data.lon.c_str(), data.time);
+        DevShmObj::dev_cfg_shm.SetString("sync_position_lat", data.lat.c_str());
+        DevShmObj::dev_cfg_shm.SetString("sync_position_lon", data.lon.c_str());
+        DevShmObj::dev_cfg_shm.SetInt("sync_position_time", data.time);
+        EventBusService::Instance()->SendEvent(EV_APP_SYNC_POSITION);
     }
     return nret;
 }

@@ -76,5 +76,6 @@ namespace Protocol {
         {"region_mow_stop",         Protocol::EU_IotCmd::IOT_CMD_STOP_REGION_MOW},
         {"nest_mow_start",          Protocol::EU_IotCmd::IOT_CMD_NEST_MOW_START},
         {"nest_mow_stop",           Protocol::EU_IotCmd::IOT_CMD_NEST_MOW_STOP},
+        {"sync_position",           Protocol::EU_IotCmd::IOT_CMD_CONFIG_SYNC_POSITION},
     };
 }
