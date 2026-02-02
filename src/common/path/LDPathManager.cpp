@@ -55,7 +55,7 @@ namespace LDSpace {
     }
 
     // 判断是否为拐点（基于方向变化）
-    bool IsSharpTurn(const Point2D &prev, const Point2D &curr, double threshold_deg = 30) {
+    bool IsSharpTurn(const Point2DForShow &prev, const Point2DForShow &curr, double threshold_deg = 30) {
         //return false;
         // 计算当前点相对于前一点的方向角（弧度制）
         double dx = curr.x - prev.x;
@@ -118,7 +118,7 @@ namespace LDSpace {
             const auto &curr = in_points[i]; 
             const auto &next = in_points[i+1]; // 下一个点
 
-            // 假设 Point2D 的 x/y 单位为 mm，因此除以 10 得到 cm
+            // 假设 Point2DForShow 的 x/y 单位为 mm，因此除以 10 得到 cm
             double dx = curr.x - prev_save.x;
             double dy = curr.y - prev_save.y;
             double distance_cm = std::sqrt(dx * dx + dy * dy) / 10.0;
@@ -150,8 +150,8 @@ namespace LDSpace {
 
     // 路径转换
     bool PathConversion(const LdPathDataHead &original_head,
-                        const std::vector<Point2D> &original_point,
-                        LDPath_v1 &out_path) {
+                        const std::vector<Point2DForShow> &original_point,
+                        LDPath_v2 &out_path) {
         const auto &in_points = original_point;
         uint8_t task_type = 0;
         if (in_points.empty()) {
@@ -190,19 +190,20 @@ namespace LDSpace {
             // 由于已经是降采样后的，这里直接填就好了。
             out_path.vecPt.push_back({static_cast<int16_t>(curr.x / 10),
                                       static_cast<int16_t>(curr.y / 10),
-                                      curr.type});
+                                      curr.type,
+                                      curr.clean_time});
         }
         // 更新 header 字段
         out_head.total_pos = static_cast<int32_t>(out_path.vecPt.size());
-        out_head.point_size = sizeof(Point2D_v1);
+        out_head.point_size = sizeof(Point2DForShow_v2);
         out_head.phi = static_cast<int16_t>(in_points.back().phi); // 更新最后一个角度
         return true;
     }
 
     // 将 path 序列化到 vecData 中
-    void SerializationPath(const LDPath_v1 &path, std::vector<char> &vecData) {
+    void SerializationPath(const LDPath_v2 &path, std::vector<char> &vecData) {
         const size_t head_len = sizeof(LdPathDataHead);
-        const size_t point_size = sizeof(Point2D_v1);
+        const size_t point_size = sizeof(Point2DForShow_v2);
         const size_t path_len = path.vecPt.size() * point_size;
         const size_t total_len = head_len + path_len;
 

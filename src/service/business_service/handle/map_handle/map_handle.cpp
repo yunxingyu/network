@@ -442,12 +442,13 @@ void MapHandle::UploadMappingPath() {
 
 void MapHandle::PackBlePath(MowPath &mow_path, uint32_t cur_start_pos, uint32_t cur_send_pos) {
     uint32_t headlen            = sizeof(MappingPathDataHead);
-    uint32_t datalen            = cur_send_pos * sizeof(Point2D);
+    uint32_t datalen            = cur_send_pos * sizeof(Point2DForShow);
     MappingPathDataHead mapping_data_head;
     mapping_data_head.header_len    = headlen;
     mapping_data_head.data_len      = datalen;
     mapping_data_head.total_pos     = cur_send_pos;
     mapping_data_head.start_pos     = cur_start_pos;
+    mapping_data_head.version       = MAPPING_PATH_DATA_HEAD_VERSION;
     
     std::vector<char> send_buffer;
     send_buffer.clear();
