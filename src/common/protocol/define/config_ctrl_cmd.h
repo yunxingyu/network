@@ -63,6 +63,7 @@ struct DeviceConfig
     std::optional<int> pobctl_level;        // 视觉避障等级
     std::optional<int> volume;              // 音量
     std::optional<int> camera_switch;       // 相机异常继续干开关
+    std::optional<int> child_lock_switch;   // 儿童锁开关
 };
 
 struct NetConfig
@@ -134,6 +135,19 @@ struct CtlRtkBaseSet {
  * @brief 请求RTK星图信息
  */
 struct ReqRtkBaseInfo {};
+
+/**
+ * @brief 校准位置信息
+ * @param lat 纬度
+ * @param lon 经度
+ * @param time 时间
+ */
+struct SyncPosition {
+    std::string lat;
+    std::string lon;
+    int time;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SyncPosition, lat, lon, time)
 
 }
 

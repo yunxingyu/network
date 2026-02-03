@@ -14,6 +14,7 @@
 #include <array>
 #include "dev_shm.h"
 #include "comm_version.h"
+#include "carrier_io.h"
 
 namespace fs = std::filesystem;
 namespace DevParamInfo
@@ -30,6 +31,7 @@ ParamMonitor<int> enable_adaptive_head {1};
 ParamMonitor<int> nest_switch   {0};
 ParamMonitor<int> volume        {0};
 ParamMonitor<int> camera_switch {0};
+ParamMonitor<int> child_lock_switch {0};
 ParamMonitor<int> music_package {0};
 ParamMonitor<int> rain_continue_time {0};
 ParamMonitor<int> log_switch    {0};
@@ -44,6 +46,8 @@ ParamMonitor<int> nest_pobctl_level     {1};
 ParamMonitor<int> ui_lock_key           {0};
 ParamMonitor<int> rtk_base_state        {1};
 ParamMonitor<int> nrtk_base_sdk         {1};
+ParamMonitor<int> grass_bag_in_position     {0};
+ParamMonitor<int> grass_shield_in_position  {0};
 
 ParamMonitor<int> voice_status_id           {0};  
 ParamMonitor<std::string> voice_status      {""};
@@ -105,6 +109,7 @@ void changed_camera_switch(int value); //相机异常继续干开关变化回调
 void changed_rtk_base_state(int value); //RTK基站状态变化回调
 
 void changed_nrtk_base_sdk(int value); //NRTK基站厂商变化回调
+void changed_child_lock_switch(int value); //儿童锁开关变化回调
 
 void get_music_cfg(nlohmann::json& root_json);
 
@@ -138,6 +143,7 @@ void on_init() {
     camera_switch.RegisterChangedCallback([](int value) { changed_camera_switch(value); });
     rtk_base_state.RegisterChangedCallback([](int value) { changed_rtk_base_state(value); });
     nrtk_base_sdk.RegisterChangedCallback([](int value) { changed_nrtk_base_sdk(value); });
+    child_lock_switch.RegisterChangedCallback([](int value) { changed_child_lock_switch(value); });
 }
 
 void get_all_status(nlohmann::json& root_json) {
@@ -153,6 +159,7 @@ void get_all_status(nlohmann::json& root_json) {
         json_temp["pobctl_level"]        = pobctl_level();
         json_temp["volume"]              = volume();
         json_temp["camera_switch"]       = camera_switch();
+        json_temp["child_lock_switch"]   = child_lock_switch();
         json_temp["pin_code"]            = dev_pin();
         json_temp["time"]                = GetSystemTickMs();
         root_json.merge_patch({ {"device_config", json_temp} });
@@ -216,6 +223,14 @@ void get_all_status(nlohmann::json& root_json) {
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"ctl_rtk_base", json_temp} });
     }
+    
+    {
+        nlohmann::json json_temp;
+        json_temp["grass_bag_in_position"] = CarrierIo::IsGrassBagInPosition();
+        json_temp["grass_shield_in_position"] = CarrierIo::IsGrassShieldInPosition();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({ {"grass_state", json_temp} });
+    }
 }
 
 void get_changed_status(nlohmann::json& root_json) {
@@ -258,7 +273,7 @@ void get_changed_status(nlohmann::json& root_json) {
     }
 
     if (log_switch || indoor_switch || rain_switch || rain_continue_time || anti_loss_switch || anti_loss_radius || 
-        pobctl_switch || pobctl_level || volume || camera_switch) {
+        pobctl_switch || pobctl_level || volume || camera_switch || child_lock_switch) {
         log_switch.reset();
         indoor_switch.reset();
         rain_switch.reset();
@@ -269,6 +284,7 @@ void get_changed_status(nlohmann::json& root_json) {
         pobctl_level.reset();
         volume.reset();
         camera_switch.reset();
+        child_lock_switch.reset();
         nlohmann::json json_temp;
         json_temp["log_switch"] = log_switch();
         json_temp["indoor_switch"] = indoor_switch();
@@ -280,6 +296,7 @@ void get_changed_status(nlohmann::json& root_json) {
         json_temp["pobctl_level"] = pobctl_level();
         json_temp["volume"] = volume();
         json_temp["camera_switch"] = camera_switch();
+        json_temp["child_lock_switch"] = child_lock_switch();
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"device_config", json_temp} });
     }
@@ -324,6 +341,20 @@ void get_changed_status(nlohmann::json& root_json) {
         json_temp["nrtk_base_sdk"] = nrtk_base_sdk();
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"ctl_rtk_base", json_temp} });
+    }
+    
+    {
+        grass_bag_in_position = CarrierIo::IsGrassBagInPosition();
+        grass_shield_in_position = CarrierIo::IsGrassShieldInPosition();
+        if (grass_bag_in_position || grass_shield_in_position) {
+            grass_bag_in_position.reset();
+            grass_shield_in_position.reset();
+            nlohmann::json json_temp;
+            json_temp["grass_bag_in_position"] = grass_bag_in_position();
+            json_temp["grass_shield_in_position"] = grass_shield_in_position();
+            json_temp["time"] = GetSystemTickMs();
+            root_json.merge_patch({ {"grass_state", json_temp} });
+        }
     }
 }
 
@@ -436,6 +467,7 @@ void init_config() {
     camera_switch.reset(DevShmObj::dev_cfg_shm.GetInt("camera_switch", 0));
     rtk_base_state.reset(DevShmObj::dev_cfg_shm.GetInt("rtk_base_state", 1));
     nrtk_base_sdk.reset(DevShmObj::dev_cfg_shm.GetInt("nrtk_base_sdk", 1));
+    child_lock_switch.reset(DevShmObj::dev_cfg_shm.GetInt("child_lock_switch", 0));
 }
 
 void changed_pin(int pin)
@@ -579,6 +611,11 @@ void changed_pobctl_level(int value) {
 void changed_camera_switch(int value) {
     LOGI("changed_camera_switch:%d", value);
     DevShmObj::dev_cfg_shm.SetInt("camera_switch", value);
+}
+
+void changed_child_lock_switch(int value) {
+    LOGI("changed_child_lock_switch:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("child_lock_switch", value);
 }
 
 std::string McuVersionConver(uint32_t version) {

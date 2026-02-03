@@ -69,8 +69,9 @@ typedef enum {
     LD_BLE_CMD_PERCEPTION_OBSTACLE          = 0x1B,     // 感知障碍物配置
     LD_BLE_CMD_CTL_NEST_PARAM               = 0x1C,     // 窝边草参数调节
     LD_BLE_CMD_CTL_DEVICE_CONFIG            = 0x1D,     // 设备配置
-    LD_BLE_CMD_CTL_RTK_BASE_SET             = 0x1E,     // RTK基站设置
+    LD_BLE_CMD_SET_SYNC_POSITION            = 0x1E,     // APP校准位置信息
     LD_BLE_CMD_REQ_RTK_BASE_INFO            = 0x1F,     // 请求RTK基站信息
+    LD_BLE_CMD_CTL_RTK_BASE_SET             = 0x20,     // RTK基站设置
 
     LD_BLE_CMD_BUILD_MAPPING                = 0x30,     // 建图指令
     LD_BLE_CMD_BUILD_FORBID                 = 0x31,     // 禁区指令
@@ -166,6 +167,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_ECEL_BRIGE,               Protocol::EU_IotCmd::IOT_CMD_ECEL_BRIGE},
     {LdBleByteCmd::LD_BLE_CMD_BUILD_BORDER,             Protocol::EU_IotCmd::IOT_CMD_MAPPING_BORDER},
     {LdBleByteCmd::LD_BLE_CMD_CTL_DEVICE_CONFIG,        Protocol::EU_IotCmd::IOT_CMD_CTRL_DEVICE_CONFIG},
+    {LdBleByteCmd::LD_BLE_CMD_SET_SYNC_POSITION,        Protocol::EU_IotCmd::IOT_CMD_CONFIG_SYNC_POSITION},
     {LdBleByteCmd::LD_BLE_CMD_START_REGION_MOW,         Protocol::EU_IotCmd::IOT_CMD_START_REGION_MOW},
     {LdBleByteCmd::LD_BLE_CMD_STOP_REGION_MOW,          Protocol::EU_IotCmd::IOT_CMD_STOP_REGION_MOW},
     {LdBleByteCmd::LD_BLE_CMD_DELETE_SUB_MAP,           Protocol::EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP},

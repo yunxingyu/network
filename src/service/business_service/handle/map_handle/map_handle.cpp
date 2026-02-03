@@ -233,7 +233,9 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
         data.delete_ridable_areas);
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        MapAreaJson::MapAreaInfo map_area_info;
+        RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+        FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
         LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
         EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
@@ -440,12 +442,13 @@ void MapHandle::UploadMappingPath() {
 
 void MapHandle::PackBlePath(MowPath &mow_path, uint32_t cur_start_pos, uint32_t cur_send_pos) {
     uint32_t headlen            = sizeof(MappingPathDataHead);
-    uint32_t datalen            = cur_send_pos * sizeof(Point2D);
+    uint32_t datalen            = cur_send_pos * sizeof(Point2DForShow);
     MappingPathDataHead mapping_data_head;
     mapping_data_head.header_len    = headlen;
     mapping_data_head.data_len      = datalen;
     mapping_data_head.total_pos     = cur_send_pos;
     mapping_data_head.start_pos     = cur_start_pos;
+    mapping_data_head.version       = MAPPING_PATH_DATA_HEAD_VERSION;
     
     std::vector<char> send_buffer;
     send_buffer.clear();

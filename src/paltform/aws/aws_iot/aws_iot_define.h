@@ -78,5 +78,6 @@ namespace Protocol {
         {"nest_mow_stop",           Protocol::EU_IotCmd::IOT_CMD_NEST_MOW_STOP},
         {"ctl_rtk_base",            Protocol::EU_IotCmd::IOT_CMD_CTL_RTK_BASE_SET},
         {"req_rtk_base_info",       Protocol::EU_IotCmd::IOT_CMD_REQ_RTK_BASE_INFO},
+        {"sync_position",           Protocol::EU_IotCmd::IOT_CMD_CONFIG_SYNC_POSITION},
     };
 }

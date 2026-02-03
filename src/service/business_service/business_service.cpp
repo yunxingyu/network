@@ -347,6 +347,13 @@ int BusinessService::exec_handle(LDCtrlCmd::CtlRtkBaseSet data) {
     return -1;
 }
 
+int BusinessService::exec_handle(LDCtrlCmd::SyncPosition data) {
+    if (param_handle_ptr_) {
+        return param_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
 int BusinessService::exec_handle(LDCtrlCmd::ReqRtkBaseInfo data) {
     if (param_handle_ptr_) {
         return param_handle_ptr_->exec_handle(data);

@@ -63,7 +63,8 @@ REGISTER_PROTOCOL (
     NestMowStop,
     MowRegularCtrl,
     CtlRtkBaseSet,
-    ReqRtkBaseInfo
+    ReqRtkBaseInfo,
+    SyncPosition
 )
 
 } // namespace name
