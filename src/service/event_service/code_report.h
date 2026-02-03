@@ -277,6 +277,7 @@ const std::map<EV_ID, int> event_map {
     {EV_GRASS_BOX_FULL,                         1065},      // 集草框已满
     {EV_MOW_START_WITH_GRASS_BAG,               1066},      // 带集草袋开始割草
     {EV_MOW_FINISH_WITH_GRASS_BAG,              1067},      // 带集草袋完成割草
+    {EV_NAVI_DUMP_GRASS_FAIL,                   1068},      // 割草失败
 };
 
 /**
