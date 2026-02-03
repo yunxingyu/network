@@ -73,6 +73,8 @@ private:
     
     void IsUploadDataPoint();
 
+    void IsUploadRtk();
+
     /**
      * @brief 检查静默升级定时任务（凌晨0:00~3:00每小时检查一次）
      */

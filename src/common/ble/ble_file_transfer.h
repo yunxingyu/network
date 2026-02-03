@@ -26,6 +26,7 @@ typedef enum {
     FILE_TYPE_AREA = 2,         // 区域
     FILE_TYPE_PLAN = 3,         // 预约勿扰计划
     FILE_TYPE_BACKUP = 4,       // 备份地图
+    FILE_TYPE_RTK = 5,          // RTK星图数据文件
 
     FILE_TYPE_NULL = 255,       // 无用
 } LdBleFileType;
@@ -60,6 +61,8 @@ public:
     void StopSendPlanFile();
     void StartSendBackupFile();
     void StopSendBackupFile();
+    void StartSendRtkFile();
+    void StopSendRtkFile();
 
     /**
      * @brief 文件子包处理
@@ -103,6 +106,12 @@ private:
     void SendBackupFileThread(void);
 
     /**
+     * @brief 发送RTK星图数据文件线程
+     * 
+     */
+    void SendRtkFileThread(void);
+
+    /**
      * @brief 地图子包处理
      * 
      * @param cmd_data 
@@ -142,6 +151,14 @@ private:
      */
     void SendBackupSubFile(const std::string &cmd_data, int cmd_len);
 
+    /**
+     * @brief RTK星图数据文件子包处理
+     * 
+     * @param cmd_data 
+     * @param cmd_len 
+     */
+    void SendRtkSubFile(const std::string &cmd_data, int cmd_len);
+
 public:
     static BleFileTransfer *instance_;
     static std::mutex instance_mutex_;
@@ -152,9 +169,11 @@ public:
     std::thread send_area_thread_;
     std::thread send_plan_thread_;
     std::thread send_backup_thread_;
+    std::thread send_rtk_thread_;
     bool map_thread_flag_                   {false};
     bool bridge_thread_flag_                {false};
     bool area_thread_flag_                  {false};
     bool plan_thread_flag_                  {false};
     bool backup_thread_flag_                {false};
+    bool rtk_thread_flag_                   {false};
 };

@@ -1078,4 +1078,21 @@ void EventBusService::ev_update_rtk_base_info_handle(EvMsg& msg) {
             LOGD("BuildRtkFilePacket fail");
         }
     }
+
+    // // TODO:测试
+    // uint64_t rtk_id = GetSystemTickMs();
+    // std::vector<SatelliteRawInfo> satellite_info;
+    // satellite_info.push_back({1, 1, 1, 1, 1});
+    // satellite_info.push_back({2, 2, 2, 2, 2});
+    // satellite_info.push_back({3, 3, 3, 3, 3});
+    // satellite_info.push_back({4, 4, 4, 4, 4});
+    // satellite_info.push_back({5, 5, 5, 5, 5});
+    // satellite_info.push_back({6, 6, 6, 6, 6});
+    // satellite_info.push_back({7, 7, 7, 7, 7});
+    // satellite_info.push_back({8, 8, 8, 8, 8});
+    // if (RTK_MANAGER_OBJ->BuildRtkFilePacket((uint8_t *)satellite_info.data(), satellite_info.size() * sizeof(SatelliteRawInfo), rtk_id) == true) {
+    //     LOGD("BuildRtkFilePacket success");
+    //     FileParamInfo::rtk_id = rtk_id;
+    //     FileParamInfo::rtk_state = UPLOAD_IN_PROGRESS;
+    // }
 }

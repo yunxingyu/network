@@ -34,6 +34,7 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/common/path/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/map/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/protocol/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/common/rtk/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/*.cpp"
 
@@ -81,6 +82,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/common/map/
     ${TOP_CMAKE_DIR}/network/src/common/protocol/
     ${TOP_CMAKE_DIR}/network/src/common/protocol/define/
+    ${TOP_CMAKE_DIR}/network/src/common/rtk/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/
     ${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_s3/
 
@@ -103,6 +105,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/map_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/record_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/data_point_cloud_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/rtk_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/
     ${TOP_CMAKE_DIR}/network/src/service/event_service/
 )

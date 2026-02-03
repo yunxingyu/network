@@ -121,6 +121,8 @@ void StatusManagerService::FileTransferManagerThread() {
 
         IsUploadDataPoint();
 
+        IsUploadRtk();
+
         IsStartUploadLog();
 
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -272,6 +274,31 @@ void StatusManagerService::IsUploadDataPoint() {
         }
     } else {
         data_point_cloud_handle_obj->StopUploadThread();
+    }
+}
+
+void StatusManagerService::IsUploadRtk() {
+    // 检查RTK文件是否需要上传
+    if (FileParamInfo::rtk_state() != UPLOAD_IN_PROGRESS) {
+        return;
+    }
+
+    if (ConnectedStatus::wifi_state() != 1 && ConnectedStatus::net4g_state() != 1) {
+        LOGD("IsUploadRtk: network not connected, skip upload");
+        return;
+    }
+
+    auto rtk_cloud_handle_obj = CloudFileService::Instance()->GetRtkCloudHandle();
+    if (rtk_cloud_handle_obj == nullptr) {
+        return;
+    }
+
+    if (ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) {
+        if (rtk_cloud_handle_obj->IsThreadRunning() == false) {
+            rtk_cloud_handle_obj->StartRtkUploadThread();
+        }
+    } else {
+        rtk_cloud_handle_obj->StopRtkUploadThread();
     }
 }
 

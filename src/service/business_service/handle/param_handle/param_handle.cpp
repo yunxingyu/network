@@ -538,7 +538,7 @@ int ParamHandle::exec_handle(LDCtrlCmd::NetConfig& data) {
 
 int ParamHandle::exec_handle(LDCtrlCmd::CtlRtkBaseSet& data) {
     int nret = -1;
-    LOGD("ParamHandle::exec_handle CtlRtkBaseSet rtk_base_state:%d, nrtk_base_sdk:%d ...", data.rtk_base_state.value(), data.nrtk_base_sdk.value());
+    LOGD("ParamHandle::exec_handle CtlRtkBaseSet rtk_base_state:%d, nrtk_base_sdk:%d ...", data.rtk_base_state, data.nrtk_base_sdk);
     if (data.rtk_base_state) {
         int value = data.rtk_base_state.value();
         DevParamInfo::rtk_base_state = value;

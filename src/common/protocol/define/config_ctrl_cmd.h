@@ -4,6 +4,7 @@
  * @file service_protocol.h
  * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
  * @brief 设备服务协议
+ * 注意：当前nlohmann/json不支持optional类型,使用optional时不要使用NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT宏初始化json数据
  * @version 0.2
  * @date 2024-08-06
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
@@ -128,7 +129,6 @@ struct CtlRtkBaseSet {
     std::optional<int> rtk_base_state;
     std::optional<int> nrtk_base_sdk;
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CtlRtkBaseSet, rtk_base_state, nrtk_base_sdk)
 
 /**
  * @brief 请求RTK星图信息
