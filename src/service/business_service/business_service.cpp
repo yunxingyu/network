@@ -339,3 +339,10 @@ int BusinessService::exec_handle(LDCtrlCmd::MultiMapCtl data) {
     }
     return 0;
 }
+
+int BusinessService::exec_handle(LDCtrlCmd::SyncPosition data) {
+    if (param_handle_ptr_) {
+        return param_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
