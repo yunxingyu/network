@@ -210,9 +210,11 @@ void get_all_status(nlohmann::json& root_json) {
     }
 
     {
+        grass_bag_in_position = CarrierIo::IsGrassBagInPosition();
+        grass_shield_in_position = CarrierIo::IsGrassShieldInPosition();
         nlohmann::json json_temp;
-        json_temp["grass_bag_in_position"] = CarrierIo::IsGrassBagInPosition();
-        json_temp["grass_shield_in_position"] = CarrierIo::IsGrassShieldInPosition();
+        json_temp["grass_bag_in_position"] = grass_bag_in_position();
+        json_temp["grass_shield_in_position"] = grass_shield_in_position();
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"grass_state", json_temp} });
     }
