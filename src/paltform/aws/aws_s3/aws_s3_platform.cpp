@@ -26,6 +26,7 @@ namespace AwsS3 {
         s3_param_map_[S3_FILE_TYPE_IMAGE_LOG]   = S3Param();
         s3_param_map_[S3_FILE_TYPE_CORE_DUMP]   = S3Param();
         s3_param_map_[S3_FILE_TYPE_SYS_CORE]    = S3Param();
+        s3_param_map_[S3_FILE_TYPE_RTK]         = S3Param();
     }
 
     AwsS3Platform::~AwsS3Platform() {

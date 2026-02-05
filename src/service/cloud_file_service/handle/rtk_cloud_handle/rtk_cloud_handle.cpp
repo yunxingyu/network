@@ -144,7 +144,7 @@ bool RtkCloudHandle::UploadRtk(const std::string& file_path) {
         upload_req.category = "device";
         upload_req.sub_category = "rtk";
         upload_req.file_name = "rtk_manager_" + MachineInfo::dev_sn + ".tar.gz";
-        upload_req.file_type = RTK_TAR_FILE_PATH;
+        upload_req.file_type = S3_FILE_TYPE_RTK;
         upload_param = nlohmann::json(upload_req).dump();
     } else {
         LOGW("RtkCloudHandle::UploadRtk: unsupported platform type");

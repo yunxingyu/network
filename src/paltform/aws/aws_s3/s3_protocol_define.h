@@ -42,5 +42,6 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SendDeviceCode, type, code)
 #define S3_FILE_TYPE_CORE_DUMP  "core_dump"
 #define S3_FILE_TYPE_SYS_CORE   "sys_core"
 #define S3_FILE_TYPE_DATA_POINT "data_point"
+#define S3_FILE_TYPE_RTK        "rtk_star"
 
 }
