@@ -558,12 +558,10 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                     LOGE("CheckDumpArea build iot map tar gz failed");
                 }
             } else if (ev_msg.id == EV_NAVI_SET_DUMP_AREA_FAIL) {
-                if (ev_msg.data_len > 0) {
-                    MapStatus::MappingTask task = MapStatus::current_mapping_task();
-                    task.mapping_dump_pending = 2;
-                    MapStatus::current_mapping_task = task;
-                    LOGD("recv check dump area fail!!!");
-                }
+                MapStatus::MappingTask task = MapStatus::current_mapping_task();
+                task.mapping_dump_pending = 2;
+                MapStatus::current_mapping_task = task;
+                LOGD("recv check dump area fail!!!");
             }
         }
     } else {
