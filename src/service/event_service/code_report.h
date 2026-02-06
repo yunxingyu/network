@@ -392,7 +392,7 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_DOWN_OC_BREAK,                       2119},      // 下行光耦损坏
     {EV_ERROR_GRASS_HALL_BREAK,                    2120},      // 集草框霍尔损坏
     {EV_ERROR_DEFLECTOR_HALL_BREAK,                2121},      // 挡草板霍尔损坏
-    {EV_ERROR_LIDAR_FAILURE_TIMEOUT,               2122},      // 雷达建图失败
+    {EV_LDSLAM_BUILD_MAP_FAIL,                     2122},      // 雷达建图失败
 
 };
 
