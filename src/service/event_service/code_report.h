@@ -374,7 +374,7 @@ const std::map<EV_ID, int> error_map {
     {EV_NAVI_GOTO_DUMPING_FAIL,                 2100},      // 倒草区不可达
     {EV_GRASS_BAG_PLUG_OUT_WHILE_WORKING,       2101},      // 工作中集草框被取出
     {EV_ERROR_UI_BOARD_COMM,                    2102},      // UI板通讯异常
-    {EV_ERROR_LIDAR_FAILURE_TIMEOUT,            2103},      // 激光雷达故障超时
+    {EV_LIDAR_FAILURE_TIME_OUT,                 2103},      // 激光雷达故障超时
     {EV_LIDAR_COMMUNICATION_ERROR,              2104},      // 雷达通信异常
     {EV_LIDAR_PPS_LOSS,                         2105},      // 雷达PPS信号丢失
     {EV_LIDAR_GNSS_LOSS,                        2106},      // 雷达同步时间数据丢失
