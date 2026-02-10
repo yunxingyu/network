@@ -163,7 +163,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     static uint32_t last_send_pos = 0;
     static MowPath mow_path_;
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
-        LOGE("PathUtil::GetMowPathData SHM_PATH->GetAllPathPoint failed!!!");
+        // LOGE("PathUtil::GetMowPathData SHM_PATH->GetAllPathPoint failed!!!");
         return false;
     }
     uint32_t total_pos_old = mow_path_.path_len;
