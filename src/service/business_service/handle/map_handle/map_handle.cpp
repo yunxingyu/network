@@ -272,6 +272,8 @@ void MapHandle::StartUploadMappingPathThread() {
     }
     cur_start_pos_ = last_start_pos_;
     last_send_pos_ = 0;
+    // TODO:开始新任务要将前一次的标志位清零，否则会触发(pos_limit >= pos)的逻辑，导致路径无法正常更新，直至生成超过12个路径点才恢复正常
+    req_all_mapping_path_start_pos_ = 0;
     
     if (send_path_thread_status_ == false) {
         send_path_thread_status_ = true;
