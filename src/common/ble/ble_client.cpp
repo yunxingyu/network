@@ -1,7 +1,5 @@
 #include "ble_client.h"
 #include "aes128.h"
-#include "bt_dev_list.h"
-#include "bt_log.h"
 #include "connect_status.h"
 #include "date_time.h"
 #include "event_service.h"

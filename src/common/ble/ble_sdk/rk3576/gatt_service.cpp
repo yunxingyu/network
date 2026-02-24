@@ -1,5 +1,4 @@
 #include "gatt_service.h"
-#include "bt_dev_list.h"
 #include "bt_log.h"
 #include "stdlib.h"
 #include "stdio.h"
@@ -200,7 +199,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 }
 
 int CreateBtConf(struct bt_conf *conf) {
-	FILE* fp;
+	ILE* fp;
 	char cmdline[256] = {0};
 
 	fp = fopen(BT_CONF_DIR, "wt+");
