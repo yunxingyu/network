@@ -393,6 +393,7 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_GRASS_HALL_BREAK,                    2120},      // 集草框霍尔损坏
     {EV_ERROR_DEFLECTOR_HALL_BREAK,                2121},      // 挡草板霍尔损坏
     {EV_LDSLAM_BUILD_MAP_FAIL,                     2123},      // 雷达建图失败
+    {EV_ERROR_BUILD_DUMP_ZONE_NOT_START_FROM_MAP,  2124},      // 创建倒草区需要从图内启动
 
 };
 
