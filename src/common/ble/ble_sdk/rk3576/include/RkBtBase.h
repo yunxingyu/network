@@ -244,15 +244,15 @@ typedef struct {
 #define RK_DEV_DISCONN_AUTH_FAILURE			0x04
 #define RK_DEV_DISCONN_LOCAL_HOST_SUSPEND	0x05
 
-static char *DIS_REASON_ID[] =
-{
-	"UNKNOW",
-	"TIMEOUT",
-	"LOCAL_HOST",
-	"REMOTE",
-	"AUTH_FAILURE",
-	"LOCAL_HOST_SUSPEND",
-};
+// static const char *DIS_REASON_ID[] =
+// {
+// 	"UNKNOW",
+// 	"TIMEOUT",
+// 	"LOCAL_HOST",
+// 	"REMOTE",
+// 	"AUTH_FAILURE",
+// 	"LOCAL_HOST_SUSPEND",
+// };
 
 /* ANCS event description */
 typedef struct

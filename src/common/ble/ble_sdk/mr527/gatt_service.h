@@ -216,6 +216,15 @@ public:
      */
     static void BtSendIndicationCb(gatts_send_indication_t *send_ind);
 
+    /**
+     * @brief 蓝牙断连
+     * @param attr_handle 
+     * @param data 
+     * @param len 
+     * @return int 
+     */
+    int BtDisconnect(void) override;
+
 private:
     GattServer();
 

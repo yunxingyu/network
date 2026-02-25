@@ -475,3 +475,7 @@ void GattServer::DefaultBtDescWriteReqCb(gatts_desc_write_req_t *desc_write) {
 void GattServer::DefaultBtSendIndicationCb(gatts_send_indication_t *send_ind) {
     BTMG_INFO("enter_func %d\n", __LINE__);
 }
+
+int GattServer::BtDisconnect(void) {
+    return bt_manager_le_disconnect();
+}

@@ -11,6 +11,7 @@
  */
 #include <functional>
 #include <memory>
+#include "ble_service.h"
 
 #define LD_BLE_LOG              "/mnt/UDISK/mp_data/ble_logs/btmg.log"
 #define BLE_START_CMD           "/etc/bluetooth/bt_init.sh ble_start"
@@ -60,6 +61,15 @@ public:
      * @return int 
      */
     virtual int BtSendNotify(int attr_handle, char *data, int len) = 0;
+
+    /**
+     * @brief 蓝牙断连
+     * @param attr_handle 
+     * @param data 
+     * @param len 
+     * @return int 
+     */
+    virtual int BtDisconnect(void) = 0;
 
     // 虚析构：保证 delete 基类指针时能正确释放派生对象
     virtual ~GattAbstract() = default;

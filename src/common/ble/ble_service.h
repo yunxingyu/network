@@ -14,3 +14,9 @@
 #include "ble_sdk/mr527/gatt_service.h"
 #define BLE_SERVICE GattServer::GetInstance()
 #endif
+
+#if defined(PLATFORM_rk3576)
+#include "ble_sdk/rk3576/bt_manager.h"
+#include "ble_sdk/rk3576/gatt_service.h"
+#define BLE_SERVICE GattServer::GetInstance()
+#endif

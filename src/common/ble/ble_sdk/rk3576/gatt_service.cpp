@@ -1,41 +1,57 @@
 #include "gatt_service.h"
-#include "bt_log.h"
 #include "stdlib.h"
 #include "stdio.h"
-
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
 #include "file_utils.h"
 #include "ld_log.h"
 #include "ld_ble_protocol.h"
 #include "date_time.h"
+#include <string>
 
-static void ExecCommand(char cmdline[], char recv_buff[], int len) {
-	LOGD("[BT_DEBUG] execute: %s\n", cmdline);
+// static void ExecCommand(char cmdline[], char recv_buff[], int len) {
+// 	LOGD("[BT_DEBUG] execute: %s\n", cmdline);
 
-	FILE *stream = NULL;
-	char *tmp_buff = recv_buff;
+// 	FILE *stream = NULL;
+// 	char *tmp_buff = recv_buff;
 
-	memset(recv_buff, 0, len);
+// 	memset(recv_buff, 0, len);
 
-	if ((stream = popen(cmdline, "r")) != NULL) {
-		while (fgets(tmp_buff, len, stream)) {
-			//pr_info("tmp_buf[%d]: %s\n", strlen(tmp_buff), tmp_buff);
-			tmp_buff += strlen(tmp_buff);
-			len -= strlen(tmp_buff);
-			if (len <= 1)
-				break;
-		}
+// 	if ((stream = popen(cmdline, "r")) != NULL) {
+// 		while (fgets(tmp_buff, len, stream)) {
+// 			//pr_info("tmp_buf[%d]: %s\n", strlen(tmp_buff), tmp_buff);
+// 			tmp_buff += strlen(tmp_buff);
+// 			len -= strlen(tmp_buff);
+// 			if (len <= 1)
+// 				break;
+// 		}
 
-		LOGD("[BT_DEBUG] execute_r: %s", recv_buff);
-		pclose(stream);
-	} else
-		LOGE("[popen] error: %s\n", cmdline);
+// 		LOGD("[BT_DEBUG] execute_r: %s", recv_buff);
+// 		pclose(stream);
+// 	} else
+// 		LOGE("[popen] error: %s\n", cmdline);
+// }
+
+static char** VectorToCharArray(const char** chr_props) {
+    // 转换为 vector
+    std::vector<std::string> vec;
+    for (int i = 0; chr_props[i] != NULL; i++) {
+        vec.emplace_back(chr_props[i]);
+    }
+
+    // 如果需要 char** 给 C API，临时构建
+    std::vector<char*> ptrs;
+    for (auto& str : vec) {
+        ptrs.push_back(str.data());  // C++17 起，或 &str[0]
+    }
+    ptrs.push_back(nullptr);  // 保持 NULL 结尾
+
+    char** props = ptrs.data();  // 临时使用，注意 vec 必须保持存活！
+    return props;
 }
 
 GattServer *GattServer::instance_ = nullptr;
 std::mutex GattServer::instance_mutex_;
-uint16_t GattServer::service_handle = 0;
 
 GattServer *GattServer::GetInstance() {
     if (instance_ == nullptr) {
@@ -64,7 +80,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 	 * "write-without-response"
 	 * "encrypt-read"
 	 */
-	static char *chr_props[] = { "read", "write", "notify", "indicate", "write-without-response", NULL };
+	static const char* chr_props[] = { "read", "write", "notify", "indicate", "write-without-response", NULL };
 	// static char *chr_notify_props[] = {"notify", NULL };
 
 	//必须确定蓝牙是否已开启
@@ -99,7 +115,17 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
         snprintf(broadcast_info_, sizeof(broadcast_info_), ble_broadcast);
     }
     LOGI("ble_name_:%s, broadcast_info_:%s", ble_name_, broadcast_info_);
-    snprintf(bt_content_.ble_content.ble_name, sizeof(bt_content_.ble_content.ble_name) - 1, "%s", ble_name_);
+
+    int len = snprintf(bt_content_.ble_content.ble_name, sizeof(bt_content_.ble_content.ble_name) - 1, "%.31s", ble_name_);
+    if (len < 0) {
+        // 错误处理
+        LOGE("snprintf len[%d] < 0!",len);
+        strcpy(bt_content_.ble_content.ble_name, "ERROR");
+    } else if ((size_t)len >= sizeof(bt_content_.ble_content.ble_name)) {
+        // 截断发生，记录日志或采取其他措施
+        // 字符串已被安全截断，无需额外处理
+        LOGE("snprintf len[%d] sizeof(bt_content_.ble_content.ble_name) [%lu]",len,sizeof(bt_content_.ble_content.ble_name));
+    }
 
 	//设备IO能力
 	bt_content_.io_capability = IO_CAPABILITY_NOINPUTNOOUTPUT;
@@ -117,10 +143,10 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 		gatt = &(bt_content_.ble_content.gatt_instance[0]);
 		gatt->server_uuid.uuid = DEFAULT_SERVICE_UUID;
 		gatt->chr_uuid[0].uuid = DEFAULT_CHAR_UUID1;
-		gatt->chr_uuid[0].chr_props = chr_props;
+		gatt->chr_uuid[0].chr_props = VectorToCharArray(chr_props);
 
 		gatt->chr_uuid[1].uuid = DEFAULT_CHAR_UUID2;
-		gatt->chr_uuid[1].chr_props = chr_props;
+		gatt->chr_uuid[1].chr_props = VectorToCharArray(chr_props);
 		gatt->chr_cnt = 2;
 
 		//SERVICE_UUID1
@@ -149,7 +175,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 			bt_content_.ble_content.manufacturer_data[i] = i;
 
 		/* Service UUID */
-		bt_content_.ble_content.adv_server_uuid.uuid = AD_SERVICE_UUID16;
+		bt_content_.ble_content.adv_server_uuid.uuid = const_cast<char*>(std::string(AD_SERVICE_UUID16).c_str());
 
 		//callback
 		bt_content_.ble_content.cb_ble_recv_fun = BtTestBleRecvDataCallback;
@@ -183,7 +209,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
     CreateBtConf(&conf);
     //开启debug log，log默认存储在/var/log/message
     rk_debug_init(true);
-
+    rk_ble_set_adv_interval(0x0020,0x01E0);
 	int max_retries = 3;
 	do {
 		if (!rk_bt_init(&bt_content_))
@@ -199,7 +225,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 }
 
 int CreateBtConf(struct bt_conf *conf) {
-	ILE* fp;
+	FILE* fp;
 	char cmdline[256] = {0};
 
 	fp = fopen(BT_CONF_DIR, "wt+");
@@ -397,39 +423,11 @@ void GattServer::BtTestBleRecvDataCallback(const char *uuid, char *data, int *le
 }
 
 void GattServer::RegisterBtConnectionCallback(BTConnectionCallBack callback) {
-    bt_connection_callback_ = callback;
-}
-
-void GattServer::RegisterBTAddSvcMsgCallback(BTAddSvcMsgCallback callback) {
-    bt_gatts_add_service_callback_ = callback;
-}
-
-void GattServer::RegisterBTAddCharMsgCallback(BTAddCharMsgCallback callback) {
-    bt_gatts_add_char_callback_ = callback;
-}
-
-void GattServer::RegisterBTAddDescMsgCallback(BTAddDescMsgCallback callback) {
-    bt_gatts_add_desc_callback_ = callback;
-}
-
-void GattServer::RegisterBTReadMsgCallback(BTReadMsgCallback callback) {
-    bt_gatts_char_read_req_callback_ = callback;
+    // bt_connection_callback_ = callback;
 }
 
 void GattServer::RegisterBTWriteMsgCallback(BTWriteMsgCallback callback) {
-    bt_gatts_char_write_req_callback_ = callback;
-}
-
-void GattServer::RegisterBTDescReadReqCallback(BTDescReadReqCallback callback) {
-    bt_gatts_desc_read_req_callback_ = callback;
-}
-
-void GattServer::RegisterBTDescWriteReqCallback(BTDescWriteReqCallback callback) {
-    bt_gatts_desc_write_req_callback_ = callback;
-}
-
-void GattServer::RegisterBTSendIndicationCallback(BTSendIndicationCallback callback) {
-    bt_gatts_send_indication_callback_ = callback;
+    // bt_gatts_char_write_req_callback_ = callback;
 }
 
 //TODO: 调用该接口会崩溃
@@ -464,308 +462,14 @@ bool GattServer::BroadCast() {
     return true;
 }
 
-void GattServer::BtConnectionCb(char *addr, gatts_connection_event_t event, int err) {
-    GattServer::GetInstance()->bt_connection_callback_(addr, event, err);
-}
-
-void GattServer::BtAddSvcMsgCb(gatts_add_svc_msg_t *p_data) {
-    GattServer::GetInstance()->bt_gatts_add_service_callback_(p_data);
-}
-
-void GattServer::BtAddCharMsgCb(gatts_add_char_msg_t *p_data) {
-    GattServer::GetInstance()->bt_gatts_add_char_callback_(p_data);
-}
-
-void GattServer::BtAddDescMsgCb(gatts_add_desc_msg_t *p_data) {
-    GattServer::GetInstance()->bt_gatts_add_desc_callback_(p_data);
-}
-
-void GattServer::BtReadMsgCb(gatts_char_read_req_t *char_read) {
-    GattServer::GetInstance()->bt_gatts_char_read_req_callback_(char_read);
-}
-
-void GattServer::BtWriteRequestCb(gatts_char_write_req_t *char_write) {
-    if (char_write == nullptr) {
-        BTMG_WARNG("ble recv NULL data");
-        return;
-    }
-
-    // {
-    //     BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", char_write->trans_id,char_write->attr_handle,char_write->value_len);
-    //     bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
-    // }
-
-    GattServer::GetInstance()->bt_gatts_char_write_req_callback_(char_write);
-
-    if (char_write->need_rsp) {
-        GattServer::GetInstance()->SendWriteResponse(char_write);
-    }
-}
-
-void GattServer::BtDescReadReqCb(gatts_desc_read_req_t *desc_read) {
-    GattServer::GetInstance()->bt_gatts_desc_read_req_callback_(desc_read);
-}
-
-void GattServer::BtDescWriteReqCb(gatts_desc_write_req_t *desc_write) {
-    GattServer::GetInstance()->bt_gatts_desc_write_req_callback_(desc_write);
-}
-
-void GattServer::BtSendIndicationCb(gatts_send_indication_t *send_ind) {
-    GattServer::GetInstance()->bt_gatts_send_indication_callback_(send_ind);
-}
-
-void GattServer::RegisterBtServer() {
-    gatts_add_svc_t     svc;
-    gatts_add_char_t    chr1;
-    gatts_add_char_t    chr2;
-    gatts_add_desc_t    desc1;
-    gatts_add_desc_t    desc2;
-
-    BTMG_INFO("add gtt_service uuid:%s\n", DEFAULT_SERVICE_UUID);
-    svc.number          = 10;
-    svc.uuid            = DEFAULT_SERVICE_UUID;
-    svc.primary         = true;
-    bt_manager_gatt_server_create_service(&svc);
-
-    chr1.permissions    = BT_GATT_PERM_READ | BT_GATT_PERM_WRITE;
-    chr1.properties     = BT_GATT_CHAR_PROPERTY_WRITE;
-    chr1.svc_handle     = service_handle;
-    chr1.uuid           = DEFAULT_CHAR_UUID1;
-    bt_manager_gatt_server_add_characteristic(&chr1);
-
-    desc1.permissions   = BT_GATT_PERM_READ | BT_GATT_PERM_WRITE;
-    desc1.uuid          = CCCD_UUID;
-    desc1.svc_handle    = service_handle;
-    bt_manager_gatt_server_add_descriptor(&desc1);
-
-    chr2.permissions    = BT_GATT_PERM_READ | BT_GATT_PERM_WRITE;
-    chr2.properties     = BT_GATT_CHAR_PROPERTY_READ | BT_GATT_CHAR_PROPERTY_WRITE | BT_GATT_CHAR_PROPERTY_NOTIFY;
-    chr2.svc_handle     = service_handle;
-    chr2.uuid           = DEFAULT_CHAR_UUID2;
-    bt_manager_gatt_server_add_characteristic(&chr2);
-
-    desc2.permissions   = BT_GATT_PERM_READ | BT_GATT_PERM_WRITE;
-    desc2.uuid          = CCCD_UUID;
-    desc2.svc_handle    = service_handle;
-    bt_manager_gatt_server_add_descriptor(&desc2);
-}
-
-void GattServer::SetAdvParam(void) {
-    btmg_le_advertising_parameters_t adv_params;
-
-    adv_params.min_interval     = 0x0020;
-    adv_params.max_interval     = 0x01E0; /*range from 0x0020 to 0x4000*/
-    adv_params.own_addr_type    = BTMG_LE_RANDOM_ADDRESS;
-    adv_params.adv_type         = BTMG_LE_ADV_IND; /*ADV_IND*/
-    adv_params.chan_map         = BTMG_LE_ADV_CHANNEL_ALL; /*0x07, *bit0:channel 37, bit1: channel 38, bit2: channel39*/
-    adv_params.filter           = BTMG_LE_PROCESS_ALL_REQ;
-    bt_manager_le_set_adv_param(&adv_params);
-}
-
-int GattServer::SetAdvData(const char *ble_name_, uint16_t uuid) {
-    int index = 0;
-    char advdata[31] = {0};
-
-    advdata[index]      = 0x02;     // flag len
-    advdata[index + 1]  = 0x01;     // type for flag
-    advdata[index + 2]  = 0x1A;     // 0x05
-
-    index += advdata[index] + 1;
-
-    advdata[index]      = strlen(ble_name_) + 1; // name len
-    advdata[index + 1]  = 0x09;                 // type for local name
-    strcpy(&(advdata[index + 2]), ble_name_);
-    index += advdata[index] + 1;
-
-    advdata[index]      = 0x03;     // uuid len
-    advdata[index + 1]  = 0x03;     // type for complete list of 16-bit uuid
-    advdata[index + 2]  = (char)(uuid & 0xFF);
-    advdata[index + 3]  = (char)((uuid >> 8) & 0xFF);
-    index += advdata[index] + 1;
-    btmg_adv_data_t adv;
-    adv.data_len = index;
-    memcpy(adv.data, advdata, 31);
-    return bt_manager_le_set_adv_data(&adv);
-}
-
-int GattServer::SetScanRsp(const char *rspdata, const uint8_t type) {
-    int index = 0;
-    char rsp_data[31] = {0};
-    rsp_data[index] = strlen(rspdata) + sizeof(uint8_t);
-    rsp_data[index + 1] = type;
-    strcpy(&(rsp_data[index + 2]), rspdata);
-    index += rsp_data[index] + sizeof(uint8_t);
-
-    btmg_scan_rsp_data_t adv;
-    adv.data_len = index;
-    memcpy(adv.data, rsp_data, 31);
-
-    printf("index:%d\n", index);
-    for (int i = 0; i < 31; i++) {
-        printf("%d ", rsp_data[i]);
-    }
-    printf("\n");
-
-    return bt_manager_le_set_scan_rsp_data(&adv);
-}
-
-int GattServer::BtSendIndication(int attr_handle, char *data, int len) {
-    if (data == nullptr || len == 0) {
-        return -1;
-    }
-
-    gatts_indication_data_t     indication_data;
-    indication_data.attr_handle = attr_handle;
-    indication_data.value       = data;
-    indication_data.value_len   = len;
-
-    return bt_manager_gatt_server_send_indication(&indication_data);
-}
-
 int GattServer::BtSendNotify(int attr_handle, char *data, int len) {
     if (data == nullptr || len == 0) {
         return -1;
     }
 
-    gatts_notify_data_t     notify_data;
-    notify_data.attr_handle = attr_handle;
-    notify_data.value       = data;
-    notify_data.value_len   = len;
-    return bt_manager_gatt_server_send_notify(&notify_data);
+    return 0;
 }
 
-void GattServer::SendWriteResponse(gatts_char_write_req_t *char_write) {
-    gatts_write_rsp_t   data;
-    data.trans_id       = char_write->trans_id;
-    data.attr_handle    = char_write->attr_handle;
-    data.state          = BT_GATT_SUCCESS;
-    if (bt_manager_gatt_server_send_write_response(&data) != 0) {
-        LOGE("send write response failed!\n");
-    }
-}
-
-void GattServer::DefaultBtConnectionCb(char *addr, gatts_connection_event_t event, int err) {
-    if (event == BT_GATT_CONNECTION) {
-        BTMG_INFO("gatt server Connected: %s\n", addr);
-    } else if (event == BT_GATT_DISCONNECT) {
-        BTMG_INFO("gatt server Disconnected: %s\n", addr);
-    } else {
-        BTMG_INFO("gatt server event unkown.\n");
-    }
-}
-
-void GattServer::DefaultBtAddSvcMsgCb(gatts_add_svc_msg_t *p_data) {
-    if (p_data != nullptr) {
-        service_handle = p_data->svc_handle;
-        BTMG_INFO("add service handle: %d, handle max number: %d\n", service_handle, p_data->handle_num);
-    }
-}
-
-void GattServer::DefaultBtAddCharMsgCb(gatts_add_char_msg_t *p_data) {
-    static int char_handle = 0;
-    static int notify_handle = 0;
-    static int indicate_handle = 0;
-    if (p_data != nullptr) {
-        BTMG_INFO("add char,uuid: %s,chr handle is 0x%04x\n", p_data->uuid, p_data->char_handle);
-        if (strcmp(p_data->uuid, DEFAULT_CHAR_UUID2) == 0) {
-            notify_handle = p_data->char_handle;
-            BTMG_INFO("notify_handle:%d", notify_handle);
-        } else if (strcmp(p_data->uuid, DEFAULT_CHAR_UUID1) == 0) {
-            indicate_handle = p_data->char_handle;
-            BTMG_INFO("indicate_handle:%d", indicate_handle);
-        } else {
-            char_handle = p_data->char_handle;
-            BTMG_INFO("char_handle:%d", char_handle);
-        }
-    }
-}
-
-void GattServer::DefaultBtAddDescMsgCb(gatts_add_desc_msg_t *p_data) {
-    if (p_data != nullptr) {
-        BTMG_INFO("desc handle is 0x%04x\n", p_data->desc_handle);
-    }
-}
-
-void GattServer::DefaultBtReadMsgCb(gatts_char_read_req_t *char_read) {
-    char value[1];
-    static unsigned char count = 0;
-
-    if(char_read == nullptr) {
-        BTMG_INFO("input null point !!!");
-        return;
-    }
-    BTMG_INFO("trans_id:%d,attr_handle:0x%04x,offset:%d\n", char_read->trans_id, char_read->attr_handle, char_read->offset);
-
-    if (char_read) {
-        gatts_send_read_rsp_t data;
-        data.trans_id       = char_read->trans_id;
-        data.attr_handle    = char_read->attr_handle;
-        data.status         = 0x0b;
-        data.auth_req       = 0x00;
-        value[0]            = count;
-        data.value          = value;
-        data.value_len      = 1;
-        bt_manager_gatt_server_send_read_response(&data);
-        count++;
-    }
-}
-
-void GattServer::DefaultBtWriteRequestCb(gatts_char_write_req_t *char_write) {
-    if (char_write == nullptr) {
-        BTMG_INFO("ble recv NULL data");
-        return;
-    }
-
-    {
-        BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", char_write->trans_id,char_write->attr_handle,char_write->value_len);
-        bt_manager_hex_dump((char *)" ", 20, (unsigned char *)char_write->value, char_write->value_len);
-    }
-
-    if (char_write->need_rsp) {
-        GattServer::GetInstance()->SendWriteResponse(char_write);
-    }
-}
-
-void GattServer::DefaultBtDescReadReqCb(gatts_desc_read_req_t *desc_read) {
-    if(desc_read == nullptr) {
-        BTMG_INFO("input null point !!!");
-        return;
-    }
-
-    char value[1];
-    static unsigned char count = 0;
-    BTMG_INFO("trans_id:%d,attr_handle:0x%04x,offset:%d\n", desc_read->trans_id, desc_read->attr_handle, desc_read->offset);
-
-    if (desc_read) {
-        gatts_send_read_rsp_t data;
-        data.trans_id       = desc_read->trans_id;
-        data.attr_handle    = desc_read->attr_handle;
-        data.status         = 0x0b;
-        data.auth_req       = 0x00;
-        value[0]            = count;
-        data.value          = value;
-        data.value_len      = 1;
-        bt_manager_gatt_server_send_read_response(&data);
-        count++;
-    }
-}
- 
-void GattServer::DefaultBtDescWriteReqCb(gatts_desc_write_req_t *desc_write) {
-    // BTMG_INFO("char_write_cb trans_id:%d,attr_handle:0x%04x,value_len:%d", desc_write->trans_id,desc_write->attr_handle,desc_write->value_len);
-
-    if (desc_write->need_rsp) {
-        gatts_write_rsp_t data;
-        data.trans_id       = desc_write->trans_id;
-        data.attr_handle    = desc_write->attr_handle;
-        data.state          = BT_GATT_SUCCESS;
-        if (bt_manager_gatt_server_send_write_response(&data) == 0) {
-            BTMG_INFO("send write response success!\n");
-        } else {
-            BTMG_WARNG("send write response failed!\n");
-        }
-    }
-}
-
-void GattServer::DefaultBtSendIndicationCb(gatts_send_indication_t *send_ind) {
-    BTMG_INFO("enter_func %d\n", __LINE__);
+int GattServer::BtDisconnect(void) {
+    return 0;
 }
