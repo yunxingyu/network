@@ -52,6 +52,7 @@ static char** VectorToCharArray(const char** chr_props) {
 
 GattServer *GattServer::instance_ = nullptr;
 std::mutex GattServer::instance_mutex_;
+RkBtContent GattServer::bt_content_;
 
 GattServer *GattServer::GetInstance() {
     if (instance_ == nullptr) {
@@ -224,7 +225,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
     rk_bt_set_discoverable(true);
 }
 
-int CreateBtConf(struct bt_conf *conf) {
+int GattServer::CreateBtConf(struct bt_conf *conf) {
 	FILE* fp;
 	char cmdline[256] = {0};
 

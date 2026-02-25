@@ -5,13 +5,18 @@ SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -pthread")
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -march=native")
 # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -march=native")
 SET(BUILD_TEST OFF)
-
 ###########
 # aws-crt-cpp
 ###########
-function(aws_use_package package_name)
-    set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/mr527/lib${package_name}.so PARENT_SCOPE)
-endfunction()
+if(PLATFORM_rk3576)
+    function(aws_use_package package_name)
+        set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/rk3576/lib${package_name}.so PARENT_SCOPE)
+    endfunction()
+elseif(PLATFORM_mr527)
+    function(aws_use_package package_name)
+        set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/mr527/lib${package_name}.so PARENT_SCOPE)
+    endfunction()
+endif()
 
 aws_use_package(s2n)
 aws_use_package(aws-c-http)
@@ -75,6 +80,13 @@ if(PLATFORM_rk3576)
     )
     MESSAGE(STATUS "============== Building with PLATFORM_rk3576")
 elseif(PLATFORM_mr527)
+    ###########
+    # aws-crt-cpp
+    ###########
+    function(aws_use_package package_name)
+        set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/mr527/lib${package_name}.so PARENT_SCOPE)
+    endfunction()
+
     FILE(GLOB BLE_SRC_LIST 
         "${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/mr527/*.cpp"
         "${TOP_CMAKE_DIR}/network/src/common/ble/*.cpp"
@@ -88,10 +100,16 @@ if(PLATFORM_rk3576)
     TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
         ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/include/
         ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/rk3576/)
+    link_directories(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/rk3576/lib/lib64)
+    set(LIB_SOURCES rkwifibt)
 elseif(PLATFORM_mr527)
     TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
         ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/mr527/include/
         ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/mr527/)
+    SET(BTMG_LIB z m gcc_s  c asound gio-2.0 glib-2.0.so.0 gobject-2.0.so.0 gmodule-2.0.so.0 ffi.so.7 json-c bluetooth dbus-1 wirelesscom resolv btmg)
+    SET(BTMG_LIB_A libshared-mainloop.a bluetooth-internal.a)
+
+    set(LIB_SOURCES ${BTMG_LIB} ${BTMG_LIB_A})
 endif()
 
 # 添加IoT平台编译定义
@@ -138,10 +156,6 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/service/event_service/
 )
 
-SET(BTMG_LIB z m gcc_s  c asound gio-2.0 glib-2.0.so.0 gobject-2.0.so.0 gmodule-2.0.so.0 ffi.so.7 json-c bluetooth dbus-1 wirelesscom resolv btmg)
-SET(BTMG_LIB_A libshared-mainloop.a bluetooth-internal.a)
-
-set(LIB_SOURCES ${BTMG_LIB} ${BTMG_LIB_A})
 
 TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS} )
 
