@@ -1,5 +1,6 @@
 #include "http_client.h"
 #include "ld_log.h"
+#include "date_time.h"
 extern "C" {
 #include <stdio.h>
 #include <unistd.h>
@@ -52,7 +53,9 @@ static int ConfigureTls(CURL *curl, const std::string &cert_file) {
     return 0;
 }
 
-HttpClient::HttpClient() {}
+HttpClient::HttpClient() {
+    printCurlVertest();
+}
 
 HttpClient::~HttpClient() {}
 
@@ -89,6 +92,7 @@ int HttpClient::SendGetRequest(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
 
     CURLcode res = curl_easy_perform(curl); // 同步阻塞
     if (res != CURLE_OK) {
@@ -137,6 +141,7 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
     curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
 
     CURLcode res = curl_easy_perform(curl); // 同步阻塞
     if (res != CURLE_OK) {
@@ -207,6 +212,7 @@ int HttpClient::SendPostFromRequest(const std::string &url, std::vector<std::str
     curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
 
     CURLcode res = curl_easy_perform(curl); // 同步阻塞
     if (res != CURLE_OK) {
@@ -292,6 +298,7 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper); // 无数据传输时，间隔1s调用一次，在回调中设置返回1，中止上传
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, this);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
 
     if (is_stop_) {
         LOGD("UploadFromFile is_stop_ is true");
@@ -377,7 +384,8 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper);
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, this);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
-
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
+    
     if (is_stop_) {
         LOGD("UploadFromFile is_stop_ is true");
         return -1;
@@ -469,6 +477,7 @@ int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> he
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, this);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &ftp_file_stu_);
     curl_easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, offset_);     // 断点续传
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
 
     if (is_stop_) {
         LOGD("DownloadFile is_stop_ is true");
@@ -495,4 +504,16 @@ int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> he
 
     curl_easy_cleanup(curl);
     return ret;
+}
+
+int HttpClient::printCurlVertest() {
+    // 获取 curl 版本信息
+    const CURLversion version = CURLVERSION_NOW;
+    curl_version_info_data* vinfo = curl_version_info(version);
+
+    if (vinfo->version && vinfo->ssl_version && vinfo->libz_version) {
+        LOGI("libcurl version:%s, ssl version:%s, zlib version:%s", vinfo->version, vinfo->ssl_version, vinfo->libz_version);
+    }
+
+    return 0;
 }

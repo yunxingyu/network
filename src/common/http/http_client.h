@@ -29,10 +29,7 @@ struct FtpFile {
 };
 
 // libcurl 支持 https，需要验证当前库是否支持SSL
-class HttpClient
-{
-private:
-    /* data */
+class HttpClient {
 public:
     HttpClient(/* args */);
     ~HttpClient();
@@ -220,6 +217,14 @@ private:
 
         return 0;
     }
+    
+    /**
+     * @brief 打印 curl 版本信息
+     * 
+     * @return int 
+     */
+    int printCurlVertest();
+    
 private:
     std::mutex mutex_;
 
