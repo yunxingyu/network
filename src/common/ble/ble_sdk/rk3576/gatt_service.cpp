@@ -8,6 +8,7 @@
 #include "ld_ble_protocol.h"
 #include "date_time.h"
 #include <string>
+#include "RkBtBase.h"
 
 // static void ExecCommand(char cmdline[], char recv_buff[], int len) {
 // 	LOGD("[BT_DEBUG] execute: %s\n", cmdline);
@@ -31,6 +32,16 @@
 // 	} else
 // 		LOGE("[popen] error: %s\n", cmdline);
 // }
+
+static const char *DIS_REASON_ID[] =
+{
+	"UNKNOW",
+	"TIMEOUT",
+	"LOCAL_HOST",
+	"REMOTE",
+	"AUTH_FAILURE",
+	"LOCAL_HOST_SUSPEND",
+};
 
 static char** VectorToCharArray(const char** chr_props) {
     // 转换为 vector
@@ -176,7 +187,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 			bt_content_.ble_content.manufacturer_data[i] = i;
 
 		/* Service UUID */
-		bt_content_.ble_content.adv_server_uuid.uuid = const_cast<char*>(std::string(AD_SERVICE_UUID16).c_str());
+		bt_content_.ble_content.adv_server_uuid.uuid = const_cast<char*>(std::string(DEFAULT_CHAR_UUID2).c_str());
 
 		//callback
 		bt_content_.ble_content.cb_ble_recv_fun = BtTestBleRecvDataCallback;
@@ -336,6 +347,403 @@ void GattServer::AuthFunc(uint8_t *confirm, uint32_t *code) {
  */
 void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
     LOGD("==================BtTestStateCb state[%d]",state);
+	switch (state) {
+	//BASE STATE
+	case RK_BT_STATE_TURNING_ON:
+		printf("++ RK_BT_STATE_TURNING_ON\n");
+		break;
+	case RK_BT_STATE_INIT_ON:
+		printf("++ RK_BT_STATE_INIT_ON\n");
+		//only test
+		//exec_command_system("hciconfig hci0 reset");
+		/* only test: troggle bug */
+		//exec_command_system("echo 200 > /sys/kernel/debug/bluetooth/hci0/conn_max_interval");
+		break;
+	case RK_BT_STATE_INIT_OFF:
+		printf("++ RK_BT_STATE_INIT_OFF\n");
+		break;
+
+	//SCAN STATE
+	case RK_BT_STATE_SCAN_NEW_REMOTE_DEV:
+		if (rdev != NULL) {
+			if (rdev->paired)
+				printf("+ PAIRED_DEV: [%s|%d]:%s:%s\n", rdev->remote_address, rdev->rssi,
+						rdev->remote_address_type, rdev->remote_alias);
+			else
+				printf("+ SCAN_NEW_DEV: [%s|%d]:%s:%s\n", rdev->remote_address, rdev->connected,
+						rdev->remote_address_type, rdev->remote_alias);
+		}
+		break;
+	case RK_BT_STATE_SCAN_CHG_REMOTE_DEV:
+		if (rdev != NULL) {
+			printf("+ %s: addr: %s, rssi: %d, type: %s, name: %s|%s\n",
+					rdev->connected ? "CONN_CHG_DEV" : "SCAN_CHG_DEV",
+					rdev->remote_address,
+					rdev->rssi,
+					rdev->remote_address_type,
+					rdev->remote_alias,
+					rdev->change_name);
+
+			if (!strcmp(rdev->change_name, "UUIDs")) {
+				for (int index = 0; index < 36; index++) {
+					if (!strcmp(rdev->remote_uuids[index], "NULL"))
+						break;
+					printf("\tUUIDs: %s\n", rdev->remote_uuids[index]);
+				}
+			} else if (!strcmp(rdev->change_name, "Icon")) {
+				printf("\tIcon: %s\n", rdev->icon);
+			} else if (!strcmp(rdev->change_name, "Class")) {
+				printf("\tClass: 0x%x\n", rdev->cod);
+			} else if (!strcmp(rdev->change_name, "Modalias")) {
+				printf("\tModalias: %s\n", rdev->modalias);
+			} else if (!strcmp(rdev->change_name, "MTU")) {
+				printf("\tatt_mtu: %d\n", rdev->att_mtu);
+				bt_content_.ble_content.att_mtu = rdev->att_mtu;
+			} else if (!strcmp(rdev->change_name, "Reason")) {
+				printf("\tdis_dev_addr_type: %s, reason: %s\n",
+						rdev->discon_addr_type ? "ble_device" : "bredr_device",
+						DIS_REASON_ID[rdev->discon_reason]);
+			} else if (!strcmp(rdev->change_name, "ServicesResolved")) {
+				//re-enable ancs
+			} else if (!strcmp(rdev->change_name, "ManufacturerData")) {
+				if (rdev->manufacturer_data.len > 0) {
+					printf("\tAD flags: 0x%x\n", rdev->flags);
+					printf("\tTx Power Level: %d\n", rdev->tx_power);
+					printf("\tManufacturer ID: 0x%04x\n", rdev->manufacturer_data.manufacturer_id);
+					printf("\tManufacturer Data[%lu]: \n", rdev->manufacturer_data.len);
+					printf("\t");
+					for (size_t i = 0; i < rdev->manufacturer_data.len; i++) {
+						printf("%02x ", rdev->manufacturer_data.data[i]);
+						if ((i + 1) % 16 == 0)
+							printf("\n\t");
+					}
+					printf("\n");
+				}
+			} else if (!strcmp(rdev->change_name, "AdvertisingData")) {
+				if (rdev->ad_data.len > 0) {
+					printf("\tAD flags: 0x%x\n", rdev->flags);
+					printf("\tAdvertising ID: 0x%04x\n", rdev->ad_data.type);
+					printf("\tAdvertising Data[%lu]: \n", rdev->ad_data.len);
+					printf("\t");
+					for (size_t i = 0; i < rdev->ad_data.len; i++) {
+						printf("%02x ", rdev->ad_data.data[i]);
+						if ((i + 1) % 16 == 0)
+							printf("\n\t");
+					}
+					printf("\n");
+				}
+			}
+		}
+		break;
+	case RK_BT_STATE_SCAN_DEL_REMOTE_DEV:
+		if (rdev != NULL)
+			printf("+ SCAN_DEL_DEV: [%s]:%s:%s\n", rdev->remote_address,
+					rdev->remote_address_type, rdev->remote_alias);
+		//bt_init_static_var();
+		break;
+
+	//LINK STATE
+	case RK_BT_STATE_BLE_CONNECTED:
+	case RK_BT_STATE_BLE_DISCONN:
+		if (rdev != NULL)
+			printf("+ %s [%s|%d]:%s:%s\n", rdev->ble_connected ? "STATE_BLE_CONNECTED" : "STATE_BLE_DISCONNECTED",
+					rdev->remote_address,
+					rdev->rssi,
+					rdev->remote_address_type,
+					rdev->remote_alias);
+		break;
+	case RK_BT_STATE_CONNECTED:
+	case RK_BT_STATE_DISCONN:
+		if (rdev != NULL)
+			printf("+ %s [%s|%d]:%s:%s\n", rdev->br_connected ? "STATE_CONNECTED" : "STATE_DISCONNECTED",
+					rdev->remote_address,
+					rdev->rssi,
+					rdev->remote_address_type,
+					rdev->remote_alias);
+
+		break;
+	case RK_BT_STATE_INFO_CHANGE:
+
+		break;
+	case RK_BT_STATE_BLE_PAIRED:
+	case RK_BT_STATE_BLE_PAIR_NONE:
+		if (rdev != NULL)
+			printf("+ %s [%s|%d]:%s:%s\n", rdev->ble_paired ? "STATE_BLE_PAIRED" : "STATE_BLE_PAIR_NONE",
+					rdev->remote_address,
+					rdev->rssi,
+					rdev->remote_address_type,
+					rdev->remote_alias);
+		break;
+	case RK_BT_STATE_PAIRED:
+	case RK_BT_STATE_PAIR_NONE:
+		if (rdev != NULL)
+			printf("+ %s [%s|%d]:%s:%s\n", rdev->br_paired ? "STATE_PAIRED" : "STATE_PAIR_NONE",
+					rdev->remote_address,
+					rdev->rssi,
+					rdev->remote_address_type,
+					rdev->remote_alias);
+		break;
+	case RK_BT_STATE_BONDED:
+	case RK_BT_STATE_BLE_BONDED:
+		if (rdev != NULL)
+			printf("+ %s [%s|%d]:%s:%s\n", rdev->br_bonded ? "STATE_BONDED" : "STATE_BLE_BONDED",
+				rdev->remote_address,
+				rdev->rssi,
+				rdev->remote_address_type,
+				rdev->remote_alias);
+		break;
+	case RK_BT_STATE_DEL_DEV_OK:
+		if (rdev != NULL)
+			printf("+ RK_BT_STATE_DEL_DEV_OK: %s:%s:%s\n",
+				rdev->remote_address,
+				rdev->remote_address_type,
+				rdev->remote_alias);
+		break;
+	case RK_BT_STATE_PAIR_FAILED:
+		printf("+ STATE_BOND/PAIR FAILED\n");
+		break;
+
+	case RK_BT_STATE_CONNECT_FAILED:
+		if (rdev != NULL)
+			printf("+ STATE_FAILED [%s|%d]:%s:%s reason: %s\n",
+					rdev->remote_address,
+					rdev->rssi,
+					rdev->remote_address_type,
+					rdev->remote_alias,
+					rdev->change_name);
+		break;
+	case RK_BT_STATE_DISCONN_ALREADY:
+		printf("+ STATE_DISCONNECTED: RK_BT_STATE_DISCONN_ALREADY\n");
+		break;
+	case RK_BT_STATE_DISCONN_FAILED:
+		printf("+ STATE_FAILED: RK_BT_STATE_DISCONN_FAILED\n");
+		break;
+
+	case RK_BT_STATE_CONNECTED_ALREADY:
+		printf("+ STATE_CONNECTED: RK_BT_STATE_CONNECTED_ALREADY\n");
+		break;
+	case RK_BT_STATE_CONNECT_FAILED_INVAILD_ADDR:
+		printf("+ STATE_FAILED: RK_BT_STATE_CONNECT_FAILED_INVAILD_ADDR\n");
+		break;
+	case RK_BT_STATE_CONNECT_FAILED_NO_FOUND_DEVICE:
+		printf("+ STATE_FAILED: RK_BT_STATE_CONNECT_FAILED_NO_FOUND_DEVICE\n");
+		break;
+	case RK_BT_STATE_CONNECT_FAILED_SCANNING:
+		printf("+ STATE_FAILED: RK_BT_STATE_CONNECT_FAILED_SCANNING\n");
+		break;
+
+	case RK_BT_STATE_DEL_DEV_FAILED:
+		printf("+ STATE_FAILED: RK_BT_STATE_DEL_DEV_FAILED\n");
+		break;
+
+	//MEDIA A2DP SOURCE
+	case RK_BT_STATE_SRC_ADD:
+	case RK_BT_STATE_SRC_DEL:
+		if (rdev != NULL) {
+			printf("+ STATE SRC MEDIA %s [%s|%d]:%s:%s\n",
+					(state == RK_BT_STATE_SRC_ADD) ? "ADD" : "DEL",
+					rdev->remote_address,
+					rdev->rssi,
+					rdev->remote_address_type,
+					rdev->remote_alias);
+			printf("+ codec: %s, freq: %s, chn: %s\n",
+						rdev->media.codec == 0 ? "SBC" : "UNKNOW",
+						rdev->media.sbc.frequency == 1 ? "48K" : "44.1K",
+						rdev->media.sbc.channel_mode == 1 ? "JOINT_STEREO" : "STEREO");
+		}
+		break;
+
+	//MEDIA AVDTP TRANSPORT
+	case RK_BT_STATE_TRANSPORT_VOLUME:
+		if (rdev != NULL)
+			printf("+ STATE AVDTP TRASNPORT VOLUME[%d] [%s|%d]:%s:%s\n",
+					rdev->media.volume,
+					rdev->remote_address,
+					rdev->rssi,
+					rdev->remote_address_type,
+					rdev->remote_alias);
+		break;
+	case RK_BT_STATE_TRANSPORT_IDLE:
+		if (rdev != NULL) {
+			printf("+ STATE AVDTP TRASNPORT IDLE [%s|%d]:%s:%s\n",
+					rdev->remote_address,
+					rdev->rssi,
+					rdev->remote_address_type,
+					rdev->remote_alias);
+			//low priority for broadcom
+		}
+		break;
+	case RK_BT_STATE_TRANSPORT_PENDING:
+		if (rdev != NULL)
+			printf("+ STATE AVDTP TRASNPORT PENDING [%s|%d]:%s:%s\n",
+				rdev->remote_address,
+				rdev->rssi,
+				rdev->remote_address_type,
+				rdev->remote_alias);
+		break;
+	case RK_BT_STATE_TRANSPORT_ACTIVE:
+		if (rdev != NULL) {
+			printf("+ STATE AVDTP TRASNPORT ACTIVE [%s|%d]:%s:%s\n",
+				rdev->remote_address,
+				rdev->rssi,
+				rdev->remote_address_type,
+				rdev->remote_alias);
+			//high priority for broadcom
+			//vendor_set_high_priority(rdev->remote_address, ACL_HIGH_PRIORITY,
+			//					 bt_content_.profile & PROFILE_A2DP_SINK_HF ? A2DP_SINK : A2DP_SOURCE);
+		}
+		break;
+	case RK_BT_STATE_TRANSPORT_SUSPENDING:
+		if (rdev != NULL)
+			printf("+ STATE AVDTP TRASNPORT SUSPEND [%s|%d]:%s:%s\n",
+				rdev->remote_address,
+				rdev->rssi,
+				rdev->remote_address_type,
+				rdev->remote_alias);
+		break;
+
+	//MEDIA A2DP SINK
+	case RK_BT_STATE_SINK_ADD:
+	case RK_BT_STATE_SINK_DEL:
+		if (rdev != NULL) {
+			printf("+ STATE SINK MEDIA %s [%s|%d]:%s:%s\n",
+				(state == RK_BT_STATE_SINK_ADD) ? "ADD" : "DEL",
+				rdev->remote_address,
+				rdev->rssi,
+				rdev->remote_address_type,
+				rdev->remote_alias);
+			printf("+ codec: %s, freq: %s, chn: %s\n",
+					rdev->media.codec == 0 ? "SBC" : "UNKNOW",
+					rdev->media.sbc.frequency == 1 ? "48K" : "44.1K",
+					rdev->media.sbc.channel_mode == 1 ? "JOINT_STEREO" : "STEREO");
+
+			if (state == RK_BT_STATE_SINK_ADD) {
+			} else if (state == RK_BT_STATE_SINK_DEL) {
+				//rk_bt_rfcomm_close();
+			}
+		}
+		break;
+	case RK_BT_STATE_SINK_PLAY:
+		if (rdev != NULL)
+			printf("+ STATE SINK PLAYER PLAYING [%s|%d]:%s:%s\n",
+				rdev->remote_address,
+				rdev->rssi,
+				rdev->remote_address_type,
+				rdev->remote_alias);
+		break;
+	case RK_BT_STATE_SINK_STOP:
+		if (rdev != NULL)
+			printf("+ STATE SINK PLAYER STOP [%s|%d]:%s:%s\n",
+				rdev->remote_address,
+				rdev->rssi,
+				rdev->remote_address_type,
+				rdev->remote_alias);
+		break;
+	case RK_BT_STATE_SINK_PAUSE:
+		if (rdev != NULL)
+			printf("+ STATE SINK PLAYER PAUSE [%s|%d]:%s:%s\n",
+				rdev->remote_address,
+				rdev->rssi,
+				rdev->remote_address_type,
+				rdev->remote_alias);
+		break;
+    case RK_BT_STATE_SINK_TRACK:
+        printf("+ STATE SINK TRACK INFO [%s|%d]:%s:%s track[%s]-[%s]\n",
+            rdev->remote_address,
+            rdev->rssi,
+            rdev->remote_address_type,
+            rdev->remote_alias,
+            rdev->title,
+            rdev->artist);
+    break;
+    case RK_BT_STATE_SINK_POSITION:
+        printf("+ STATE SINK TRACK POSITION:[%s|%d]:%s:%s [%u-%u]\n",
+                rdev->remote_address,
+                rdev->rssi,
+                rdev->remote_address_type,
+                rdev->remote_alias,
+                rdev->player_position,
+                rdev->player_total_len);
+    break;
+
+	//ADV
+	case RK_BT_STATE_ADAPTER_BLE_ADV_START:
+		bt_content_.ble_content.ble_advertised = true;
+		printf("RK_BT_STATE_ADAPTER_BLE_ADV_START successful\n");
+		break;
+	case RK_BT_STATE_ADAPTER_BLE_ADV_STOP:
+		bt_content_.ble_content.ble_advertised = false;
+		printf("RK_BT_STATE_ADAPTER_BLE_ADV_STOP successful\n");
+		break;
+
+	//ADAPTER STATE
+	case RK_BT_STATE_ADAPTER_NO_DISCOVERYABLED:
+		bt_content_.discoverable = false;
+		printf("RK_BT_STATE_ADAPTER_NO_DISCOVERYABLED\n");
+		//re-discoverable
+		//rk_bt_set_discoverable(1);
+		break;
+	case RK_BT_STATE_ADAPTER_DISCOVERYABLED:
+		bt_content_.discoverable = true;
+		printf("RK_BT_STATE_ADAPTER_DISCOVERYABLED\n");
+		break;
+	case RK_BT_STATE_ADAPTER_NO_PAIRABLED:
+		bt_content_.pairable = false;
+		printf("RK_BT_STATE_ADAPTER_NO_PAIRABLED successful\n");
+		break;
+	case RK_BT_STATE_ADAPTER_PAIRABLED:
+		bt_content_.pairable = true;
+		printf("RK_BT_STATE_ADAPTER_PAIRABLED successful\n");
+		break;
+	case RK_BT_STATE_ADAPTER_NO_SCANNING:
+		bt_content_.scanning = false;
+		printf("RK_BT_STATE_ADAPTER_NO_SCANNING successful\n");
+		break;
+	case RK_BT_STATE_ADAPTER_SCANNING:
+		bt_content_.scanning = true;
+		printf("RK_BT_STATE_ADAPTER_SCANNING successful\n");
+		break;
+	case RK_BT_STATE_ADAPTER_POWER_ON:
+		bt_content_.power = true;
+		printf("RK_BT_STATE_ADAPTER_POWER_ON successful\n");
+		//rk_bt_set_discoverable(1);
+		break;
+	case RK_BT_STATE_ADAPTER_POWER_OFF:
+		bt_content_.power = false;
+		printf("RK_BT_STATE_ADAPTER_POWER_OFF successful\n");
+		break;
+	case RK_BT_STATE_ADAPTER_LOCAL_NAME:
+		printf("RK_BT_STATE_ADAPTER_LOCAL_NAME successful\n");
+		break;
+	case RK_BT_STATE_COMMAND_RESP_OK:
+		printf("RK_BT_STATE CMD OK\n");
+		break;
+	case RK_BT_STATE_COMMAND_RESP_ERR:
+		printf("RK_BT_STATE CMD ERR\n");
+		break;
+	case RK_BT_STATE_ANCS:
+		printf("RK_BT_STATE_ANCS\n");
+		break;
+	case RK_BT_STATE_SPP_CONNECTED:
+		break;
+	case RK_BT_STATE_SPP_RECV_DATA:
+		printf("RK_BT_STATE_SPP_RECV_DATA\n");
+		break;
+	case RK_BT_STATE_SPP_DISCONNECTED:
+		printf("RK_BT_STATE_SPP_DISCONNECTED\n");
+		break;
+	default:
+		if (rdev != NULL)
+			printf("+ DEFAULT STATE %d: %s:%s:%s RSSI: %d [CBP: %d:%d:%d]\n", state,
+				rdev->remote_address,
+				rdev->remote_address_type,
+				rdev->remote_alias,
+				rdev->rssi,
+				rdev->connected,
+				rdev->paired,
+				rdev->bonded);
+		break;
+	}
 }
 
 void GattServer::BtTestBleRecvDataCallback(const char *uuid, char *data, int *len, RK_BLE_GATT_STATE state) {
