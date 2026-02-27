@@ -1,6 +1,4 @@
 #include "gatt_service.h"
-#include "stdlib.h"
-#include "stdio.h"
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
 #include "file_utils.h"
@@ -9,29 +7,15 @@
 #include "date_time.h"
 #include <string>
 #include "RkBtBase.h"
-
-// static void ExecCommand(char cmdline[], char recv_buff[], int len) {
-// 	LOGD("[BT_DEBUG] execute: %s\n", cmdline);
-
-// 	FILE *stream = NULL;
-// 	char *tmp_buff = recv_buff;
-
-// 	memset(recv_buff, 0, len);
-
-// 	if ((stream = popen(cmdline, "r")) != NULL) {
-// 		while (fgets(tmp_buff, len, stream)) {
-// 			//pr_info("tmp_buf[%d]: %s\n", strlen(tmp_buff), tmp_buff);
-// 			tmp_buff += strlen(tmp_buff);
-// 			len -= strlen(tmp_buff);
-// 			if (len <= 1)
-// 				break;
-// 		}
-
-// 		LOGD("[BT_DEBUG] execute_r: %s", recv_buff);
-// 		pclose(stream);
-// 	} else
-// 		LOGE("[popen] error: %s\n", cmdline);
-// }
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <dirent.h>
+#include <ctype.h>
+#include <unistd.h>
+#include <dirent.h>
+#include <signal.h>
+#include <errno.h>
 
 static const char *DIS_REASON_ID[] =
 {
@@ -42,6 +26,197 @@ static const char *DIS_REASON_ID[] =
 	"AUTH_FAILURE",
 	"LOCAL_HOST_SUSPEND",
 };
+
+static int GetPsPid(const char *process_name) {
+    DIR *dir;
+    struct dirent *entry;
+    char path[512] = {0};
+    char cmdline[256] = {0};
+    FILE *fp;
+    unsigned int pid = 0;
+    
+    if (process_name == NULL || process_name[0] == '\0') {
+        return 0;
+    }
+    
+    // 打开 /proc 目录
+    dir = opendir("/proc");
+    if (dir == NULL) {
+        perror("opendir /proc failed");
+        return 0;
+    }
+    
+    // 遍历所有数字目录（进程目录）
+    while ((entry = readdir(dir)) != NULL) {
+        // 检查目录名是否为数字（PID）
+        if (!isdigit((unsigned char)entry->d_name[0])) {
+            continue;
+        }
+        
+        // 读取 /proc/PID/cmdline
+        snprintf(path, sizeof(path), "/proc/%s/cmdline", entry->d_name);
+        fp = fopen(path, "r");
+        if (fp == NULL) {
+            continue;
+        }
+        
+        // 读取命令行内容
+        size_t n = fread(cmdline, 1, sizeof(cmdline) - 1, fp);
+        fclose(fp);
+        
+        if (n == 0) {
+            continue;
+        }
+        cmdline[n] = '\0';
+        
+        // cmdline 以 '\0' 分隔参数，将内部 '\0' 替换为空格便于搜索
+        for (size_t i = 0; i < n; i++) {
+            if (cmdline[i] == '\0') {
+                cmdline[i] = ' ';
+            }
+        }
+        
+        // 检查是否包含进程名
+        // 匹配完整路径或仅进程名
+        if (strstr(cmdline, process_name) != NULL) {
+            pid = (unsigned int)atoi(entry->d_name);
+            break;  // 找到第一个匹配即返回
+        }
+        
+        // 同时检查 /proc/PID/comm（更准确的进程名）
+        snprintf(path, sizeof(path), "/proc/%s/comm", entry->d_name);
+        fp = fopen(path, "r");
+        if (fp != NULL) {
+            if (fgets(cmdline, sizeof(cmdline), fp) != NULL) {
+                // 去除换行符
+                cmdline[strcspn(cmdline, "\n")] = '\0';
+                
+                if (strcmp(cmdline, process_name) == 0) {
+                    pid = (unsigned int)atoi(entry->d_name);
+                    fclose(fp);
+                    break;
+                }
+            }
+            fclose(fp);
+        }
+    }
+    
+    closedir(dir);
+    return pid;
+}
+
+static int KillTask(const char *process_name) {
+    DIR *dir;
+    struct dirent *entry;
+    char path[256];
+    char cmdline[256];
+    FILE *fp;
+    pid_t pid = 0;
+    int found = 0;
+    
+    if (process_name == NULL || process_name[0] == '\0') {
+        fprintf(stderr, "Invalid process name\n");
+        return -1;
+    }
+    
+    // 防止自杀
+    if (strstr(process_name, "self") != NULL || 
+        atoi(process_name) == getpid()) {
+        fprintf(stderr, "Cannot kill self\n");
+        return -1;
+    }
+    
+    // 打开 /proc 目录
+    dir = opendir("/proc");
+    if (dir == NULL) {
+        perror("opendir /proc failed");
+        return -1;
+    }
+    
+    // 遍历查找进程
+    while ((entry = readdir(dir)) != NULL) {
+        if (!isdigit((unsigned char)entry->d_name[0])) {
+            continue;
+        }
+        
+        pid = atoi(entry->d_name);
+        
+        // 跳过自身
+        if (pid == getpid() || pid == 0) {
+            continue;
+        }
+        
+        // 方法1: 检查 /proc/PID/comm (准确的进程名)
+        snprintf(path, sizeof(path), "/proc/%d/comm", pid);
+        fp = fopen(path, "r");
+        if (fp != NULL) {
+            if (fgets(cmdline, sizeof(cmdline), fp) != NULL) {
+                cmdline[strcspn(cmdline, "\n")] = '\0';
+                
+                if (strcmp(cmdline, process_name) == 0) {
+                    found = 1;
+                    fclose(fp);
+                    break;
+                }
+            }
+            fclose(fp);
+        }
+        
+        // 方法2: 检查 /proc/PID/cmdline (完整命令行)
+        snprintf(path, sizeof(path), "/proc/%d/cmdline", pid);
+        fp = fopen(path, "r");
+        if (fp != NULL) {
+            size_t n = fread(cmdline, 1, sizeof(cmdline) - 1, fp);
+            fclose(fp);
+            
+            if (n > 0) {
+                cmdline[n] = '\0';
+                for (size_t i = 0; i < n; i++) {
+                    if (cmdline[i] == '\0') cmdline[i] = ' ';
+                }
+                
+                if (strstr(cmdline, process_name) != NULL) {
+                    found = 1;
+                    break;
+                }
+            }
+        }
+    }
+    
+    closedir(dir);
+    
+    if (!found) {
+        fprintf(stderr, "Process '%s' not found\n", process_name);
+        return -1;
+    }
+    
+    // 发送 SIGTERM 信号 (优雅终止)
+    printf("Killing process '%s' (PID: %d)...\n", process_name, pid);
+    
+    if (kill(pid, SIGTERM) < 0) {
+        perror("kill SIGTERM failed");
+        
+        // 如果 SIGTERM 失败，尝试 SIGKILL (强制终止)
+        printf("Trying SIGKILL...\n");
+        if (kill(pid, SIGKILL) < 0) {
+            perror("kill SIGKILL failed");
+            return -1;
+        }
+    }
+    
+    // 等待进程终止 (最多3秒)
+    int retries = 30;
+    while (retries-- > 0) {
+        if (kill(pid, 0) < 0 && errno == ESRCH) {
+            printf("Process '%s' terminated successfully\n", process_name);
+            return 0;
+        }
+        usleep(100000);  // 100ms
+    }
+    
+    fprintf(stderr, "Process '%s' may still be running\n", process_name);
+    return -1;
+}
 
 static char** VectorToCharArray(const char** chr_props) {
     // 转换为 vector
@@ -196,6 +371,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
     //切记不能再bt_test_state_cb函数里面做任何阻塞的操作
     //这里仅反馈event
 	rk_bt_register_state_callback(BtTestStateCb);
+    rk_bt_register_vendor_callback(BtRegisterVendorCallback);
     //蓝牙的硬件及firmware初始化，不同厂家根据实际修改
     // rk_bt_register_vendor_callback(bt_test_vendor_cb);
 
@@ -234,6 +410,83 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 	}
 
     rk_bt_set_discoverable(true);
+}
+
+bool GattServer::BtRegisterVendorCallback(bool enable) {
+	if (enable == true) {
+        KillTask("brcm_patchram_plus1");
+        KillTask("rtk_hciattach");
+        KillTask("rk_hciattach");
+        KillTask("bluetoothd");
+        KillTask("obexd");
+        KillTask("hcidump");
+		//Start bluetoothd daemon
+		BtStartBluetoothd();
+	} else {
+		BtDeinitVendor();
+	}
+	return true;
+}
+
+bool GattServer::BtDeinitVendor(void) {
+	//CLEAN
+	system("/etc/init.d/S40bluetooth stop");
+
+	system("busybox ps | grep '[/]usr/bin/dbus-daemon' | awk '{print $1}' | xargs kill -9");
+
+	KillTask("bluetoothd");
+	KillTask("obexd");
+
+	//audio server deinit
+	KillTask("bluealsa");
+	KillTask("bluealsa-alay");
+
+	//vendor deinit
+	//exec_command_system("hciconfig hci0 down sleep 0.2");
+	KillTask("brcm_patchram_plus1");
+	KillTask("rtk_hciattach");
+	KillTask("rk_hciattach");
+	return true;
+}
+
+bool GattServer::BtStartBluetoothd(void) {
+    int times = 100;
+    system("/usr/libexec/bluetooth/bluetoothd -C -n -E -P profile,battery,hostname,gap,wiimote -f /data/main.conf &");
+
+	do {
+		if (GetPsPid("bluetoothd"))
+			break;
+
+		usleep(100 *1000);
+
+		if (times == 0) {
+			printf("bluetoothd not init!\n");
+			return false;
+		}
+	} while (times--);
+
+	//debug
+	usleep(500 * 1000);
+
+	//obexd
+	if (bt_content_.profile & PROFILE_OBEX) {
+		system("export $(dbus-launch)");
+		system("/usr/libexec/bluetooth/obexd -r /userdata/ -a -n &");
+		//check bluetoothd
+		times = 100;
+		do {
+			if (GetPsPid("obexd"))
+				break;
+			usleep(100 *1000);
+
+			if (times == 0) {
+				printf("obexd not init!\n");
+				return false;
+			}
+		} while (times--);
+	}
+
+	return true;
 }
 
 int GattServer::CreateBtConf(struct bt_conf *conf) {

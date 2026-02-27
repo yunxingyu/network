@@ -103,6 +103,9 @@ private:
     static void BtTestBleRecvDataCallback(const char *uuid, char *data, int *len, RK_BLE_GATT_STATE state);
     static void BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state);
     static void AuthFunc(uint8_t *confirm, uint32_t *code);
+    static bool BtRegisterVendorCallback(bool);
+    static bool BtStartBluetoothd(void);
+    static bool BtDeinitVendor(void);
     #define BT_CONF_DIR "/data/main.conf"
     int CreateBtConf(struct bt_conf *conf);
 };
