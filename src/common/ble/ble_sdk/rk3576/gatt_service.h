@@ -98,6 +98,8 @@ private:
 
     char ble_name_[32]           = {0};
     char broadcast_info_[64]     = {0};
+    static BTConnectionCallBack    bt_connection_callback_;
+    static BTWriteMsgCallback      bt_gatts_char_write_req_callback_;
 
     static RkBtContent bt_content_;
     static void BtTestBleRecvDataCallback(const char *uuid, char *data, int *len, RK_BLE_GATT_STATE state);
