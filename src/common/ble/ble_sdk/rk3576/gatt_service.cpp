@@ -89,7 +89,7 @@ static int GetPsPid(const char *process_name) {
         if (fp != NULL) {
             if (fgets(cmdline, sizeof(cmdline), fp) != NULL) {
                 // 去除换行符
-                cmdline[strcspn(cmdline, "\n")] = '\0';
+                cmdline[strcspn(cmdline, " ")] = '\0';
                 
                 if (strcmp(cmdline, process_name) == 0) {
                     pid = (unsigned int)atoi(entry->d_name);
@@ -115,14 +115,14 @@ static int KillTask(const char *process_name) {
     int found = 0;
     
     if (process_name == NULL || process_name[0] == '\0') {
-        fprintf(stderr, "Invalid process name\n");
+        fprintf(stderr, "Invalid process name ");
         return -1;
     }
     
     // 防止自杀
     if (strstr(process_name, "self") != NULL || 
         atoi(process_name) == getpid()) {
-        fprintf(stderr, "Cannot kill self\n");
+        fprintf(stderr, "Cannot kill self ");
         return -1;
     }
     
@@ -151,7 +151,7 @@ static int KillTask(const char *process_name) {
         fp = fopen(path, "r");
         if (fp != NULL) {
             if (fgets(cmdline, sizeof(cmdline), fp) != NULL) {
-                cmdline[strcspn(cmdline, "\n")] = '\0';
+                cmdline[strcspn(cmdline, " ")] = '\0';
                 
                 if (strcmp(cmdline, process_name) == 0) {
                     found = 1;
@@ -186,18 +186,18 @@ static int KillTask(const char *process_name) {
     closedir(dir);
     
     if (!found) {
-        fprintf(stderr, "Process '%s' not found\n", process_name);
+        fprintf(stderr, "Process '%s' not found ", process_name);
         return -1;
     }
     
     // 发送 SIGTERM 信号 (优雅终止)
-    LOGD("Killing process '%s' (PID: %d)...\n", process_name, pid);
+    LOGD("Killing process '%s' (PID: %d)... ", process_name, pid);
     
     if (kill(pid, SIGTERM) < 0) {
         perror("kill SIGTERM failed");
         
         // 如果 SIGTERM 失败，尝试 SIGKILL (强制终止)
-        LOGD("Trying SIGKILL...\n");
+        LOGD("Trying SIGKILL... ");
         if (kill(pid, SIGKILL) < 0) {
             perror("kill SIGKILL failed");
             return -1;
@@ -208,13 +208,13 @@ static int KillTask(const char *process_name) {
     int retries = 30;
     while (retries-- > 0) {
         if (kill(pid, 0) < 0 && errno == ESRCH) {
-            LOGD("Process '%s' terminated successfully\n", process_name);
+            LOGD("Process '%s' terminated successfully ", process_name);
             return 0;
         }
         usleep(100000);  // 100ms
     }
     
-    fprintf(stderr, "Process '%s' may still be running\n", process_name);
+    fprintf(stderr, "Process '%s' may still be running ", process_name);
     return -1;
 }
 
@@ -291,7 +291,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
     std::string sn;
     if (machine_info.isMember("sn") && machine_info["sn"].isString()) {
         sn = machine_info["sn"].asString();
-        LOGI("Serial Number [sn]: %s\n", sn.c_str());
+        LOGI("Serial Number [sn]: %s ", sn.c_str());
     }
     if (ble_name_chr == nullptr) {
         snprintf(ble_name_, sizeof(ble_name_), "MOWER_%s", sn.c_str() + 12);
@@ -459,7 +459,7 @@ bool GattServer::BtStartBluetoothd(void) {
 		usleep(100 *1000);
 
 		if (times == 0) {
-			LOGD("bluetoothd not init!\n");
+			LOGD("bluetoothd not init! ");
 			return false;
 		}
 	} while (times--);
@@ -479,7 +479,7 @@ bool GattServer::BtStartBluetoothd(void) {
 			usleep(100 *1000);
 
 			if (times == 0) {
-				LOGD("obexd not init!\n");
+				LOGD("obexd not init! ");
 				return false;
 			}
 		} while (times--);
@@ -496,66 +496,66 @@ int GattServer::CreateBtConf(struct bt_conf *conf) {
 	if (NULL == fp)
 		return -1;
 
-	fputs("[General]\n", fp);
+	fputs("[General] ", fp);
 
 	//DiscoverableTimeout
 	if (conf->discoverableTimeout) {
-		sprintf(cmdline, "DiscoverableTimeout = %s\n", conf->discoverableTimeout);
+		sprintf(cmdline, "DiscoverableTimeout = %s ", conf->discoverableTimeout);
 		fputs(cmdline, fp);
 	}
 
 	//BleName
 	if (conf->BleName) {
-		sprintf(cmdline, "BleName = %s\n", conf->BleName);
+		sprintf(cmdline, "BleName = %s ", conf->BleName);
 		fputs(cmdline, fp);
 	}
 
 	//class
 	if (conf->Class) {
-		sprintf(cmdline, "Class = %s\n", conf->Class);
+		sprintf(cmdline, "Class = %s ", conf->Class);
 		fputs(cmdline, fp);
 	}
 
 	//SSP
 	if (conf->ssp) {
-		sprintf(cmdline, "SSP = %s\n", conf->ssp);
+		sprintf(cmdline, "SSP = %s ", conf->ssp);
 		fputs(cmdline, fp);
 	}
 
 	//mode
 	if (conf->mode) {
-		sprintf(cmdline, "ControllerMode = %s\n", conf->mode);
+		sprintf(cmdline, "ControllerMode = %s ", conf->mode);
 		fputs(cmdline, fp);
 	}
 
 	//default always
 	conf->JustWorksRepairing = "always";
-	sprintf(cmdline, "JustWorksRepairing = %s\n", conf->JustWorksRepairing);
+	sprintf(cmdline, "JustWorksRepairing = %s ", conf->JustWorksRepairing);
 	fputs(cmdline, fp);
 
 	//"SecureConnections"
 	if (conf->SecureConnections) {
-		sprintf(cmdline, "SecureConnections = %s\n", conf->SecureConnections);
+		sprintf(cmdline, "SecureConnections = %s ", conf->SecureConnections);
 		fputs(cmdline, fp);
 	}
 
-	sprintf(cmdline, "Privacy = on\n");
+	sprintf(cmdline, "Privacy = on ");
 	fputs(cmdline, fp);
-	fputs("\n", fp);
+	fputs(" ", fp);
 
-	//fputs("Experimental = true\n", fp);
-	fputs("[GATT]\n", fp);
+	//fputs("Experimental = true ", fp);
+	fputs("[GATT] ", fp);
 
 	//#Cache = always 
 	if (conf->gatt_client_cache) {
 		memset(cmdline, 0, sizeof(cmdline));
-		sprintf(cmdline, "Cache = %s\n", conf->gatt_client_cache);
+		sprintf(cmdline, "Cache = %s ", conf->gatt_client_cache);
 		fputs(cmdline, fp);
 	}
 
 	if (conf->gatt_client) {
 		memset(cmdline, 0, sizeof(cmdline));
-		sprintf(cmdline, "Client = %s\n", conf->gatt_client);
+		sprintf(cmdline, "Client = %s ", conf->gatt_client);
 		fputs(cmdline, fp);
 	}
 
@@ -602,33 +602,33 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	switch (state) {
 	//BASE STATE
 	case RK_BT_STATE_TURNING_ON:
-		LOGD("++ RK_BT_STATE_TURNING_ON\n");
+		LOGD("++ RK_BT_STATE_TURNING_ON ");
 		break;
 	case RK_BT_STATE_INIT_ON:
-		LOGD("++ RK_BT_STATE_INIT_ON\n");
+		LOGD("++ RK_BT_STATE_INIT_ON ");
 		//only test
 		//exec_command_system("hciconfig hci0 reset");
 		/* only test: troggle bug */
 		//exec_command_system("echo 200 > /sys/kernel/debug/bluetooth/hci0/conn_max_interval");
 		break;
 	case RK_BT_STATE_INIT_OFF:
-		LOGD("++ RK_BT_STATE_INIT_OFF\n");
+		LOGD("++ RK_BT_STATE_INIT_OFF ");
 		break;
 
 	//SCAN STATE
 	case RK_BT_STATE_SCAN_NEW_REMOTE_DEV:
 		if (rdev != NULL) {
 			if (rdev->paired)
-				LOGD("+ PAIRED_DEV: [%s|%d]:%s:%s\n", rdev->remote_address, rdev->rssi,
+				LOGD("+ PAIRED_DEV: [%s|%d]:%s:%s ", rdev->remote_address, rdev->rssi,
 						rdev->remote_address_type, rdev->remote_alias);
 			else
-				LOGD("+ SCAN_NEW_DEV: [%s|%d]:%s:%s\n", rdev->remote_address, rdev->connected,
+				LOGD("+ SCAN_NEW_DEV: [%s|%d]:%s:%s ", rdev->remote_address, rdev->connected,
 						rdev->remote_address_type, rdev->remote_alias);
 		}
 		break;
 	case RK_BT_STATE_SCAN_CHG_REMOTE_DEV:
 		if (rdev != NULL) {
-			LOGD("+ %s: addr: %s, rssi: %d, type: %s, name: %s|%s\n",
+			LOGD("+ %s: addr: %s, rssi: %d, type: %s, name: %s|%s ",
 					rdev->connected ? "CONN_CHG_DEV" : "SCAN_CHG_DEV",
 					rdev->remote_address,
 					rdev->rssi,
@@ -640,56 +640,56 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 				for (int index = 0; index < 36; index++) {
 					if (!strcmp(rdev->remote_uuids[index], "NULL"))
 						break;
-					LOGD("\tUUIDs: %s\n", rdev->remote_uuids[index]);
+					LOGD(" UUIDs: %s ", rdev->remote_uuids[index]);
 				}
 			} else if (!strcmp(rdev->change_name, "Icon")) {
-				LOGD("\tIcon: %s\n", rdev->icon);
+				LOGD(" Icon: %s ", rdev->icon);
 			} else if (!strcmp(rdev->change_name, "Class")) {
-				LOGD("\tClass: 0x%x\n", rdev->cod);
+				LOGD(" Class: 0x%x ", rdev->cod);
 			} else if (!strcmp(rdev->change_name, "Modalias")) {
-				LOGD("\tModalias: %s\n", rdev->modalias);
+				LOGD(" Modalias: %s ", rdev->modalias);
 			} else if (!strcmp(rdev->change_name, "MTU")) {
-				LOGD("\tatt_mtu: %d\n", rdev->att_mtu);
+				LOGD(" att_mtu: %d ", rdev->att_mtu);
 				bt_content_.ble_content.att_mtu = rdev->att_mtu;
 			} else if (!strcmp(rdev->change_name, "Reason")) {
-				LOGD("\tdis_dev_addr_type: %s, reason: %s\n",
+				LOGD(" dis_dev_addr_type: %s, reason: %s ",
 						rdev->discon_addr_type ? "ble_device" : "bredr_device",
 						DIS_REASON_ID[rdev->discon_reason]);
 			} else if (!strcmp(rdev->change_name, "ServicesResolved")) {
 				//re-enable ancs
 			} else if (!strcmp(rdev->change_name, "ManufacturerData")) {
 				if (rdev->manufacturer_data.len > 0) {
-					LOGD("\tAD flags: 0x%x\n", rdev->flags);
-					LOGD("\tTx Power Level: %d\n", rdev->tx_power);
-					LOGD("\tManufacturer ID: 0x%04x\n", rdev->manufacturer_data.manufacturer_id);
-					LOGD("\tManufacturer Data[%lu]: \n", rdev->manufacturer_data.len);
-					LOGD("\t");
+					LOGD(" AD flags: 0x%x ", rdev->flags);
+					LOGD(" Tx Power Level: %d ", rdev->tx_power);
+					LOGD(" Manufacturer ID: 0x%04x ", rdev->manufacturer_data.manufacturer_id);
+					LOGD(" Manufacturer Data[%lu]:  ", rdev->manufacturer_data.len);
+					LOGD(" ");
 					for (size_t i = 0; i < rdev->manufacturer_data.len; i++) {
 						LOGD("%02x ", rdev->manufacturer_data.data[i]);
 						if ((i + 1) % 16 == 0)
-							LOGD("\n\t");
+							LOGD("  ");
 					}
-					LOGD("\n");
+					LOGD(" ");
 				}
 			} else if (!strcmp(rdev->change_name, "AdvertisingData")) {
 				if (rdev->ad_data.len > 0) {
-					LOGD("\tAD flags: 0x%x\n", rdev->flags);
-					LOGD("\tAdvertising ID: 0x%04x\n", rdev->ad_data.type);
-					LOGD("\tAdvertising Data[%lu]: \n", rdev->ad_data.len);
-					LOGD("\t");
+					LOGD(" AD flags: 0x%x ", rdev->flags);
+					LOGD(" Advertising ID: 0x%04x ", rdev->ad_data.type);
+					LOGD(" Advertising Data[%lu]:  ", rdev->ad_data.len);
+					LOGD(" ");
 					for (size_t i = 0; i < rdev->ad_data.len; i++) {
 						LOGD("%02x ", rdev->ad_data.data[i]);
 						if ((i + 1) % 16 == 0)
-							LOGD("\n\t");
+							LOGD("  ");
 					}
-					LOGD("\n");
+					LOGD(" ");
 				}
 			}
 		}
 		break;
 	case RK_BT_STATE_SCAN_DEL_REMOTE_DEV:
 		if (rdev != NULL)
-			LOGD("+ SCAN_DEL_DEV: [%s]:%s:%s\n", rdev->remote_address,
+			LOGD("+ SCAN_DEL_DEV: [%s]:%s:%s ", rdev->remote_address,
 					rdev->remote_address_type, rdev->remote_alias);
 		//bt_init_static_var();
 		break;
@@ -698,7 +698,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	case RK_BT_STATE_BLE_CONNECTED:
 	case RK_BT_STATE_BLE_DISCONN:
 		if (rdev != NULL)
-			LOGD("+ %s [%s|%d]:%s:%s\n", rdev->ble_connected ? "STATE_BLE_CONNECTED" : "STATE_BLE_DISCONNECTED",
+			LOGD("+ %s [%s|%d]:%s:%s ", rdev->ble_connected ? "STATE_BLE_CONNECTED" : "STATE_BLE_DISCONNECTED",
 					rdev->remote_address,
 					rdev->rssi,
 					rdev->remote_address_type,
@@ -707,7 +707,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	case RK_BT_STATE_CONNECTED:
 	case RK_BT_STATE_DISCONN:
 		if (rdev != NULL)
-			LOGD("+ %s [%s|%d]:%s:%s\n", rdev->br_connected ? "STATE_CONNECTED" : "STATE_DISCONNECTED",
+			LOGD("+ %s [%s|%d]:%s:%s ", rdev->br_connected ? "STATE_CONNECTED" : "STATE_DISCONNECTED",
 					rdev->remote_address,
 					rdev->rssi,
 					rdev->remote_address_type,
@@ -720,7 +720,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	case RK_BT_STATE_BLE_PAIRED:
 	case RK_BT_STATE_BLE_PAIR_NONE:
 		if (rdev != NULL)
-			LOGD("+ %s [%s|%d]:%s:%s\n", rdev->ble_paired ? "STATE_BLE_PAIRED" : "STATE_BLE_PAIR_NONE",
+			LOGD("+ %s [%s|%d]:%s:%s ", rdev->ble_paired ? "STATE_BLE_PAIRED" : "STATE_BLE_PAIR_NONE",
 					rdev->remote_address,
 					rdev->rssi,
 					rdev->remote_address_type,
@@ -729,7 +729,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	case RK_BT_STATE_PAIRED:
 	case RK_BT_STATE_PAIR_NONE:
 		if (rdev != NULL)
-			LOGD("+ %s [%s|%d]:%s:%s\n", rdev->br_paired ? "STATE_PAIRED" : "STATE_PAIR_NONE",
+			LOGD("+ %s [%s|%d]:%s:%s ", rdev->br_paired ? "STATE_PAIRED" : "STATE_PAIR_NONE",
 					rdev->remote_address,
 					rdev->rssi,
 					rdev->remote_address_type,
@@ -738,7 +738,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	case RK_BT_STATE_BONDED:
 	case RK_BT_STATE_BLE_BONDED:
 		if (rdev != NULL)
-			LOGD("+ %s [%s|%d]:%s:%s\n", rdev->br_bonded ? "STATE_BONDED" : "STATE_BLE_BONDED",
+			LOGD("+ %s [%s|%d]:%s:%s ", rdev->br_bonded ? "STATE_BONDED" : "STATE_BLE_BONDED",
 				rdev->remote_address,
 				rdev->rssi,
 				rdev->remote_address_type,
@@ -746,18 +746,18 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 		break;
 	case RK_BT_STATE_DEL_DEV_OK:
 		if (rdev != NULL)
-			LOGD("+ RK_BT_STATE_DEL_DEV_OK: %s:%s:%s\n",
+			LOGD("+ RK_BT_STATE_DEL_DEV_OK: %s:%s:%s ",
 				rdev->remote_address,
 				rdev->remote_address_type,
 				rdev->remote_alias);
 		break;
 	case RK_BT_STATE_PAIR_FAILED:
-		LOGD("+ STATE_BOND/PAIR FAILED\n");
+		LOGD("+ STATE_BOND/PAIR FAILED ");
 		break;
 
 	case RK_BT_STATE_CONNECT_FAILED:
 		if (rdev != NULL)
-			LOGD("+ STATE_FAILED [%s|%d]:%s:%s reason: %s\n",
+			LOGD("+ STATE_FAILED [%s|%d]:%s:%s reason: %s ",
 					rdev->remote_address,
 					rdev->rssi,
 					rdev->remote_address_type,
@@ -765,7 +765,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 					rdev->change_name);
 		break;
 	case RK_BT_STATE_DISCONN_ALREADY:
-		LOGD("+ STATE_DISCONNECTED: RK_BT_STATE_DISCONN_ALREADY\n");
+		LOGD("+ STATE_DISCONNECTED: RK_BT_STATE_DISCONN_ALREADY ");
         if (bt_connection_callback_ != nullptr) {
             gatts_connection_event_t event = gatts_connection_event_t::BT_GAP_DISCONNECT;
             bt_connection_callback_(const_cast<char*>("RK_BT_STATE_DISCONN_ALREADY"),event,-1);
@@ -773,41 +773,41 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
         
 		break;
 	case RK_BT_STATE_DISCONN_FAILED:
-		LOGD("+ STATE_FAILED: RK_BT_STATE_DISCONN_FAILED\n");
+		LOGD("+ STATE_FAILED: RK_BT_STATE_DISCONN_FAILED ");
 		break;
 
 	case RK_BT_STATE_CONNECTED_ALREADY:
-		LOGD("+ STATE_CONNECTED: RK_BT_STATE_CONNECTED_ALREADY\n");
+		LOGD("+ STATE_CONNECTED: RK_BT_STATE_CONNECTED_ALREADY ");
         if (bt_connection_callback_ != nullptr) {
             gatts_connection_event_t event = gatts_connection_event_t::BT_GATT_CONNECTION;
             bt_connection_callback_(const_cast<char*>("RK_BT_STATE_CONNECTED_ALREADY"),event,0);
         }
 		break;
 	case RK_BT_STATE_CONNECT_FAILED_INVAILD_ADDR:
-		LOGD("+ STATE_FAILED: RK_BT_STATE_CONNECT_FAILED_INVAILD_ADDR\n");
+		LOGD("+ STATE_FAILED: RK_BT_STATE_CONNECT_FAILED_INVAILD_ADDR ");
 		break;
 	case RK_BT_STATE_CONNECT_FAILED_NO_FOUND_DEVICE:
-		LOGD("+ STATE_FAILED: RK_BT_STATE_CONNECT_FAILED_NO_FOUND_DEVICE\n");
+		LOGD("+ STATE_FAILED: RK_BT_STATE_CONNECT_FAILED_NO_FOUND_DEVICE ");
 		break;
 	case RK_BT_STATE_CONNECT_FAILED_SCANNING:
-		LOGD("+ STATE_FAILED: RK_BT_STATE_CONNECT_FAILED_SCANNING\n");
+		LOGD("+ STATE_FAILED: RK_BT_STATE_CONNECT_FAILED_SCANNING ");
 		break;
 
 	case RK_BT_STATE_DEL_DEV_FAILED:
-		LOGD("+ STATE_FAILED: RK_BT_STATE_DEL_DEV_FAILED\n");
+		LOGD("+ STATE_FAILED: RK_BT_STATE_DEL_DEV_FAILED ");
 		break;
 
 	//MEDIA A2DP SOURCE
 	case RK_BT_STATE_SRC_ADD:
 	case RK_BT_STATE_SRC_DEL:
 		if (rdev != NULL) {
-			LOGD("+ STATE SRC MEDIA %s [%s|%d]:%s:%s\n",
+			LOGD("+ STATE SRC MEDIA %s [%s|%d]:%s:%s ",
 					(state == RK_BT_STATE_SRC_ADD) ? "ADD" : "DEL",
 					rdev->remote_address,
 					rdev->rssi,
 					rdev->remote_address_type,
 					rdev->remote_alias);
-			LOGD("+ codec: %s, freq: %s, chn: %s\n",
+			LOGD("+ codec: %s, freq: %s, chn: %s ",
 						rdev->media.codec == 0 ? "SBC" : "UNKNOW",
 						rdev->media.sbc.frequency == 1 ? "48K" : "44.1K",
 						rdev->media.sbc.channel_mode == 1 ? "JOINT_STEREO" : "STEREO");
@@ -817,7 +817,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	//MEDIA AVDTP TRANSPORT
 	case RK_BT_STATE_TRANSPORT_VOLUME:
 		if (rdev != NULL)
-			LOGD("+ STATE AVDTP TRASNPORT VOLUME[%d] [%s|%d]:%s:%s\n",
+			LOGD("+ STATE AVDTP TRASNPORT VOLUME[%d] [%s|%d]:%s:%s ",
 					rdev->media.volume,
 					rdev->remote_address,
 					rdev->rssi,
@@ -826,7 +826,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 		break;
 	case RK_BT_STATE_TRANSPORT_IDLE:
 		if (rdev != NULL) {
-			LOGD("+ STATE AVDTP TRASNPORT IDLE [%s|%d]:%s:%s\n",
+			LOGD("+ STATE AVDTP TRASNPORT IDLE [%s|%d]:%s:%s ",
 					rdev->remote_address,
 					rdev->rssi,
 					rdev->remote_address_type,
@@ -836,7 +836,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 		break;
 	case RK_BT_STATE_TRANSPORT_PENDING:
 		if (rdev != NULL)
-			LOGD("+ STATE AVDTP TRASNPORT PENDING [%s|%d]:%s:%s\n",
+			LOGD("+ STATE AVDTP TRASNPORT PENDING [%s|%d]:%s:%s ",
 				rdev->remote_address,
 				rdev->rssi,
 				rdev->remote_address_type,
@@ -844,7 +844,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 		break;
 	case RK_BT_STATE_TRANSPORT_ACTIVE:
 		if (rdev != NULL) {
-			LOGD("+ STATE AVDTP TRASNPORT ACTIVE [%s|%d]:%s:%s\n",
+			LOGD("+ STATE AVDTP TRASNPORT ACTIVE [%s|%d]:%s:%s ",
 				rdev->remote_address,
 				rdev->rssi,
 				rdev->remote_address_type,
@@ -856,7 +856,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 		break;
 	case RK_BT_STATE_TRANSPORT_SUSPENDING:
 		if (rdev != NULL)
-			LOGD("+ STATE AVDTP TRASNPORT SUSPEND [%s|%d]:%s:%s\n",
+			LOGD("+ STATE AVDTP TRASNPORT SUSPEND [%s|%d]:%s:%s ",
 				rdev->remote_address,
 				rdev->rssi,
 				rdev->remote_address_type,
@@ -867,13 +867,13 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	case RK_BT_STATE_SINK_ADD:
 	case RK_BT_STATE_SINK_DEL:
 		if (rdev != NULL) {
-			LOGD("+ STATE SINK MEDIA %s [%s|%d]:%s:%s\n",
+			LOGD("+ STATE SINK MEDIA %s [%s|%d]:%s:%s ",
 				(state == RK_BT_STATE_SINK_ADD) ? "ADD" : "DEL",
 				rdev->remote_address,
 				rdev->rssi,
 				rdev->remote_address_type,
 				rdev->remote_alias);
-			LOGD("+ codec: %s, freq: %s, chn: %s\n",
+			LOGD("+ codec: %s, freq: %s, chn: %s ",
 					rdev->media.codec == 0 ? "SBC" : "UNKNOW",
 					rdev->media.sbc.frequency == 1 ? "48K" : "44.1K",
 					rdev->media.sbc.channel_mode == 1 ? "JOINT_STEREO" : "STEREO");
@@ -886,7 +886,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 		break;
 	case RK_BT_STATE_SINK_PLAY:
 		if (rdev != NULL)
-			LOGD("+ STATE SINK PLAYER PLAYING [%s|%d]:%s:%s\n",
+			LOGD("+ STATE SINK PLAYER PLAYING [%s|%d]:%s:%s ",
 				rdev->remote_address,
 				rdev->rssi,
 				rdev->remote_address_type,
@@ -894,7 +894,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 		break;
 	case RK_BT_STATE_SINK_STOP:
 		if (rdev != NULL)
-			LOGD("+ STATE SINK PLAYER STOP [%s|%d]:%s:%s\n",
+			LOGD("+ STATE SINK PLAYER STOP [%s|%d]:%s:%s ",
 				rdev->remote_address,
 				rdev->rssi,
 				rdev->remote_address_type,
@@ -902,14 +902,14 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 		break;
 	case RK_BT_STATE_SINK_PAUSE:
 		if (rdev != NULL)
-			LOGD("+ STATE SINK PLAYER PAUSE [%s|%d]:%s:%s\n",
+			LOGD("+ STATE SINK PLAYER PAUSE [%s|%d]:%s:%s ",
 				rdev->remote_address,
 				rdev->rssi,
 				rdev->remote_address_type,
 				rdev->remote_alias);
 		break;
     case RK_BT_STATE_SINK_TRACK:
-        LOGD("+ STATE SINK TRACK INFO [%s|%d]:%s:%s track[%s]-[%s]\n",
+        LOGD("+ STATE SINK TRACK INFO [%s|%d]:%s:%s track[%s]-[%s] ",
             rdev->remote_address,
             rdev->rssi,
             rdev->remote_address_type,
@@ -918,7 +918,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
             rdev->artist);
     break;
     case RK_BT_STATE_SINK_POSITION:
-        LOGD("+ STATE SINK TRACK POSITION:[%s|%d]:%s:%s [%u-%u]\n",
+        LOGD("+ STATE SINK TRACK POSITION:[%s|%d]:%s:%s [%u-%u] ",
                 rdev->remote_address,
                 rdev->rssi,
                 rdev->remote_address_type,
@@ -930,72 +930,72 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	//ADV
 	case RK_BT_STATE_ADAPTER_BLE_ADV_START:
 		bt_content_.ble_content.ble_advertised = true;
-		LOGD("RK_BT_STATE_ADAPTER_BLE_ADV_START successful\n");
+		LOGD("RK_BT_STATE_ADAPTER_BLE_ADV_START successful ");
 		break;
 	case RK_BT_STATE_ADAPTER_BLE_ADV_STOP:
 		bt_content_.ble_content.ble_advertised = false;
-		LOGD("RK_BT_STATE_ADAPTER_BLE_ADV_STOP successful\n");
+		LOGD("RK_BT_STATE_ADAPTER_BLE_ADV_STOP successful ");
 		break;
 
 	//ADAPTER STATE
 	case RK_BT_STATE_ADAPTER_NO_DISCOVERYABLED:
 		bt_content_.discoverable = false;
-		LOGD("RK_BT_STATE_ADAPTER_NO_DISCOVERYABLED\n");
+		LOGD("RK_BT_STATE_ADAPTER_NO_DISCOVERYABLED ");
 		//re-discoverable
 		//rk_bt_set_discoverable(1);
 		break;
 	case RK_BT_STATE_ADAPTER_DISCOVERYABLED:
 		bt_content_.discoverable = true;
-		LOGD("RK_BT_STATE_ADAPTER_DISCOVERYABLED\n");
+		LOGD("RK_BT_STATE_ADAPTER_DISCOVERYABLED ");
 		break;
 	case RK_BT_STATE_ADAPTER_NO_PAIRABLED:
 		bt_content_.pairable = false;
-		LOGD("RK_BT_STATE_ADAPTER_NO_PAIRABLED successful\n");
+		LOGD("RK_BT_STATE_ADAPTER_NO_PAIRABLED successful ");
 		break;
 	case RK_BT_STATE_ADAPTER_PAIRABLED:
 		bt_content_.pairable = true;
-		LOGD("RK_BT_STATE_ADAPTER_PAIRABLED successful\n");
+		LOGD("RK_BT_STATE_ADAPTER_PAIRABLED successful ");
 		break;
 	case RK_BT_STATE_ADAPTER_NO_SCANNING:
 		bt_content_.scanning = false;
-		LOGD("RK_BT_STATE_ADAPTER_NO_SCANNING successful\n");
+		LOGD("RK_BT_STATE_ADAPTER_NO_SCANNING successful ");
 		break;
 	case RK_BT_STATE_ADAPTER_SCANNING:
 		bt_content_.scanning = true;
-		LOGD("RK_BT_STATE_ADAPTER_SCANNING successful\n");
+		LOGD("RK_BT_STATE_ADAPTER_SCANNING successful ");
 		break;
 	case RK_BT_STATE_ADAPTER_POWER_ON:
 		bt_content_.power = true;
-		LOGD("RK_BT_STATE_ADAPTER_POWER_ON successful\n");
+		LOGD("RK_BT_STATE_ADAPTER_POWER_ON successful ");
 		//rk_bt_set_discoverable(1);
 		break;
 	case RK_BT_STATE_ADAPTER_POWER_OFF:
 		bt_content_.power = false;
-		LOGD("RK_BT_STATE_ADAPTER_POWER_OFF successful\n");
+		LOGD("RK_BT_STATE_ADAPTER_POWER_OFF successful ");
 		break;
 	case RK_BT_STATE_ADAPTER_LOCAL_NAME:
-		LOGD("RK_BT_STATE_ADAPTER_LOCAL_NAME successful\n");
+		LOGD("RK_BT_STATE_ADAPTER_LOCAL_NAME successful ");
 		break;
 	case RK_BT_STATE_COMMAND_RESP_OK:
-		LOGD("RK_BT_STATE CMD OK\n");
+		LOGD("RK_BT_STATE CMD OK ");
 		break;
 	case RK_BT_STATE_COMMAND_RESP_ERR:
-		LOGD("RK_BT_STATE CMD ERR\n");
+		LOGD("RK_BT_STATE CMD ERR ");
 		break;
 	case RK_BT_STATE_ANCS:
-		LOGD("RK_BT_STATE_ANCS\n");
+		LOGD("RK_BT_STATE_ANCS ");
 		break;
 	case RK_BT_STATE_SPP_CONNECTED:
 		break;
 	case RK_BT_STATE_SPP_RECV_DATA:
-		LOGD("RK_BT_STATE_SPP_RECV_DATA\n");
+		LOGD("RK_BT_STATE_SPP_RECV_DATA ");
 		break;
 	case RK_BT_STATE_SPP_DISCONNECTED:
-		LOGD("RK_BT_STATE_SPP_DISCONNECTED\n");
+		LOGD("RK_BT_STATE_SPP_DISCONNECTED ");
 		break;
 	default:
 		if (rdev != NULL)
-			LOGD("+ DEFAULT STATE %d: %s:%s:%s RSSI: %d [CBP: %d:%d:%d]\n", state,
+			LOGD("+ DEFAULT STATE %d: %s:%s:%s RSSI: %d [CBP: %d:%d:%d] ", state,
 				rdev->remote_address,
 				rdev->remote_address_type,
 				rdev->remote_alias,
@@ -1068,13 +1068,13 @@ void GattServer::BtTestBleRecvDataCallback(const char *uuid, char *data, int *le
 		}
 
 		/*
-		//LOGD("%02x %02x %02x \n", data[0], data[123], data[246]);
+		//LOGD("%02x %02x %02x  ", data[0], data[123], data[246]);
 		//account data rate
 		totalBytes += *len * 8; // 转换为位
 		gettimeofday(&now, NULL);
 		long elapsed = (now.tv_sec - start.tv_sec) * 1000000 + now.tv_usec - start.tv_usec;
 		if (elapsed >= 1000000) { // 每秒计算一次
-			LOGD("Rate: %ld bits/sec [%s]\n", totalBytes / (elapsed / 1000000), uuid);
+			LOGD("Rate: %ld bits/sec [%s] ", totalBytes / (elapsed / 1000000), uuid);
 			totalBytes = 0; // 重置计数器
 			start = now; // 重置时间
 		}
