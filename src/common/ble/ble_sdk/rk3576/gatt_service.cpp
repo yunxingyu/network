@@ -1150,7 +1150,11 @@ int GattServer::BtSendNotify(int attr_handle, char *data, int len) {
     if (data == nullptr || len == 0) {
         return -1;
     }
+	len = strlen(data) > bt_content_.ble_content.att_mtu ?
+			bt_content_.ble_content.att_mtu :
+			strlen(data);
 
+	rk_ble_send_notify(DEFAULT_CHAR_UUID2, data, len);
     return 0;
 }
 
