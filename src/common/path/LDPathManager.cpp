@@ -172,8 +172,9 @@ namespace LDSpace {
             }
             task_type = static_cast<uint8_t>(it->second); // 这里强制类型转换无风险；
         } else {
-            LOGE("PathConversion original_head.path_id[%lu] dont have a type!!!",original_head.path_id);
-            return false;
+            LOGW("PathConversion original_head.path_id[%lu] dont have a type!!! set task_type default",original_head.path_id);
+            // return false;
+            task_type = NaviSubMode::NAVI_MOW_MAX;
         }
         LOGD("PathConversion task_type[%d]",task_type);
 
