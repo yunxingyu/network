@@ -59,14 +59,6 @@ public:
     int DownloadFile(const std::string & url, const std::string& file_path, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>());
 
     /**
-     * @brief 获取上传任务状态
-     * 
-     * @return true 有上传任务
-     * @return false 
-     */
-    bool GetPostStatus();
-
-    /**
      * @brief 获取下载任务状态
      * 
      * @return true 
