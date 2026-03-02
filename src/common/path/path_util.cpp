@@ -509,7 +509,11 @@ bool PathUtil::GetHistoryPathData(MowPath &mow_path) {
     s3_file_head.path_id        = mow_path.path_id;
 
     LDSpace::LDPath_v2 newPath;
-    LDSpace::PathConversion(s3_file_head, mow_path.path_points,newPath);
+    if (!LDSpace::PathConversion(s3_file_head, mow_path.path_points,newPath)) {
+        LOGE("PathConversion failed");
+        return false;
+    }
+    
     LDSpace::SerializationPath(newPath, totalpath_buffer);
     int oldPtSize = mow_path.path_points.size();
     int newPtSize = newPath.vecPt.size();
