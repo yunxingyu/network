@@ -11,6 +11,7 @@ void BusinessService::OnInit()
     distribute_net_ptr_->OnInit();
     ctrl_handle_ptr_->OnInit();
     param_handle_ptr_->OnInit();
+    task_handle_ptr_->OnInit();
 }
 
 int BusinessService::exec_handle(LDCtrlCmd::DistributionNet data)

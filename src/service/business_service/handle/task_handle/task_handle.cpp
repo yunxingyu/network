@@ -12,6 +12,7 @@
 #include "platform_type.h"
 #include "dev_model_status.h"
 #include "remote_map_manager.h"
+#include "shm_mod.h"
 
 TaskHandle::TaskHandle() : upload_inf_ptr_(std::make_shared<CloudUploadInf>())
 {
@@ -24,7 +25,16 @@ TaskHandle::~TaskHandle()
 
 void TaskHandle::OnInit()
 {
-
+    //初始化检查报错
+    ModgrassstateFb grass_state_fb;
+    ShmMod shm_mod;
+    shm_mod.GetModByID(MOD_ID_BOARD_COLLECT_STATE_FB, &grass_state_fb);
+    ModBoardGrassErrType error_state = grass_state_fb.err;
+    EventBus evb;
+    if (error_state.state.deflector_hall_break) {
+        LOGD(" TaskHandle::OnInit() SendEvent(EV_ERROR_DEFLECTOR_HALL_BREAK)");
+        evb.SendEvent(EV_ERROR_DEFLECTOR_HALL_BREAK);
+    }  
 }
 
 int TaskHandle::exec_handle(LDCtrlCmd::ReqAllPath& data)
