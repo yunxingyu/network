@@ -29,6 +29,11 @@
 #define DEFAULT_CHAR_UUID2      ((char *)"FFF1")
 #define CCCD_UUID               ((char *)"2902")
 
+#define LD_NET_CFG_BLUEZ_SERVICE_UUID       ((char *)"0000FFF0-0000-1000-8000-00805f9b34fb")
+#define LD_NET_CFG_NOTIFY_CHARACTERISTIC    ((char *)"0000FFF1-0000-1000-8000-00805f9b34fb")
+#define LD_NET_CFG_WRITE_UUID               ((char *)"0000FFF2-0000-1000-8000-00805f9b34fb")
+#define LD_NET_CFG_N0TIFY_DESCRIPTOR        ((char *)"00002902-0000-1000-8000-00805f9b34fb")
+
 typedef std::function<void(char *addr, gatts_connection_event_t event, int err)>    BTConnectionCallBack;
 typedef std::function<void(gatts_char_write_req_t *char_write)>                     BTWriteMsgCallback;
 

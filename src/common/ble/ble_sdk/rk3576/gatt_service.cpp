@@ -218,22 +218,97 @@ static int KillTask(const char *process_name) {
     return -1;
 }
 
-static char** VectorToCharArray(const char** chr_props) {
-    // 转换为 vector
-    std::vector<std::string> vec;
-    for (int i = 0; chr_props[i] != NULL; i++) {
-        vec.emplace_back(chr_props[i]);
-    }
+// 转换为字符串的函数
+inline const char* RKBTStateToString(RK_BT_STATE state) {
+    switch (state) {
+        /* adapter state */
+        case RK_BT_STATE_NONE:           return "RK_BT_STATE_NONE";
+        case RK_BT_STATE_INIT_OFF:       return "RK_BT_STATE_INIT_OFF";
+        case RK_BT_STATE_INIT_ON:        return "RK_BT_STATE_INIT_ON";
+        case RK_BT_STATE_TURNING_ON:     return "RK_BT_STATE_TURNING_ON";
+        case RK_BT_STATE_TURNING_OFF:    return "RK_BT_STATE_TURNING_OFF";
 
-    // 如果需要 char** 给 C API，临时构建
-    std::vector<char*> ptrs;
-    for (auto& str : vec) {
-        ptrs.push_back(str.data());  // C++17 起，或 &str[0]
-    }
-    ptrs.push_back(nullptr);  // 保持 NULL 结尾
+        /* adapter SCAN state */
+        case RK_BT_STATE_SCAN_STARTED:       return "RK_BT_STATE_SCAN_STARTED";
+        case RK_BT_STATE_SCAN_START_FAILED:  return "RK_BT_STATE_SCAN_START_FAILED";
+        case RK_BT_STATE_SCAN_NEW_REMOTE_DEV: return "RK_BT_STATE_SCAN_NEW_REMOTE_DEV";
+        case RK_BT_STATE_SCAN_DEL_REMOTE_DEV: return "RK_BT_STATE_SCAN_DEL_REMOTE_DEV";
+        case RK_BT_STATE_SCAN_CHG_REMOTE_DEV: return "RK_BT_STATE_SCAN_CHG_REMOTE_DEV";
+        case RK_BT_STATE_SCAN_STOPPED:       return "RK_BT_STATE_SCAN_STOPPED";
 
-    char** props = ptrs.data();  // 临时使用，注意 vec 必须保持存活！
-    return props;
+        /* device state */
+        case RK_BT_STATE_DISCONN_FAILED:              return "RK_BT_STATE_DISCONN_FAILED";
+        case RK_BT_STATE_DISCONN:                     return "RK_BT_STATE_DISCONN";
+        case RK_BT_STATE_BLE_DISCONN:                 return "RK_BT_STATE_BLE_DISCONN";
+        case RK_BT_STATE_DISCONN_ALREADY:             return "RK_BT_STATE_DISCONN_ALREADY";
+        case RK_BT_STATE_CONNECT_FAILED:              return "RK_BT_STATE_CONNECT_FAILED";
+        case RK_BT_STATE_CONNECT_BLE_FAILED:          return "RK_BT_STATE_CONNECT_BLE_FAILED";
+        case RK_BT_STATE_CONNECT_FAILED_INVAILD_ADDR: return "RK_BT_STATE_CONNECT_FAILED_INVAILD_ADDR";
+        case RK_BT_STATE_CONNECT_FAILED_NO_FOUND_DEVICE: return "RK_BT_STATE_CONNECT_FAILED_NO_FOUND_DEVICE";
+        case RK_BT_STATE_CONNECT_FAILED_SCANNING:     return "RK_BT_STATE_CONNECT_FAILED_SCANNING";
+        case RK_BT_STATE_CONNECTED_ALREADY:           return "RK_BT_STATE_CONNECTED_ALREADY";
+        case RK_BT_STATE_CONNECTED:                   return "RK_BT_STATE_CONNECTED";
+        case RK_BT_STATE_SPP_CONNECTED:               return "RK_BT_STATE_SPP_CONNECTED";
+        case RK_BT_STATE_SPP_RECV_DATA:               return "RK_BT_STATE_SPP_RECV_DATA";
+        case RK_BT_STATE_SPP_DISCONNECTED:            return "RK_BT_STATE_SPP_DISCONNECTED";
+        case RK_BT_STATE_BLE_CONNECTED:               return "RK_BT_STATE_BLE_CONNECTED";
+        case RK_BT_STATE_BOND_NONE:                   return "RK_BT_STATE_BOND_NONE";
+        case RK_BT_STATE_BONDED:                      return "RK_BT_STATE_BONDED";
+        case RK_BT_STATE_BLE_BONDED:                  return "RK_BT_STATE_BLE_BONDED";
+        case RK_BT_STATE_PAIR_NONE:                   return "RK_BT_STATE_PAIR_NONE";
+        case RK_BT_STATE_BLE_PAIR_NONE:               return "RK_BT_STATE_BLE_PAIR_NONE";
+        case RK_BT_STATE_PAIR_FAILED:                 return "RK_BT_STATE_PAIR_FAILED";
+        case RK_BT_STATE_BLE_PAIR_FAILED:             return "RK_BT_STATE_BLE_PAIR_FAILED";
+        case RK_BT_STATE_PAIRED:                      return "RK_BT_STATE_PAIRED";
+        case RK_BT_STATE_BLE_PAIRED:                  return "RK_BT_STATE_BLE_PAIRED";
+        case RK_BT_STATE_DEL_DEV_OK:                  return "RK_BT_STATE_DEL_DEV_OK";
+        case RK_BT_STATE_DEL_DEV_FAILED:              return "RK_BT_STATE_DEL_DEV_FAILED";
+        case RK_BT_STATE_INFO_CHANGE:                 return "RK_BT_STATE_INFO_CHANGE";
+
+        /* adapter state */
+        case RK_BT_STATE_ADAPTER_POWER_ON:            return "RK_BT_STATE_ADAPTER_POWER_ON";
+        case RK_BT_STATE_ADAPTER_POWER_OFF:           return "RK_BT_STATE_ADAPTER_POWER_OFF";
+        case RK_BT_STATE_ADAPTER_DISCOVERYABLED:      return "RK_BT_STATE_ADAPTER_DISCOVERYABLED";
+        case RK_BT_STATE_ADAPTER_NO_DISCOVERYABLED:   return "RK_BT_STATE_ADAPTER_NO_DISCOVERYABLED";
+        case RK_BT_STATE_ADAPTER_PAIRABLED:           return "RK_BT_STATE_ADAPTER_PAIRABLED";
+        case RK_BT_STATE_ADAPTER_NO_PAIRABLED:        return "RK_BT_STATE_ADAPTER_NO_PAIRABLED";
+        case RK_BT_STATE_ADAPTER_SCANNING:            return "RK_BT_STATE_ADAPTER_SCANNING";
+        case RK_BT_STATE_ADAPTER_NO_SCANNING:         return "RK_BT_STATE_ADAPTER_NO_SCANNING";
+        case RK_BT_STATE_ADAPTER_NAME_CHANGE:         return "RK_BT_STATE_ADAPTER_NAME_CHANGE";
+        case RK_BT_STATE_ADAPTER_BLE_ADV_START:       return "RK_BT_STATE_ADAPTER_BLE_ADV_START";
+        case RK_BT_STATE_ADAPTER_BLE_ADV_STOP:        return "RK_BT_STATE_ADAPTER_BLE_ADV_STOP";
+        case RK_BT_STATE_ADAPTER_BLE_ADV_ERR:         return "RK_BT_STATE_ADAPTER_BLE_ADV_ERR";
+        case RK_BT_STATE_ADAPTER_LOCAL_NAME:          return "RK_BT_STATE_ADAPTER_LOCAL_NAME";
+
+        /* common cmd resp */
+        case RK_BT_STATE_COMMAND_RESP_ERR: return "RK_BT_STATE_COMMAND_RESP_ERR";
+        case RK_BT_STATE_COMMAND_RESP_OK:  return "RK_BT_STATE_COMMAND_RESP_OK";
+
+        /* a2dp transport */
+        case RK_BT_STATE_TRANSPORT_IDLE:        return "RK_BT_STATE_TRANSPORT_IDLE";
+        case RK_BT_STATE_TRANSPORT_PENDING:     return "RK_BT_STATE_TRANSPORT_PENDING";
+        case RK_BT_STATE_TRANSPORT_REQUESTING:  return "RK_BT_STATE_TRANSPORT_REQUESTING";
+        case RK_BT_STATE_TRANSPORT_ACTIVE:      return "RK_BT_STATE_TRANSPORT_ACTIVE";
+        case RK_BT_STATE_TRANSPORT_SUSPENDING:  return "RK_BT_STATE_TRANSPORT_SUSPENDING";
+        case RK_BT_STATE_TRANSPORT_VOLUME:      return "RK_BT_STATE_TRANSPORT_VOLUME";
+
+        /* avrcp */
+        case RK_BT_STATE_SINK_PLAY:      return "RK_BT_STATE_SINK_PLAY";
+        case RK_BT_STATE_SINK_PAUSE:     return "RK_BT_STATE_SINK_PAUSE";
+        case RK_BT_STATE_SINK_STOP:      return "RK_BT_STATE_SINK_STOP";
+        case RK_BT_STATE_SINK_TRACK:     return "RK_BT_STATE_SINK_TRACK";
+        case RK_BT_STATE_SINK_POSITION:  return "RK_BT_STATE_SINK_POSITION";
+
+        /* a2dp event */
+        case RK_BT_STATE_SINK_ADD: return "RK_BT_STATE_SINK_ADD";
+        case RK_BT_STATE_SINK_DEL: return "RK_BT_STATE_SINK_DEL";
+        case RK_BT_STATE_SRC_ADD:  return "RK_BT_STATE_SRC_ADD";
+        case RK_BT_STATE_SRC_DEL:  return "RK_BT_STATE_SRC_DEL";
+
+        case RK_BT_STATE_ANCS: return "RK_BT_STATE_ANCS";
+
+        default: return "UNKNOWN_STATE";
+    }
 }
 
 GattServer *GattServer::instance_ = nullptr;
@@ -269,8 +344,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 	 * "write-without-response"
 	 * "encrypt-read"
 	 */
-	static const char* chr_props[] = { "read", "write", "notify", "indicate", "write-without-response", NULL };
-	// static char *chr_notify_props[] = {"notify", NULL };
+	static char* chr_props[] = { (char*)"read", (char*)"write", (char*)"notify", (char*)"indicate", (char*)"write-without-response", NULL };
 
 	//必须确定蓝牙是否已开启
 	if (rk_bt_is_open()) {
@@ -283,16 +357,16 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 	//BLE设备广播的名字
 	memset(bt_content_.ble_content.ble_name, 0, sizeof(bt_content_.ble_content.ble_name));
 
-    Json::Value machine_info;
-    if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info) == false) {
-        LOGE("Read json from file %s failed", MACHINE_INFO_PATH);
-        return;
-    }
+    // Json::Value machine_info;// 测试暂时注释
+    // if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info) == false) {
+    //     LOGE("Read json from file %s failed", MACHINE_INFO_PATH);
+    //     return;
+    // }
     std::string sn;
-    if (machine_info.isMember("sn") && machine_info["sn"].isString()) {
-        sn = machine_info["sn"].asString();
-        LOGI("Serial Number [sn]: %s ", sn.c_str());
-    }
+    // if (machine_info.isMember("sn") && machine_info["sn"].isString()) { // 测试暂时注释
+    //     sn = machine_info["sn"].asString();
+    //     LOGI("Serial Number [sn]: %s ", sn.c_str());
+    // }
     if (ble_name_chr == nullptr) {
         snprintf(ble_name_, sizeof(ble_name_), "MOWER_%s", sn.c_str() + 12);
     } else {
@@ -303,6 +377,9 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
     } else {
         snprintf(broadcast_info_, sizeof(broadcast_info_), ble_broadcast);
     }
+    // 测试代码
+    snprintf(ble_name_, sizeof(ble_name_), "%s", "RK_1234");
+    snprintf(broadcast_info_, sizeof(broadcast_info_), "%s", "RK_Broadcast");
     LOGI("ble_name_:%s, broadcast_info_:%s", ble_name_, broadcast_info_);
 
     int len = snprintf(bt_content_.ble_content.ble_name, sizeof(bt_content_.ble_content.ble_name) - 1, "%.31s", ble_name_);
@@ -330,12 +407,12 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 		/* GATT SERVICE/CHARACTERISTIC */
 		//SERVICE_UUID
 		gatt = &(bt_content_.ble_content.gatt_instance[0]);
-		gatt->server_uuid.uuid = DEFAULT_SERVICE_UUID;
-		gatt->chr_uuid[0].uuid = DEFAULT_CHAR_UUID1;
-		gatt->chr_uuid[0].chr_props = VectorToCharArray(chr_props);
+		gatt->server_uuid.uuid = LD_NET_CFG_BLUEZ_SERVICE_UUID;
+		gatt->chr_uuid[0].uuid = LD_NET_CFG_WRITE_UUID;
+		gatt->chr_uuid[0].chr_props = chr_props;
 
-		gatt->chr_uuid[1].uuid = DEFAULT_CHAR_UUID2;
-		gatt->chr_uuid[1].chr_props = VectorToCharArray(chr_props);
+		gatt->chr_uuid[1].uuid = LD_NET_CFG_NOTIFY_CHARACTERISTIC;
+		gatt->chr_uuid[1].chr_props = chr_props;
 		gatt->chr_cnt = 2;
 
 		//SERVICE_UUID1
@@ -389,6 +466,12 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 	conf.mode = "dual";
 	//0 = disable timer, i.e. stay discoverable forever
 	conf.discoverableTimeout = "1800";
+    conf.Class = "0x240414";
+    conf.BleName = bt_content_.ble_content.ble_name;
+
+	//custom pincode
+	conf.ssp = conf.SecureConnections = "on";
+	bt_content_.pincode = "1234";
 
 	//gatt client (default true)
 	//conf.gatt_client = "false";
@@ -409,7 +492,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 		return;
 	}
 
-    rk_bt_set_discoverable(true);
+    // rk_bt_set_discoverable(true);
 }
 
 bool GattServer::BtRegisterVendorCallback(bool enable) {
@@ -454,12 +537,12 @@ bool GattServer::BtStartBluetoothd(void) {
 
 	do {
 		if (GetPsPid("bluetoothd"))
-			break;
-
+            break;
+			
 		usleep(100 *1000);
 
 		if (times == 0) {
-			LOGD("bluetoothd not init! ");
+			LOGD("bluetoothd not init!");
 			return false;
 		}
 	} while (times--);
@@ -474,12 +557,13 @@ bool GattServer::BtStartBluetoothd(void) {
 		//check bluetoothd
 		times = 100;
 		do {
-			if (GetPsPid("obexd"))
-				break;
+			if (GetPsPid("obexd")) {
+                break;
+            }
+				
 			usleep(100 *1000);
 
 			if (times == 0) {
-				LOGD("obexd not init! ");
 				return false;
 			}
 		} while (times--);
@@ -496,72 +580,72 @@ int GattServer::CreateBtConf(struct bt_conf *conf) {
 	if (NULL == fp)
 		return -1;
 
-	fputs("[General] ", fp);
+	fputs("[General]\n", fp);
 
 	//DiscoverableTimeout
 	if (conf->discoverableTimeout) {
-		sprintf(cmdline, "DiscoverableTimeout = %s ", conf->discoverableTimeout);
+		sprintf(cmdline, "DiscoverableTimeout = %s\n", conf->discoverableTimeout);
 		fputs(cmdline, fp);
 	}
 
 	//BleName
 	if (conf->BleName) {
-		sprintf(cmdline, "BleName = %s ", conf->BleName);
+		sprintf(cmdline, "BleName = %s\n", conf->BleName);
 		fputs(cmdline, fp);
 	}
 
 	//class
 	if (conf->Class) {
-		sprintf(cmdline, "Class = %s ", conf->Class);
+		sprintf(cmdline, "Class = %s\n", conf->Class);
 		fputs(cmdline, fp);
 	}
 
 	//SSP
 	if (conf->ssp) {
-		sprintf(cmdline, "SSP = %s ", conf->ssp);
+		sprintf(cmdline, "SSP = %s\n", conf->ssp);
 		fputs(cmdline, fp);
 	}
 
 	//mode
 	if (conf->mode) {
-		sprintf(cmdline, "ControllerMode = %s ", conf->mode);
+		sprintf(cmdline, "ControllerMode = %s\n", conf->mode);
 		fputs(cmdline, fp);
 	}
 
 	//default always
 	conf->JustWorksRepairing = "always";
-	sprintf(cmdline, "JustWorksRepairing = %s ", conf->JustWorksRepairing);
+	sprintf(cmdline, "JustWorksRepairing = %s\n", conf->JustWorksRepairing);
 	fputs(cmdline, fp);
 
 	//"SecureConnections"
 	if (conf->SecureConnections) {
-		sprintf(cmdline, "SecureConnections = %s ", conf->SecureConnections);
+		sprintf(cmdline, "SecureConnections = %s\n", conf->SecureConnections);
 		fputs(cmdline, fp);
 	}
 
-	sprintf(cmdline, "Privacy = on ");
+	sprintf(cmdline, "Privacy = on\n");
 	fputs(cmdline, fp);
-	fputs(" ", fp);
+	fputs("\n", fp);
 
 	//fputs("Experimental = true ", fp);
-	fputs("[GATT] ", fp);
+	fputs("[GATT]\n", fp);
 
 	//#Cache = always 
 	if (conf->gatt_client_cache) {
 		memset(cmdline, 0, sizeof(cmdline));
-		sprintf(cmdline, "Cache = %s ", conf->gatt_client_cache);
+		sprintf(cmdline, "Cache = %s\n", conf->gatt_client_cache);
 		fputs(cmdline, fp);
 	}
 
 	if (conf->gatt_client) {
 		memset(cmdline, 0, sizeof(cmdline));
-		sprintf(cmdline, "Client = %s ", conf->gatt_client);
+		sprintf(cmdline, "Client = %s\n", conf->gatt_client);
 		fputs(cmdline, fp);
 	}
 
 	fclose(fp);
 
-	// system("cat /data/main.conf");
+	system("cat /data/main.conf");
 	return 0;
 }
 
@@ -598,7 +682,7 @@ void GattServer::AuthFunc(uint8_t *confirm, uint32_t *code) {
  * !!!某些event的rdev是NULL，必须判断rdev是否为NULLL,否则会出现crash
  */
 void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
-    LOGD("==================BtTestStateCb state[%d]",state);
+    LOGD("==================BtTestStateCb state[%s]",RKBTStateToString(state));
 	switch (state) {
 	//BASE STATE
 	case RK_BT_STATE_TURNING_ON:
@@ -1114,7 +1198,6 @@ void GattServer::RegisterBTWriteMsgCallback(BTWriteMsgCallback callback) {
     bt_gatts_char_write_req_callback_ = callback;
 }
 
-//TODO: 调用该接口会崩溃
 void GattServer::Stop() {
 	rk_bt_deinit();
 	//exec_command_system("echo 0 > /sys/class/rfkill/rfkill0/state");
