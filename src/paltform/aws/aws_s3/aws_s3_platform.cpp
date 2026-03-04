@@ -9,6 +9,9 @@
 #include <chrono>
 #include <md5.h>
 #include <filesystem>
+#include <iostream>
+
+namespace fs = std::filesystem;
 
 namespace AwsS3 {
     std::shared_ptr<ModelCloudStorage> AwsS3Factory::aws_s3_ = nullptr;
@@ -53,40 +56,19 @@ namespace AwsS3 {
         }
     }
 
-    void AwsS3Platform::UpdateType(const std::string& key) {
-        auto it = s3_param_map_.find(key);
-        if (it != s3_param_map_.end()) {
-            if (key == S3_FILE_TYPE_RECORD || 
-                key == S3_FILE_TYPE_TXT_LOG ||
-                key == S3_FILE_TYPE_DRC_LOG || 
-                key == S3_FILE_TYPE_RTK_LOG ||
-                key == S3_FILE_TYPE_IMAGE_LOG || 
-                key == S3_FILE_TYPE_CORE_DUMP ||
-                key == S3_FILE_TYPE_SYS_CORE) {
-                is_log_ = true;
-            } else {
-                is_log_ = false;
-            }
-        }
-    }
 
     void AwsS3Platform::StopCurrentTask() {
-        LOGW("current_post_status[%d], current_download_status[%d]", s3_http_client_ptr_->GetPostStatus(), s3_http_client_ptr_->GetDownLoadStatus());
+        LOGW("current_download_status[%d]", s3_http_client_ptr_->GetDownLoadStatus());
 
         s3_http_client_ptr_->CurlStop();
         uint64_t timestamp = GetSystemTickMs();
-        if (s3_http_client_ptr_->GetPostStatus()) {
-            while (s3_http_client_ptr_->GetPostStatus() == true && (GetSystemTickMs() - timestamp < 10 * 1000)) {
-                SleepMs(100);
-            }
-        }
         if (s3_http_client_ptr_->GetDownLoadStatus()) {
             while (s3_http_client_ptr_->GetDownLoadStatus() == true && (GetSystemTickMs() - timestamp < 10 * 1000)) {
                 SleepMs(100);
             }
         }
 
-        LOGW("current_post_status[%d], current_download_status[%d]", s3_http_client_ptr_->GetPostStatus(), s3_http_client_ptr_->GetDownLoadStatus());
+        LOGW("current_download_status[%d]", s3_http_client_ptr_->GetDownLoadStatus());
     }
 
     void AwsS3Platform::ResetCurlTask() {
@@ -186,39 +168,29 @@ namespace AwsS3 {
             return -1;
         }
 
-        if (is_log_) {
-            StopCurrentTask();
-            is_log_ = false;
+        // 仅在获取预链接时加锁，传输阶段支持多线程并发
+        S3Param s3_data;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            AwsS3::S3StsParam stru_sts_param;
+            stru_sts_param.category = upload_file_req.category;
+            stru_sts_param.sub_category = upload_file_req.sub_category;
+            stru_sts_param.file_name = upload_file_req.file_name;
+            stru_sts_param.file_type = upload_file_req.file_type;
+
+            s3_data = GetS3Param(stru_sts_param.file_type);
+            if (RequestPostPresignUrl(s3_data, stru_sts_param) == false) {
+                return -1;
+            }
+            SetS3Param(stru_sts_param.file_type, s3_data);
         }
 
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        // 获取预连接参数
-        std::string str_s3_param;
-
-        AwsS3::S3StsParam stru_sts_param;
-        stru_sts_param.category = upload_file_req.category;
-        stru_sts_param.sub_category = upload_file_req.sub_category;
-        stru_sts_param.file_name = upload_file_req.file_name;
-        stru_sts_param.file_type = upload_file_req.file_type;
-
-        S3Param s3_data = GetS3Param(stru_sts_param.file_type);
-
-        if (RequestPostPresignUrl(s3_data, stru_sts_param) == false) {
-            return -1;
-        }
-
-        SetS3Param(stru_sts_param.file_type, s3_data);
-        UpdateType(stru_sts_param.file_type);
-
-        // 上传文件
+        // 锁外执行 HTTP 传输，支持多任务并发
         std::string response;
         bool bRet = false;
         if (s3_http_client_ptr_) {
             bRet = s3_http_client_ptr_->UploadFile(s3_data, file_path, response, timeout);
         }
-        is_log_ = false;
-
         return bRet ? 0 : -1;
     }
 
@@ -233,41 +205,32 @@ namespace AwsS3 {
             return -1;
         }
 
-        if (is_log_) {
-            StopCurrentTask();
-            is_log_ = false;
-        }
-
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        // 获取预连接参数
-        LOGD("get_sts_param");
-        std::string str_s3_param;
-
-        AwsS3::S3StsParam stru_sts_param;
-        stru_sts_param.category = upload_file_req.category;
-        stru_sts_param.sub_category = upload_file_req.sub_category;
-        stru_sts_param.file_name = upload_file_req.file_name;
-
-        if (get_sts_param(str_s3_param, stru_sts_param) == false) {
-            LOGE("get_sts_param failed");
-            return -1;
-        }
-
         S3Param s3_data;
-        if (parse_s3_param(str_s3_param, s3_data) == false) {
-            LOGE("parse_s3_param failed");
-            return -1;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            LOGD("get_sts_param");
+            std::string str_s3_param;
+            AwsS3::S3StsParam stru_sts_param;
+            stru_sts_param.category = upload_file_req.category;
+            stru_sts_param.sub_category = upload_file_req.sub_category;
+            stru_sts_param.file_name = upload_file_req.file_name;
+
+            if (get_sts_param(str_s3_param, stru_sts_param) == false) {
+                LOGE("get_sts_param failed");
+                return -1;
+            }
+            if (parse_s3_param(str_s3_param, s3_data) == false) {
+                LOGE("parse_s3_param failed");
+                return -1;
+            }
         }
 
-        // 上传文件
         std::string response;
         bool bRet = false;
         if (s3_http_client_ptr_) {
             bRet = s3_http_client_ptr_->UploadFile(s3_data, data, len, response, timeout);
         }
 
-        is_log_ = false;
         return bRet ? 0 : -1;
     }
 
@@ -281,33 +244,21 @@ namespace AwsS3 {
             return -1;
         }
 
-        if (is_log_) {
-            StopCurrentTask();
-            is_log_ = false;
-        }
-
-        std::lock_guard<std::mutex> lock(mutex_);
-
         if (download_file_req.is_silent == 1) {
-            // 获取预链接
-            std::string str_s3_param;
+            std::lock_guard<std::mutex> lock(mutex_);
             AwsS3::S3StsParam stru_sts_param;
             stru_sts_param.category = download_file_req.category;
             stru_sts_param.sub_category = download_file_req.sub_category;
             stru_sts_param.file_name = download_file_req.file_name;
-            
+
             S3Param s3_data;
             if (RequestGetPresignUrl(s3_data, stru_sts_param) == false) {
                 return -1;
             }
-
             download_file_req.url = s3_data.data;
         }
 
-        // 下载文件
         LOGD("download file %s, file %s", download_file_req.url.c_str(), download_file_req.file_path.c_str());
-        std::string response;
-
         if (s3_http_client_ptr_) {
             return s3_http_client_ptr_->DownloadFile(download_file_req.url, download_file_req.file_path, timeout, call_back);
         }
@@ -393,11 +344,6 @@ namespace AwsS3 {
     }
 
     void AwsS3Platform::SendDeviceCode(const std::string &code_type, int code) {
-        if (is_log_) {
-            StopCurrentTask();
-            is_log_ = false;
-        }
-
         std::lock_guard<std::mutex> lock(mutex_);
 
         Net::HttpClient client;
@@ -541,10 +487,6 @@ namespace AwsS3 {
             return false;
         }
 
-        if (is_log_) {
-            StopCurrentTask();
-            is_log_ = false;
-        }
         std::lock_guard<std::mutex> lock(mutex_);
 
         Net::HttpClient client;

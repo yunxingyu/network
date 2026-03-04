@@ -238,7 +238,6 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
         FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
         LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-        EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
         EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
         return 1;
     } else {
@@ -272,6 +271,8 @@ void MapHandle::StartUploadMappingPathThread() {
     }
     cur_start_pos_ = last_start_pos_;
     last_send_pos_ = 0;
+    // TODO:开始新任务要将前一次的标志位清零，否则会触发(pos_limit >= pos)的逻辑，导致路径无法正常更新，直至生成超过12个路径点才恢复正常
+    req_all_mapping_path_start_pos_ = 0;
     
     if (send_path_thread_status_ == false) {
         send_path_thread_status_ = true;
@@ -558,12 +559,10 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                     LOGE("CheckDumpArea build iot map tar gz failed");
                 }
             } else if (ev_msg.id == EV_NAVI_SET_DUMP_AREA_FAIL) {
-                if (ev_msg.data_len > 0) {
-                    MapStatus::MappingTask task = MapStatus::current_mapping_task();
-                    task.mapping_dump_pending = 2;
-                    MapStatus::current_mapping_task = task;
-                    LOGD("recv check dump area fail!!!");
-                }
+                MapStatus::MappingTask task = MapStatus::current_mapping_task();
+                task.mapping_dump_pending = 2;
+                MapStatus::current_mapping_task = task;
+                LOGD("recv check dump area fail!!!");
             }
         }
     } else {

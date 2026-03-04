@@ -221,6 +221,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
     MapAreaJson::MapAreaInfo map_area_info;
     GetMapAreaInfo(map_area_info);
     bool dump_grass_areas_changed = false;  // 操作倒草区域时，需要发送事件给导航
+    bool forbid_areas_changed = false;  // 操作禁区区域时，需要发送事件给导航
 
     // 删除相关ID
     for(auto itor : delete_custom_areas){
@@ -245,6 +246,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
                 ++target_element;
             }   
         }
+        forbid_areas_changed = true;
     }
 
     for(auto itor : delete_remote_forbid_areas){
@@ -258,6 +260,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
                 ++target_element;
             }
         }
+        forbid_areas_changed = true;
     }
 
     for (auto itor : delete_ridable_areas) {
@@ -291,6 +294,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }else{
             LOGI("forbid_areas id is exist, need update. id = %d", id);
         }
+        forbid_areas_changed = true;
     }
 
     for(auto area : ridable_areas){
@@ -428,6 +432,11 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
     if (dump_grass_areas_changed) {
         LOGI("dump_grass_areas_changed, send event EV_APP_UPDATE_DUMP_AREA");
         EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
+    }
+
+    if (forbid_areas_changed) {
+        LOGI("forbid_areas_changed, send event EV_ACTIVE_FORBID_AREA");
+        EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
     }
 }
 

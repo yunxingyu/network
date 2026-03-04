@@ -12,6 +12,7 @@
 #include "ld_log.h"
 #include "md5.h"
 #include "date_time.h"
+#include "localtime_zone.h"
 #include "network_config.h"
 #include "remote_map_manager.h"
 #include "status_manager_service.h"
@@ -266,13 +267,31 @@ int CtrlHandle::exec_handle(LDCtrlCmd::PinCodeReset &data) {
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime &data) {
-    LOGE("LDCtrlCmd::LocalTime");
+    LOGD("LDCtrlCmd::LocalTime");
     try {
-        nlohmann::json json_data = data;
-        std::string time_str = json_data.dump();
-        LOGE("LDCtrlCmd::LocalTime, %s", time_str.c_str());
-        // TODO:设置本地时间
-        EventBusService::Instance()->SendEvent(EV_APP_SET_SYSTEM_TIME, time_str.c_str(), time_str.size());
+        // 将下发的 LocalTime 转为毫秒时间戳，与当前系统时间比较，如果app下发时间大于本地时间或误差超过一秒则设置
+        // time_zone 下行为秒(如 28800=UTC+8)，mktime 需要小时+分钟；year 可能为两位(26=2026)
+        uint64_t current_ms = GetSystemTickMs();
+        int base_year = (data.year < 100) ? (data.year + 2000) : data.year;
+        int8_t tz_hour = static_cast<int8_t>(data.time_zone / 3600);
+        int8_t tz_min  = static_cast<int8_t>((data.time_zone % 3600) / 60);
+        struct tm t = {};
+        t.tm_year = base_year - 1900;
+        t.tm_mon = data.month - 1;
+        t.tm_mday = data.day;
+        t.tm_hour = data.hour;
+        t.tm_min = data.minute;
+        t.tm_sec = data.second;
+        t.tm_isdst = -1;
+        time_t recv_sec = LocalTimeZone::mktime(t, tz_hour, tz_min);
+        uint64_t recv_ms = static_cast<uint64_t>(recv_sec) * 1000;
+        uint64_t diff = (recv_ms >= current_ms) ? (recv_ms - current_ms) : (current_ms - recv_ms);
+        LOGI("current_ms: %" PRIu64 ", recv_ms: %" PRIu64 ", diff: %" PRIu64, current_ms, recv_ms, diff);
+        if ((recv_ms > current_ms) || diff >= 1000) {
+            nlohmann::json json_data = data;
+            std::string time_str = json_data.dump();
+            EventBusService::Instance()->SendEvent(EV_APP_SET_SYSTEM_TIME, time_str.c_str(), time_str.size());
+        }
     } catch (nlohmann::json::parse_error &e) {
         LOGE("exec_handle LocalTime json parse error:%s", e.what());
         return -1;

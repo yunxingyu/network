@@ -24,6 +24,23 @@ aws_use_package(aws-c-sdkutils)
 aws_use_package(aws-c-io)
 aws_use_package(aws-crt-cpp)
 
+########################################
+# 第三方 curl + OpenSSL 3（与 setup_curl.sh / setup_openssl.sh 输出一致）
+# mr527 交叉编译时优先使用，避免工具链内旧版 OpenSSL 与 curl 8 不兼容
+########################################
+set(CURL_INSTALL_DIR "${TOP_CMAKE_DIR}/third_party/curl-8.18.0/curl-8.18.0/output/mr527")
+set(OPENSSL_INSTALL_DIR "${TOP_CMAKE_DIR}/third_party/openssl/openssl-3.0.19/output/mr527")
+if(PLATFORM_NAME STREQUAL "mr527")
+    if(EXISTS "${CURL_INSTALL_DIR}/include" AND EXISTS "${CURL_INSTALL_DIR}/lib")
+        message(STATUS "Using third_party curl: ${CURL_INSTALL_DIR}")
+        set(USE_THIRD_PARTY_CURL 1)
+    endif()
+    if(EXISTS "${OPENSSL_INSTALL_DIR}/include" AND EXISTS "${OPENSSL_INSTALL_DIR}/lib")
+        message(STATUS "Using third_party OpenSSL: ${OPENSSL_INSTALL_DIR}")
+        set(USE_THIRD_PARTY_OPENSSL 1)
+    endif()
+endif()
+
 FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/interface/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
@@ -66,6 +83,16 @@ ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST})
 
 # 添加IoT平台编译定义
 TARGET_COMPILE_DEFINITIONS(${PROJECT_NAME} PRIVATE IOT_PLATFORM_NAME=${IOT_PLATFORM_NAME})
+
+# 使用 third_party curl/OpenSSL 时加入头文件与库路径
+if(USE_THIRD_PARTY_CURL)
+    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PRIVATE ${CURL_INSTALL_DIR}/include)
+    TARGET_LINK_DIRECTORIES(${PROJECT_NAME} PRIVATE ${CURL_INSTALL_DIR}/lib)
+endif()
+if(USE_THIRD_PARTY_OPENSSL)
+    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PRIVATE ${OPENSSL_INSTALL_DIR}/include)
+    TARGET_LINK_DIRECTORIES(${PROJECT_NAME} PRIVATE ${OPENSSL_INSTALL_DIR}/lib)
+endif()
 
 TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC 
     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
@@ -133,7 +160,13 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PUBLIC
     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
     ${TOP_CMAKE_DIR}/network/src/common/mqtt/
 )
-
+if(USE_THIRD_PARTY_CURL)
+    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PRIVATE ${CURL_INSTALL_DIR}/include)
+    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_mqtt PRIVATE ${CURL_INSTALL_DIR}/lib)
+endif()
+if(USE_THIRD_PARTY_OPENSSL)
+    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_mqtt PRIVATE ${OPENSSL_INSTALL_DIR}/lib)
+endif()
 TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt mpc curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
 
 ##################################################
@@ -151,7 +184,13 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC
     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
     ${TOP_CMAKE_DIR}/network/src/common/http/
 )
-
+if(USE_THIRD_PARTY_CURL)
+    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PRIVATE ${CURL_INSTALL_DIR}/include)
+    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_http PRIVATE ${CURL_INSTALL_DIR}/lib)
+endif()
+if(USE_THIRD_PARTY_OPENSSL)
+    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_http PRIVATE ${OPENSSL_INSTALL_DIR}/lib)
+endif()
 TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_http mpc curl ${COMMON_LIB} ${LIB_SOURCES})
 
 ##################################################

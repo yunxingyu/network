@@ -58,6 +58,7 @@ struct MappingTask {
     int mapping_map_pending;                // 路径闭合等待确认，0或1
     int mapping_bridge_startable;           // 是否可开始，0或1（电子桥专用）
     int mapping_bridge_stopable;            // 是否可停止，0或1（电子桥专用）
+    int mapping_bridge_in_dump_region;      // 是否入侵倒草区，0或1（电子桥专用）
     int mapping_border_startable;           // 边界编辑是否可开始，0或1
     int mapping_border_stopable;            // 边界编辑是否可停止，0或1
     int mapping_dump_pending;               // 倒草区域等待确认，1成功，0失败
@@ -70,6 +71,7 @@ struct MappingTask {
     mapping_map_pending(0), 
     mapping_bridge_startable(0), 
     mapping_bridge_stopable(0), 
+    mapping_bridge_in_dump_region(0),
     mapping_border_startable(0), 
     mapping_border_stopable(0),
     mapping_dump_pending(0)
@@ -84,6 +86,7 @@ struct MappingTask {
                mapping_map_pending != other.mapping_map_pending ||
                mapping_bridge_startable != other.mapping_bridge_startable ||
                mapping_bridge_stopable != other.mapping_bridge_stopable ||
+               mapping_bridge_in_dump_region != other.mapping_bridge_in_dump_region ||
                mapping_border_startable != other.mapping_border_startable ||
                mapping_border_stopable != other.mapping_border_stopable ||
                mapping_dump_pending != other.mapping_dump_pending;
@@ -104,6 +107,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     mapping_map_pending, 
     mapping_bridge_startable, 
     mapping_bridge_stopable, 
+    mapping_bridge_in_dump_region,
     mapping_border_startable, 
     mapping_border_stopable,
     mapping_dump_pending

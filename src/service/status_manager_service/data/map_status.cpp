@@ -93,6 +93,13 @@ void get_all_status(nlohmann::json& root_json) {
             current_mapping_task().mapping_border_stopable = is_border_close;
         }
     }
+    bool is_bridge_in_dump_region = false;
+    if (PATH_UTIL_OBJ->GetCreateDumpRegionWarn(is_bridge_in_dump_region)) {
+        if (current_mapping_task().mapping_bridge_in_dump_region != is_bridge_in_dump_region) {
+            LOGI("last_bridge_in_dump_region_flag[%d], cur_bridge_in_dump_region_flag[%d]", current_mapping_task().mapping_bridge_in_dump_region, is_bridge_in_dump_region);
+            current_mapping_task().mapping_bridge_in_dump_region = is_bridge_in_dump_region;
+        }
+    }
 
     {
         nlohmann::json mapping_task_json;
@@ -115,6 +122,7 @@ void get_all_status(nlohmann::json& root_json) {
         case MS_SUB_TASK::MSST_BUILD_BRIDGE:
             mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
             mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
+            mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;
             break;
         case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
             mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;
@@ -185,6 +193,15 @@ void get_changed_status(nlohmann::json& root_json) {
             current_mapping_task = task;
         }
     }
+    bool is_bridge_in_dump_region = false;
+    if (PATH_UTIL_OBJ->GetCreateDumpRegionWarn(is_bridge_in_dump_region)) {
+        if (current_mapping_task().mapping_bridge_in_dump_region != is_bridge_in_dump_region) {
+            LOGI("last_bridge_in_dump_region_flag[%d], cur_bridge_in_dump_region_flag[%d]", current_mapping_task().mapping_bridge_in_dump_region, is_bridge_in_dump_region);
+            MappingTask task = current_mapping_task();
+            task.mapping_bridge_in_dump_region = is_bridge_in_dump_region;
+            current_mapping_task = task;
+        }
+    }
 
     // LOGD("**********get_changed_status task:%d,pending:%d,task_id:%llu,mapping_task_changed:%d", 
     //     current_mapping_task().mapping_type, current_mapping_task().mapping_map_pending, current_mapping_task().mapping_task_id, mapping_task_changed());
@@ -213,6 +230,7 @@ void get_changed_status(nlohmann::json& root_json) {
             case MS_SUB_TASK::MSST_BUILD_BRIDGE:
                 mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
                 mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
+                mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;
                 break;
             case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
                 mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;

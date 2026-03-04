@@ -278,6 +278,7 @@ const std::map<EV_ID, int> event_map {
     {EV_GRASS_BOX_FULL,                         1065},      // 集草框已满
     {EV_MOW_START_WITH_GRASS_BAG,               1066},      // 带集草袋开始割草
     {EV_MOW_FINISH_WITH_GRASS_BAG,              1067},      // 带集草袋完成割草
+    {EV_NAVI_DUMP_GRASS_FAIL,                   1068},      // 割草失败
 };
 
 /**
@@ -374,7 +375,7 @@ const std::map<EV_ID, int> error_map {
     {EV_NAVI_GOTO_DUMPING_FAIL,                 2100},      // 倒草区不可达
     {EV_GRASS_BAG_PLUG_OUT_WHILE_WORKING,       2101},      // 工作中集草框被取出
     {EV_ERROR_UI_BOARD_COMM,                    2102},      // UI板通讯异常
-    {EV_ERROR_LIDAR_FAILURE_TIMEOUT,            2103},      // 激光雷达故障超时
+    {EV_LIDAR_FAILURE_TIME_OUT,                 2103},      // 激光雷达故障超时
     {EV_LIDAR_COMMUNICATION_ERROR,              2104},      // 雷达通信异常
     {EV_LIDAR_PPS_LOSS,                         2105},      // 雷达PPS信号丢失
     {EV_LIDAR_GNSS_LOSS,                        2106},      // 雷达同步时间数据丢失
@@ -392,6 +393,8 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_DOWN_OC_BREAK,                       2119},      // 下行光耦损坏
     {EV_ERROR_GRASS_HALL_BREAK,                    2120},      // 集草框霍尔损坏
     {EV_ERROR_DEFLECTOR_HALL_BREAK,                2121},      // 挡草板霍尔损坏
+    {EV_LDSLAM_BUILD_MAP_FAIL,                     2123},      // 雷达建图失败
+    {EV_ERROR_BUILD_DUMP_ZONE_NOT_START_FROM_MAP,  2124},      // 创建倒草区需要从图内启动
 
 };
 
