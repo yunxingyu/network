@@ -542,6 +542,32 @@ int ParamHandle::exec_handle(LDCtrlCmd::NetConfig& data) {
     return nret;
 }
 
+int ParamHandle::exec_handle(LDCtrlCmd::CtlRtkBaseSet& data) {
+    int nret = -1;
+    LOGD("ParamHandle::exec_handle CtlRtkBaseSet rtk_base_state:%d, nrtk_base_sdk:%d ...", data.rtk_base_state, data.nrtk_base_sdk);
+    if (data.rtk_base_state) {
+        int value = data.rtk_base_state.value();
+        DevParamInfo::rtk_base_state = value;
+        nret = 1;
+        LOGD("rtk_base_state:%d", value);
+    }
+    if (data.nrtk_base_sdk) {
+        int value = data.nrtk_base_sdk.value();
+        DevParamInfo::nrtk_base_sdk = value;
+        nret = 1;
+        LOGD("nrtk_base_sdk:%d", value);
+    }
+    if (nret == 1) {
+        EventBusService::Instance()->SendEvent(EV_RTK_BASE_STATE_SWITCH);
+    }
+    return nret;
+}
+
+int ParamHandle::exec_handle(LDCtrlCmd::ReqRtkBaseInfo& data) {
+    EventBusService::Instance()->SendEvent(EV_APP_REQ_RTK_BASE_INFO);
+    return 1;
+}
+
 int ParamHandle::exec_handle(LDCtrlCmd::SyncPosition& data) {
     int nret = -1;
     LOGD("ParamHandle::exec_handle SyncPosition");

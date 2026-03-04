@@ -62,6 +62,8 @@ REGISTER_PROTOCOL (
     NestMowStart,
     NestMowStop,
     MowRegularCtrl,
+    CtlRtkBaseSet,
+    ReqRtkBaseInfo,
     SyncPosition
 )
 

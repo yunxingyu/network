@@ -4,6 +4,7 @@
  * @file service_protocol.h
  * @author {zhangshuaifeng} (zhangshuaifeng@ldrobot.com)
  * @brief 设备服务协议
+ * 注意：当前nlohmann/json不支持optional类型,使用optional时不要使用NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT宏初始化json数据
  * @version 0.2
  * @date 2024-08-06
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
@@ -120,6 +121,20 @@ struct VoiceSet
 struct GetAllProperty
 {};
 
+/**
+ * @brief 设置RTK基站
+ * @param rtk_base_state RTK基站选择 1 自建站| 2 nrtk站| 3 自建站+nrtk站
+ * @param nrtk_base_sdk NRTK基站厂商选择 1 六分SDK| 2 华测SDK| 3 真点SDK
+ */
+struct CtlRtkBaseSet {
+    std::optional<int> rtk_base_state;
+    std::optional<int> nrtk_base_sdk;
+};
+
+/**
+ * @brief 请求RTK星图信息
+ */
+struct ReqRtkBaseInfo {};
 
 /**
  * @brief 校准位置信息

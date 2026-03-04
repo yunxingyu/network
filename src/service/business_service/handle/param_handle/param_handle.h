@@ -37,6 +37,8 @@ public:
 
     int exec_handle(LDCtrlCmd::NetConfig& data);
 
+    int exec_handle(LDCtrlCmd::CtlRtkBaseSet& data);
+    int exec_handle(LDCtrlCmd::ReqRtkBaseInfo& data);
     int exec_handle(LDCtrlCmd::SyncPosition& data);
 private:
     int aws_s3_download_voice(LDCtrlCmd::VoiceSet& data);

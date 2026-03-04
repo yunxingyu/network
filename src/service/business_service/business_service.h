@@ -105,6 +105,8 @@ public:
 
     int exec_handle(LDCtrlCmd::MultiMapCtl data);
 
+    int exec_handle(LDCtrlCmd::CtlRtkBaseSet data);
+    int exec_handle(LDCtrlCmd::ReqRtkBaseInfo data);
     int exec_handle(LDCtrlCmd::SyncPosition data);
     
 private:

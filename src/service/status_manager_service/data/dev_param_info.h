@@ -58,6 +58,8 @@ extern ParamMonitor<int> nest_cutter_height;        // 窝边割草高度
 extern ParamMonitor<int> nest_pobctl_switch;        // 窝边割草避障开关
 extern ParamMonitor<int> nest_pobctl_level;         // 窝边割草避障等级
 extern ParamMonitor<int> ui_lock_key;               // UI板钥匙开关
+extern ParamMonitor<int> rtk_base_state;            // RTK基站选择
+extern ParamMonitor<int> nrtk_base_sdk;             // NRTK基站厂商选择
 extern ParamMonitor<int> grass_bag_in_position;     // 集草框在位标志位
 extern ParamMonitor<int> grass_shield_in_position;  // 挡草板在位标志位
 

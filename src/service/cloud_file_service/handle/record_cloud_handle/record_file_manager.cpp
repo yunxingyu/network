@@ -9,6 +9,7 @@
 #include "machine_info.h"
 #include "dev_shm.h"
 #include "event_service.h"
+#include "data_algorithm.h"
 
 namespace fs = std::filesystem;
 
@@ -146,6 +147,42 @@ void RecordFileManager::SaveMowRecordFile(const std::string &file_path, const st
     // 将mow_record_data添加到根对象中
     nlohmann::json mow_record_json;
     mow_record_json["mow_record_data"] = mow_record_data;
+
+    // TODO:nrtk埋点数据
+    const EV_ID record_events_list[] = {EV_UPDATE_RTK_POINT_COLLECTION};
+    EventBus evb(record_events_list, sizeof(record_events_list) / sizeof(EV_ID));
+    EventBusService::Instance()->SendEvent(EV_BRQ_RTK_DATA_TAG);
+    int32_t recv_len = 0;
+    uint8_t event_buffer[512];
+    recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 1000);
+    if (recv_len > 0) {
+        EvMsg ev_msg(event_buffer, recv_len);
+        if (ev_msg.valid) {
+            LOGD("receive event:%s, save rtk data success!", GetEventStr(ev_msg.id));
+            RTKDataTag rtk_data = *(RTKDataTag *)(ev_msg.data);
+            nlohmann::json rtk_data_json;
+            rtk_data_json["start_time"] = rtk_data.start_time;
+            rtk_data_json["end_time"] = rtk_data.end_time;
+            rtk_data_json["rtk_fix_ence_cnt0"] = rtk_data.rtk_fix_ence_cnt[0];
+            rtk_data_json["rtk_fix_ence_cnt1"] = rtk_data.rtk_fix_ence_cnt[1];
+            rtk_data_json["rtk_fix_ence_cnt2"] = rtk_data.rtk_fix_ence_cnt[2];
+            rtk_data_json["rtk_fix_ence_cnt3"] = rtk_data.rtk_fix_ence_cnt[3];
+            rtk_data_json["rtk_fix_ence_cnt4"] = rtk_data.rtk_fix_ence_cnt[4];
+            rtk_data_json["rtk_fix_ence_cnt5"] = rtk_data.rtk_fix_ence_cnt[5];
+            rtk_data_json["rtk_fix_ence_cnt6"] = rtk_data.rtk_fix_ence_cnt[6];
+            rtk_data_json["rtk_fix_ence_cnt7"] = rtk_data.rtk_fix_ence_cnt[7];
+            rtk_data_json["rtk_fix_ence_pct0"] = rtk_data.rtk_fix_ence_pct[0];
+            rtk_data_json["rtk_fix_ence_pct1"] = rtk_data.rtk_fix_ence_pct[1];
+            rtk_data_json["rtk_fix_ence_pct2"] = rtk_data.rtk_fix_ence_pct[2];
+            rtk_data_json["rtk_fix_ence_pct3"] = rtk_data.rtk_fix_ence_pct[3];
+            rtk_data_json["rtk_fix_ence_pct4"] = rtk_data.rtk_fix_ence_pct[4];
+            rtk_data_json["rtk_fix_ence_pct5"] = rtk_data.rtk_fix_ence_pct[5];
+            rtk_data_json["rtk_fix_ence_pct6"] = rtk_data.rtk_fix_ence_pct[6];
+            mow_record_json["rtk_data"] = rtk_data_json;
+        }
+    } else {
+        LOGD("Save rtk data fail!!!");
+    }
 
     std::string mow_data = mow_record_json.dump();
     LOGD("SaveMowRecordFile mow_data:%s", mow_data.c_str());
