@@ -569,8 +569,8 @@ int ParamHandle::exec_handle(LDCtrlCmd::ReqRtkBaseInfo& data) {
 }
 
 int ParamHandle::exec_handle(LDCtrlCmd::SetOpenLightInfo& data) {
-    EventBusService::Instance()->SendEvent(EV_APP_SET_OPENLIGHT,&data,sizeof(data));
     int value = data.light_switch;
+    EventBusService::Instance()->SendEvent(EV_APP_SET_OPENLIGHT,&value,sizeof(value));
     DevParamInfo::light_switch = value;
     return 1;
 }
