@@ -666,7 +666,7 @@ void changed_nrtk_base_sdk(int value) {
 
 void changed_light_switch_state(int value) {
     LOGI("changed_light_switch_state:%d", value);
-    DevShmObj::dev_cfg_shm.SetInt("changed_light_switch_state", value);
+    DevShmObj::dev_cfg_shm.SetInt("light_switch", value);
 }
 
 }
