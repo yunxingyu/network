@@ -568,6 +568,13 @@ int ParamHandle::exec_handle(LDCtrlCmd::ReqRtkBaseInfo& data) {
     return 1;
 }
 
+int ParamHandle::exec_handle(LDCtrlCmd::SetOpenLightInfo& data) {
+    EventBusService::Instance()->SendEvent(EV_APP_SET_OPENLIGHT,&data,sizeof(data));
+    int value = data.light_switch;
+    DevParamInfo::light_switch = value;
+    return 1;
+}
+
 int ParamHandle::exec_handle(LDCtrlCmd::SyncPosition& data) {
     int nret = -1;
     LOGD("ParamHandle::exec_handle SyncPosition");

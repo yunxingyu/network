@@ -62,6 +62,7 @@ extern ParamMonitor<int> rtk_base_state;            // RTK基站选择
 extern ParamMonitor<int> nrtk_base_sdk;             // NRTK基站厂商选择
 extern ParamMonitor<int> grass_bag_in_position;     // 集草框在位标志位
 extern ParamMonitor<int> grass_shield_in_position;  // 挡草板在位标志位
+extern ParamMonitor<int> light_switch;              // 补光灯开关
 
 extern ParamMonitor<bool> music_cfg_change; 
 extern ParamMonitor<std::string> voice_status ;// 语音下载状态 
