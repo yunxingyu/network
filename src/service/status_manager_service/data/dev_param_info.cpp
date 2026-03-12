@@ -48,6 +48,7 @@ ParamMonitor<int> rtk_base_state        {1};
 ParamMonitor<int> nrtk_base_sdk         {1};
 ParamMonitor<int> grass_bag_in_position     {0};
 ParamMonitor<int> grass_shield_in_position  {0};
+ParamMonitor<int> light_switch              {0};
 
 ParamMonitor<int> voice_status_id           {0};  
 ParamMonitor<std::string> voice_status      {""};
@@ -109,7 +110,10 @@ void changed_camera_switch(int value); //相机异常继续干开关变化回调
 void changed_rtk_base_state(int value); //RTK基站状态变化回调
 
 void changed_nrtk_base_sdk(int value); //NRTK基站厂商变化回调
+
 void changed_child_lock_switch(int value); //儿童锁开关变化回调
+
+void changed_light_switch_state(int value); //补光灯开关变化回调
 
 void get_music_cfg(nlohmann::json& root_json);
 
@@ -144,6 +148,7 @@ void on_init() {
     rtk_base_state.RegisterChangedCallback([](int value) { changed_rtk_base_state(value); });
     nrtk_base_sdk.RegisterChangedCallback([](int value) { changed_nrtk_base_sdk(value); });
     child_lock_switch.RegisterChangedCallback([](int value) { changed_child_lock_switch(value); });
+    light_switch.RegisterChangedCallback([](int value) { changed_light_switch_state(value); });
 }
 
 void get_all_status(nlohmann::json& root_json) {
@@ -232,6 +237,13 @@ void get_all_status(nlohmann::json& root_json) {
         json_temp["nrtk_base_sdk"] = nrtk_base_sdk();
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"ctl_rtk_base", json_temp} });
+    }
+
+    {
+        nlohmann::json json_temp;
+        json_temp["value"] = light_switch();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"light_switch", json_temp}});
     }
 }
 
@@ -358,6 +370,14 @@ void get_changed_status(nlohmann::json& root_json) {
             root_json.merge_patch({ {"grass_state", json_temp} });
         }
     }
+
+    if (light_switch) {
+        light_switch.reset();
+        nlohmann::json json_temp;
+        json_temp["value"] = light_switch();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({ {"light_switch", json_temp} });
+    }
 }
 
 #define SYSTEM_VERSION_FILE "/data/mowpack/bin/version.txt"
@@ -470,6 +490,7 @@ void init_config() {
     rtk_base_state.reset(DevShmObj::dev_cfg_shm.GetInt("rtk_base_state", 1));
     nrtk_base_sdk.reset(DevShmObj::dev_cfg_shm.GetInt("nrtk_base_sdk", 1));
     child_lock_switch.reset(DevShmObj::dev_cfg_shm.GetInt("child_lock_switch", 0));
+    light_switch.reset(DevShmObj::dev_cfg_shm.GetInt("light_switch", 1));
 }
 
 void changed_pin(int pin)
@@ -641,6 +662,11 @@ void changed_rtk_base_state(int value) {
 void changed_nrtk_base_sdk(int value) {
     LOGI("changed_nrtk_base_sdk:%d", value);
     DevShmObj::dev_cfg_shm.SetInt("nrtk_base_sdk", value);
+}
+
+void changed_light_switch_state(int value) {
+    LOGI("changed_light_switch_state:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("light_switch", value);
 }
 
 }
