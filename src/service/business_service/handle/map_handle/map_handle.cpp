@@ -543,8 +543,11 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                 //         LOGE("Received data: %s", std::string((char*)ev_msg.data, ev_msg.data_len).c_str());
                 //     }
                 // }
+                LOGD("EV_NAVI_SET_DUMP_AREA_SUCCESS:%s, ", ev_msg.data);
+                nlohmann::json root_json = nlohmann::json::parse(ev_msg.data);
+                auto dump_grass_areas = root_json["dump_grass_areas"].get<std::vector<MapAreaJson::DumpArea>>();
+                RemoteMapManager::Instance()->LoadMapDumpAreaToFile(dump_grass_areas, area_set_ctrl.delete_dump_areas);
 
-                RemoteMapManager::Instance()->LoadMapDumpAreaToFile(area_set_ctrl.dump_grass_areas, area_set_ctrl.delete_dump_areas);
                 MapStatus::MappingTask task = MapStatus::current_mapping_task();
                 task.mapping_dump_pending = 1;
                 MapStatus::current_mapping_task = task;
@@ -611,6 +614,28 @@ int MapHandle::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
 
     } else if (data.state == BuildBridgeStr[DELETE_BRIDGE]) {
         if (data.id.size() > 0) {
+            // 删除电子桥关联的倒草区
+            MapAreaJson::MapAreaInfo map_area_info;
+            bool dump_grass_areas_changed = false;  // 操作倒草区域时，需要发送事件给导航
+            RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+            for (auto itor : data.id) {
+                int delete_id = itor;
+                for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
+                    auto target_id = target_element->eid;
+                    if (target_id == delete_id) {
+                        LOGD("DELETE_BRIDGE eid[] dump_grass_areas erase id[%d]",target_element->eid,target_element->id);
+                        target_element = map_area_info.dump_grass_areas.erase(target_element);
+                        dump_grass_areas_changed = true;
+                    } else {
+                        ++target_element;
+                    }
+                }
+            }
+            if (dump_grass_areas_changed) {
+                LOGI("dump_grass_areas_changed, send event EV_APP_UPDATE_DUMP_AREA");
+                EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
+            }
+                
             nlohmann::json id_json;
             id_json["id"] = data.id;
             std::string data_json = id_json.dump();

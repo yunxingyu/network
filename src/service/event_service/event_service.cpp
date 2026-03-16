@@ -121,6 +121,7 @@ EventBusService::EventBusService() {
         {EV_UI_BORAD_INFO_REQUEST, std::bind(&EventBusService::ev_ui_info_request_handle, this, std::placeholders::_1)},
         {EV_UPDATE_TRACK_POINT, std::bind(&EventBusService::ev_update_track_point_handle, this, std::placeholders::_1)},
         {EV_UPDATE_RTK_BASE_INFO, std::bind(&EventBusService::ev_update_rtk_base_info_handle, this, std::placeholders::_1)},
+        {EV_NAVI_DUMP_GRASS_REMOVE_EID, std::bind(&EventBusService::ev_navi_dump_grass_remove_eid_handle, this, std::placeholders::_1)},   
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -1095,4 +1096,36 @@ void EventBusService::ev_update_rtk_base_info_handle(EvMsg& msg) {
     //     FileParamInfo::rtk_id = rtk_id;
     //     FileParamInfo::rtk_state = UPLOAD_IN_PROGRESS;
     // }
+}
+
+void EventBusService::ev_navi_dump_grass_remove_eid_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_navi_dump_grass_remove_eid_handle");
+    if (msg.data_len > 0) {
+        auto dump_grass_id = static_cast<int>(*msg.data);
+        LOGD("=====================dump_grass_id[%d]",dump_grass_id);
+        MapAreaJson::MapAreaInfo map_area_info;
+        RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+
+        for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
+            auto target_id = target_element->id;
+            if (target_id == dump_grass_id) {
+                LOGD("===================== find dump_grass_id[%d] success!",dump_grass_id);
+                // 删除倒草区对应的电子桥
+                if (target_element->eid >= 0) {
+                    LOGD("===================== find dump_grass_id[%d] eid[%D] success!",dump_grass_id,target_element->eid);
+                    nlohmann::json id_json;
+                    id_json["id"] = target_element->eid;
+                    std::string data_json = id_json.dump();
+                    EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, (char *)data_json.c_str(), data_json.size());
+                    target_element->eid = -1;
+                    nlohmann::json j = map_area_info; 
+                    LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2));
+                    RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
+                    return;                 
+                }
+            } else {
+                ++target_element;
+            }
+        }
+    }
 }

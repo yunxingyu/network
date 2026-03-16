@@ -201,6 +201,7 @@ const EV_ID iot_events_list[] = {
     EV_UI_BORAD_INFO_REQUEST,                  //ui面板信息获取请求
     EV_SHUTDOWN,                               // 关机
     EV_UPDATE_RTK_BASE_INFO,                   // carrier节点回复基站星图数据
+    EV_NAVI_DUMP_GRASS_REMOVE_EID,             // 扩建地图时删除图内倒草区对应的电子桥
 };
 
 /**
