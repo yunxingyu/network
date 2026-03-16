@@ -44,6 +44,7 @@ extern ParamMonitor<int> pobctl_level;              // 全局割草避障等级
 extern ParamMonitor<int> volume;                    // 音量
 extern ParamMonitor<int> camera_switch;             // 相机异常继续干开关
 extern ParamMonitor<int> child_lock_switch;         // 儿童锁开关
+extern ParamMonitor<int> work_mode;                 // 工作模式
 extern ParamMonitor<int> music_package;             // 语音包语言
 extern ParamMonitor<int> rain_continue_time;        // 断点续割时间
 extern ParamMonitor<int> log_switch;                // 日志上传
@@ -57,9 +58,22 @@ extern ParamMonitor<int> nest_mow_count;            // 窝边割草次数
 extern ParamMonitor<int> nest_cutter_height;        // 窝边割草高度
 extern ParamMonitor<int> nest_pobctl_switch;        // 窝边割草避障开关
 extern ParamMonitor<int> nest_pobctl_level;         // 窝边割草避障等级
+extern ParamMonitor<int> nest_cutter_level;         // 窝边割草刀盘挡位
 extern ParamMonitor<int> ui_lock_key;               // UI板钥匙开关
 extern ParamMonitor<int> grass_bag_in_position;     // 集草框在位标志位
 extern ParamMonitor<int> grass_shield_in_position;  // 挡草板在位标志位
+extern ParamMonitor<int> grass_collect_mow_count;       // 集草模式割草次数
+extern ParamMonitor<int> grass_collect_cutter_level;    // 集草模式刀盘转速
+extern ParamMonitor<int> grass_collect_mow_speed;       // 集草模式行走速度
+extern ParamMonitor<int> grass_collect_path_space;      // 集草模式弓子间距
+extern ParamMonitor<int> leaf_collect_mow_count;        // 集落叶模式割草次数
+extern ParamMonitor<int> leaf_collect_cutter_level;     // 集落叶模式刀盘转速
+extern ParamMonitor<int> leaf_collect_mow_speed;        // 集落叶模式行走速度
+extern ParamMonitor<int> leaf_collect_path_space;       // 集落叶模式弓子间距
+extern ParamMonitor<int> fragment_collect_mow_count;    // 集碎草模式割草次数
+extern ParamMonitor<int> fragment_collect_cutter_level; // 集碎草模式刀盘转速
+extern ParamMonitor<int> fragment_collect_mow_speed;    // 集碎草模式行走速度
+extern ParamMonitor<int> fragment_collect_path_space;   // 集碎草模式弓子间距
 
 extern ParamMonitor<bool> music_cfg_change; 
 extern ParamMonitor<std::string> voice_status ;// 语音下载状态 

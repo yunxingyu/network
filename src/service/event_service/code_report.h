@@ -200,6 +200,7 @@ const EV_ID iot_events_list[] = {
     EV_UPDATE_SYSTEM_TIME_DONE,                // 更新系统时间完成
     EV_UI_BORAD_INFO_REQUEST,                  //ui面板信息获取请求
     EV_SHUTDOWN,                               // 关机
+    EV_WORK_MODE_CHANGE,                       // 工作模式改变，带一字节的模式
 };
 
 /**

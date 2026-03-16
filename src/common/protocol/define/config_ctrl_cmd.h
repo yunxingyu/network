@@ -28,12 +28,17 @@ struct DistributionNet
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DistributionNet, ssid, password)
 
+struct MowPatternParam {
+    std::optional<int> mow_count;      // 割草次数
+    std::optional<int> cutter_level;   // 刀盘转速
+    std::optional<int> mow_speed;      // 行走速度
+    std::optional<int> path_space;     // 弓子间距
+};
 
 /**
  * @brief 参数配置
  */
-struct ParamSet
-{
+struct ParamSet {
     std::optional<int> volume; // 音量
     std::optional<int> mow_count; // 割草次数
     std::optional<int> mow_mode; // 割草模式
@@ -48,6 +53,11 @@ struct ParamSet
     std::optional<int> drc_switch; // drc上传日志开启
     std::optional<int> enable_adaptive_head;    // 自适应角度开关
     std::optional<int> nest_switch;             // 窝边割草开关
+    std::optional<int> work_mode;               // 工作模式
+    std::optional<MowPatternParam> mow_collect;     // 集草参数
+    std::optional<MowPatternParam> mow_sweep;       // 集落叶参数
+    std::optional<MowPatternParam> mow_shred;       // 碎草参数
+    std::optional<int> restore_default;             // 恢复默认参数
 };
 
 struct DeviceConfig
@@ -77,6 +87,7 @@ struct NestParamSet
     std::optional<int> cutter_height;      // 窝边割草高度
     std::optional<int> pobctl_switch;      // 窝边割草避障开关
     std::optional<int> pobctl_level;       // 窝边割草避障等级
+    std::optional<int> cutter_level;       // 刀盘转速挡位
 };
 
 /**

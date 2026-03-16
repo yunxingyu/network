@@ -119,6 +119,7 @@ EventBusService::EventBusService() {
         {EV_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
         {EV_UI_BORAD_INFO_REQUEST, std::bind(&EventBusService::ev_ui_info_request_handle, this, std::placeholders::_1)},
         {EV_UPDATE_TRACK_POINT, std::bind(&EventBusService::ev_update_track_point_handle, this, std::placeholders::_1)},
+        {EV_WORK_MODE_CHANGE, std::bind(&EventBusService::ev_work_mode_change_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -402,7 +403,18 @@ void EventBusService::ev_ui_start_handle(EvMsg &msg) {
 }
 
 void EventBusService::ev_ui_cutter_done_handle(EvMsg &msg) {
-    DevParamInfo::mow_count = DevShmObj::dev_cfg_shm.GetInt("mow_count", 1);
+    DevParamInfo::fragment_collect_mow_count = DevShmObj::dev_cfg_shm.GetInt("mow_count", 1);
+    DevParamInfo::fragment_collect_cutter_level = DevShmObj::dev_cfg_shm.GetInt("mow_cutter_level", 2);
+    DevParamInfo::fragment_collect_mow_speed = DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_speed", 400);
+    DevParamInfo::fragment_collect_path_space = DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_gap", 15);
+    DevParamInfo::leaf_collect_mow_count = DevShmObj::dev_cfg_shm.GetInt("leaf_collect_count", 1);
+    DevParamInfo::leaf_collect_cutter_level = DevShmObj::dev_cfg_shm.GetInt("leaf_collect_cutter_level", 2);
+    DevParamInfo::leaf_collect_mow_speed = DevShmObj::dev_cfg_shm.GetInt("leaf_collect_zig_zag_speed", 400);
+    DevParamInfo::leaf_collect_path_space = DevShmObj::dev_cfg_shm.GetInt("leaf_collect_zig_zag_gap", 15);
+    DevParamInfo::grass_collect_mow_count = DevShmObj::dev_cfg_shm.GetInt("grass_collect_count", 1);
+    DevParamInfo::grass_collect_cutter_level = DevShmObj::dev_cfg_shm.GetInt("grass_collect_cutter_level", 2);
+    DevParamInfo::grass_collect_mow_speed = DevShmObj::dev_cfg_shm.GetInt("grass_collect_zig_zag_speed", 400);
+    DevParamInfo::grass_collect_path_space = DevShmObj::dev_cfg_shm.GetInt("grass_collect_zig_zag_gap", 15);
     DevParamInfo::mow_mode = DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0);
     DevParamInfo::cutter_height = DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50);
     DevParamInfo::mow_head = DevShmObj::dev_cfg_shm.GetInt("mow_head", 0);
@@ -1062,4 +1074,13 @@ void EventBusService::ev_ui_info_request_handle(EvMsg& msg) {
 void EventBusService::ev_update_track_point_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_update_track_point_handle");
     FileParamInfo::need_upload_data_point = true;
+}
+
+void EventBusService::ev_work_mode_change_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_work_mode_change_handle");
+    if (msg.data_len > 0) {
+        uint8_t work_mode = *(uint8_t *)msg.data;
+        LOGD("work_mode:%d", work_mode);
+        DevParamInfo::work_mode = work_mode;
+    }
 }

@@ -182,6 +182,8 @@ private:
     inline void ev_ui_info_request_handle(EvMsg& msg);
     inline void ev_update_track_point_handle(EvMsg& msg);
 
+    inline void ev_work_mode_change_handle(EvMsg& msg);
+
     /**
      * @brief 检查错误码是否在队列中
      * @param err_code 要检查的错误码
