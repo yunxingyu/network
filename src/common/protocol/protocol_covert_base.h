@@ -50,6 +50,7 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_CTL_RTK_BASE_SET,               // RTK基站设置
     IOT_CMD_REQ_RTK_BASE_INFO,              // 请求RTK基站信息
     IOT_CMD_CONFIG_SYNC_POSITION,           // 校准位置信息
+    IOT_CMD_SET_OPEN_LIGHT_INFO,            // 设置补光灯开关
 
     IOT_CMD_TASK_MOW_GLOBAL_START = 129,    // 开始全局割草任务
     IOT_CMD_TASK_MOW_AREA_START,            // 开始区域割草任务
@@ -174,6 +175,7 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, CtlRtkBaseSet &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqRtkBaseInfo &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, SyncPosition &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, SetOpenLightInfo &protocol_data) = 0;
 };
 
 }

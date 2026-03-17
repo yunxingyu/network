@@ -79,5 +79,6 @@ namespace Protocol {
         {"ctl_rtk_base",            Protocol::EU_IotCmd::IOT_CMD_CTL_RTK_BASE_SET},
         {"req_rtk_base_info",       Protocol::EU_IotCmd::IOT_CMD_REQ_RTK_BASE_INFO},
         {"sync_position",           Protocol::EU_IotCmd::IOT_CMD_CONFIG_SYNC_POSITION},
+        {"light_switch",            Protocol::EU_IotCmd::IOT_CMD_SET_OPEN_LIGHT_INFO},
     };
 }
