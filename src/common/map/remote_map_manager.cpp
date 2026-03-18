@@ -364,7 +364,9 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
                 if (target_element->eid >= 0) {
                     LOGD("============remove dump grass id[%d] eid[%d]",delete_id,target_element->eid);
                     nlohmann::json id_json;
-                    id_json["id"] = target_element->eid;
+                    std::vector<int> vec_id;
+                    vec_id.push_back(target_element->eid);
+                    id_json["id"] = vec_id;
                     std::string data_json = id_json.dump();
                     EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, (char *)data_json.c_str(), data_json.size());
                 }
@@ -660,8 +662,11 @@ void RemoteMapManager::LoadMapDumpAreaToFile(std::vector<MapAreaJson::DumpArea>&
             if (target_id == delete_id) {
                 // 删除倒草区对应的电子桥
                 if (target_element->eid >= 0) {
+                    LOGD("============remove dump grass id[%d] eid[%d]",delete_id,target_element->eid);
                     nlohmann::json id_json;
-                    id_json["id"] = target_element->eid;
+                    std::vector<int> vec_id;
+                    vec_id.push_back(target_element->eid);
+                    id_json["id"] = vec_id;
                     std::string data_json = id_json.dump();
                     EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, (char *)data_json.c_str(), data_json.size());
                 }

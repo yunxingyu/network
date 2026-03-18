@@ -1103,6 +1103,7 @@ void EventBusService::ev_navi_dump_grass_remove_eid_handle(EvMsg& msg) {
     if (msg.data_len > 0) {
         std::string str(reinterpret_cast<const char*>(msg.data), msg.data_len);
         nlohmann::json j = nlohmann::json::parse(str);
+        LOGD("msg.data:%s",j.dump(2).c_str());
         std::vector<int> dump_grass_id = j["dump_grass_id"].get<std::vector<int>>();
         MapAreaJson::MapAreaInfo map_area_info;
         RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
@@ -1117,9 +1118,11 @@ void EventBusService::ev_navi_dump_grass_remove_eid_handle(EvMsg& msg) {
                     if (target_element->eid >= 0) {
                         LOGD("===================== find dump_grass_id[%d] eid[%D] and delete success!",delete_id,target_element->eid);
                         nlohmann::json id_json;
-                        id_json["id"] = target_element->eid;
+                        std::vector<int> vec_id;
+                        vec_id.push_back(target_element->eid);
+                        id_json["id"] = vec_id;
                         std::string data_json = id_json.dump();
-                        EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, (char *)data_json.c_str(), data_json.size());
+                        EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, data_json.c_str(), data_json.size());
                         target_element->eid = -1;             
                     }
                 } else {
@@ -1128,7 +1131,7 @@ void EventBusService::ev_navi_dump_grass_remove_eid_handle(EvMsg& msg) {
             }
         }
         j = map_area_info; 
-        LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2));
+        LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
         RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
     }
 }
