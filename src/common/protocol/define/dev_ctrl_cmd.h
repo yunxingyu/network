@@ -104,7 +104,9 @@ struct UserUnbind
  * @brief 清除RTK状态
  */
 struct ClearRTKMove
-{};
+{
+    int is_move;//0:无移动，非0：移动
+};
 
 /**
  * @brief 清除错误码
