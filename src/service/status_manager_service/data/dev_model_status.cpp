@@ -100,6 +100,12 @@ namespace DevModelStatus {
         ota_status = status;
     }
 
+    void update_ota_progress(int8_t error_code) {
+        OtaStatus status = ota_status();
+        status.error_code = error_code;
+        ota_status = status;
+    }
+
     // 实现 modeToString 函数
     std::string modeToString(EU_DevModel mode) {
         nlohmann::json mode_json = mode;
