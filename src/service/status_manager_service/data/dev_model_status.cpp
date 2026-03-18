@@ -259,22 +259,27 @@ namespace DevModelStatus {
             root_json.merge_patch({{"ota_status", ota_status_json}});
         }
 
-        try {
-            nlohmann::json active_area_json = nlohmann::json::parse(active_area());
-            active_area_json["time"] = GetSystemTickMs();
-            root_json.merge_patch({{"active_area", active_area_json}});
-        } catch (nlohmann::json::exception &e) {
-            root_json["active_area"]["id"] = nlohmann::json::array();
-            root_json["active_area"]["time"] = GetSystemTickMs();
+        if (!active_area().empty()) {
+            try {
+                nlohmann::json active_area_json = nlohmann::json::parse(active_area());
+                active_area_json["time"] = GetSystemTickMs();
+                root_json.merge_patch({{"active_area", active_area_json}});
+            } catch (nlohmann::json::exception &e) {
+                root_json["active_area"]["id"] = nlohmann::json::array();
+                root_json["active_area"]["time"] = GetSystemTickMs();
+            }
         }
 
-        try {
-            nlohmann::json region_area_json = nlohmann::json::parse(region_area());
-            region_area_json["time"] = GetSystemTickMs();
-            root_json.merge_patch({{"region_area", region_area_json}});
-        } catch (nlohmann::json::exception &e) {
-            root_json["region_area"]["points"] = nlohmann::json::array();
-            root_json["region_area"]["time"] = GetSystemTickMs();
+
+        if (!region_area().empty()) {
+            try {
+                nlohmann::json region_area_json = nlohmann::json::parse(region_area());
+                region_area_json["time"] = GetSystemTickMs();
+                root_json.merge_patch({{"region_area", region_area_json}});
+            } catch (nlohmann::json::exception &e) {
+                root_json["region_area"]["points"] = nlohmann::json::array();
+                root_json["region_area"]["time"] = GetSystemTickMs();
+            }
         }
 
         {

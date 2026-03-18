@@ -56,7 +56,7 @@ ParamMonitor<int> voice_progress            {0};
 ParamMonitor<bool> music_cfg_change         {false}; 
 ParamMonitor<std::string> download_music_name ;// 下载语音包的名字
 
-FwVersion fw_version {"", "", "", "", "", "", "", "", "", ""};
+FwVersion fw_version {"", "", "", "", "", "", "", "", "", "", "", "", "", ""};
 ParamMonitor<long long> start_factory_reset_ts_sec{0};
 
 void init_fw_version(); //获取设备版本信息
@@ -197,6 +197,7 @@ void get_all_status(nlohmann::json& root_json) {
         init_fw_version();
         nlohmann::json json_temp = fw_version;
         json_temp["time"]        = GetSystemTickMs();
+        LOGD("========================= fw_version[%s]",json_temp.dump(2).c_str());
         root_json.merge_patch({{"fw_version", json_temp}});
     }
 
@@ -440,7 +441,11 @@ void init_fw_version() {
     ModBoardCutterVerInfoFb cutter_board_info;
     ModBoardCollectorVerInfoFb collector_board_info;
     ModLidarInfoFb lidar_info;
+    ModWheelRightFb wheel_right_board_info;
+    ModWheelLeftFb wheel_left_board_info;
 
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_WHEEL_LEFT_FB, &wheel_left_board_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_WHEEL_RIGHT_FB, &wheel_right_board_info);
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_VERSION_INFO_FB, &main_board_info);
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_EXTEN_BOARD_VERSION_INFO_FB, &exten_board_info);
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_RTK_DEBUG_FB, &rtk_debug_info);
@@ -462,6 +467,9 @@ void init_fw_version() {
     fw_version.cutter_board     = McuVersionConver(cutter_board_info.app_version);
     fw_version.collector_board  = McuVersionConver(collector_board_info.app_version);
     fw_version.lidar_board      = lidar_info.trans_firmware_version;
+    fw_version.wheel_left_board = std::to_string(wheel_left_board_info.motor_version);
+    fw_version.wheel_right_board= std::to_string(wheel_right_board_info.motor_version);
+
 }
 
 void init_config() {
