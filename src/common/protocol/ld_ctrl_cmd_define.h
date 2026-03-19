@@ -64,7 +64,8 @@ REGISTER_PROTOCOL (
     MowRegularCtrl,
     CtlRtkBaseSet,
     ReqRtkBaseInfo,
-    SyncPosition
+    SyncPosition,
+    SetOpenLightInfo
 )
 
 } // namespace name

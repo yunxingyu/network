@@ -99,17 +99,18 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EU_OtaState, {
 struct OtaStatus {
     EU_OtaState states;
     int progress;
+    int8_t error_code;
     
     // 添加比较操作符
     bool operator!=(const OtaStatus& other) const {
-        return states != other.states || progress != other.progress;
+        return states != other.states || progress != other.progress || error_code != other.error_code;
     }
     
     bool operator==(const OtaStatus& other) const {
         return !(*this != other);
     }
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(OtaStatus, states, progress)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(OtaStatus, states, progress,error_code)
 
 /**
  * @brief 清扫面积
@@ -259,6 +260,7 @@ void change_ota_status();
 void update_ota_state(EU_OtaState state);
 void update_ota_progress(int progress);
 void update_ota_status(EU_OtaState state, int progress);
+void update_ota_error_code(int8_t error_code);
 
 /**
  * @brief 定点到达坐标
