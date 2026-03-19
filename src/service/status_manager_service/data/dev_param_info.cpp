@@ -62,9 +62,7 @@ ParamMonitor<int> fragment_collect_mow_speed    {400};
 ParamMonitor<int> fragment_collect_path_space   {1};
 ParamMonitor<int> rtk_base_state        {1};
 ParamMonitor<int> nrtk_base_sdk         {1};
-ParamMonitor<int> grass_bag_in_position     {0};
-ParamMonitor<int> grass_shield_in_position  {0};
-ParamMonitor<int> light_switch              {0};
+ParamMonitor<int> light_switch          {0};
 
 ParamMonitor<int> voice_status_id           {0};  
 ParamMonitor<std::string> voice_status      {""};
