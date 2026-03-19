@@ -635,7 +635,22 @@ int MapHandle::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
             if (dump_grass_areas_changed) {
                 LOGI("dump_grass_areas_changed, send event EV_APP_UPDATE_DUMP_AREA");
                 EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
+
+                char area_time_str[32] = {0};
+                uint64_t now = GetSystemTick();
+                tm *t = GetSystemLocalTime(now);
+                snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+                map_area_info.area_id = std::string(area_time_str);
                 RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
+
+                if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+                    FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
+                    LOGD("DELETE_BRIDGE FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
+                    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+                    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
+                } else {
+                    LOGE("DELETE_BRIDGE build iot map tar gz failed");
+                }
             }
                 
             nlohmann::json id_json;
