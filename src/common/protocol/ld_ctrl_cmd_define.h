@@ -62,7 +62,10 @@ REGISTER_PROTOCOL (
     NestMowStart,
     NestMowStop,
     MowRegularCtrl,
-    SyncPosition
+    CtlRtkBaseSet,
+    ReqRtkBaseInfo,
+    SyncPosition,
+    SetOpenLightInfo
 )
 
 } // namespace name

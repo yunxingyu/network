@@ -60,6 +60,11 @@ ParamMonitor<int> fragment_collect_mow_count    {1};
 ParamMonitor<int> fragment_collect_cutter_level {1};
 ParamMonitor<int> fragment_collect_mow_speed    {400};
 ParamMonitor<int> fragment_collect_path_space   {1};
+ParamMonitor<int> rtk_base_state        {1};
+ParamMonitor<int> nrtk_base_sdk         {1};
+ParamMonitor<int> grass_bag_in_position     {0};
+ParamMonitor<int> grass_shield_in_position  {0};
+ParamMonitor<int> light_switch              {0};
 
 ParamMonitor<int> voice_status_id           {0};  
 ParamMonitor<std::string> voice_status      {""};
@@ -67,7 +72,7 @@ ParamMonitor<int> voice_progress            {0};
 ParamMonitor<bool> music_cfg_change         {false}; 
 ParamMonitor<std::string> download_music_name ;// 下载语音包的名字
 
-FwVersion fw_version {"", "", "", "", "", "", "", "", "", ""};
+FwVersion fw_version {"", "", "", "", "", "", "", "", "", "", "", "", "", ""};
 ParamMonitor<long long> start_factory_reset_ts_sec{0};
 
 void init_fw_version(); //获取设备版本信息
@@ -120,6 +125,10 @@ void changed_pobctl_level(int value); //全局割草避障等级变化回调
 
 void changed_camera_switch(int value); //相机异常继续干开关变化回调
 
+void changed_rtk_base_state(int value); //RTK基站状态变化回调
+
+void changed_nrtk_base_sdk(int value); //NRTK基站厂商变化回调
+
 void changed_child_lock_switch(int value); //儿童锁开关变化回调
 
 void changed_work_mode(int value); //工作模式变化回调
@@ -136,6 +145,7 @@ void changed_fragment_collect_mow_count(int value);     //集碎草模式割草�
 void changed_fragment_collect_cutter_level(int value);  //集碎草模式刀盘挡位变化回调
 void changed_fragment_collect_mow_speed(int value);     //集碎草模式行走速度变化回调
 void changed_fragment_collect_path_space(int value);    //集碎草模式弓子间距变化回调
+void changed_light_switch_state(int value); //补光灯开关变化回调
 
 void get_music_cfg(nlohmann::json& root_json);
 
@@ -168,6 +178,8 @@ void on_init() {
     nest_pobctl_level.RegisterChangedCallback([](int value) { changed_nest_pobctl_level(value); });
     nest_cutter_level.RegisterChangedCallback([](int value) { changed_nest_cutter_level(value); });
     camera_switch.RegisterChangedCallback([](int value) { changed_camera_switch(value); });
+    rtk_base_state.RegisterChangedCallback([](int value) { changed_rtk_base_state(value); });
+    nrtk_base_sdk.RegisterChangedCallback([](int value) { changed_nrtk_base_sdk(value); });
     child_lock_switch.RegisterChangedCallback([](int value) { changed_child_lock_switch(value); });
     work_mode.RegisterChangedCallback([](int value) { changed_work_mode(value); });
     grass_collect_mow_count.RegisterChangedCallback([](int value) { changed_grass_collect_mow_count(value); });
@@ -182,6 +194,7 @@ void on_init() {
     fragment_collect_cutter_level.RegisterChangedCallback([](int value) { changed_fragment_collect_cutter_level(value); });
     fragment_collect_mow_speed.RegisterChangedCallback([](int value) { changed_fragment_collect_mow_speed(value); });
     fragment_collect_path_space.RegisterChangedCallback([](int value) { changed_fragment_collect_path_space(value); });
+    light_switch.RegisterChangedCallback([](int value) { changed_light_switch_state(value); });
 }
 
 void get_all_status(nlohmann::json& root_json) {
@@ -250,6 +263,7 @@ void get_all_status(nlohmann::json& root_json) {
         init_fw_version();
         nlohmann::json json_temp = fw_version;
         json_temp["time"]        = GetSystemTickMs();
+        LOGD("========================= fw_version[%s]",json_temp.dump(2).c_str());
         root_json.merge_patch({{"fw_version", json_temp}});
     }
 
@@ -282,6 +296,21 @@ void get_all_status(nlohmann::json& root_json) {
         json_temp["grass_shield_in_position"] = grass_shield_in_position();
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"grass_state", json_temp} });
+    }
+    
+    {
+        nlohmann::json json_temp;
+        json_temp["rtk_base_state"] = rtk_base_state();
+        json_temp["nrtk_base_sdk"] = nrtk_base_sdk();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({ {"ctl_rtk_base", json_temp} });
+    }
+
+    {
+        nlohmann::json json_temp;
+        json_temp["value"] = light_switch();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"light_switch", json_temp}});
     }
 }
 
@@ -422,6 +451,16 @@ void get_changed_status(nlohmann::json& root_json) {
         }
     }
 
+    if (rtk_base_state || nrtk_base_sdk) {
+        rtk_base_state.reset();
+        nrtk_base_sdk.reset();
+        nlohmann::json json_temp;
+        json_temp["rtk_base_state"] = rtk_base_state();
+        json_temp["nrtk_base_sdk"] = nrtk_base_sdk();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({ {"ctl_rtk_base", json_temp} });
+    }
+    
     {
         grass_bag_in_position = CarrierIo::IsGrassBagInPosition();
         grass_shield_in_position = CarrierIo::IsGrassShieldInPosition();
@@ -434,6 +473,14 @@ void get_changed_status(nlohmann::json& root_json) {
             json_temp["time"] = GetSystemTickMs();
             root_json.merge_patch({ {"grass_state", json_temp} });
         }
+    }
+
+    if (light_switch) {
+        light_switch.reset();
+        nlohmann::json json_temp;
+        json_temp["value"] = light_switch();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({ {"light_switch", json_temp} });
     }
 }
 
@@ -497,7 +544,11 @@ void init_fw_version() {
     ModBoardCutterVerInfoFb cutter_board_info;
     ModBoardCollectorVerInfoFb collector_board_info;
     ModLidarInfoFb lidar_info;
+    ModWheelRightFb wheel_right_board_info;
+    ModWheelLeftFb wheel_left_board_info;
 
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_WHEEL_LEFT_FB, &wheel_left_board_info);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_WHEEL_RIGHT_FB, &wheel_right_board_info);
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_VERSION_INFO_FB, &main_board_info);
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_EXTEN_BOARD_VERSION_INFO_FB, &exten_board_info);
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_RTK_DEBUG_FB, &rtk_debug_info);
@@ -519,6 +570,9 @@ void init_fw_version() {
     fw_version.cutter_board     = McuVersionConver(cutter_board_info.app_version);
     fw_version.collector_board  = McuVersionConver(collector_board_info.app_version);
     fw_version.lidar_board      = lidar_info.trans_firmware_version;
+    fw_version.wheel_left_board = std::to_string(wheel_left_board_info.motor_version);
+    fw_version.wheel_right_board= std::to_string(wheel_right_board_info.motor_version);
+
 }
 
 void init_config() {
@@ -545,6 +599,8 @@ void init_config() {
     anti_loss_switch.reset(DevShmObj::dev_cfg_shm.GetBool("anti_loss_mode", false));
     anti_loss_radius.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_radius", 50));
     camera_switch.reset(DevShmObj::dev_cfg_shm.GetInt("camera_switch", 0));
+    rtk_base_state.reset(DevShmObj::dev_cfg_shm.GetInt("rtk_base_state", 1));
+    nrtk_base_sdk.reset(DevShmObj::dev_cfg_shm.GetInt("nrtk_base_sdk", 1));
     child_lock_switch.reset(DevShmObj::dev_cfg_shm.GetInt("child_lock_switch", 0));
     work_mode.reset(DevShmObj::dev_cfg_shm.GetInt("work_mode", 0));
     grass_collect_mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("grass_collect_count", 1));
@@ -559,6 +615,7 @@ void init_config() {
     fragment_collect_cutter_level.reset(DevShmObj::dev_cfg_shm.GetInt("mow_cutter_level", 1));
     fragment_collect_mow_speed.reset(DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_speed", 400));
     fragment_collect_path_space.reset(DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_gap", 1));
+    light_switch.reset(DevShmObj::dev_cfg_shm.GetInt("light_switch", 1));
 }
 
 void changed_pin(int pin)
@@ -802,6 +859,21 @@ std::string McuVersionConver(uint32_t version) {
     uint8_t patch = (version >> 0) & 0xFF;
     snprintf(version_str, sizeof(version_str), "%X.%X.%X", major, minor, patch);
     return std::string(version_str);
+}
+
+void changed_rtk_base_state(int value) {
+    LOGI("changed_rtk_base_state:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("rtk_base_state", value);
+}
+
+void changed_nrtk_base_sdk(int value) {
+    LOGI("changed_nrtk_base_sdk:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("nrtk_base_sdk", value);
+}
+
+void changed_light_switch_state(int value) {
+    LOGI("changed_light_switch_state:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("light_switch", value);
 }
 
 }

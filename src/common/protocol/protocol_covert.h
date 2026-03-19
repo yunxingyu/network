@@ -41,7 +41,10 @@ public:
             {EU_IotCmd::IOT_CMD_CONFIG_DRC_SWITCH, COVERT_FUN(ParamSet)},
             {EU_IotCmd::IOT_CMD_CONFIG_REQ_ALL, COVERT_FUN(GetAllProperty)},
             {EU_IotCmd::IOT_CMD_CONFIG_NEST_MOW_CONFIG, COVERT_FUN(NestParamSet)},
+            {EU_IotCmd::IOT_CMD_CTL_RTK_BASE_SET, COVERT_FUN(CtlRtkBaseSet)},
+            {EU_IotCmd::IOT_CMD_REQ_RTK_BASE_INFO, COVERT_FUN(ReqRtkBaseInfo)},
             {EU_IotCmd::IOT_CMD_CONFIG_SYNC_POSITION, COVERT_FUN(SyncPosition)},
+            {EU_IotCmd::IOT_CMD_SET_OPEN_LIGHT_INFO, COVERT_FUN(SetOpenLightInfo)},
 
             {EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START, COVERT_FUN(MowTaskCtrl)},

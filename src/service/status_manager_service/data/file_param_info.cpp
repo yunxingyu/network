@@ -30,6 +30,9 @@ ParamMonitor<bool> need_upload_data_point {false};
 ParamMonitor<HistoryPathInfo> history_path_info{HistoryPathInfo{}};
 ParamMonitor<int> history_path_info_changed{0};
 
+ParamMonitor<uint64_t> rtk_id           {0};
+ParamMonitor<int> rtk_state             {0};
+
 void changed_used_map_id_cb(std::string value);
 void changed_upload_map_id_cb(std::string value);
 
@@ -241,6 +244,14 @@ void get_all_status(nlohmann::json& root_json)
         history_path_info_json["time"] = GetSystemTickMs();
         root_json.merge_patch({{"history_path_info", history_path_info_json}});
     }
+
+    {
+        nlohmann::json json_temp;
+        json_temp["rtk_id"] = rtk_id();
+        json_temp["state"] = rtk_state();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"rtk_base", json_temp}});
+    }
 }
 
 void get_changed_status(nlohmann::json& root_json)
@@ -315,7 +326,16 @@ void get_changed_status(nlohmann::json& root_json)
         history_path_info_json["time"] = GetSystemTickMs();
         root_json.merge_patch({{"history_path_info", history_path_info_json}});
     }
-    
+
+    if (rtk_id || rtk_state) {
+        rtk_id.reset();
+        rtk_state.reset();
+        nlohmann::json json_temp;
+        json_temp["rtk_id"] = rtk_id();
+        json_temp["state"] = rtk_state();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({{"rtk_base", json_temp}});
+    }
 }
 
 void changed_used_map_id_cb(std::string value)

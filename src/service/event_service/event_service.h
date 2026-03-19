@@ -181,6 +181,7 @@ private:
     inline void ev_user_shutdown_handle(EvMsg& msg);
     inline void ev_ui_info_request_handle(EvMsg& msg);
     inline void ev_update_track_point_handle(EvMsg& msg);
+    inline void ev_update_rtk_base_info_handle(EvMsg& msg);
 
     inline void ev_work_mode_change_handle(EvMsg& msg);
 

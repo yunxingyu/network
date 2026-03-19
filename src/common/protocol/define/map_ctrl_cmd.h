@@ -102,7 +102,13 @@ struct MultiMapCtl {
     int id;                     // 地图ID
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MultiMapCtl, sub_cmd, id)
-
+/**
+ * @brief 设置补光灯开关
+ */
+struct SetOpenLightInfo {
+    int light_switch;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SetOpenLightInfo, light_switch)
 }
 
 #pragma pack(pop)  // 1字节对齐

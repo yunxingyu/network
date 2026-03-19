@@ -201,6 +201,7 @@ const EV_ID iot_events_list[] = {
     EV_UI_BORAD_INFO_REQUEST,                  //ui面板信息获取请求
     EV_SHUTDOWN,                               // 关机
     EV_WORK_MODE_CHANGE,                       // 工作模式改变，带一字节的模式
+    EV_UPDATE_RTK_BASE_INFO,                   // carrier节点回复基站星图数据
 };
 
 /**
@@ -395,6 +396,10 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_DEFLECTOR_HALL_BREAK,                2121},      // 挡草板霍尔损坏
     {EV_LDSLAM_BUILD_MAP_FAIL,                     2123},      // 雷达建图失败
     {EV_ERROR_BUILD_DUMP_ZONE_NOT_START_FROM_MAP,  2124},      // 创建倒草区需要从图内启动
+    {EV_ERROR_LMOTOR_BASEVOLTAGE,                  2125},      // 左轮电机基准电压异常
+    {EV_ERROR_LMOTOR_OVERSPEED,                    2126},      // 左轮电机超速
+    {EV_ERROR_RMOTOR_BASEVOLTAGE,                  2127},      // 右轮电机基准电压异常
+    {EV_ERROR_RMOTOR_OVERSPEED,                    2128},      // 右轮电机超速
 
 };
 
