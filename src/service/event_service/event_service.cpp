@@ -1125,9 +1125,8 @@ void EventBusService::ev_navi_dump_grass_remove_eid_handle(EvMsg& msg) {
                         EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, data_json.c_str(), data_json.size());
                         target_element->eid = -1;             
                     }
-                } else {
-                    ++target_element;
                 }
+                ++target_element;
             }
         }
         j = map_area_info; 
