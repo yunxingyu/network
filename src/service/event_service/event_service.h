@@ -182,6 +182,7 @@ private:
     inline void ev_ui_info_request_handle(EvMsg& msg);
     inline void ev_update_track_point_handle(EvMsg& msg);
     inline void ev_update_rtk_base_info_handle(EvMsg& msg);
+    inline void ev_navi_dump_grass_remove_eid_handle(EvMsg& msg);
 
     /**
      * @brief 检查错误码是否在队列中

@@ -543,8 +543,12 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                 //         LOGE("Received data: %s", std::string((char*)ev_msg.data, ev_msg.data_len).c_str());
                 //     }
                 // }
+                
+                nlohmann::json root_json = nlohmann::json::parse(ev_msg.data);
+                LOGD("EV_NAVI_SET_DUMP_AREA_SUCCESS:%s, ", root_json.dump(2).c_str());
+                auto dump_grass_areas = root_json["dump_grass_areas"].get<std::vector<MapAreaJson::DumpArea>>();
+                RemoteMapManager::Instance()->LoadMapDumpAreaToFile(dump_grass_areas, area_set_ctrl.delete_dump_areas);
 
-                RemoteMapManager::Instance()->LoadMapDumpAreaToFile(area_set_ctrl.dump_grass_areas, area_set_ctrl.delete_dump_areas);
                 MapStatus::MappingTask task = MapStatus::current_mapping_task();
                 task.mapping_dump_pending = 1;
                 MapStatus::current_mapping_task = task;
@@ -611,6 +615,44 @@ int MapHandle::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
 
     } else if (data.state == BuildBridgeStr[DELETE_BRIDGE]) {
         if (data.id.size() > 0) {
+            // 删除电子桥关联的倒草区
+            MapAreaJson::MapAreaInfo map_area_info;
+            bool dump_grass_areas_changed = false;  // 操作倒草区域时，需要发送事件给导航
+            RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+            for (auto itor : data.id) {
+                int delete_id = itor;
+                for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
+                    auto target_id = target_element->eid;
+                    if (target_id == delete_id) {
+                        LOGD("DELETE_BRIDGE eid[%d] dump_grass_areas erase id[%d]",target_element->eid,target_element->id);
+                        target_element = map_area_info.dump_grass_areas.erase(target_element);
+                        dump_grass_areas_changed = true;
+                    } else {
+                        ++target_element;
+                    }
+                }
+            }
+            if (dump_grass_areas_changed) {
+                LOGI("dump_grass_areas_changed, send event EV_APP_UPDATE_DUMP_AREA");
+                EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
+
+                char area_time_str[32] = {0};
+                uint64_t now = GetSystemTick();
+                tm *t = GetSystemLocalTime(now);
+                snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+                map_area_info.area_id = std::string(area_time_str);
+                RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
+
+                if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+                    FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
+                    LOGD("DELETE_BRIDGE FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
+                    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+                    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
+                } else {
+                    LOGE("DELETE_BRIDGE build iot map tar gz failed");
+                }
+            }
+                
             nlohmann::json id_json;
             id_json["id"] = data.id;
             std::string data_json = id_json.dump();
