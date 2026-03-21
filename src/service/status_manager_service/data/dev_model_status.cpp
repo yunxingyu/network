@@ -100,7 +100,7 @@ namespace DevModelStatus {
         ota_status = status;
     }
 
-    void update_ota_progress(int8_t error_code) {
+    void update_ota_error_code(int8_t error_code) {
         OtaStatus status = ota_status();
         status.error_code = error_code;
         ota_status = status;

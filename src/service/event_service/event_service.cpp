@@ -381,8 +381,9 @@ void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg &msg) {
     DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::FAILED);
     // OTA升级上报失败错误码；
     ModOtaProgressFb ota_upgrade_progress;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);    
-    DevModelStatus::update_ota_progress(ota_upgrade_progress.error_code);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);   
+    LOGD("sub_progress[%u] error_code[%d]",ota_upgrade_progress.sub_progress,ota_upgrade_progress.error_code);
+    DevModelStatus::update_ota_error_code(ota_upgrade_progress.error_code);
     nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status()}};
 }
 
