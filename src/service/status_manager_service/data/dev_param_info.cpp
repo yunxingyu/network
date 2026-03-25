@@ -490,7 +490,7 @@ void init_config() {
     rtk_base_state.reset(DevShmObj::dev_cfg_shm.GetInt("rtk_base_state", 1));
     nrtk_base_sdk.reset(DevShmObj::dev_cfg_shm.GetInt("nrtk_base_sdk", 1));
     child_lock_switch.reset(DevShmObj::dev_cfg_shm.GetInt("child_lock_switch", 0));
-    light_switch.reset(DevShmObj::dev_cfg_shm.GetInt("light_switch", 1));
+    light_switch.reset(DevShmObj::dev_cfg_shm.GetInt("light_switch_new", 1));
 }
 
 void changed_pin(int pin)
@@ -666,7 +666,7 @@ void changed_nrtk_base_sdk(int value) {
 
 void changed_light_switch_state(int value) {
     LOGI("changed_light_switch_state:%d", value);
-    DevShmObj::dev_cfg_shm.SetInt("light_switch", value);
+    DevShmObj::dev_cfg_shm.SetInt("light_switch_new", value);
 }
 
 }
