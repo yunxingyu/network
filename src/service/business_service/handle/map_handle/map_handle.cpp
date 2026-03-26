@@ -408,8 +408,7 @@ void MapHandle::UploadMappingPath() {
             is_update_last_start_pos_ = false;
 
             if (last_start_pos_ + last_send_pos_ >= cur_total_pos) {
-                if (last_start_pos_ + last_send_pos_ > cur_total_pos)
-                    LOGD("[last_start_pos_ + last_send_pos_ > cur_total_pos] last_start_pos_ = %d last_send_pos_ = %d cur_total_pos = %d",last_start_pos_,last_send_pos_,cur_total_pos);
+                LOGD("[last_start_pos_ + last_send_pos_ > cur_total_pos] last_start_pos_ = %d last_send_pos_ = %d cur_total_pos = %d",last_start_pos_,last_send_pos_,cur_total_pos);
                 continue;
             }
 
@@ -433,8 +432,11 @@ void MapHandle::UploadMappingPath() {
 
             last_start_pos_ = cur_start_pos;  // xcy add.  要更新这两个，否则APP显示的路径很短。
             last_send_pos_  = cur_send_pos; 
+        } else {
+            if (cur_time - last_send_path_time >= 2000) {
+                LOGW("MapHandle::UploadMappingPath bt_state[%d]",ConnectedStatus::bt_state());
+            }
         }
-
         SleepMs(200);
     }
 
