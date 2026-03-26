@@ -243,12 +243,12 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
         // 全局集草、集落叶、碎草参数恢复默认
         if (value == 1) {
             DevParamInfo::grass_collect_mow_count = 1;
-            DevParamInfo::grass_collect_cutter_level = 3;
+            DevParamInfo::grass_collect_cutter_level = 2;
             DevParamInfo::grass_collect_mow_speed = 400;
             DevParamInfo::grass_collect_path_space = 1;
         } else if (value == 2) {
             DevParamInfo::leaf_collect_mow_count = 2;
-            DevParamInfo::leaf_collect_cutter_level = 3;
+            DevParamInfo::leaf_collect_cutter_level = 2;
             DevParamInfo::leaf_collect_mow_speed = 300;
             DevParamInfo::leaf_collect_path_space = 0;
         } else if (value == 3) {
