@@ -39,8 +39,12 @@ namespace Aws {
                             data_json = desired_json["silent_ota"].dump();
                             cmd = "silent_ota";
                             LOGW("cmd:%s, data_json:%s\n", cmd.c_str(), data_json.c_str());
+                        } else if (desired_json.contains("ctl_rtk_base")) {
+                            data_json = desired_json["ctl_rtk_base"].dump();
+                            cmd = "ctl_rtk_base";
+                            LOGW("cmd:%s, data_json:%s\n", cmd.c_str(), data_json.c_str());
                         } else {
-                            LOGW("there is no silent_ota");
+                            LOGW("there is no silent_ota or ctl_rtk_base");
                         }
                         return std::make_tuple(0, "");
                     } catch (...) {
