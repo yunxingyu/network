@@ -2,6 +2,7 @@
 #include <iostream>
 #include <filesystem>
 #include "ld_log.h"
+#include "file_utils.h"
 
 namespace fs = std::filesystem;
 
@@ -87,6 +88,7 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
     }
     if (timeout <= 0) {
         LOGE("file_path[%s] size is 0, error", file_path.c_str());
+        FileUtils::RemoveFile(file_path);
         return false;
     }
     LOGD("upload set timeout= %d", timeout);
