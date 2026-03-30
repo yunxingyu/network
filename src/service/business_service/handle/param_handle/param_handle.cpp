@@ -515,6 +515,12 @@ int ParamHandle::exec_handle(LDCtrlCmd::DeviceConfig& data) {
         nret = 1;
         LOGD("camera_switch:%d", value);
     }
+    if (data.child_lock_switch) {
+        int value = data.child_lock_switch.value();
+        DevParamInfo::child_lock_switch = value;
+        nret = 1;
+        LOGD("child_lock_switch:%d", value);
+    }
     return nret;
 }
 
@@ -532,6 +538,53 @@ int ParamHandle::exec_handle(LDCtrlCmd::NetConfig& data) {
         nret = 1;
         LOGD("fourg_switch:%d", value);
         ConnectedStatus::net4g_switch = value;
+    }
+    return nret;
+}
+
+int ParamHandle::exec_handle(LDCtrlCmd::CtlRtkBaseSet& data) {
+    int nret = -1;
+    LOGD("ParamHandle::exec_handle CtlRtkBaseSet rtk_base_state:%d, nrtk_base_sdk:%d ...", data.rtk_base_state, data.nrtk_base_sdk);
+    if (data.rtk_base_state) {
+        int value = data.rtk_base_state.value();
+        DevParamInfo::rtk_base_state = value;
+        nret = 1;
+        LOGD("rtk_base_state:%d", value);
+    }
+    if (data.nrtk_base_sdk) {
+        int value = data.nrtk_base_sdk.value();
+        DevParamInfo::nrtk_base_sdk = value;
+        nret = 1;
+        LOGD("nrtk_base_sdk:%d", value);
+    }
+    if (nret == 1) {
+        EventBusService::Instance()->SendEvent(EV_RTK_BASE_STATE_SWITCH);
+    }
+    return nret;
+}
+
+int ParamHandle::exec_handle(LDCtrlCmd::ReqRtkBaseInfo& data) {
+    EventBusService::Instance()->SendEvent(EV_APP_REQ_RTK_BASE_INFO);
+    return 1;
+}
+
+int ParamHandle::exec_handle(LDCtrlCmd::SetOpenLightInfo& data) {
+    int value = data.light_switch;
+    EventBusService::Instance()->SendEvent(EV_APP_SET_OPENLIGHT,&value,sizeof(value));
+    DevParamInfo::light_switch = value;
+    return 1;
+}
+
+int ParamHandle::exec_handle(LDCtrlCmd::SyncPosition& data) {
+    int nret = -1;
+    LOGD("ParamHandle::exec_handle SyncPosition");
+    if (data.lat != "" && data.lon != "" && data.time > 0) {
+        nret = 1;
+        LOGD("lat:%s, lon:%s, time:%d", data.lat.c_str(), data.lon.c_str(), data.time);
+        DevShmObj::dev_cfg_shm.SetString("sync_position_lat", data.lat.c_str());
+        DevShmObj::dev_cfg_shm.SetString("sync_position_lon", data.lon.c_str());
+        DevShmObj::dev_cfg_shm.SetInt("sync_position_time", data.time);
+        EventBusService::Instance()->SendEvent(EV_APP_SYNC_POSITION);
     }
     return nret;
 }

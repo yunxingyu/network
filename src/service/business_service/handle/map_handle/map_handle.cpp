@@ -238,7 +238,6 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
         FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
         LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
-        EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
         EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
         return 1;
     } else {
@@ -272,6 +271,8 @@ void MapHandle::StartUploadMappingPathThread() {
     }
     cur_start_pos_ = last_start_pos_;
     last_send_pos_ = 0;
+    // TODO:开始新任务要将前一次的标志位清零，否则会触发(pos_limit >= pos)的逻辑，导致路径无法正常更新，直至生成超过12个路径点才恢复正常
+    req_all_mapping_path_start_pos_ = 0;
     
     if (send_path_thread_status_ == false) {
         send_path_thread_status_ = true;
@@ -407,8 +408,7 @@ void MapHandle::UploadMappingPath() {
             is_update_last_start_pos_ = false;
 
             if (last_start_pos_ + last_send_pos_ >= cur_total_pos) {
-                if (last_start_pos_ + last_send_pos_ > cur_total_pos)
-                    LOGD("[last_start_pos_ + last_send_pos_ > cur_total_pos] last_start_pos_ = %d last_send_pos_ = %d cur_total_pos = %d",last_start_pos_,last_send_pos_,cur_total_pos);
+                LOGD("[last_start_pos_ + last_send_pos_ > cur_total_pos] last_start_pos_ = %d last_send_pos_ = %d cur_total_pos = %d",last_start_pos_,last_send_pos_,cur_total_pos);
                 continue;
             }
 
@@ -432,8 +432,11 @@ void MapHandle::UploadMappingPath() {
 
             last_start_pos_ = cur_start_pos;  // xcy add.  要更新这两个，否则APP显示的路径很短。
             last_send_pos_  = cur_send_pos; 
+        } else {
+            if (cur_time - last_send_path_time >= 2000) {
+                LOGW("MapHandle::UploadMappingPath bt_state[%d]",ConnectedStatus::bt_state());
+            }
         }
-
         SleepMs(200);
     }
 
@@ -442,12 +445,13 @@ void MapHandle::UploadMappingPath() {
 
 void MapHandle::PackBlePath(MowPath &mow_path, uint32_t cur_start_pos, uint32_t cur_send_pos) {
     uint32_t headlen            = sizeof(MappingPathDataHead);
-    uint32_t datalen            = cur_send_pos * sizeof(Point2D);
+    uint32_t datalen            = cur_send_pos * sizeof(Point2DForShow);
     MappingPathDataHead mapping_data_head;
     mapping_data_head.header_len    = headlen;
     mapping_data_head.data_len      = datalen;
     mapping_data_head.total_pos     = cur_send_pos;
     mapping_data_head.start_pos     = cur_start_pos;
+    mapping_data_head.version       = MAPPING_PATH_DATA_HEAD_VERSION;
     
     std::vector<char> send_buffer;
     send_buffer.clear();
@@ -514,7 +518,7 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
     uint8_t event_buffer[1024];
     const EV_ID record_events_list[] = {EV_NAVI_SET_DUMP_AREA_SUCCESS, EV_NAVI_SET_DUMP_AREA_FAIL};
     EventBus evb(record_events_list, sizeof(record_events_list) / sizeof(EV_ID));
-    recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 20000);
+    recv_len = evb.WaitEvent(event_buffer, sizeof(event_buffer), 40000);
     if (recv_len > 0) {
         EvMsg ev_msg(event_buffer, recv_len);
         if (ev_msg.valid) {
@@ -541,8 +545,12 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                 //         LOGE("Received data: %s", std::string((char*)ev_msg.data, ev_msg.data_len).c_str());
                 //     }
                 // }
+                
+                nlohmann::json root_json = nlohmann::json::parse(ev_msg.data);
+                LOGD("EV_NAVI_SET_DUMP_AREA_SUCCESS:%s, ", root_json.dump(2).c_str());
+                auto dump_grass_areas = root_json["dump_grass_areas"].get<std::vector<MapAreaJson::DumpArea>>();
+                RemoteMapManager::Instance()->LoadMapDumpAreaToFile(dump_grass_areas, area_set_ctrl.delete_dump_areas);
 
-                RemoteMapManager::Instance()->LoadMapDumpAreaToFile(area_set_ctrl.dump_grass_areas, area_set_ctrl.delete_dump_areas);
                 MapStatus::MappingTask task = MapStatus::current_mapping_task();
                 task.mapping_dump_pending = 1;
                 MapStatus::current_mapping_task = task;
@@ -557,12 +565,10 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                     LOGE("CheckDumpArea build iot map tar gz failed");
                 }
             } else if (ev_msg.id == EV_NAVI_SET_DUMP_AREA_FAIL) {
-                if (ev_msg.data_len > 0) {
-                    MapStatus::MappingTask task = MapStatus::current_mapping_task();
-                    task.mapping_dump_pending = 2;
-                    MapStatus::current_mapping_task = task;
-                    LOGD("recv check dump area fail!!!");
-                }
+                MapStatus::MappingTask task = MapStatus::current_mapping_task();
+                task.mapping_dump_pending = 2;
+                MapStatus::current_mapping_task = task;
+                LOGD("recv check dump area fail!!!");
             }
         }
     } else {
@@ -611,6 +617,44 @@ int MapHandle::exec_handle(LDCtrlCmd::BridgeMappingCtrl data) {
 
     } else if (data.state == BuildBridgeStr[DELETE_BRIDGE]) {
         if (data.id.size() > 0) {
+            // 删除电子桥关联的倒草区
+            MapAreaJson::MapAreaInfo map_area_info;
+            bool dump_grass_areas_changed = false;  // 操作倒草区域时，需要发送事件给导航
+            RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+            for (auto itor : data.id) {
+                int delete_id = itor;
+                for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
+                    auto target_id = target_element->eid;
+                    if (target_id == delete_id) {
+                        LOGD("DELETE_BRIDGE eid[%d] dump_grass_areas erase id[%d]",target_element->eid,target_element->id);
+                        target_element = map_area_info.dump_grass_areas.erase(target_element);
+                        dump_grass_areas_changed = true;
+                    } else {
+                        ++target_element;
+                    }
+                }
+            }
+            if (dump_grass_areas_changed) {
+                LOGI("dump_grass_areas_changed, send event EV_APP_UPDATE_DUMP_AREA");
+                EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
+
+                char area_time_str[32] = {0};
+                uint64_t now = GetSystemTick();
+                tm *t = GetSystemLocalTime(now);
+                snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+                map_area_info.area_id = std::string(area_time_str);
+                RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
+
+                if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+                    FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
+                    LOGD("DELETE_BRIDGE FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
+                    FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+                    EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
+                } else {
+                    LOGE("DELETE_BRIDGE build iot map tar gz failed");
+                }
+            }
+                
             nlohmann::json id_json;
             id_json["id"] = data.id;
             std::string data_json = id_json.dump();

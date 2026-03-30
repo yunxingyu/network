@@ -69,8 +69,8 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath &buffer, uint32_t &pos, b
         }
         LogCoordinate(mow_path_,std::string("GetPathData is_new_path SHM_PATH->GetPathPoint"));
     } else {
-        std::vector<Point2D>::const_iterator First = mow_path_.path_points.begin() + pos; // 找到第二个迭代器
-        std::vector<Point2D>::const_iterator Second;
+        std::vector<Point2DForShow>::const_iterator First = mow_path_.path_points.begin() + pos; // 找到第二个迭代器
+        std::vector<Point2DForShow>::const_iterator Second;
 
         if (mow_path_.path_len <= (pos + increment)) {
             Second = mow_path_.path_points.end(); // 找到第三个迭代器
@@ -92,7 +92,7 @@ bool PathUtil::GetPathData(uint32_t increment, MowPath &buffer, uint32_t &pos, b
 void PathUtil::ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string& str_path)
 {
     int32_t head_len = sizeof(LdPathDataHead);
-    int path_len = mow_path.path_len * sizeof(Point2D);
+    int path_len = mow_path.path_len * sizeof(Point2DForShow);
 
     // LOGD("ParsePathData path_len:%d", mow_path.path_len);
     // int end_id = mow_path.path_len - 1;
@@ -101,7 +101,7 @@ void PathUtil::ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string&
     LdPathDataHead s3_file_head;
     s3_file_head.head_len       = head_len;
     s3_file_head.version        = LD_PATH_DATA_HEAD_VERSION;
-    s3_file_head.point_size     = sizeof(Point2D);
+    s3_file_head.point_size     = sizeof(Point2DForShow);
     s3_file_head.total_pos      = mow_path.path_len;
     s3_file_head.start_pos      = start_pos;
     s3_file_head.path_id        = mow_path.path_id;
@@ -112,7 +112,7 @@ void PathUtil::ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string&
     lz4_buffer.resize(total_len);
     
     memcpy(lz4_buffer.data(), &s3_file_head, head_len);
-    memcpy(lz4_buffer.data() + head_len, (const char *)mow_path.path_points.data(), mow_path.path_len * sizeof(Point2D));
+    memcpy(lz4_buffer.data() + head_len, (const char *)mow_path.path_points.data(), mow_path.path_len * sizeof(Point2DForShow));
     
     std::vector<char> base64_buffer;
     base64_buffer.resize(total_len * 2);
@@ -124,12 +124,12 @@ void PathUtil::ParsePathData(MowPath& mow_path, uint32_t start_pos, std::string&
 void PathUtil::ParseHistoryPath(MowPath& mow_path, uint32_t start_pos, std::vector<char>& buffer, uint64_t& buffer_len)
 {
     int32_t head_len = sizeof(LdPathDataHead);
-    int path_len = mow_path.path_len * sizeof(Point2D);
+    int path_len = mow_path.path_len * sizeof(Point2DForShow);
 
     LdPathDataHead s3_file_head;
     s3_file_head.head_len       = head_len;
     s3_file_head.version        = LD_PATH_DATA_HEAD_VERSION;
-    s3_file_head.point_size     = sizeof(Point2D);
+    s3_file_head.point_size     = sizeof(Point2DForShow);
     s3_file_head.total_pos      = mow_path.path_len;
     s3_file_head.start_pos      = start_pos;
     s3_file_head.path_id        = mow_path.path_id;
@@ -140,7 +140,7 @@ void PathUtil::ParseHistoryPath(MowPath& mow_path, uint32_t start_pos, std::vect
     buffer.resize(total_len);
     
     memcpy(buffer.data(), &s3_file_head, head_len);
-    memcpy(buffer.data() + head_len, (const char *)mow_path.path_points.data(), mow_path.path_len * sizeof(Point2D));
+    memcpy(buffer.data() + head_len, (const char *)mow_path.path_points.data(), mow_path.path_len * sizeof(Point2DForShow));
 
     buffer_len = total_len;
 }
@@ -163,6 +163,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     static uint32_t last_send_pos = 0;
     static MowPath mow_path_;
     if (SHM_PATH->GetAllPathPoint(mow_path_) == false) {
+        // LOGE("PathUtil::GetMowPathData SHM_PATH->GetAllPathPoint failed!!!");
         return false;
     }
     uint32_t total_pos_old = mow_path_.path_len;
@@ -175,34 +176,37 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     }
 
     uint32_t total_pos = mow_path_.path_len;
-    if (last_start_pos + last_send_pos == total_pos) {
-        return false;
-    }
-    LogCoordinate(mow_path_,std::string("GetMowPathData PathDownsamplingMowPath"));
+    // if (last_start_pos + last_send_pos == total_pos) { // 这里会导致机器静止不动时没有上报curpath；
+    //     return false;
+    // }
+    // LogCoordinate(mow_path_,std::string("GetMowPathData PathDownsamplingMowPath"));
     MowPath mow_path_new = mow_path_;
     if (GetPathPoint(increment, mow_path_, mow_path_new) == false) {
+        LOGE("PathUtil::GetMowPathData GetPathPoint failed!!!");
         return false;
     }
     
     uint32_t total_pos_new = mow_path_new.path_len;
     mow_path_ = mow_path_new;
-    LogCoordinate(mow_path_,std::string("GetMowPathData GetPathPoint"));
+    // LogCoordinate(mow_path_,std::string("GetMowPathData GetPathPoint"));
     uint32_t cur_send_pos = mow_path_.path_len;
     uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
 
     if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
+        LOGE("PathUtil::GetMowPathData last_start_pos[%lu] == cur_start_pos[%lu] !!!",last_start_pos,cur_start_pos);
         return false;
     }
-    LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d",total_pos, total_pos_old, total_pos_new, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos);
+    LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d,shmpath_len:%d",
+        total_pos, total_pos_old, total_pos_new, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos, sizeof(Point2DForShow));
 
     LogCoordinate(mow_path_,std::string("GetMowPathData"));
 
     int32_t head_len = sizeof(LdPathDataHead);
-    // int path_len = all_path_len * sizeof(Point2D);
+    // int path_len = all_path_len * sizeof(Point2DForShow);
     LdPathDataHead s3_file_head;
     s3_file_head.head_len       = head_len;
     s3_file_head.version        = LD_PATH_DATA_HEAD_VERSION;
-    s3_file_head.point_size     = sizeof(Point2D);
+    s3_file_head.point_size     = sizeof(Point2DForShow);
     s3_file_head.total_pos      = cur_send_pos;
     s3_file_head.start_pos      = cur_start_pos;
     s3_file_head.path_id        = mow_path_.path_id;
@@ -220,7 +224,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
 
     std::vector<char> lz4_buffer;
     std::vector<char> base64_buffer;
-    LDSpace::LDPath_v1 newPath{0};
+    LDSpace::LDPath_v2 newPath{0};
     if (!LDSpace::PathConversion(s3_file_head, mow_path_.path_points, newPath)) {
         LOGE("LDSpace::PathConversion failed!!!");
         return false;
@@ -231,7 +235,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     int newPtSize = newPath.vecPt.size();
     int lz4size = lz4_buffer.size();
     LOGD("GlobalPathConversion. cur_start_pos:%d PointCount:[%d] -> [%d]. lz4size:[%d] ", cur_start_pos, oldPtSize, newPtSize, lz4size);
-    size_t total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2D_v1));
+    size_t total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2DForShow_v2));
     LOGD("total_len:%d point_size:%d,path_point_count:%d,start_pos:%d phi:%d path_id:%lld ", total_len,
          newPath.head.point_size, newPath.head.total_pos, newPath.head.start_pos, newPath.head.phi, newPath.head.path_id);
     base64_buffer.clear();
@@ -249,7 +253,7 @@ void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
     static uint32_t last_path_len = 0;
     static uint64_t last_path_id = 0;
     static std::string last_tag;
-
+    LOGD("[%s]path_id[%lu],path_len[%lu]\n",tag.c_str(),mow_path.path_id,mow_path.path_len);
     if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::IDLE ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::PAUSE ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE ||
@@ -271,7 +275,7 @@ void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
     
     std::string buf;
     buf.reserve(mow_path.path_points.size() * 20);          // 预分配，减少重分配
-    LOGD("[%s]path_id[%lu],path_len[%lu]\n",tag.c_str(),mow_path.path_id,mow_path.path_len);
+    
     for (const auto& p : mow_path.path_points)
         buf += std::string("(") + std::to_string(p.x) + ',' +
             std::to_string(p.y) + ',' +
@@ -289,7 +293,7 @@ void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
         // printf("[%s][%zu/%zu]%.*s\n", tag, i + 1, parts,
         //        static_cast<int>(len), str.data() + off);
         LOGD("************************ %s path_points[%.*s]",tag.c_str(),len,buf.data() + off);
-    }    
+    }
 }
 
 bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
@@ -333,11 +337,11 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d",total_pos, total_pos_old, total_pos_new, last_start_pos, last_send_pos, cur_start_pos, cur_send_pos);
 
     int32_t head_len = sizeof(LdPathDataHead);
-    int path_len = cur_send_pos * sizeof(Point2D);
+    int path_len = cur_send_pos * sizeof(Point2DForShow);
     LdPathDataHead s3_file_head;
     s3_file_head.head_len       = head_len;
     s3_file_head.version        = LD_PATH_DATA_HEAD_VERSION;
-    s3_file_head.point_size     = sizeof(Point2D);
+    s3_file_head.point_size     = sizeof(Point2DForShow);
     s3_file_head.total_pos      = cur_send_pos;
     s3_file_head.start_pos      = cur_start_pos;
     s3_file_head.path_id        = mow_path_.path_id;
@@ -354,7 +358,7 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     // memcpy(lz4_buffer.data() + head_len, (const char *)mow_path_.path_points.data(), path_len);
     // LOGI("head_len:%d, all_path_len:%d, path_len:%d, total_len:%d, path_id:%ld", head_len, all_path_len, path_len, total_len, s3_file_head.path_id);
 
-    LDSpace::LDPath_v1 newPath;
+    LDSpace::LDPath_v2 newPath;
 
     LDSpace::PathConversion(s3_file_head, mow_path_.path_points, newPath); // 先降采样
     LDSpace::SerializationPath(newPath, lz4_buffer); // 再序列化
@@ -362,7 +366,7 @@ bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {
     int newPtSize = newPath.vecPt.size();
     int lz4size = lz4_buffer.size();
     LOGD("ZonePathConversion. PointCount:[%d] -> [%d]. lz4size:%d ", oldPtSize, newPtSize, lz4size);
-    total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2D_v1));
+    total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2DForShow_v2));
     LOGD("total_len:%d point_size:%d,path_point_count:%d,start_pos:%d phi:%d path_id:%lld ", total_len,
          newPath.head.point_size, newPath.head.total_pos, newPath.head.start_pos, newPath.head.phi, newPath.head.path_id);
     base64_buffer.clear();
@@ -395,7 +399,7 @@ bool PathUtil::GetBleMowPathData(uint32_t increment, std::string& str_path) {
 
     uint32_t cur_send_pos       = mow_path_.path_len;
     uint32_t headlen            = sizeof(mow_path_head);
-    uint32_t datalen            = cur_send_pos * sizeof(Point2D);
+    uint32_t datalen            = cur_send_pos * sizeof(Point2DForShow);
     mow_path_head app_mow_head_;
     app_mow_head_.header_len    = headlen;
     app_mow_head_.data_len      = datalen;
@@ -439,7 +443,7 @@ bool PathUtil::GetBleZonePathData(uint32_t increment, std::string& str_path) {
 
     uint32_t cur_send_pos       = mow_path_.path_len;
     uint32_t headlen            = sizeof(mow_path_head);
-    uint32_t datalen            = cur_send_pos * sizeof(Point2D);
+    uint32_t datalen            = cur_send_pos * sizeof(Point2DForShow);
     mow_path_head app_mow_head_;
     app_mow_head_.header_len    = headlen;
     app_mow_head_.data_len      = datalen;
@@ -473,6 +477,10 @@ bool PathUtil::GetCreateElecBridgeDone(bool &is_bridge_close) {
     return SHM_NAVIMAP->GetCreateElecBridgeDone(is_bridge_close);
 }
 
+bool PathUtil::GetCreateDumpRegionWarn(bool &is_bridge_in_dump_region) {
+    return SHM_NAVIMAP->GetCreateDumpRegionWarn(is_bridge_in_dump_region);
+}
+
 bool PathUtil::GetEditBorderStart(bool &is_border_start) {
     return SHM_NAVIMAP->GetEditBorderStart(is_border_start);
 }
@@ -495,19 +503,23 @@ bool PathUtil::GetHistoryPathData(MowPath &mow_path) {
     LdPathDataHead s3_file_head;
     s3_file_head.head_len       = head_len;
     s3_file_head.version        = LD_PATH_DATA_HEAD_VERSION;
-    s3_file_head.point_size     = sizeof(Point2D);
+    s3_file_head.point_size     = sizeof(Point2DForShow);
     s3_file_head.total_pos      = mow_path.path_len;
     s3_file_head.start_pos      = 0;
     s3_file_head.path_id        = mow_path.path_id;
 
-    LDSpace::LDPath_v1 newPath;
-    LDSpace::PathConversion(s3_file_head, mow_path.path_points,newPath);
+    LDSpace::LDPath_v2 newPath;
+    if (!LDSpace::PathConversion(s3_file_head, mow_path.path_points,newPath)) {
+        LOGE("PathConversion failed");
+        return false;
+    }
+    
     LDSpace::SerializationPath(newPath, totalpath_buffer);
     int oldPtSize = mow_path.path_points.size();
     int newPtSize = newPath.vecPt.size();
     int lz4size = totalpath_buffer.size();  
     LOGD("HistoryPathConversion. PointCount:[%d] -> [%d]. lz4size:%d ", oldPtSize, newPtSize, lz4size);
-    int32_t total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2D_v1));
+    int32_t total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2DForShow_v2));
     LOGD("total_len:%d point_size:%d,path_point_count:%d,start_pos:%d phi:%d path_id:%lld ",total_len,
         newPath.head.point_size,newPath.head.total_pos,newPath.head.start_pos,newPath.head.phi,newPath.head.path_id);
 
@@ -532,11 +544,11 @@ bool PathUtil::GetPathPoint(uint32_t path_num, const MowPath &mow_path_src, MowP
         }
 
         mow_path_dst.path_points.resize(path_num);
-        memcpy(mow_path_dst.path_points.data(), (mow_path_src.path_points.data() + path_offset), path_num * sizeof(Point2D));
+        memcpy(mow_path_dst.path_points.data(), (mow_path_src.path_points.data() + path_offset), path_num * sizeof(Point2DForShow));
         mow_path_dst.path_len = path_num;
     } else { // path id change
         mow_path_dst.path_points.resize(mow_path_src.path_len);
-        memcpy(mow_path_dst.path_points.data(), mow_path_src.path_points.data(), mow_path_src.path_len * sizeof(Point2D));
+        memcpy(mow_path_dst.path_points.data(), mow_path_src.path_points.data(), mow_path_src.path_len * sizeof(Point2DForShow));
         mow_path_dst.path_id = mow_path_src.path_id;
         mow_path_dst.path_len = mow_path_src.path_len;
     }
@@ -584,28 +596,27 @@ bool PathUtil::GetMowRecordHistoryPathData(const ModMowRecordFb &mow_record_fb) 
         return false;
     }
 
-    MowPath mow_path = ReadFromBinary(mow_path_dir);
-    MowPath pathTemp;
+    MowPath mow_path_old = ReadFromBinary(mow_path_dir);
+    MowPath mow_path_new;
     LdPathDataHead s3_file_head;
-    LDSpace::PathDownsamplingMowPath(mow_path, pathTemp);
-    mow_path                    = pathTemp;
+    LDSpace::PathDownsamplingMowPath(mow_path_old, mow_path_new);
     int32_t head_len            = sizeof(LdPathDataHead);
     s3_file_head.head_len       = head_len;
     s3_file_head.version        = LD_PATH_DATA_HEAD_VERSION;
-    s3_file_head.point_size     = sizeof(Point2D);
-    s3_file_head.total_pos      = mow_path.path_len;
+    s3_file_head.point_size     = sizeof(Point2DForShow);
+    s3_file_head.total_pos      = mow_path_new.path_len;
     s3_file_head.start_pos      = 0;
-    s3_file_head.path_id        = mow_path.path_id;
+    s3_file_head.path_id        = mow_path_new.path_id;
 
-    LDSpace::LDPath_v1 newPath;
-    LDSpace::PathConversion(s3_file_head, mow_path.path_points,newPath);
+    LDSpace::LDPath_v2 newPath;
+    LDSpace::PathConversion(s3_file_head, mow_path_new.path_points,newPath);
     std::vector<char> totalpath_buffer;
     LDSpace::SerializationPath(newPath, totalpath_buffer);
-    int oldPtSize = mow_path.path_points.size();
+    int oldPtSize = mow_path_old.path_points.size();
     int newPtSize = newPath.vecPt.size();
-    int lz4size = totalpath_buffer.size();  
-    LOGD("HistoryPathConversion. PointCount:[%d] -> [%d]. lz4size:%d ", oldPtSize, newPtSize, lz4size);
-    int32_t total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2D_v1));
+    int lz4size = totalpath_buffer.size();
+    LOGD("GetMowRecordHistoryPathData. PointCount:[%d] -> [%d]. lz4size:%d ", oldPtSize, newPtSize, lz4size);
+    int32_t total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2DForShow_v2));
     LOGD("total_len:%d point_size:%d,path_point_count:%d,start_pos:%d phi:%d path_id:%lld ",total_len,
         newPath.head.point_size,newPath.head.total_pos,newPath.head.start_pos,newPath.head.phi,newPath.head.path_id);
 
@@ -628,13 +639,16 @@ MowPath PathUtil::ReadFromBinary(const std::string &file_name) {
     uint32_t points_count;
     in.read(reinterpret_cast<char *>(&points_count), sizeof(points_count));
 
-    // 读取每个 Point2D
+    LOGI("ReadFromBinary path_len:%d, path_id:%lld, points_count:%d", path.path_len, path.path_id, points_count);
+
+    // 读取每个 Point2DForShow
     path.path_points.resize(points_count);
     for (auto &point : path.path_points) {
         in.read(reinterpret_cast<char *>(&point.x), sizeof(point.x));
         in.read(reinterpret_cast<char *>(&point.y), sizeof(point.y));
         in.read(reinterpret_cast<char *>(&point.phi), sizeof(point.phi));
         in.read(reinterpret_cast<char *>(&point.type), sizeof(point.type));
+        in.read(reinterpret_cast<char *>(&point.clean_time), sizeof(point.clean_time));
     }
 
     return path;

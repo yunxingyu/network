@@ -10,6 +10,7 @@
 #include "map_cloud_handle.h"
 #include "record_cloud_handle.h"
 #include "data_point_cloud_handle.h"
+#include "rtk_cloud_handle.h"
 
 class CloudFileService
 {
@@ -34,9 +35,11 @@ public:
 
     std::shared_ptr<DataPointCloudHandle> GetDataPointCloudHandle();
 
+    std::shared_ptr<RtkCloudHandle> GetRtkCloudHandle();
 private:
     std::shared_ptr<LogCloudHandle> log_cloud_handle_ptr_   {nullptr};
     std::shared_ptr<MapCloudHandle> map_cloud_handle_ptr_    {nullptr};
     std::shared_ptr<RecordCloudHandle> record_cloud_handle_ptr_    {nullptr};
     std::shared_ptr<DataPointCloudHandle> data_point_cloud_handle_ptr_    {nullptr};
+    std::shared_ptr<RtkCloudHandle> rtk_cloud_handle_ptr_    {nullptr};
 };

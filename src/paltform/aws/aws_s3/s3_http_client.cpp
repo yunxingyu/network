@@ -1,6 +1,6 @@
 #include "s3_http_client.h"
-#include <iostream>
 #include <filesystem>
+#include <iostream>
 #include "ld_log.h"
 #include "file_utils.h"
 
@@ -9,10 +9,6 @@ namespace fs = std::filesystem;
 namespace AwsS3 {
 
 S3HttpClient::S3HttpClient() {}
-
-bool S3HttpClient::GetPostStatus() {
-    return http_client_.GetPostStatus();
-}
 
 bool S3HttpClient::GetDownLoadStatus() {
     return http_client_.GetDownLoadStatus();
@@ -41,13 +37,15 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const char* data, long len, std::
     form_map["x-amz-date"]          = s3_data.date;
     form_map["x-amz-signature"]     = s3_data.signature;
 
-    // 计算超时时间，安装文件大小以每秒最小10kb传输计算
-    if(timeout <= 0){
+    // 计算超时时间，按文件大小以每秒最小10kb传输计算
+    if (timeout <= 0) {
         timeout = len / 10;
     }
     LOGD("upload set timeout= %d, size= %ld", timeout, len);
 
-    int ret = http_client_.UploadFromData(s3_data.url, headers, data, len, form_map, response, timeout);
+    Net::HttpClient http_client;
+    int ret = http_client.UploadFromData(s3_data.url, headers, data, len, form_map, response, timeout);
+
     if (ret == 0) {
         LOGD("upload success");
         return true;
@@ -73,7 +71,7 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
     form_map["x-amz-date"]          = s3_data.date;
     form_map["x-amz-signature"]     = s3_data.signature;
 
-    // 计算超时时间，安装文件大小以每秒最小10kb传输计算
+    // 计算超时时间，按文件大小以每秒最小10kb传输计算
     if (timeout <= 0) {
         try {
             fs::path p(file_path);
@@ -93,7 +91,9 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
     }
     LOGD("upload set timeout= %d", timeout);
 
-    int ret = http_client_.UploadFromFile(s3_data.url, headers, file_path, form_map, response, timeout);
+    Net::HttpClient http_client;
+    int ret = http_client.UploadFromFile(s3_data.url, headers, file_path, form_map, response, timeout);
+
     if (ret == 0) {
         LOGD("upload success");
         return true;
@@ -104,6 +104,7 @@ bool S3HttpClient::UploadFile(S3Param s3_data, const std::string& file_path, std
 }
 
 int S3HttpClient::DownloadFile(const std::string & url, const std::string& file_path, int timeout, std::function<void(int)> call_back) {
+    // TODO:下载任务采用全局单例模式，支持中断任务操作
     if (call_back) {
         http_client_.RegisterDownloadProgressCallback(call_back);
     }

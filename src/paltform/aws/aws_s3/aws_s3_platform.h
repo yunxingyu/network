@@ -122,29 +122,12 @@ private:
      */
     S3Param GetS3Param(const std::string& key) const;
 
-    /**
-     * @brief 判断文件类型
-     * @param key 
-     */
-    void UpdateType(const std::string& key);
-
-    /**
-     * @brief 解析mow记录数据
-     * @param file_name 
-     * @param mow_record_data 
-     * @return true 
-     * @return false 
-     */
-    bool ParseMowRecordData(const std::string& file_name, MowRecordData& mow_record_data);
-
 private:
     std::shared_ptr<S3HttpClient> s3_http_client_ptr_   {nullptr};
 
     std::map<std::string, S3Param> s3_param_map_;   // 映射 文件传输类型 S3欲链接参数
 
     std::mutex mutex_;
-
-    std::atomic<bool> is_log_   {false};   // 在上传日志
 };
 
 class AwsS3Factory : public CloudStorageFactory

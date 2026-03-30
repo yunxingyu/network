@@ -615,6 +615,10 @@ public:
             if (root_json.contains("camera_switch")) {
                 protocol_data.camera_switch = root_json["camera_switch"].get<int>();
             }
+
+            if (root_json.contains("child_lock_switch")) {
+                protocol_data.child_lock_switch = root_json["child_lock_switch"].get<int>();
+            }
             return true;
         } catch (nlohmann::json::parse_error &e) {
             LOGE("covert_to_protocol recv DeviceConfig msg[%s], error[%s]", data, e.what());
@@ -647,6 +651,40 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MultiMapCtl &protocol_data) {
         LOGD("MultiMapCtl. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         JSON_TO_PROTOCOL(protocol_data, data)
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, CtlRtkBaseSet &protocol_data) {
+        LOGD("CtlRtkBaseSet cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if (root_json.contains("rtk_base_state")) {
+                protocol_data.rtk_base_state = root_json["rtk_base_state"].get<int>();
+            }
+            if (root_json.contains("nrtk_base_sdk")) {
+                protocol_data.nrtk_base_sdk = root_json["nrtk_base_sdk"].get<int>();
+            }
+
+            return true;
+        } catch (nlohmann::json::parse_error &e) {
+            LOGE("covert_to_protocol recv CtlRtkBaseSet msg[%s], error[%s]", data, e.what());
+        }
+        return false;
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqRtkBaseInfo &protocol_data) {
+        LOGD("ReqRtkBaseInfo recv msg: %s", data);
+        return true;
+    }
+    
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, SyncPosition &protocol_data) {
+        LOGD("SyncPosition. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        JSON_TO_PROTOCOL(protocol_data, data)
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, SetOpenLightInfo &protocol_data) {
+        LOGD("SetOpenLightInfo recv msg: %s", data);
+        JSON_TO_PROTOCOL(protocol_data, data)
+        return true;
     }
 };
 

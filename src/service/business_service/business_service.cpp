@@ -11,6 +11,7 @@ void BusinessService::OnInit()
     distribute_net_ptr_->OnInit();
     ctrl_handle_ptr_->OnInit();
     param_handle_ptr_->OnInit();
+    task_handle_ptr_->OnInit();
 }
 
 int BusinessService::exec_handle(LDCtrlCmd::DistributionNet data)
@@ -338,4 +339,32 @@ int BusinessService::exec_handle(LDCtrlCmd::MultiMapCtl data) {
         return map_handle_ptr_->exec_handle(data);
     }
     return 0;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::CtlRtkBaseSet data) {
+    if (param_handle_ptr_) {
+        return param_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::SyncPosition data) {
+    if (param_handle_ptr_) {
+        return param_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::ReqRtkBaseInfo data) {
+    if (param_handle_ptr_) {
+        return param_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::SetOpenLightInfo data) {
+    if (param_handle_ptr_) {
+        return param_handle_ptr_->exec_handle(data);
+    }
+    return -1;
 }
