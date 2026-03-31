@@ -176,10 +176,9 @@ public:
 
     void GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
 
-private:
-    
     int SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info);
 
+private:
     void GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info);
 
     void SaveMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_info);

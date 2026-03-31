@@ -1,6 +1,7 @@
 #include "http_client.h"
 #include "ld_log.h"
 #include "date_time.h"
+#include <mutex>
 extern "C" {
 #include <stdio.h>
 #include <unistd.h>
@@ -53,7 +54,22 @@ static int ConfigureTls(CURL *curl, const std::string &cert_file) {
     return 0;
 }
 
+/** libcurl 全局初始化：多线程场景必须显式且只初始化一次 */
+static bool EnsureCurlGlobalInit() {
+    static std::once_flag g_curl_init_once;
+    static bool g_curl_init_ok = false;
+    std::call_once(g_curl_init_once, []() {
+        CURLcode code = curl_global_init(CURL_GLOBAL_DEFAULT);
+        g_curl_init_ok = (code == CURLE_OK);
+        if (!g_curl_init_ok) {
+            LOGE("curl_global_init failed: %d", static_cast<int>(code));
+        }
+    });
+    return g_curl_init_ok;
+}
+
 HttpClient::HttpClient() {
+    EnsureCurlGlobalInit();
     printCurlVertest();
 }
 
@@ -61,6 +77,9 @@ HttpClient::~HttpClient() {}
 
 int HttpClient::SendGetRequest(const std::string &url, std::vector<std::string> header_lst, std::string &response_str, int timeout,
                                const std::string &cert_file) {
+    if (!EnsureCurlGlobalInit()) {
+        return -1;
+    }
     std::string response;
     CURL *curl = nullptr;
     curl = curl_easy_init();
@@ -107,6 +126,9 @@ int HttpClient::SendGetRequest(const std::string &url, std::vector<std::string> 
 
 int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string> header_lst, const std::string &request_str,
                                 std::string &response_str, int timeout, const std::string &cert_file) {
+    if (!EnsureCurlGlobalInit()) {
+        return -1;
+    }
     LOGD("SendPostRequest");
     std::string response;
 
@@ -150,9 +172,9 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
 
         // 获取更详细的 SSL 错误信息
         if (res == CURLE_SSL_CONNECT_ERROR) {
-            char *ssl_error = nullptr;
-            curl_easy_getinfo(curl, CURLINFO_SSL_VERIFYRESULT, &ssl_error);
-            LOGE("SSL connect error details: %s", ssl_error ? ssl_error : "unknown");
+            long ssl_verify_result = 0;
+            curl_easy_getinfo(curl, CURLINFO_SSL_VERIFYRESULT, &ssl_verify_result);
+            LOGE("SSL connect error verify_result: %ld", ssl_verify_result);
         }
         return -1;
     }
@@ -174,6 +196,9 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
 
 int HttpClient::SendPostFromRequest(const std::string &url, std::vector<std::string> header_lst, std::map<std::string, std::string> request_form,
                                     std::string &response_str, int timeout, const std::string &cert_file) {
+    if (!EnsureCurlGlobalInit()) {
+        return -1;
+    }
     std::string response;
     CURL *curl = nullptr;
     curl = curl_easy_init();
@@ -237,6 +262,9 @@ int HttpClient::SendPostFromRequest(const std::string &url, std::vector<std::str
 
 int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> header_lst, const char *data, long len, std::map<std::string, std::string> request_form,
                                std::string &response_str, int timeout, const std::string &cert_file) {
+    if (!EnsureCurlGlobalInit()) {
+        return -1;
+    }
 
     LOGD("upload url: %s", url.c_str());
     if (len < 0) {
@@ -290,8 +318,8 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_HTTPPOST, post);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     if (timeout > 0) {
-        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
         curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
     }
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
@@ -323,11 +351,16 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
 
     post_status_ = false;
     curl_easy_cleanup(curl);
+    curl_formfree(post);
+    curl_slist_free_all(header_list);
     return ret;
 }
 
 int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> header_lst, const std::string &file_path, std::map<std::string, std::string> request_form,
                                std::string &response_str, int timeout, const std::string &cert_file) {
+    if (!EnsureCurlGlobalInit()) {
+        return -1;
+    }
 
     LOGD("upload file: %s", file_path.c_str());
     std::string response;
@@ -376,8 +409,8 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_HTTPPOST, post);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     if (timeout > 0) {
-        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
         curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
     }
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
@@ -409,6 +442,8 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
 
     post_status_ = false;
     curl_easy_cleanup(curl);
+    curl_formfree(post);
+    curl_slist_free_all(header_list);
     return ret;
 }
 
@@ -430,6 +465,9 @@ static curl_off_t get_downloaded_file_size(const char *filename) {
 
 int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> header_lst, const std::string &file_path, int timeout,
                              const std::string &cert_file) {
+    if (!EnsureCurlGlobalInit()) {
+        return -1;
+    }
     LOGD("url:%s, download file: %s", url.c_str(), file_path.c_str());
 
     CURL *curl = nullptr;

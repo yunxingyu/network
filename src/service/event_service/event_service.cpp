@@ -122,6 +122,7 @@ EventBusService::EventBusService() {
         {EV_UPDATE_TRACK_POINT, std::bind(&EventBusService::ev_update_track_point_handle, this, std::placeholders::_1)},
         {EV_WORK_MODE_CHANGE, std::bind(&EventBusService::ev_work_mode_change_handle, this, std::placeholders::_1)},
         {EV_UPDATE_RTK_BASE_INFO, std::bind(&EventBusService::ev_update_rtk_base_info_handle, this, std::placeholders::_1)},
+        {EV_NAVI_DUMP_GRASS_REMOVE_EID, std::bind(&EventBusService::ev_navi_dump_grass_remove_eid_handle, this, std::placeholders::_1)},   
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -381,8 +382,9 @@ void EventBusService::ev_firmware_upgrade_fail_handle(EvMsg &msg) {
     DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::FAILED);
     // OTA升级上报失败错误码；
     ModOtaProgressFb ota_upgrade_progress;
-    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);    
-    DevModelStatus::update_ota_progress(ota_upgrade_progress.error_code);
+    DevShmObj::dev_mod_shm.GetModByID(MOD_ID_OTA_PROGRESS_FB, &ota_upgrade_progress);   
+    LOGD("sub_progress[%u] error_code[%d]",ota_upgrade_progress.sub_progress,ota_upgrade_progress.error_code);
+    DevModelStatus::update_ota_error_code(ota_upgrade_progress.error_code);
     nlohmann::json ota_status_json = {{"ota_status", DevModelStatus::ota_status()}};
 }
 
@@ -1120,4 +1122,41 @@ void EventBusService::ev_update_rtk_base_info_handle(EvMsg& msg) {
     //     FileParamInfo::rtk_id = rtk_id;
     //     FileParamInfo::rtk_state = UPLOAD_IN_PROGRESS;
     // }
+}
+
+void EventBusService::ev_navi_dump_grass_remove_eid_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_navi_dump_grass_remove_eid_handle");
+    if (msg.data_len > 0) {
+        std::string str(reinterpret_cast<const char*>(msg.data), msg.data_len);
+        nlohmann::json j = nlohmann::json::parse(str);
+        LOGD("msg.data:%s",j.dump(2).c_str());
+        std::vector<int> dump_grass_id = j["dump_grass_id"].get<std::vector<int>>();
+        MapAreaJson::MapAreaInfo map_area_info;
+        RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+        for (auto itor : dump_grass_id) {
+            int delete_id = itor;
+            LOGD("=====================dump_grass_id[%d]",delete_id);
+            for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
+                auto target_id = target_element->id;
+                if (target_id == delete_id) {
+                    LOGD("===================== find dump_grass_id[%d] success!",delete_id);
+                    // 删除倒草区对应的电子桥
+                    if (target_element->eid >= 0) {
+                        LOGD("===================== find dump_grass_id[%d] eid[%D] and delete success!",delete_id,target_element->eid);
+                        nlohmann::json id_json;
+                        std::vector<int> vec_id;
+                        vec_id.push_back(target_element->eid);
+                        id_json["id"] = vec_id;
+                        std::string data_json = id_json.dump();
+                        EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, data_json.c_str(), data_json.size());
+                        target_element->eid = -1;             
+                    }
+                }
+                ++target_element;
+            }
+        }
+        j = map_area_info; 
+        LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
+        RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
+    }
 }
