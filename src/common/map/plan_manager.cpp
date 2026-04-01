@@ -29,6 +29,7 @@ void PlanManager::GetPlanInfo(MapAreaJson::MapPlanInfo& plan_info) {
         };
         std::string plan_info_json = root_json.dump();
         FileUtils::WriteBinaryFile(TIMING_CONFIG, plan_info_json.c_str(), plan_info_json.size());
+        LOGW("TIMING_CONFIG dont exist!!!");
     }
 
     nlohmann::json root_json;
@@ -36,6 +37,7 @@ void PlanManager::GetPlanInfo(MapAreaJson::MapPlanInfo& plan_info) {
         std::ifstream plan_file(TIMING_CONFIG);
         plan_file >> root_json;
         plan_file.close();
+        LOGD("GetPlanInfo TIMING_CONFIG[%s]",root_json.dump().c_str());
     } catch (nlohmann::json::parse_error &e) {
         LOGE("parse get %s data error", TIMING_CONFIG);
         root_json = {{"appointment", nlohmann::json::array()},
@@ -49,6 +51,7 @@ void PlanManager::SavePlanInfo(MapAreaJson::MapPlanInfo& plan_info) {
     nlohmann::json root_json = plan_info;
     std::string buffer = root_json.dump();
     FileUtils::WriteBinaryFile(TIMING_CONFIG, buffer.c_str(), strlen(buffer.c_str()));
+    LOGD("SavePlanInfo TIMING_CONFIG[%s]", buffer.c_str());
 
     EventBusService::Instance()->SendEvent(EV_SAVE_CONFIG_TO_NVS);
     EventBusService::Instance()->SendEvent(EV_SET_TIMETACTICS);
@@ -57,6 +60,7 @@ void PlanManager::SavePlanInfo(MapAreaJson::MapPlanInfo& plan_info) {
     if (RemoteMapManager::Instance()->BuildIotMapTarGz(true) == true) {
         FileParamInfo::cur_used_plan_id = plan_info.plan_id;
         FileParamInfo::sub_plan_state = UPLOAD_IN_PROGRESS;
+        LOGD("SavePlanInfo cur_used_plan_id[%s]",plan_info.plan_id.c_str());
     } else {
         LOGE("SavePlanInfo build iot map tar gz failed");
     }
