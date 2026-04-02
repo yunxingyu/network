@@ -960,8 +960,8 @@ void EventBusService::ev_navi_map_load_success_handle(EvMsg& msg) {
     if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id) && RemoteMapManager::Instance()->BuildIotMapTarGz()) {
         FileParamInfo::cur_used_map_id = map_id;
         FileParamInfo::cur_used_area_id = RemoteMapManager::Instance()->GetAreaId();
-        LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::cur_used_plan_id = PlanManager::Instance()->GetPlanId();
+        LOGD("cur_used_area_id = %s cur_used_plan_id = %s",FileParamInfo::cur_used_area_id().c_str(),FileParamInfo::cur_used_plan_id().c_str());
         if (FileParamInfo::cur_used_area_id().empty() == false) {
             if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {
                 FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
