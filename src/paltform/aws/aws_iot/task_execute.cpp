@@ -13,6 +13,7 @@
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
 #include "platform_type.h"
+#include <cstring>
 
 using namespace Aws::Iot;
 
@@ -54,37 +55,67 @@ mqtt_client_ptr_(mqtt_client_ptr)
         LOGE("====app offline");
         ConnectedStatus::app_online = 0;
     }, 30);
+
+    queue_worker_thread_ = std::thread(&TaskExecute::CommandQueueWorker, this);
 }
 
 TaskExecute::~TaskExecute() {
     is_stop_thread_ = true;
+    cmd_queue_cv_.notify_all();
+    if (queue_worker_thread_.joinable()) {
+        queue_worker_thread_.join();
+    }
 }
 
 void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string &msg) {
-    std::string str_cmd;
-    std::string json_data;
-    auto [bRet, error_msg] = JsonParse::ParseServiceMessageToJson(topic, msg, str_cmd, json_data);
+    auto [bRet, error_msg, cmd_list] = JsonParse::ParseServiceMessageToCommandList(topic, msg);
     if (bRet == -1) {
         LOGE("%s, topic:[%s] msg:[%s]", error_msg.c_str(), topic.c_str(), msg.c_str());
         return;
     } else if (bRet == 1) {
         return;
     }
-    LOGD("msg:[%s] str_cmd[%s]:%s", msg.c_str(), str_cmd.c_str(), json_data.c_str());
-#if 0
-            // 响应
-            std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd);
-            if(!mqtt_client_ptr_->Publish(PLATFORM_PARAM->ReplyTopic(), str_state))
-            {
-               LOGE("Reply error. str_state:[%s] topic:[%s]", str_state.c_str(), PLATFORM_PARAM->ReplyTopic().c_str()); 
+    if (cmd_list.empty()) {
+        return;
+    }
+    for (auto &one : cmd_list) {
+        LOGD("msg:[%s] str_cmd[%s]:%s", msg.c_str(), one.cmd.c_str(), one.data_json.c_str());
+        EnqueueAwsCommand(std::move(one.cmd), std::move(one.data_json));
+        // TODO: 200ms 间隔，避免指令过于密集，打乱日志
+        SleepMs(200);
+    }
+}
+
+void TaskExecute::EnqueueAwsCommand(std::string cmd, std::string json_data) {
+    {
+        std::lock_guard<std::mutex> lk(cmd_queue_mutex_);
+        cmd_queue_.push({std::move(cmd), std::move(json_data)});
+    }
+    cmd_queue_cv_.notify_one();
+}
+
+void TaskExecute::CommandQueueWorker() {
+    while (true) {
+        PendingAwsCmd item;
+        {
+            std::unique_lock<std::mutex> lk(cmd_queue_mutex_);
+            cmd_queue_cv_.wait(lk, [this] { return is_stop_thread_ || !cmd_queue_.empty(); });
+            if (is_stop_thread_ && cmd_queue_.empty()) {
+                return;
             }
-#endif
+            item = std::move(cmd_queue_.front());
+            cmd_queue_.pop();
+        }
+        ProcessSingleAwsCommand(item.cmd, item.json_data);
+    }
+}
+
+void TaskExecute::ProcessSingleAwsCommand(const std::string &str_cmd, const std::string &json_data) {
     if (str_cmd == "app_state") {
         std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd);
         if (!mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state)) {
             LOGE("Reply error. str_state:[%s] topic:[%s]", str_state.c_str(), PLATFORM_PARAM->ServiceTopic().c_str());
-        }
-        else{
+        } else {
             LOGI("recv app_state. Reply Success. str_state:[%s] topic:[%s]", str_state.c_str(), PLATFORM_PARAM->ServiceTopic().c_str());
         }
 
@@ -98,22 +129,20 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
     if (itor != Protocol::protocol_map.end()) {
         auto iot_cmd = itor->second;
         LDCtrlCmd::ProtocolAnyType protocol_data;
-        LOGW("=========================iot_cmd[%d],EU_ProtocolCovertType[%d],recv_buf[%d]:%s",iot_cmd,Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,json_data.size(),json_data.c_str());
+        LOGW("=========================iot_cmd[%d],EU_ProtocolCovertType[%d],recv_buf[%d]:%s", iot_cmd,
+             Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON, static_cast<int>(json_data.size()), json_data.c_str());
         bool bRet = protocol_covert_ptr_->CovertToProtocolData(iot_cmd, Protocol::EU_ProtocolCovertType::COVERT_TYPE_JSON,
                                                                json_data.c_str(), std::strlen(json_data.c_str()), protocol_data);
 
         if (!bRet) {
-            // 协议转换失败
             std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, 100);
             mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state);
             LOGE("protocol cmd[%s] covert failed", str_cmd.c_str());
             return;
         }
 
-        // 执行
         auto exec_func = [&](auto &&arg) {
             int ret = 0;
-            // 耗时任务
             if (str_cmd == "voice_set" || str_cmd == "ota_start" || str_cmd == "silent_ota") {
                 if (working_ctrl_lst_.find(str_cmd) == working_ctrl_lst_.end()) {
                     working_ctrl_lst_.insert(str_cmd);
@@ -123,7 +152,7 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
                         BusinessService::Instance()->exec_handle(protocol_data);
 
                         auto itor = working_ctrl_lst_.find(str_cmd);
-                        if (working_ctrl_lst_.find(str_cmd) != working_ctrl_lst_.end()) {
+                        if (itor != working_ctrl_lst_.end()) {
                             working_ctrl_lst_.erase(itor);
                         }
                     }).detach();
@@ -133,7 +162,6 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
             } else {
                 ret = BusinessService::Instance()->exec_handle(arg);
             }
-            // std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, ret);
             std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd, ret);
             auto bret = mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state);
             LOGD("publish end str_state:[%s] str_cmd:[%s] ServiceTopic:[%s] exec_handle_ret:%d PublishRet:%d",
@@ -142,8 +170,6 @@ void TaskExecute::ReceiveAwsMessage(const std::string &topic, const std::string 
 
         std::visit(exec_func, protocol_data);
     }
-
-    return;
 }
 
 void TaskExecute::ConnectedCallBack(bool connected) {
