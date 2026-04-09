@@ -1443,7 +1443,7 @@ void EventBusService::ev_lidar_data_collection_handle(EvMsg& msg) {
 
     // 9. 上传处理（线程安全）
     std::string system_version = DevParamInfo::fw_version.system_version;
-    bool is_aws = (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT);
+    bool is_aws = (ConnectedStatus::wifi_state() == 1 && PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT);
     if (is_aws) {
         // 先上传当前生成的文件
         {
@@ -1460,7 +1460,8 @@ void EventBusService::ev_lidar_data_collection_handle(EvMsg& msg) {
         upload_all_pending_files(base_dir, system_version);
     } else {
         // 非 AWS 环境，保留文件，等待以后上传
-        LOGW("Not in AWS IoT, keep local file: %s", zip_file.c_str());
+        LOGW("Not in AWS IoT, keep local file[%s] wifi_state[%d] AWS_IOT[%d]", 
+            zip_file.c_str(),ConnectedStatus::wifi_state(),PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT ? 1 : 0);
         // 文件已经存在，无需额外操作
     }
 }
