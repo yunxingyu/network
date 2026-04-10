@@ -360,6 +360,16 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
             auto target_id = target_element->id;
             if (target_id == delete_id) {
+                // 删除倒草区对应的电子桥
+                if (target_element->eid >= 0) {
+                    LOGD("============remove dump grass id[%d] eid[%d]",delete_id,target_element->eid);
+                    nlohmann::json id_json;
+                    std::vector<int> vec_id;
+                    vec_id.push_back(target_element->eid);
+                    id_json["id"] = vec_id;
+                    std::string data_json = id_json.dump();
+                    EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, (char *)data_json.c_str(), data_json.size());
+                }
                 target_element = map_area_info.dump_grass_areas.erase(target_element);
             } else {
                 ++target_element;
@@ -650,6 +660,16 @@ void RemoteMapManager::LoadMapDumpAreaToFile(std::vector<MapAreaJson::DumpArea>&
         for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
             auto target_id = target_element->id;
             if (target_id == delete_id) {
+                // 删除倒草区对应的电子桥
+                if (target_element->eid >= 0) {
+                    LOGD("============remove dump grass id[%d] eid[%d]",delete_id,target_element->eid);
+                    nlohmann::json id_json;
+                    std::vector<int> vec_id;
+                    vec_id.push_back(target_element->eid);
+                    id_json["id"] = vec_id;
+                    std::string data_json = id_json.dump();
+                    EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, (char *)data_json.c_str(), data_json.size());
+                }
                 target_element = map_area_info.dump_grass_areas.erase(target_element);
             } else {
                 ++target_element;

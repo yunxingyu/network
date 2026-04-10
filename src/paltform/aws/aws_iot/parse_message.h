@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <tuple>
+#include <vector>
 #include "aws_iot_define.h"
 #include "ld_log.h"
 #include "platform_param.h"
@@ -22,52 +23,67 @@ namespace Aws {
 
         namespace JsonParse {
 
+            /** 单条解析结果：cmd + data 的 JSON 字符串 */
+            struct ParsedAwsServiceCommand {
+                std::string cmd;
+                std::string data_json;
+            };
+
             /**
-             * @brief 原始AWS协议提取有效数据
-             * @param message
-             * @param userId
-             * @param cmd
-             * @param data_json
-             * @return std::tuple<int, std::string>
+             * @brief 原始AWS协议提取有效数据（待执行指令，顺序即处理顺序）
+             * @return (code, error_msg, commands)；code: 0 成功，-1 解析失败，1 无需处理
+             * @note DocumentsTopic：previous.state.desired 中同时存在的 silent_ota、ctl_rtk_base、cmd/data 均会入列，不再互斥丢弃
+             * @param topic 话题
+             * @param message 消息
              */
-            std::tuple<int, std::string> ParseServiceMessageToJson(const std::string &topic, const std::string &message, std::string &cmd, std::string &data_json) {
+            inline std::tuple<int, std::string, std::vector<ParsedAwsServiceCommand>>
+            ParseServiceMessageToCommandList(const std::string &topic, const std::string &message) {
+                std::vector<ParsedAwsServiceCommand> items;
+
+                // 1. 处理DocumentsTopic话题 支持后台离线指令处理
                 if (topic == PLATFORM_PARAM->DocumentsTopic()) {
                     try {
                         nlohmann::json message_json = nlohmann::json::parse(message);
                         nlohmann::json desired_json = message_json["previous"]["state"]["desired"];
                         if (desired_json.contains("silent_ota")) {
-                            data_json = desired_json["silent_ota"].dump();
-                            cmd = "silent_ota";
-                            LOGW("cmd:%s, data_json:%s\n", cmd.c_str(), data_json.c_str());
-                        } else {
-                            LOGW("there is no silent_ota");
+                            items.push_back({"silent_ota", desired_json["silent_ota"].dump()});
+                            LOGW("cmd:%s, data_json:%s\n", items.back().cmd.c_str(), items.back().data_json.c_str());
                         }
-                        return std::make_tuple(0, "");
+                        if (desired_json.contains("ctl_rtk_base")) {
+                            items.push_back({"ctl_rtk_base", desired_json["ctl_rtk_base"].dump()});
+                            LOGW("cmd:%s, data_json:%s\n", items.back().cmd.c_str(), items.back().data_json.c_str());
+                        }
+                        if (items.empty()) {
+                            LOGW("there is no cmd/data in desired");
+                        }
+                        return std::make_tuple(0, "", std::move(items));
                     } catch (...) {
-                        return std::make_tuple(-1, "parse message failed");
+                        return std::make_tuple(-1, "parse message failed", std::vector<ParsedAwsServiceCommand>{});
                     }
                 }
 
+                // 2. 处理ServiceTopic话题 支持在线指令处理
                 try {
                     nlohmann::json message_json = nlohmann::json::parse(message);
-                    cmd = message_json["state"]["desired"]["cmd"].get<std::string>();
-                    data_json = message_json["state"]["desired"]["data"].dump();
-                    // printf("cmd:%s, data_json:%s\n", cmd.c_str(), data_json.c_str());
-                    return std::make_tuple(0, "");
+                    std::string cmd = message_json["state"]["desired"]["cmd"].get<std::string>();
+                    std::string data_json = message_json["state"]["desired"]["data"].dump();
+                    items.push_back({std::move(cmd), std::move(data_json)});
+                    return std::make_tuple(0, "", std::move(items));
                 } catch (...) {
                     try {
                         nlohmann::json message_json = nlohmann::json::parse(message);
-                        if (message_json.contains("state") && message_json["state"].contains("desired") && message_json["state"]["desired"].contains("req_data")) {
-                            return std::make_tuple(1, "no need handle");
+                        if (message_json.contains("state") && message_json["state"].contains("desired") &&
+                            message_json["state"]["desired"].contains("req_data")) {
+                            return std::make_tuple(1, "no need handle", std::vector<ParsedAwsServiceCommand>{});
                         }
                         if (message_json.contains("state") && message_json["state"].contains("reported")) {
-                            return std::make_tuple(1, "no need handle");
+                            return std::make_tuple(1, "no need handle", std::vector<ParsedAwsServiceCommand>{});
                         }
-                    } catch(...) {
-                        return std::make_tuple(-1, "parse message failed");
+                    } catch (...) {
+                        return std::make_tuple(-1, "parse message failed", std::vector<ParsedAwsServiceCommand>{});
                     }
-                    
-                    return std::make_tuple(-1, "parse message failed");
+
+                    return std::make_tuple(-1, "parse message failed", std::vector<ParsedAwsServiceCommand>{});
                 }
             }
 

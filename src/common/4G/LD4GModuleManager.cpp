@@ -247,6 +247,7 @@ void LDSpace::LD4GModuleManager::Run() {
             if (start_atcmd_timeout_time == 0) {
                 start_atcmd_timeout_time = GetSystemTickMs();
             }
+            m_4g_register_status_ = -1; //  AT 指令查询注册状态超时则复位4G注册状态
         } else {
             start_atcmd_timeout_time = 0;
         }
@@ -293,6 +294,7 @@ void LDSpace::LD4GModuleManager::Run() {
     }
     
     // 5. 检测网络状态
+    LOGD("LD4GModuleManager::Run() m_4g_register_status_[%d]",m_4g_register_status_);
     auto check_start_time = GetSystemTickMs();
     if ((m_4g_register_status_ == 1 || m_4g_register_status_ == 5) && netStatusIsOk()) {
         cleanResetParam();
@@ -318,6 +320,7 @@ void LDSpace::LD4GModuleManager::Run() {
         is_force_reset = true;
         start_atcmd_timeout_time = 0;
     }
+    LOGD("LD4GModuleManager::Run() dealRebootAlgorithmBoard is_force_reset[%d]",is_force_reset ? 1 : 0);
     dealRebootAlgorithmBoard(is_force_reset);
 }
 
