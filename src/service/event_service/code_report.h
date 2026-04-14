@@ -202,6 +202,11 @@ const EV_ID iot_events_list[] = {
     EV_SHUTDOWN,                               // 关机
     EV_UPDATE_RTK_BASE_INFO,                   // carrier节点回复基站星图数据
     EV_NAVI_DUMP_GRASS_REMOVE_EID,             // 扩建地图时删除图内倒草区对应的电子桥
+    EV_LDSLAM_RELOC_PT_LACK,                   // 雷达埋点：雷达重定位失败（包括伪裝重定位），有效点数小于阈值
+    EV_LDSLAM_QUAL_INIT_FAIL,                  // 雷达埋点：雷达跟踪质量,雷达初始化失败
+    EV_LDSLAM_MAP_STATUS_ERR,                  // 雷达埋点：建图报错
+    EV_LDSLAM_SENSOR_LIDAR_LESS,               // 雷达埋点：雷达数据异常,雷达原始点云过少
+    EV_ERROR_LIDAR_FAILURE_TIMEOUT,            // lidar失效超时
 };
 
 /**
