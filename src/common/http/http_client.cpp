@@ -168,14 +168,12 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
     CURLcode res = curl_easy_perform(curl); // 同步阻塞
     if (res != CURLE_OK) {
         LOGE("curl_easy_perform() failed: %s", curl_easy_strerror(res));
-        curl_easy_cleanup(curl);
-
-        // 获取更详细的 SSL 错误信息
         if (res == CURLE_SSL_CONNECT_ERROR) {
             long ssl_verify_result = 0;
             curl_easy_getinfo(curl, CURLINFO_SSL_VERIFYRESULT, &ssl_verify_result);
             LOGE("SSL connect error verify_result: %ld", ssl_verify_result);
         }
+        curl_easy_cleanup(curl);
         return -1;
     }
 
@@ -189,7 +187,6 @@ int HttpClient::SendPostRequest(const std::string &url, std::vector<std::string>
     } else {
         LOGE("response code not 200 series, download failed");
     }
-    
     curl_easy_cleanup(curl);
     return ret;
 }
@@ -330,6 +327,9 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
 
     if (is_stop_) {
         LOGD("UploadFromFile is_stop_ is true");
+        curl_easy_cleanup(curl);
+        curl_formfree(post);
+        curl_slist_free_all(header_list);
         return -1;
     }
 
@@ -373,6 +373,7 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
 
     if (access(file_path.c_str(), F_OK | R_OK) != 0) {
         LOGE("file not exist or no read permission: %s", file_path.c_str());
+        curl_easy_cleanup(curl);
         return -1;
     }
 
@@ -421,6 +422,9 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
     
     if (is_stop_) {
         LOGD("UploadFromFile is_stop_ is true");
+        curl_easy_cleanup(curl);
+        curl_formfree(post);
+        curl_slist_free_all(header_list);
         return -1;
     }
 
@@ -519,6 +523,8 @@ int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> he
 
     if (is_stop_) {
         LOGD("DownloadFile is_stop_ is true");
+        curl_easy_cleanup(curl);
+        curl_slist_free_all(header_list);
         return -1;
     }
 
@@ -541,6 +547,7 @@ int HttpClient::DownloadFile(const std::string &url, std::vector<std::string> he
     ftp_file_stu_.stream.close();
 
     curl_easy_cleanup(curl);
+    curl_slist_free_all(header_list);
     return ret;
 }
 
