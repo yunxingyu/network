@@ -375,22 +375,22 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_UI_BOARD_COMM,                    2102},      // UI板通讯异常
     {EV_ERROR_LIDAR_FAILURE_TIMEOUT,            2103},      // 激光雷达故障超时
     {EV_LIDAR_COMMUNICATION_ERROR,              2104},      // 雷达通信异常
-    {EV_LIDAR_PPS_LOSS,                         2105},      // 雷达PPS信号丢失
-    {EV_LIDAR_GNSS_LOSS,                        2106},      // 雷达同步时间数据丢失
-    {EV_LIDAR_RPM_ABNORMAL,                     2107},      // 雷达转速异常
-    {EV_LIDAR_STALL,                            2108},      // 雷达堵转
-    {EV_LIDAR_VOLTAGE_ABNORMAL,                 2109},      // 雷达供电电压异常
-    {EV_LIDAR_PHASE_LOSS,                       2110},      // 雷达相位丢失
-    {EV_LIDAR_LOW_TEMP,                         2111},      // 雷达低温异常
-    {EV_LIDAR_HIGH_TEMP,                        2112},      // 雷达高温异常
-    {EV_LIDAR_INTENSITY_19_ERROR,               2113},      // 雷达近距离障碍物
-    {EV_ERROR_MILLIMETER_WAVE_BREAK,               2114},      // 毫米波损坏或断线
-    {EV_ERROR_MILLIMETER_WAVE_BLIND_LONGTIME,      2115},      // 毫米波长时间盲区触发
-    {EV_ERROR_MILLIMETER_WAVE_NO_IRON,             2116},      // 毫米波无底部铁片
-    {EV_ERROR_UP_OC_BREAK,                         2118},      // 上行光耦损坏 
-    {EV_ERROR_DOWN_OC_BREAK,                       2119},      // 下行光耦损坏
-    {EV_ERROR_GRASS_HALL_BREAK,                    2120},      // 集草框霍尔损坏
-    {EV_ERROR_DEFLECTOR_HALL_BREAK,                2121},      // 挡草板霍尔损坏
+    // {EV_LIDAR_PPS_LOSS,                         2105},      // 雷达PPS信号丢失
+    // {EV_LIDAR_GNSS_LOSS,                        2106},      // 雷达同步时间数据丢失
+    // {EV_LIDAR_RPM_ABNORMAL,                     2107},      // 雷达转速异常
+    // {EV_LIDAR_STALL,                            2108},      // 雷达堵转
+    // {EV_LIDAR_VOLTAGE_ABNORMAL,                 2109},      // 雷达供电电压异常
+    // {EV_LIDAR_PHASE_LOSS,                       2110},      // 雷达相位丢失
+    // {EV_LIDAR_LOW_TEMP,                         2111},      // 雷达低温异常
+    // {EV_LIDAR_HIGH_TEMP,                        2112},      // 雷达高温异常
+    // {EV_LIDAR_INTENSITY_19_ERROR,               2113},      // 雷达近距离障碍物
+    // {EV_ERROR_MILLIMETER_WAVE_BREAK,               2114},      // 毫米波损坏或断线
+    // {EV_ERROR_MILLIMETER_WAVE_BLIND_LONGTIME,      2115},      // 毫米波长时间盲区触发
+    // {EV_ERROR_MILLIMETER_WAVE_NO_IRON,             2116},      // 毫米波无底部铁片
+    // {EV_ERROR_UP_OC_BREAK,                         2118},      // 上行光耦损坏 
+    // {EV_ERROR_DOWN_OC_BREAK,                       2119},      // 下行光耦损坏
+    // {EV_ERROR_GRASS_HALL_BREAK,                    2120},      // 集草框霍尔损坏
+    // {EV_ERROR_DEFLECTOR_HALL_BREAK,                2121},      // 挡草板霍尔损坏
 
 };
 
