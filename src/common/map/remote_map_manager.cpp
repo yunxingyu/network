@@ -486,7 +486,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
             DevModelStatus::active_area = new_active_area_array.dump();
         }
     } catch (const std::exception& e) { // 对 nlohmann::json::parse() 返回值进行验证,经实测，解析出错时不会对其它逻辑产生影响；
-        LOGE("active_area error[%s]",e.what());
+        LOGE("active_area error[%s] DevModelStatus::active_area[%s]",e.what(),DevModelStatus::active_area().c_str());
     }
     
     map_area_info.area_id = GetCurrTsStr();
