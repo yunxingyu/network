@@ -356,15 +356,29 @@ int HttpClient::UploadFromData(const std::string &url, std::vector<std::string> 
     return ret;
 }
 
-int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> header_lst, const std::string &file_path, std::map<std::string, std::string> request_form,
-                               std::string &response_str, int timeout, const std::string &cert_file) {
+int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> header_lst,
+                               const std::string &file_path,
+                               std::map<std::string, std::string> request_form,
+                               std::string &response_str, int timeout,
+                               const std::string &cert_file) {
     if (!EnsureCurlGlobalInit()) {
         return -1;
     }
 
     LOGD("upload file: %s", file_path.c_str());
+
+    // ========== 所有资源变量统一在顶部声明并初始化为安全值 ==========
     std::string response;
     CURL *curl = nullptr;
+    struct curl_slist *header_list = nullptr;
+    struct curl_httppost *post = nullptr;
+    struct curl_httppost *last = nullptr;
+    int ret = -1;
+    CURLcode res = CURLE_OK;
+    long responseCode = 0;
+    CURLFORMcode form_ret = CURL_FORMADD_OK;   // 移到顶部，避免 goto 跨越初始化
+    // ============================================================
+
     curl = curl_easy_init();
     if (curl == nullptr) {
         LOGD("curl init fail");
@@ -373,81 +387,101 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
 
     if (access(file_path.c_str(), F_OK | R_OK) != 0) {
         LOGE("file not exist or no read permission: %s", file_path.c_str());
-        curl_easy_cleanup(curl);
-        return -1;
+        goto cleanup;
     }
 
-    post_status_ = true;
-    is_stop_ = false;
+    // 线程安全：若 is_stop_ 为原子变量或受锁保护
+    if (is_stop_) {
+        LOGD("UploadFromFile is_stop_ is true");
+        goto cleanup;
+    }
 
-    struct curl_slist* header_list = nullptr;
-    for (auto head_str : header_lst) {
+    // 构建自定义头部（不再手动添加 Content-Type）
+    for (const auto &head_str : header_lst) {
         header_list = curl_slist_append(header_list, head_str.c_str());
-    }
-    header_list = curl_slist_append(header_list, "Content-Type:multipart/form-data; boundary=something");
-
-    struct curl_httppost *post = NULL;
-    struct curl_httppost *last = NULL;
-    if (!request_form.empty()) {
-        for (auto &[k, v] : request_form) {
-            curl_formadd(&post, &last, CURLFORM_COPYNAME, k.c_str(), CURLFORM_COPYCONTENTS, v.c_str(), CURLFORM_END);
+        if (header_list == nullptr) {
+            LOGE("curl_slist_append failed");
+            goto cleanup;
         }
     }
-    curl_formadd(&post, &last, CURLFORM_COPYNAME, "file", CURLFORM_FILE, file_path.c_str(), CURLFORM_END);
+
+    // 构建 multipart/form-data 表单
+    for (const auto &[k, v] : request_form) {
+        form_ret = curl_formadd(&post, &last,
+                                CURLFORM_COPYNAME, k.c_str(),
+                                CURLFORM_COPYCONTENTS, v.c_str(),
+                                CURLFORM_END);
+        if (form_ret != CURL_FORMADD_OK) {
+            LOGE("curl_formadd failed for field %s", k.c_str());
+            goto cleanup;
+        }
+    }
+    // 添加文件字段
+    form_ret = curl_formadd(&post, &last,
+                            CURLFORM_COPYNAME, "file",
+                            CURLFORM_FILE, file_path.c_str(),
+                            CURLFORM_END);
+    if (form_ret != CURL_FORMADD_OK) {
+        LOGE("curl_formadd failed for file field");
+        goto cleanup;
+    }
 
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    
-    // 如果是 HTTPS 请求，配置 TLS（使用兼容性配置）
+
     if (IsHttpsUrl(url)) {
         if (ConfigureTls(curl, cert_file) != 0) {
             LOGE("Failed to configure TLS for HTTPS request");
-            curl_easy_cleanup(curl);
-            return -1;
+            goto cleanup;
         }
     }
-    
+
     curl_easy_setopt(curl, CURLOPT_HTTPPOST, post);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 60L); // 设置连接超时时间 10S
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 60L);
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     if (timeout > 0) {
-        curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (timeout * 1000)); // 设置超时时间
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, static_cast<long>(timeout) * 1000L);
     }
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &WriteCallback);
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, &uploadProgressCallbackWrapper);
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, this);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
-    
+
     if (is_stop_) {
-        LOGD("UploadFromFile is_stop_ is true");
-        curl_easy_cleanup(curl);
-        curl_formfree(post);
-        curl_slist_free_all(header_list);
-        return -1;
+        LOGD("UploadFromFile is_stop_ is true before perform");
+        goto cleanup;
     }
 
-    CURLcode res = curl_easy_perform(curl); // 同步阻塞
-    int ret = -1;
-    long responseCode = 0;
+    // 设置上传状态（多线程需加锁）
+    post_status_ = true;
+    res = curl_easy_perform(curl);
+    post_status_ = false;
+
     if (res == CURLE_OK) {
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
-        LOGD("got CURLINFO_RESPONSE_CODE: %d", responseCode);
+        LOGD("got CURLINFO_RESPONSE_CODE: %ld", responseCode);
         if (responseCode >= 200 && responseCode < 300) {
-            response_str = response;
+            response_str = std::move(response);
             ret = 0;
         } else {
-            LOGE("response code not 200 series, download failed");
+            LOGE("response code not 200 series, upload failed");
         }
     } else {
         LOGE("curl_easy_perform() failed: %s", curl_easy_strerror(res));
     }
 
-    post_status_ = false;
-    curl_easy_cleanup(curl);
-    curl_formfree(post);
-    curl_slist_free_all(header_list);
+cleanup:
+    if (curl) {
+        curl_easy_cleanup(curl);
+    }
+    if (header_list) {
+        curl_slist_free_all(header_list);
+    }
+    if (post) {
+        curl_formfree(post);
+    }
     return ret;
 }
 
