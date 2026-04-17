@@ -163,7 +163,7 @@ int TaskHandle::StartMowTask()
 
 int TaskHandle::StartMowAreaTask(std::string& data)
 {
-    LOGD("=========== StartMowAreaTask ===========");
+    LOGD("=========== StartMowAreaTask =========== data[%s]",data.c_str());
     DevModelStatus::active_area = data;
     EventBusService::Instance()->SendEvent(EV_START_CUSTOM_AREA_MOW_CMD, data.c_str(), data.length());
     return 1;
