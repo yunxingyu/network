@@ -890,7 +890,7 @@ void RemoteMapManager::NaviUpdateParam(void){
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
         LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     } else {
@@ -935,7 +935,7 @@ void RemoteMapManager::NaviUpdateRidableBorderParam(){
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
         LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     } else {

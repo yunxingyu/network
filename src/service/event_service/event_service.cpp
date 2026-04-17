@@ -486,7 +486,6 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     if (RemoteMapManager::Instance()->LoadShmMapForbidToFile() == true) {
         EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
         if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-            // FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
             MapAreaJson::MapAreaInfo map_area_info;
             RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
             FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
