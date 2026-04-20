@@ -564,6 +564,7 @@ int ParamHandle::exec_handle(LDCtrlCmd::CtlRtkBaseSet& data) {
 }
 
 int ParamHandle::exec_handle(LDCtrlCmd::ReqRtkBaseInfo& data) {
+    LOGD("SendEvent EV_APP_REQ_RTK_BASE_INFO");
     EventBusService::Instance()->SendEvent(EV_APP_REQ_RTK_BASE_INFO);
     return 1;
 }
