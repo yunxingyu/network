@@ -1,12 +1,10 @@
 #include "ble_client.h"
 #include "aes128.h"
-#include "bt_dev_list.h"
-#include "bt_log.h"
 #include "connect_status.h"
 #include "date_time.h"
 #include "event_service.h"
 #include "file_utils.h"
-#include "gatt_service.h"
+#include "ble_service.h"
 #include "ld_log.h"
 #include <cstdio>
 #include "ble_file_transfer.h"
@@ -141,7 +139,7 @@ void BleClient::WorkThread() {
         // 连接成功，等待pin码验证
         if (connect_flag_ == true && broadcast_success_ == true && pin_check_flag_ == false && (connected_time_ms > 0 && GetCurrentTickMs() - connected_time_ms >= 30000)) {
             LOGW("app ble pin timeout");
-            int ble_close = bt_manager_le_disconnect();
+            int ble_close = BLE_SERVICE->BtDisconnect();
             LOGW("ble_close:%d", ble_close);
             UpdateConnected(false);
         }

@@ -532,12 +532,12 @@ bool NetworkConfig::IsExist4GNet() {
         std::string str_line = buff;
         // LOGE("str_line[%d]:%s", str_line.size(), str_line.c_str());
         if (str_line.empty() == false) {
-            fclose(fd);
+            pclose(fd);
             return true;
         }
     }
 
-    fclose(fd);
+    pclose(fd);
     return false;
 }
 
@@ -837,7 +837,7 @@ bool NetworkConfig::CheckRoute() {
         }
     }
     
-    fclose(fd);
+    pclose(fd);
     
     if (!has_default_gateway) {
         LOGD("No default gateway found");
