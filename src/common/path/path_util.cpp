@@ -249,51 +249,138 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     return true;
 }
 
-void PathUtil::LogCoordinate(MowPath& mow_path,const std::string& tag){
+void PathUtil::LogCoordinate(MowPath& mow_path, const std::string& tag) {
     static uint32_t last_path_len = 0;
     static uint64_t last_path_id = 0;
     static std::string last_tag;
-    LOGD("[%s]path_id[%lu],path_len[%lu]\n",tag.c_str(),mow_path.path_id,mow_path.path_len);
+    LOGD("[%s]path_id[%lu],path_len[%lu]\n", tag.c_str(), mow_path.path_id, mow_path.path_len);
+
+    // 特定设备状态下不打印详细点坐标
     if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::IDLE ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::PAUSE ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::SLEEP ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::DORMANT ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CAMERA_CLEANING ||
-        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::SHUTDOWN){
-            // LOGD("PathUtil::LogCoordinate  curr mow_status:[%s] ",  DevModelStatus::modeToString(DevModelStatus::dev_model()).c_str());
-            return;
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::SHUTDOWN) {
+        return;
     }
 
-    if (last_path_len == mow_path.path_len && last_path_id == mow_path.path_id && last_tag == tag)// 减少日志打印
-    {
+    // 减少重复打印：路径长度、ID 和 tag 均未变化时跳过
+    if (last_path_len == mow_path.path_len && last_path_id == mow_path.path_id && last_tag == tag) {
         return;
     }
     last_path_len = mow_path.path_len;
     last_path_id = mow_path.path_id;
     last_tag = tag;
-    
+
+    const size_t total_points = mow_path.path_points.size();
+    const size_t max_points_to_print = 20; // 只打印最新的20个点，不需要打印所有点坐标，减少日志打印；
+    // 计算起始索引：只取最后 max_points_to_print 个点
+    const size_t start_idx = (total_points > max_points_to_print) ? (total_points - max_points_to_print) : 0;
+    const size_t points_to_print = total_points - start_idx;
+
     std::string buf;
-    buf.reserve(mow_path.path_points.size() * 20);          // 预分配，减少重分配
-    
-    for (const auto& p : mow_path.path_points)
-        buf += std::string("(") + std::to_string(p.x) + ',' +
-            std::to_string(p.y) + ',' +
-            std::to_string(p.phi) + ',' +
-            std::to_string(static_cast<int>(p.type)) + std::string("),") + ' ';
-    if (!buf.empty()) buf.pop_back();              // 去掉末尾多余空格
-    // LOGD("************************ %s path_points[%s]",tag.c_str(),buf.c_str());
-    std::size_t chunk = 4096;
+    buf.reserve(points_to_print * 20);   // 预分配，每个点约 20 字符
+
+    for (size_t i = start_idx; i < total_points; ++i) {
+        const auto& p = mow_path.path_points[i];
+        buf += "(" + std::to_string(p.x) + ',' +
+               std::to_string(p.y) + ',' +
+               std::to_string(p.phi) + ',' +
+               std::to_string(static_cast<int>(p.type)) + "), ";
+    }
+    // 去掉末尾多余的 ", "
+    if (!buf.empty()) {
+        buf.pop_back();  // 去掉空格
+        buf.pop_back();  // 去掉逗号
+    }
+
+    // 分块打印（避免单条日志过长）
+    const std::size_t chunk = 4096;
     const std::size_t total = buf.size();
     const std::size_t parts = (total + chunk - 1) / chunk;
     for (std::size_t i = 0; i < parts; ++i) {
         std::size_t off = i * chunk;
         std::size_t len = (off + chunk < total) ? chunk : total - off;
-        // // 用任何日志库/printf 均可
-        // printf("[%s][%zu/%zu]%.*s\n", tag, i + 1, parts,
-        //        static_cast<int>(len), str.data() + off);
-        LOGD("************************ %s path_points[%.*s]",tag.c_str(),len,buf.data() + off);
+        LOGD("************************ %s path_points[%.*s]", tag.c_str(), static_cast<int>(len), buf.data() + off);
     }
+}
+
+bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
+    MowPath mow_all_path;
+    if (SHM_PATH->GetAllPathPoint(mow_all_path) == false) {
+        LOGE("SHM_PATH->GetAllPathPoint failed!");
+        return false;
+    }
+    if (last_path_id_ == mow_all_path.path_id && last_all_path_point_len_ == mow_all_path.path_len) {
+        LOGE("The path remains unchanged. The robot may be stationary and not report path information. \
+            path_id[%lu] path_len[%lu]",last_path_id_,last_all_path_point_len_);
+        return false;
+    }
+    last_path_id_ = mow_all_path.path_id;
+    last_all_path_point_len_ = mow_all_path.path_len;
+    LogCoordinate(mow_all_path,std::string("GetCurPathData SHM_PATH->GetAllPathPoint"));
+    // 路径数据降采样
+    MowPath mow_path_downsampling;
+    LDSpace::PathDownsamplingMowPath(mow_all_path, mow_path_downsampling);
+    if (mow_path_downsampling.path_len == 0 || mow_path_downsampling.path_points.size() == 0) {
+        LOGE("PathDownsamplingMowPath failed! path_len[%lu] path_points.size[%lu]", \
+            mow_path_downsampling.path_len,mow_path_downsampling.path_points.size());
+        return false;
+    }
+    uint32_t total_pos = mow_path_downsampling.path_len;
+    LogCoordinate(mow_path_downsampling,std::string("GetCurPathData PathDownsamplingMowPath"));
+
+    // 获取路径最新的增量数据
+    MowPath mow_path_new ;
+    if (GetPathPoint(increment, mow_path_downsampling, mow_path_new) == false) {
+        LOGE("GetPathPoint failed!");
+        return false;
+    }
+    if (mow_path_new.path_len == 0 || mow_path_new.path_points.size() == 0) {
+        LOGE("GetPathPoint failed! path_len[%lu] path_points.size[%lu]", \
+            mow_path_new.path_len,mow_path_new.path_points.size());
+        return false;
+    }
+    LogCoordinate(mow_path_new,std::string("GetCurPathData GetPathPoint"));
+
+    uint32_t cur_send_pos = mow_path_new.path_len;
+    uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_new.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
+    if (last_start_pos_ != 0 && last_start_pos_ == cur_start_pos) {
+        LOGE("cur_start_pos remains unchanged. cur_start_pos[%lu]",cur_start_pos);
+        return false;
+    }
+    LOGD("GetCurPathData mow_all_path.path_id[%lu] mow_all_path.path_len[%lu] mow_path_downsampling.path_len[%lu] mow_path_new.path_len[%lu] cur_start_pos[%lu] cur_send_pos[%lu]", \
+        mow_all_path.path_id,mow_all_path.path_len,mow_path_downsampling.path_len,mow_path_new.path_len,cur_start_pos,cur_send_pos);
+
+    LdPathDataHead s3_file_head;
+    s3_file_head.head_len       = sizeof(LdPathDataHead);
+    s3_file_head.version        = LD_PATH_DATA_HEAD_VERSION;
+    s3_file_head.point_size     = sizeof(Point2DForShow);
+    s3_file_head.total_pos      = cur_send_pos;
+    s3_file_head.start_pos      = cur_start_pos;
+    s3_file_head.path_id        = mow_path_new.path_id;
+    last_start_pos_             = cur_start_pos;
+
+    std::vector<char> lz4_buffer;
+    std::vector<char> base64_buffer;
+    LDSpace::LDPath_v2 newPath;
+
+    LDSpace::PathConversion(s3_file_head, mow_path_new.path_points, newPath); // 先降采样
+    LDSpace::SerializationPath(newPath, lz4_buffer); // 再序列化
+    int oldPtSize = mow_path_new.path_points.size();
+    int newPtSize = newPath.vecPt.size();
+    int lz4size = lz4_buffer.size();
+    auto total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2DForShow_v2));
+    LOGD("PathConversion. PointCount:[%d] -> [%d]. lz4size:%d total_len:%d point_size:%d,path_point_count:%d,start_pos:%d phi:%d path_id:%lld", \
+        oldPtSize, newPtSize, lz4size,total_len, newPath.head.point_size, newPath.head.total_pos, newPath.head.start_pos, newPath.head.phi, newPath.head.path_id);
+    base64_buffer.clear();
+    base64_buffer.resize(total_len * 2);
+
+    base64_encode((const uint8_t *)lz4_buffer.data(), total_len, base64_buffer.data());
+    str_path = base64_buffer.data();
+    return true;
 }
 
 bool PathUtil::GetZonePathData(uint32_t increment, std::string& str_path) {

@@ -134,6 +134,12 @@ public:
 
     bool GetZonePathData(uint32_t increment, std::string& str_path);
 
+    // 将GetMowPathData和GetZonePathData统一，合成一个函数；
+    bool GetCurPathData(uint32_t increment, std::string& str_path);
+    uint32_t last_start_pos_ {0};
+    uint32_t last_all_path_point_len_ {0};
+    uint64_t last_path_id_{0};
+
     /**
      * @brief 蓝牙发送割草路径获取接口
      * 
