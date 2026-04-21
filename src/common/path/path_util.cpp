@@ -308,78 +308,88 @@ void PathUtil::LogCoordinate(MowPath& mow_path, const std::string& tag) {
 }
 
 bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
-    MowPath mow_all_path;
+    MowPath mow_all_path, mow_path_new;
+    uint32_t cur_send_pos = 0,cur_start_pos = 0;
     if (SHM_PATH->GetAllPathPoint(mow_all_path) == false) {
         LOGE("SHM_PATH->GetAllPathPoint failed!");
         return false;
     }
+
     if (last_path_id_ == mow_all_path.path_id && last_all_path_point_len_ == mow_all_path.path_len) {
         LOGE("The path remains unchanged. The robot may be stationary and not report path information. \
             path_id[%lu] path_len[%lu]",last_path_id_,last_all_path_point_len_);
-        return false;
+        if (last_path_str.empty()) {
+            LOGE("last_path_str is empty!");
+            return false;
+        }
+        str_path = last_path_str;  // 如果机器静止不动，则上报上一次的路径点，不要再降采样、序列化等流程； 
+    } else {
+        last_path_id_               = mow_all_path.path_id;
+        last_all_path_point_len_    = mow_all_path.path_len;
+        LogCoordinate(mow_all_path,std::string("GetCurPathData SHM_PATH->GetAllPathPoint"));
+        // 路径数据降采样
+        MowPath mow_path_downsampling;
+        LDSpace::PathDownsamplingMowPath(mow_all_path, mow_path_downsampling);
+        if (mow_path_downsampling.path_len == 0 || mow_path_downsampling.path_points.size() == 0) {
+            LOGE("PathDownsamplingMowPath failed! path_len[%lu] path_points.size[%lu]", \
+                mow_path_downsampling.path_len,mow_path_downsampling.path_points.size());
+            return false;
+        }
+        uint32_t total_pos = mow_path_downsampling.path_len;
+        LogCoordinate(mow_path_downsampling,std::string("GetCurPathData PathDownsamplingMowPath"));
+
+        // 获取路径最新的增量数据
+        if (GetPathPoint(increment, mow_path_downsampling, mow_path_new) == false) {
+            LOGE("GetPathPoint failed!");
+            return false;
+        }
+        if (mow_path_new.path_len == 0 || mow_path_new.path_points.size() == 0) {
+            LOGE("GetPathPoint failed! path_len[%lu] path_points.size[%lu]", \
+                mow_path_new.path_len,mow_path_new.path_points.size());
+            return false;
+        }
+        LogCoordinate(mow_path_new,std::string("GetCurPathData GetPathPoint"));
+        cur_send_pos   = mow_path_new.path_len;
+        cur_start_pos  = (total_pos <= increment) ? 0 : total_pos - mow_path_new.path_len; 
+        if (last_start_pos_ != 0 && last_start_pos_ == cur_start_pos) {
+            LOGE("cur_start_pos remains unchanged. cur_start_pos[%lu]",cur_start_pos);
+            return false;
+        }
+        LOGD("GetCurPathData mow_all_path.path_id[%lu] mow_all_path.path_len[%lu] mow_path_downsampling.path_len[%lu] mow_path_new.path_len[%lu] cur_start_pos[%lu] cur_send_pos[%lu]", \
+            mow_all_path.path_id,mow_all_path.path_len,mow_path_downsampling.path_len,mow_path_new.path_len,cur_start_pos,cur_send_pos);
+
+        LdPathDataHead s3_file_head;
+        s3_file_head.head_len       = sizeof(LdPathDataHead);
+        s3_file_head.version        = LD_PATH_DATA_HEAD_VERSION;
+        s3_file_head.point_size     = sizeof(Point2DForShow);
+        s3_file_head.total_pos      = cur_send_pos;
+        s3_file_head.start_pos      = cur_start_pos;
+        s3_file_head.path_id        = mow_path_new.path_id;
+        last_start_pos_             = cur_start_pos;
+        // 路径点序列化
+        std::vector<char> lz4_buffer;
+        std::vector<char> base64_buffer;
+        LDSpace::LDPath_v2 newPath;
+        if (!LDSpace::PathConversion(s3_file_head, mow_path_new.path_points, newPath)) {
+            LOGE("LDSpace::PathConversion failed!!!");
+            return false;
+        }
+        LDSpace::SerializationPath(newPath, lz4_buffer); 
+        int oldPtSize = mow_path_new.path_points.size();
+        int newPtSize = newPath.vecPt.size();
+        int lz4size = lz4_buffer.size();
+        auto total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2DForShow_v2));
+        LOGD("PathConversion. PointCount:[%d] -> [%d]. lz4size:%d total_len:%d point_size:%d,path_point_count:%d,start_pos:%d phi:%d path_id:%lld", \
+            oldPtSize, newPtSize, lz4size,total_len, newPath.head.point_size, newPath.head.total_pos, newPath.head.start_pos, newPath.head.phi, newPath.head.path_id);
+        base64_buffer.clear();
+        base64_buffer.resize(total_len * 2);
+
+        base64_encode((const uint8_t *)lz4_buffer.data(), total_len, base64_buffer.data());
+        str_path        = base64_buffer.data();
+        last_path_str   = str_path;
     }
-    last_path_id_ = mow_all_path.path_id;
-    last_all_path_point_len_ = mow_all_path.path_len;
-    LogCoordinate(mow_all_path,std::string("GetCurPathData SHM_PATH->GetAllPathPoint"));
-    // 路径数据降采样
-    MowPath mow_path_downsampling;
-    LDSpace::PathDownsamplingMowPath(mow_all_path, mow_path_downsampling);
-    if (mow_path_downsampling.path_len == 0 || mow_path_downsampling.path_points.size() == 0) {
-        LOGE("PathDownsamplingMowPath failed! path_len[%lu] path_points.size[%lu]", \
-            mow_path_downsampling.path_len,mow_path_downsampling.path_points.size());
-        return false;
-    }
-    uint32_t total_pos = mow_path_downsampling.path_len;
-    LogCoordinate(mow_path_downsampling,std::string("GetCurPathData PathDownsamplingMowPath"));
+    LOGD("GetCurPathData str_path[%s]",str_path.c_str());
 
-    // 获取路径最新的增量数据
-    MowPath mow_path_new ;
-    if (GetPathPoint(increment, mow_path_downsampling, mow_path_new) == false) {
-        LOGE("GetPathPoint failed!");
-        return false;
-    }
-    if (mow_path_new.path_len == 0 || mow_path_new.path_points.size() == 0) {
-        LOGE("GetPathPoint failed! path_len[%lu] path_points.size[%lu]", \
-            mow_path_new.path_len,mow_path_new.path_points.size());
-        return false;
-    }
-    LogCoordinate(mow_path_new,std::string("GetCurPathData GetPathPoint"));
-
-    uint32_t cur_send_pos = mow_path_new.path_len;
-    uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_new.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
-    if (last_start_pos_ != 0 && last_start_pos_ == cur_start_pos) {
-        LOGE("cur_start_pos remains unchanged. cur_start_pos[%lu]",cur_start_pos);
-        return false;
-    }
-    LOGD("GetCurPathData mow_all_path.path_id[%lu] mow_all_path.path_len[%lu] mow_path_downsampling.path_len[%lu] mow_path_new.path_len[%lu] cur_start_pos[%lu] cur_send_pos[%lu]", \
-        mow_all_path.path_id,mow_all_path.path_len,mow_path_downsampling.path_len,mow_path_new.path_len,cur_start_pos,cur_send_pos);
-
-    LdPathDataHead s3_file_head;
-    s3_file_head.head_len       = sizeof(LdPathDataHead);
-    s3_file_head.version        = LD_PATH_DATA_HEAD_VERSION;
-    s3_file_head.point_size     = sizeof(Point2DForShow);
-    s3_file_head.total_pos      = cur_send_pos;
-    s3_file_head.start_pos      = cur_start_pos;
-    s3_file_head.path_id        = mow_path_new.path_id;
-    last_start_pos_             = cur_start_pos;
-
-    std::vector<char> lz4_buffer;
-    std::vector<char> base64_buffer;
-    LDSpace::LDPath_v2 newPath;
-
-    LDSpace::PathConversion(s3_file_head, mow_path_new.path_points, newPath); // 先降采样
-    LDSpace::SerializationPath(newPath, lz4_buffer); // 再序列化
-    int oldPtSize = mow_path_new.path_points.size();
-    int newPtSize = newPath.vecPt.size();
-    int lz4size = lz4_buffer.size();
-    auto total_len = sizeof(LdPathDataHead) + (newPath.vecPt.size() * sizeof(LDSpace::Point2DForShow_v2));
-    LOGD("PathConversion. PointCount:[%d] -> [%d]. lz4size:%d total_len:%d point_size:%d,path_point_count:%d,start_pos:%d phi:%d path_id:%lld", \
-        oldPtSize, newPtSize, lz4size,total_len, newPath.head.point_size, newPath.head.total_pos, newPath.head.start_pos, newPath.head.phi, newPath.head.path_id);
-    base64_buffer.clear();
-    base64_buffer.resize(total_len * 2);
-
-    base64_encode((const uint8_t *)lz4_buffer.data(), total_len, base64_buffer.data());
-    str_path = base64_buffer.data();
     return true;
 }
 
