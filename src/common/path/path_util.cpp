@@ -314,6 +314,8 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         LOGE("SHM_PATH->GetAllPathPoint failed!");
         return false;
     }
+    LOGD("GetCurPathData path_id[%lu] path_len[%lu] path_points_size[%lu]", \
+        mow_all_path.path_id,mow_all_path.path_len,mow_all_path.path_points.size());
 
     if (last_path_id_ == mow_all_path.path_id && last_all_path_point_len_ == mow_all_path.path_len) {
         LOGE("The path remains unchanged. The robot may be stationary and not report path information. \
@@ -324,9 +326,24 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         }
         str_path = last_path_str;  // 如果机器静止不动，则上报上一次的路径点，不要再降采样、序列化等流程； 
     } else {
-        last_path_id_               = mow_all_path.path_id;
-        last_all_path_point_len_    = mow_all_path.path_len;
         LogCoordinate(mow_all_path,std::string("GetCurPathData SHM_PATH->GetAllPathPoint"));
+        
+        // 每次切换pathid时，需要从新的pathid最新路径点开始上报数据，避免跳点；
+        last_all_path_point_len_  = mow_all_path.path_len;
+        if (last_path_id_ != mow_all_path.path_id){
+            last_path_id_   = mow_all_path.path_id;
+            start_send_pos_ = mow_all_path.path_len; 
+        }
+
+        if (start_send_pos_ > 0 && start_send_pos_ < mow_all_path.path_points.size()) {
+            mow_all_path.path_points.erase(mow_all_path.path_points.begin(), mow_all_path.path_points.begin() + start_send_pos_);
+            LogCoordinate(mow_all_path,std::string("GetCurPathData after erase"));
+        } else {
+            LOGE("mow_all_path.path_points.erase failed! start_send_pos_[%lu] mow_all_path.path_points.siz[%lu]", \
+                start_send_pos_,mow_all_path.path_points.size());
+            return false;
+        }
+        
         // 路径数据降采样
         MowPath mow_path_downsampling;
         LDSpace::PathDownsamplingMowPath(mow_all_path, mow_path_downsampling);
