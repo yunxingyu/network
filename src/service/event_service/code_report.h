@@ -402,6 +402,7 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_LMOTOR_OVERSPEED,                    2126},      // 左轮电机超速
     {EV_ERROR_RMOTOR_BASEVOLTAGE,                  2127},      // 右轮电机基准电压异常
     {EV_ERROR_RMOTOR_OVERSPEED,                    2128},      // 右轮电机超速
+    {EV_GRASS_SHIELD_PLUG_OUT_WHILE_WORKING,       2129},      // 工作中挡草板被取出
 
 };
 
