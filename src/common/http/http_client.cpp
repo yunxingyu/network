@@ -387,7 +387,8 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
 
     if (access(file_path.c_str(), F_OK | R_OK) != 0) {
         LOGE("file not exist or no read permission: %s", file_path.c_str());
-        goto cleanup;
+        curl_easy_cleanup(curl);
+        return -1;
     }
 
     // 线程安全：若 is_stop_ 为原子变量或受锁保护
@@ -450,8 +451,11 @@ int HttpClient::UploadFromFile(const std::string &url, std::vector<std::string> 
     curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
 
     if (is_stop_) {
-        LOGD("UploadFromFile is_stop_ is true before perform");
-        goto cleanup;
+        LOGD("UploadFromFile is_stop_ is true");
+        curl_easy_cleanup(curl);
+        curl_formfree(post);
+        curl_slist_free_all(header_list);
+        return -1;
     }
 
     // 设置上传状态（多线程需加锁）

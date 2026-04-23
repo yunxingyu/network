@@ -185,6 +185,10 @@ private:
     inline void ev_navi_dump_grass_remove_eid_handle(EvMsg& msg);
 
     inline void ev_work_mode_change_handle(EvMsg& msg);
+    inline void ev_lidar_data_collection_handle(EvMsg& msg);
+    void upload_all_pending_files(const std::string& dir_path, const std::string& system_version);
+    bool try_upload_lidar_file(const std::string& local_path, const std::string& remote_name,
+                                const std::string& system_version, struct tm* t);
 
     /**
      * @brief 检查错误码是否在队列中
@@ -214,4 +218,6 @@ private:
     std::queue<int> error_list_;
     std::mutex event_list_mtx_;
     std::mutex error_list_mtx_;
+    std::mutex lidar_upload_mutex_;
+
 };
