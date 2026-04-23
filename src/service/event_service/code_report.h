@@ -200,6 +200,7 @@ const EV_ID iot_events_list[] = {
     EV_UPDATE_SYSTEM_TIME_DONE,                // 更新系统时间完成
     EV_UI_BORAD_INFO_REQUEST,                  //ui面板信息获取请求
     EV_SHUTDOWN,                               // 关机
+    EV_WORK_MODE_CHANGE,                       // 工作模式改变，带一字节的模式
     EV_UPDATE_RTK_BASE_INFO,                   // carrier节点回复基站星图数据
     EV_NAVI_DUMP_GRASS_REMOVE_EID,             // 扩建地图时删除图内倒草区对应的电子桥
     EV_LDSLAM_RELOC_PT_LACK,                   // 雷达埋点：雷达重定位失败（包括伪裝重定位），有效点数小于阈值
@@ -285,6 +286,7 @@ const std::map<EV_ID, int> event_map {
     {EV_MOW_START_WITH_GRASS_BAG,               1066},      // 带集草袋开始割草
     {EV_MOW_FINISH_WITH_GRASS_BAG,              1067},      // 带集草袋完成割草
     {EV_NAVI_DUMP_GRASS_FAIL,                   1068},      // 割草失败
+    {EV_WORK_MODE_CHANGE,                       1071},      // 工作模式改变
 };
 
 /**
@@ -405,6 +407,7 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_LMOTOR_OVERSPEED,                    2126},      // 左轮电机超速
     {EV_ERROR_RMOTOR_BASEVOLTAGE,                  2127},      // 右轮电机基准电压异常
     {EV_ERROR_RMOTOR_OVERSPEED,                    2128},      // 右轮电机超速
+    {EV_GRASS_SHIELD_PLUG_OUT_WHILE_WORKING,       2129},      // 工作中挡草板被取出
 
 };
 

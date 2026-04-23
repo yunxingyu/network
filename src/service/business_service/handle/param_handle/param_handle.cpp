@@ -154,6 +154,112 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
         nret = 1;
         LOGD("indoor_switch:%d", value);
     }
+    if (data.work_mode) {
+        int value = data.work_mode.value();
+        DevParamInfo::work_mode = value;
+        nret = 1;
+        LOGD("work_mode:%d", value);
+    }
+    if (data.mow_collect) {
+        if (data.mow_collect->mow_count) {
+            int value = data.mow_collect->mow_count.value();
+            DevParamInfo::grass_collect_mow_count = value;
+            nret = 1;
+            LOGD("grass_collect_mow_count:%d", value);
+        }
+        if (data.mow_collect->cutter_level) {
+            int value = data.mow_collect->cutter_level.value();
+            DevParamInfo::grass_collect_cutter_level = value;
+            nret = 1;
+            LOGD("grass_collect_cutter_level:%d", value);
+        }
+        if (data.mow_collect->mow_speed) {
+            int value = data.mow_collect->mow_speed.value();
+            DevParamInfo::grass_collect_mow_speed = value;
+            nret = 1;
+            LOGD("grass_collect_mow_speed:%d", value);
+        }
+        if (data.mow_collect->path_space) {
+            int value = data.mow_collect->path_space.value();
+            DevParamInfo::grass_collect_path_space = value;
+            nret = 1;
+            LOGD("grass_collect_path_space:%d", value);
+        }
+    }
+    if (data.mow_sweep) {
+        if (data.mow_sweep->mow_count) {
+            int value = data.mow_sweep->mow_count.value();
+            DevParamInfo::leaf_collect_mow_count = value;
+            nret = 1;
+            LOGD("leaf_collect_mow_count:%d", value);
+        }
+        if (data.mow_sweep->cutter_level) {
+            int value = data.mow_sweep->cutter_level.value();
+            DevParamInfo::leaf_collect_cutter_level = value;
+            nret = 1;
+            LOGD("leaf_collect_cutter_level:%d", value);
+        }
+        if (data.mow_sweep->mow_speed) {
+            int value = data.mow_sweep->mow_speed.value();
+            DevParamInfo::leaf_collect_mow_speed = value;
+            nret = 1;
+            LOGD("leaf_collect_mow_speed:%d", value);
+        }
+        if (data.mow_sweep->path_space) {
+            int value = data.mow_sweep->path_space.value();
+            DevParamInfo::leaf_collect_path_space = value;
+            nret = 1;
+            LOGD("leaf_collect_path_space:%d", value);
+        }
+    }
+    if (data.mow_shred) {
+        if (data.mow_shred->mow_count) {
+            int value = data.mow_shred->mow_count.value();
+            DevParamInfo::fragment_collect_mow_count = value;
+            nret = 1;
+            LOGD("fragment_collect_mow_count:%d", value);
+        }
+        if (data.mow_shred->cutter_level) {
+            int value = data.mow_shred->cutter_level.value();
+            DevParamInfo::fragment_collect_cutter_level = value;
+            nret = 1;
+            LOGD("fragment_collect_cutter_level:%d", value);
+        }
+        if (data.mow_shred->mow_speed) {
+            int value = data.mow_shred->mow_speed.value();
+            DevParamInfo::fragment_collect_mow_speed = value;
+            nret = 1;
+            LOGD("fragment_collect_mow_speed:%d", value);
+        }
+        if (data.mow_shred->path_space) {
+            int value = data.mow_shred->path_space.value();
+            DevParamInfo::fragment_collect_path_space = value;
+            nret = 1;
+            LOGD("fragment_collect_path_space:%d", value);
+        }
+    }
+    if (data.restore_default) {
+        int value = data.restore_default.value();
+        // 全局集草、集落叶、碎草参数恢复默认
+        if (value == 1) {
+            DevParamInfo::grass_collect_mow_count = 1;
+            DevParamInfo::grass_collect_cutter_level = 2;
+            DevParamInfo::grass_collect_mow_speed = 400;
+            DevParamInfo::grass_collect_path_space = 1;
+        } else if (value == 2) {
+            DevParamInfo::leaf_collect_mow_count = 2;
+            DevParamInfo::leaf_collect_cutter_level = 2;
+            DevParamInfo::leaf_collect_mow_speed = 300;
+            DevParamInfo::leaf_collect_path_space = 0;
+        } else if (value == 3) {
+            DevParamInfo::fragment_collect_mow_count = 1;
+            DevParamInfo::fragment_collect_cutter_level = 1;
+            DevParamInfo::fragment_collect_mow_speed = 400;
+            DevParamInfo::fragment_collect_path_space = 1;
+        }
+        nret = 1;
+        LOGD("restore_default:%d", value);
+    }
     return nret;
 }
 
@@ -208,7 +314,15 @@ int ParamHandle::exec_handle(LDCtrlCmd::NestParamSet& data)
             mp_cfg_.SetInt("nest_obstacle_avoid_level", pobctl_level);
         }
     }
-
+    if (data.cutter_level) {
+        int cutter_level = data.cutter_level.value();
+        int nest_cutter_level = -1;
+        nest_cutter_level = mp_cfg_.GetInt("nest_cutter_level", nest_cutter_level);
+        LOGD("+++++++++++++++++++++++=LDCtrlCmd::NestParamSet recv cutter_level, nest_cutter_level:%d, cutter_level:%d", nest_cutter_level, cutter_level);
+        if (nest_cutter_level != cutter_level) {
+            DevParamInfo::nest_cutter_level = cutter_level;
+        }
+    }
     return nret;
 }
 
