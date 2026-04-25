@@ -357,16 +357,17 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 	//BLE设备广播的名字
 	memset(bt_content_.ble_content.ble_name, 0, sizeof(bt_content_.ble_content.ble_name));
 
-    // Json::Value machine_info;// 测试暂时注释
-    // if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info) == false) {
-    //     LOGE("Read json from file %s failed", MACHINE_INFO_PATH);
-    //     return;
-    // }
+
+    Json::Value machine_info;
+    if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info) == false) {
+        LOGE("Read json from file %s failed", MACHINE_INFO_PATH);
+        return;
+    }
     std::string sn;
-    // if (machine_info.isMember("sn") && machine_info["sn"].isString()) { // 测试暂时注释
-    //     sn = machine_info["sn"].asString();
-    //     LOGI("Serial Number [sn]: %s ", sn.c_str());
-    // }
+    if (machine_info.isMember("sn") && machine_info["sn"].isString()) {
+        sn = machine_info["sn"].asString();
+        LOGI("Serial Number [sn]: %s ", sn.c_str());
+    }
     if (ble_name_chr == nullptr) {
         snprintf(ble_name_, sizeof(ble_name_), "MOWER_%s", sn.c_str() + 12);
     } else {
@@ -377,10 +378,10 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
     } else {
         snprintf(broadcast_info_, sizeof(broadcast_info_), ble_broadcast);
     }
-    // 测试代码
-    snprintf(ble_name_, sizeof(ble_name_), "%s", "RK_1234");
-    snprintf(broadcast_info_, sizeof(broadcast_info_), "%s", "RK_Broadcast");
     LOGI("ble_name_:%s, broadcast_info_:%s", ble_name_, broadcast_info_);
+
+    // 传统蓝牙名字也需要设置，否则 rk_bt_init 通过 D-Bus 设置空串会触发 UTF-8 校验断言崩溃
+    snprintf(bt_content_.bt_name, sizeof(bt_content_.bt_name) - 1, "%.30s", ble_name_);
 
     int len = snprintf(bt_content_.ble_content.ble_name, sizeof(bt_content_.ble_content.ble_name) - 1, "%.31s", ble_name_);
     if (len < 0) {
@@ -441,7 +442,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 			bt_content_.ble_content.manufacturer_data[i] = i;
 
 		/* Service UUID */
-		bt_content_.ble_content.adv_server_uuid.uuid = const_cast<char*>(std::string(DEFAULT_CHAR_UUID2).c_str());
+		bt_content_.ble_content.adv_server_uuid.uuid = DEFAULT_CHAR_UUID2;
 
 		//callback
 		bt_content_.ble_content.cb_ble_recv_fun = BtTestBleRecvDataCallback;
