@@ -15,6 +15,7 @@
 #include "dev_shm.h"
 #include "comm_version.h"
 #include "carrier_io.h"
+#include "data_common.h"
 
 namespace fs = std::filesystem;
 namespace DevParamInfo
@@ -215,25 +216,32 @@ void get_all_status(nlohmann::json& root_json) {
     }
 
     {
-        nlohmann::json json_temp_grass_collect;
-        json_temp_grass_collect["mow_count"] = grass_collect_mow_count();
-        json_temp_grass_collect["cutter_level"] = grass_collect_cutter_level();
-        json_temp_grass_collect["mow_speed"] = grass_collect_mow_speed();
-        json_temp_grass_collect["path_space"] = grass_collect_path_space();
-        nlohmann::json json_temp_leaf_collect;
-        json_temp_leaf_collect["mow_count"] = leaf_collect_mow_count();
-        json_temp_leaf_collect["cutter_level"] = leaf_collect_cutter_level();
-        json_temp_leaf_collect["mow_speed"] = leaf_collect_mow_speed();
-        json_temp_leaf_collect["path_space"] = leaf_collect_path_space();
-        nlohmann::json json_temp_fragment_collect;
-        json_temp_fragment_collect["mow_count"] = fragment_collect_mow_count();
-        json_temp_fragment_collect["cutter_level"] = fragment_collect_cutter_level();
-        json_temp_fragment_collect["mow_speed"] = fragment_collect_mow_speed();
-        json_temp_fragment_collect["path_space"] = fragment_collect_path_space();
         nlohmann::json json_temp;
-        json_temp["mow_collect"] = json_temp_grass_collect;
-        json_temp["mow_sweep"] = json_temp_leaf_collect;
-        json_temp["mow_shred"] = json_temp_fragment_collect;
+        ModProductInfoFb product_info;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info);
+        if (product_info.model != std::string("M9")) { // MGS02不上报割草模式参数
+            nlohmann::json json_temp_grass_collect;
+            json_temp_grass_collect["mow_count"] = grass_collect_mow_count();
+            json_temp_grass_collect["cutter_level"] = grass_collect_cutter_level();
+            json_temp_grass_collect["mow_speed"] = grass_collect_mow_speed();
+            json_temp_grass_collect["path_space"] = grass_collect_path_space();
+            nlohmann::json json_temp_leaf_collect;
+            json_temp_leaf_collect["mow_count"] = leaf_collect_mow_count();
+            json_temp_leaf_collect["cutter_level"] = leaf_collect_cutter_level();
+            json_temp_leaf_collect["mow_speed"] = leaf_collect_mow_speed();
+            json_temp_leaf_collect["path_space"] = leaf_collect_path_space();
+            nlohmann::json json_temp_fragment_collect;
+            json_temp_fragment_collect["mow_count"] = fragment_collect_mow_count();
+            json_temp_fragment_collect["cutter_level"] = fragment_collect_cutter_level();
+            json_temp_fragment_collect["mow_speed"] = fragment_collect_mow_speed();
+            json_temp_fragment_collect["path_space"] = fragment_collect_path_space();
+            
+            json_temp["mow_collect"] = json_temp_grass_collect;
+            json_temp["mow_sweep"] = json_temp_leaf_collect;
+            json_temp["mow_shred"] = json_temp_fragment_collect;
+            json_temp["work_mode"]       = work_mode();
+        }
+
         json_temp["mow_count"]       = mow_count();
         json_temp["mow_mode"]        = mow_mode();
         json_temp["cutter_height"]   = cutter_height();
@@ -241,7 +249,7 @@ void get_all_status(nlohmann::json& root_json) {
         json_temp["rid_switch"]      = rid_switch();
         json_temp["enable_adaptive_head"] = enable_adaptive_head();
         json_temp["nest_switch"]     = nest_switch();
-        json_temp["work_mode"]       = work_mode();
+        
         json_temp["time"]            = GetSystemTickMs();
         root_json.merge_patch({ {"param_set", json_temp} });
     }
@@ -353,20 +361,36 @@ void get_changed_status(nlohmann::json& root_json) {
         json_temp_fragment_collect["mow_speed"] = fragment_collect_mow_speed();
         json_temp_fragment_collect["path_space"] = fragment_collect_path_space();
         nlohmann::json param_set;
-        param_set.merge_patch({
-            {"cutter_height", cutter_height()},
-            {"mow_count", mow_count()},
-            {"mow_mode", mow_mode()},
-            {"mow_head", mow_head()},
-            {"rid_switch", rid_switch()},
-            {"enable_adaptive_head", enable_adaptive_head()},
-            {"nest_switch", nest_switch()},
-            {"work_mode", work_mode()},
-            {"mow_collect", json_temp_grass_collect},
-            {"mow_sweep", json_temp_leaf_collect},
-            {"mow_shred", json_temp_fragment_collect},
-            {"time", GetSystemTickMs()},
-        });
+        ModProductInfoFb product_info;
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info);
+        if (product_info.model != std::string("M9")) { // MGS02不上报割草模式参数
+            param_set.merge_patch({
+                {"cutter_height", cutter_height()},
+                {"mow_count", mow_count()},
+                {"mow_mode", mow_mode()},
+                {"mow_head", mow_head()},
+                {"rid_switch", rid_switch()},
+                {"enable_adaptive_head", enable_adaptive_head()},
+                {"nest_switch", nest_switch()},
+                {"work_mode", work_mode()},
+                {"mow_collect", json_temp_grass_collect},
+                {"mow_sweep", json_temp_leaf_collect},
+                {"mow_shred", json_temp_fragment_collect},
+                {"time", GetSystemTickMs()},
+            });
+        } else {
+            param_set.merge_patch({
+                {"cutter_height", cutter_height()},
+                {"mow_count", mow_count()},
+                {"mow_mode", mow_mode()},
+                {"mow_head", mow_head()},
+                {"rid_switch", rid_switch()},
+                {"enable_adaptive_head", enable_adaptive_head()},
+                {"nest_switch", nest_switch()},
+                {"time", GetSystemTickMs()},
+            });    
+        }
+
         root_json.merge_patch({{"param_set", param_set}});
     }
 
