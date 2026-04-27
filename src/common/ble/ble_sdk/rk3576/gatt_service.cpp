@@ -436,12 +436,23 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 		/* Tx power */
 		//bt_content_.ble_content.tx_power = 0x00;
 
-		/* manufacturer data */
-		bt_content_.ble_content.manufacturer_id = 0x0059;
-		for (int i = 0; i < 16; i++)
-			bt_content_.ble_content.manufacturer_data[i] = i;
+		/* manufacturer data - broadcast_info as payload for APP to parse */
+		/* 将 broadcast_info_ 前2字节作为 manufacturer_id，其余放入 manufacturer_data，
+		   使 APP 端读取的完整 manufacturer data 即为 broadcast_info_ 原始字符串 */
+        int blen = strlen(broadcast_info_);
+        if (blen >= 2) {
+            memcpy(&bt_content_.ble_content.manufacturer_id, broadcast_info_, 2);
+            int data_len = blen - 2;
+            if (data_len > (int)sizeof(bt_content_.ble_content.manufacturer_data)) {
+                data_len = sizeof(bt_content_.ble_content.manufacturer_data);
+            }
+            memcpy(bt_content_.ble_content.manufacturer_data, broadcast_info_ + 2, data_len);
+        } else {
+            bt_content_.ble_content.manufacturer_id = 0x0059;
+            memcpy(bt_content_.ble_content.manufacturer_data, broadcast_info_, blen);
+        }
 
-		/* Service UUID */
+        /* Service UUID */
 		bt_content_.ble_content.adv_server_uuid.uuid = DEFAULT_CHAR_UUID2;
 
 		//callback

@@ -117,13 +117,13 @@ ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST} ${BLE_SRC_LIST})
 if(PLATFORM_rk3576)
     TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
         ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/include/
-        ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/rk3576/)
-    link_directories(${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/rk3576/lib/lib64)
+        ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/)
+    link_directories(${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/lib/lib64)
     set(LIB_SOURCES rkwifibt)
 elseif(PLATFORM_mr527)
     TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
-        ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/mr527/include/
-        ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/mr527/)
+        ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/mr527/include/
+        ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/mr527/)
     SET(BTMG_LIB z m gcc_s  c asound gio-2.0 glib-2.0.so.0 gobject-2.0.so.0 gmodule-2.0.so.0 ffi.so.7 json-c bluetooth dbus-1 wirelesscom resolv btmg)
     SET(BTMG_LIB_A libshared-mainloop.a bluetooth-internal.a)
 
@@ -147,7 +147,6 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
     ${TOP_CMAKE_DIR}/network/src/utils/
     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
-    # ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/include/
     ${TOP_CMAKE_DIR}/network/src/interface/
     ${TOP_CMAKE_DIR}/network/src/common/http/
     ${TOP_CMAKE_DIR}/network/src/common/mqtt/
