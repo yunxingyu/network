@@ -286,6 +286,7 @@ const std::map<EV_ID, int> event_map {
     {EV_MOW_START_WITH_GRASS_BAG,               1066},      // 带集草袋开始割草
     {EV_MOW_FINISH_WITH_GRASS_BAG,              1067},      // 带集草袋完成割草
     {EV_NAVI_DUMP_GRASS_FAIL,                   1068},      // 割草失败
+    {EV_RAIN_WHEN_BUILD_MAP,                    1069},      // 建图过程中下雨
     {EV_WORK_MODE_CHANGE,                       1071},      // 工作模式改变
 };
 
