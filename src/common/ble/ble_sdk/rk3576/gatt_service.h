@@ -74,6 +74,12 @@ public:
     int BtSendNotify(int attr_handle, char *data, int len) override;
 
     /**
+     * @brief 获取当前协商到的 ATT MTU（实际可用 notify 负载上限）
+     * @return uint16_t 0 表示未协商/未上报；>0 为有效值
+     */
+    static uint16_t GetAttMtu(void);
+
+    /**
      * @brief 注册GATT蓝牙连接事件相关回调函数
      * @param callback 
      */

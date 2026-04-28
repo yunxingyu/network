@@ -614,7 +614,7 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
     std::smatch packets_match;
     size_t foundPos = output.find("duplicates");
     if (foundPos != std::string::npos) {
-        std::regex packets_regex("([0-9]+) packets transmitted, ([0-9]+) packets received, ([0-9]+) duplicates, ([0-9]+)% packet loss");
+        std::regex packets_regex("([0-9]+) packets transmitted, ([0-9]+)(?: packets)? received, ([0-9]+) duplicates, ([0-9]+)% packet loss");
         if (std::regex_search(output, packets_match, packets_regex)) {
             packets_transmitted = std::stoi(packets_match[1].str());
             packets_received = std::stoi(packets_match[2].str());
@@ -625,7 +625,7 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
             return false;
         }
     } else {
-        std::regex packets_regex("([0-9]+) packets transmitted, ([0-9]+) packets received, ([0-9]+)% packet loss");
+        std::regex packets_regex("([0-9]+) packets transmitted, ([0-9]+)(?: packets)? received, ([0-9]+)% packet loss");
         if (std::regex_search(output, packets_match, packets_regex)) {
             packets_transmitted = std::stoi(packets_match[1].str());
             packets_received = std::stoi(packets_match[2].str());
@@ -636,7 +636,7 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
         }
     }
 
-    std::regex times_regex("min/avg/max = ([0-9]+(?:\\.[0-9]+)?)/([0-9]+(?:\\.[0-9]+)?)/([0-9]+(?:\\.[0-9]+)?) ms");
+    std::regex times_regex("(?:rtt )?min/avg/max(?:/mdev)? = ([0-9]+(?:\\.[0-9]+)?)/([0-9]+(?:\\.[0-9]+)?)/([0-9]+(?:\\.[0-9]+)?)(?:/[0-9]+(?:\\.[0-9]+)?)? ms");
     std::smatch times_match;
 
     if (std::regex_search(output, times_match, times_regex)) {

@@ -792,13 +792,22 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 
 	//LINK STATE
 	case RK_BT_STATE_BLE_CONNECTED:
+        if (bt_connection_callback_ != nullptr) {
+            gatts_connection_event_t event = gatts_connection_event_t::BT_GATT_CONNECTION;
+            bt_connection_callback_(const_cast<char*>("RK_BT_STATE_CONNECTED_ALREADY"),event,0);
+        }
+		break;
 	case RK_BT_STATE_BLE_DISCONN:
-		if (rdev != NULL)
-			LOGD("+ %s [%s|%d]:%s:%s ", rdev->ble_connected ? "STATE_BLE_CONNECTED" : "STATE_BLE_DISCONNECTED",
-					rdev->remote_address,
-					rdev->rssi,
-					rdev->remote_address_type,
-					rdev->remote_alias);
+		if (bt_connection_callback_ != nullptr) {
+            gatts_connection_event_t event = gatts_connection_event_t::BT_GAP_DISCONNECT;
+            bt_connection_callback_(const_cast<char*>("RK_BT_STATE_DISCONN_ALREADY"),event,-1);
+        }
+		// if (rdev != NULL)
+		// 	LOGD("+ %s [%s|%d]:%s:%s ", rdev->ble_connected ? "STATE_BLE_CONNECTED" : "STATE_BLE_DISCONNECTED",
+		// 			rdev->remote_address,
+		// 			rdev->rssi,
+		// 			rdev->remote_address_type,
+		// 			rdev->remote_alias);
 		break;
 	case RK_BT_STATE_CONNECTED:
 	case RK_BT_STATE_DISCONN:
@@ -1145,8 +1154,10 @@ void GattServer::BtTestBleRecvDataCallback(const char *uuid, char *data, int *le
 				uuid);
 		break;
 	case RK_BLE_GATT_MTU:
-		//已过时
-		LOGD("+++ ble server MTU: %d ===", *(uint16_t *)data);
+		// Obsolete：RK SDK demo 明确标注此回调已过时，仅打印。
+		// MTU 的有效上报路径是：RK_BT_STATE_SCAN_CHG_REMOTE_DEV + change_name=="MTU"
+		if (data != nullptr)
+			LOGD("+++ ble server MTU(obsolete cb): %d ===", *(uint16_t *)data);
 		break;
 	case RK_BLE_GATT_SERVER_INDICATE_RESP_BY_REMOTE:
 		//该服务会向远程开发人员发送通知，并接收来自远程开发人员的确认信息。
@@ -1245,12 +1256,23 @@ int GattServer::BtSendNotify(int attr_handle, char *data, int len) {
     if (data == nullptr || len == 0) {
         return -1;
     }
-	len = strlen(data) > bt_content_.ble_content.att_mtu ?
-			bt_content_.ble_content.att_mtu :
-			strlen(data);
+	// 按 RK demo (bt_test.c) 的约定：RK SDK 内 att_mtu 字段存的就是 notify 可用最大负载。
+	// 该值仅在 RK_BT_STATE_SCAN_CHG_REMOTE_DEV(change_name=="MTU") 路径中被上报；
+	// 实测发现部分连接场景下未上报（仍为 0），此时直发、由底层 BlueZ 处理。
+	// 本层不截断数据，因为上层是 header+AES(16字节对齐)+CRC 的完整协议包。
+	uint16_t att_mtu = bt_content_.ble_content.att_mtu;
+	if (att_mtu > 0 && len > att_mtu) {
+		LOGW("BtSendNotify: len[%d] > att_mtu[%u], may be dropped by stack. "
+			 "APP should requestMtu() to enlarge.", len, att_mtu);
+	}
 
-	rk_ble_send_notify(DEFAULT_CHAR_UUID2, data, len);
-    return 0;
+	int ret = rk_ble_send_notify(LD_NET_CFG_NOTIFY_CHARACTERISTIC, data, len);
+	LOGD("rk_ble_send_notify ret:%d, len:%d, att_mtu:%u", ret, len, att_mtu);
+    return ret;
+}
+
+uint16_t GattServer::GetAttMtu(void) {
+	return bt_content_.ble_content.att_mtu;
 }
 
 int GattServer::BtDisconnect(void) {
