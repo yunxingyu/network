@@ -219,7 +219,8 @@ void get_all_status(nlohmann::json& root_json) {
         nlohmann::json json_temp;
         ModProductInfoFb product_info;
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info);
-        if (product_info.model != std::string("M9")) { // MGS02不上报割草模式参数
+        if (product_info.model != std::string("M9") && product_info.model != std::string("M8 LIDAR") &&
+            product_info.model != std::string("M5") && product_info.model != std::string("M5 LIDAR")) { // MGS02不上报割草模式参数
             nlohmann::json json_temp_grass_collect;
             json_temp_grass_collect["mow_count"] = grass_collect_mow_count();
             json_temp_grass_collect["cutter_level"] = grass_collect_cutter_level();
@@ -363,7 +364,8 @@ void get_changed_status(nlohmann::json& root_json) {
         nlohmann::json param_set;
         ModProductInfoFb product_info;
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info);
-        if (product_info.model != std::string("M9")) { // MGS02不上报割草模式参数
+        if (product_info.model != std::string("M9") && product_info.model != std::string("M8 LIDAR") &&
+            product_info.model != std::string("M5") && product_info.model != std::string("M5 LIDAR")) { // MGS02不上报割草模式参数
             param_set.merge_patch({
                 {"cutter_height", cutter_height()},
                 {"mow_count", mow_count()},
