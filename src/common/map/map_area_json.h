@@ -13,6 +13,21 @@ struct ForbidArea
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ForbidArea, id, vertexs)
 
+// 工作模式独立参数,针对不同区域的集草、集碎草、集落叶三种模式
+struct MowPatternParam {
+    int mow_count;      // 割草次数
+    int cutter_level;   // 刀盘转速
+    int mow_speed;      // 行走速度
+    int path_space;     // 弓子间距
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowPatternParam, mow_count, cutter_level, mow_speed, path_space)
+
+struct RestoreDefaultParam {
+    int id;
+    int restore_default;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RestoreDefaultParam, id, restore_default)
+
 // 自定义区域
 struct CustomArea {
     int  id;            // 禁区标识
@@ -26,9 +41,12 @@ struct CustomArea {
     int obstacle_avoid_level;   // 感知障碍物等级
     int visual_ignore_obstacle_switch;              // 感知障碍物开关
     std::vector<std::array<int, 2>> vertexs;        // 区域坐标
+    MowPatternParam mow_collect;        // 集草参数
+    MowPatternParam mow_sweep;          // 集落叶参数
+    MowPatternParam mow_shred;          // 碎草参数
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CustomArea, id, name, cutter_height, mow_count, mow_mode, mow_order, mow_head, 
-    enable_adaptive_head, obstacle_avoid_level, visual_ignore_obstacle_switch, vertexs)
+    enable_adaptive_head, obstacle_avoid_level, visual_ignore_obstacle_switch, vertexs, mow_collect, mow_sweep, mow_shred)
 
 // 远程禁区
 struct RemoteForbidArea
@@ -60,6 +78,9 @@ struct RegionArea
     int  visual_ignore_obstacle_switch = 0;
     int  x                            = 0;
     int  y                            = 0;
+    MowPatternParam mow_collect;        // 集草参数
+    MowPatternParam mow_sweep;          // 集落叶参数
+    MowPatternParam mow_shred;          // 碎草参数
 };
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
@@ -73,8 +94,17 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     obstacle_avoid_level,
     visual_ignore_obstacle_switch,
     x,
-    y
+    y,
+    mow_collect,
+    mow_sweep,
+    mow_shred
 )
+
+struct RidMowPatternParam {
+    int mow_count;      // 割草次数
+    int cutter_level;   // 刀盘转速
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RidMowPatternParam, mow_count, cutter_level)
 
 // 骑线区域
 struct RidArea
@@ -85,8 +115,11 @@ struct RidArea
     int mow_order;      // 割草顺序
     int ride_distance;  // 边界距离
     std::vector<std::array<int, 2>> vertexs;       // 坐标
+    RidMowPatternParam mow_collect;     // 集草参数
+    RidMowPatternParam mow_sweep;       // 集落叶参数
+    RidMowPatternParam mow_shred;       // 碎草参数
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RidArea, id, name, cutter_height, mow_order, ride_distance, vertexs)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RidArea, id, name, cutter_height, mow_order, ride_distance, vertexs, mow_collect, mow_sweep, mow_shred)
 
 struct MapRidAreaInfo
 {

@@ -32,6 +32,7 @@ ParamMonitor<int> nest_switch   {0};
 ParamMonitor<int> volume        {0};
 ParamMonitor<int> camera_switch {0};
 ParamMonitor<int> child_lock_switch {0};
+ParamMonitor<int> work_mode     {0};
 ParamMonitor<int> music_package {0};
 ParamMonitor<int> rain_continue_time {0};
 ParamMonitor<int> log_switch    {0};
@@ -43,12 +44,25 @@ ParamMonitor<int> nest_mow_count        {1};
 ParamMonitor<int> nest_cutter_height    {50};
 ParamMonitor<int> nest_pobctl_switch    {1};
 ParamMonitor<int> nest_pobctl_level     {1};
+ParamMonitor<int> nest_cutter_level     {2};
 ParamMonitor<int> ui_lock_key           {0};
+ParamMonitor<int> grass_bag_in_position         {0};
+ParamMonitor<int> grass_shield_in_position      {0};
+ParamMonitor<int> grass_collect_mow_count       {1};
+ParamMonitor<int> grass_collect_cutter_level    {3};
+ParamMonitor<int> grass_collect_mow_speed       {400};
+ParamMonitor<int> grass_collect_path_space      {1};
+ParamMonitor<int> leaf_collect_mow_count        {1};
+ParamMonitor<int> leaf_collect_cutter_level     {3};
+ParamMonitor<int> leaf_collect_mow_speed        {300};
+ParamMonitor<int> leaf_collect_path_space       {0};
+ParamMonitor<int> fragment_collect_mow_count    {1};
+ParamMonitor<int> fragment_collect_cutter_level {1};
+ParamMonitor<int> fragment_collect_mow_speed    {400};
+ParamMonitor<int> fragment_collect_path_space   {1};
 ParamMonitor<int> rtk_base_state        {1};
 ParamMonitor<int> nrtk_base_sdk         {1};
-ParamMonitor<int> grass_bag_in_position     {0};
-ParamMonitor<int> grass_shield_in_position  {0};
-ParamMonitor<int> light_switch              {0};
+ParamMonitor<int> light_switch          {0};
 
 ParamMonitor<int> voice_status_id           {0};  
 ParamMonitor<std::string> voice_status      {""};
@@ -101,6 +115,8 @@ void changed_nest_pobctl_switch(int value); //窝边割草避障开关变化回�
 
 void changed_nest_pobctl_level(int value); //窝边割草避障等级变化回调
 
+void changed_nest_cutter_level(int value); //窝边割草刀盘挡位变化回调
+
 void changed_pobctl_switch(int value); //全局割草避障开关变化回调
 
 void changed_pobctl_level(int value); //全局割草避障等级变化回调
@@ -113,6 +129,20 @@ void changed_nrtk_base_sdk(int value); //NRTK基站厂商变化回调
 
 void changed_child_lock_switch(int value); //儿童锁开关变化回调
 
+void changed_work_mode(int value); //工作模式变化回调
+
+void changed_grass_collect_mow_count(int value);        //集草模式割草次数变化回调
+void changed_grass_collect_cutter_level(int value);     //集草模式刀盘挡位变化回调
+void changed_grass_collect_mow_speed(int value);        //集草模式行走速度变化回调
+void changed_grass_collect_path_space(int value);       //集草模式弓子间距变化回调
+void changed_leaf_collect_mow_count(int value);         //集落叶模式割草次数变化回调
+void changed_leaf_collect_cutter_level(int value);      //集落叶模式刀盘挡位变化回调
+void changed_leaf_collect_mow_speed(int value);         //集落叶模式行走速度变化回调
+void changed_leaf_collect_path_space(int value);        //集落叶模式弓子间距变化回调
+void changed_fragment_collect_mow_count(int value);     //集碎草模式割草次数变化回调
+void changed_fragment_collect_cutter_level(int value);  //集碎草模式刀盘挡位变化回调
+void changed_fragment_collect_mow_speed(int value);     //集碎草模式行走速度变化回调
+void changed_fragment_collect_path_space(int value);    //集碎草模式弓子间距变化回调
 void changed_light_switch_state(int value); //补光灯开关变化回调
 
 void get_music_cfg(nlohmann::json& root_json);
@@ -144,10 +174,24 @@ void on_init() {
     nest_cutter_height.RegisterChangedCallback([](int value) { changed_nest_cutter_height(value); });
     nest_pobctl_switch.RegisterChangedCallback([](int value) { changed_nest_pobctl_switch(value); });
     nest_pobctl_level.RegisterChangedCallback([](int value) { changed_nest_pobctl_level(value); });
+    nest_cutter_level.RegisterChangedCallback([](int value) { changed_nest_cutter_level(value); });
     camera_switch.RegisterChangedCallback([](int value) { changed_camera_switch(value); });
     rtk_base_state.RegisterChangedCallback([](int value) { changed_rtk_base_state(value); });
     nrtk_base_sdk.RegisterChangedCallback([](int value) { changed_nrtk_base_sdk(value); });
     child_lock_switch.RegisterChangedCallback([](int value) { changed_child_lock_switch(value); });
+    work_mode.RegisterChangedCallback([](int value) { changed_work_mode(value); });
+    grass_collect_mow_count.RegisterChangedCallback([](int value) { changed_grass_collect_mow_count(value); });
+    grass_collect_cutter_level.RegisterChangedCallback([](int value) { changed_grass_collect_cutter_level(value); });
+    grass_collect_mow_speed.RegisterChangedCallback([](int value) { changed_grass_collect_mow_speed(value); });
+    grass_collect_path_space.RegisterChangedCallback([](int value) { changed_grass_collect_path_space(value); });
+    leaf_collect_mow_count.RegisterChangedCallback([](int value) { changed_leaf_collect_mow_count(value); });
+    leaf_collect_cutter_level.RegisterChangedCallback([](int value) { changed_leaf_collect_cutter_level(value); });
+    leaf_collect_mow_speed.RegisterChangedCallback([](int value) { changed_leaf_collect_mow_speed(value); });
+    leaf_collect_path_space.RegisterChangedCallback([](int value) { changed_leaf_collect_path_space(value); });
+    fragment_collect_mow_count.RegisterChangedCallback([](int value) { changed_fragment_collect_mow_count(value); });
+    fragment_collect_cutter_level.RegisterChangedCallback([](int value) { changed_fragment_collect_cutter_level(value); });
+    fragment_collect_mow_speed.RegisterChangedCallback([](int value) { changed_fragment_collect_mow_speed(value); });
+    fragment_collect_path_space.RegisterChangedCallback([](int value) { changed_fragment_collect_path_space(value); });
     light_switch.RegisterChangedCallback([](int value) { changed_light_switch_state(value); });
 }
 
@@ -171,7 +215,25 @@ void get_all_status(nlohmann::json& root_json) {
     }
 
     {
+        nlohmann::json json_temp_grass_collect;
+        json_temp_grass_collect["mow_count"] = grass_collect_mow_count();
+        json_temp_grass_collect["cutter_level"] = grass_collect_cutter_level();
+        json_temp_grass_collect["mow_speed"] = grass_collect_mow_speed();
+        json_temp_grass_collect["path_space"] = grass_collect_path_space();
+        nlohmann::json json_temp_leaf_collect;
+        json_temp_leaf_collect["mow_count"] = leaf_collect_mow_count();
+        json_temp_leaf_collect["cutter_level"] = leaf_collect_cutter_level();
+        json_temp_leaf_collect["mow_speed"] = leaf_collect_mow_speed();
+        json_temp_leaf_collect["path_space"] = leaf_collect_path_space();
+        nlohmann::json json_temp_fragment_collect;
+        json_temp_fragment_collect["mow_count"] = fragment_collect_mow_count();
+        json_temp_fragment_collect["cutter_level"] = fragment_collect_cutter_level();
+        json_temp_fragment_collect["mow_speed"] = fragment_collect_mow_speed();
+        json_temp_fragment_collect["path_space"] = fragment_collect_path_space();
         nlohmann::json json_temp;
+        json_temp["mow_collect"] = json_temp_grass_collect;
+        json_temp["mow_sweep"] = json_temp_leaf_collect;
+        json_temp["mow_shred"] = json_temp_fragment_collect;
         json_temp["mow_count"]       = mow_count();
         json_temp["mow_mode"]        = mow_mode();
         json_temp["cutter_height"]   = cutter_height();
@@ -179,6 +241,7 @@ void get_all_status(nlohmann::json& root_json) {
         json_temp["rid_switch"]      = rid_switch();
         json_temp["enable_adaptive_head"] = enable_adaptive_head();
         json_temp["nest_switch"]     = nest_switch();
+        json_temp["work_mode"]       = work_mode();
         json_temp["time"]            = GetSystemTickMs();
         root_json.merge_patch({ {"param_set", json_temp} });
     }
@@ -189,6 +252,7 @@ void get_all_status(nlohmann::json& root_json) {
         json_temp["cutter_height"]   = nest_cutter_height();
         json_temp["pobctl_switch"]   = nest_pobctl_switch();
         json_temp["pobctl_level"]    = nest_pobctl_level();
+        json_temp["cutter_level"]    = nest_cutter_level();
         json_temp["time"]            = GetSystemTickMs();
         root_json.merge_patch({ {"nest_param_set", json_temp} });
     }
@@ -249,7 +313,10 @@ void get_all_status(nlohmann::json& root_json) {
 }
 
 void get_changed_status(nlohmann::json& root_json) {
-    if (cutter_height || mow_count || mow_mode || mow_head || rid_switch || enable_adaptive_head || nest_switch) {
+    if (cutter_height || mow_count || mow_mode || mow_head || rid_switch || enable_adaptive_head || nest_switch || work_mode ||
+        grass_collect_mow_count || grass_collect_cutter_level || grass_collect_mow_speed || grass_collect_path_space ||
+        leaf_collect_mow_count || leaf_collect_cutter_level || leaf_collect_mow_speed || leaf_collect_path_space ||
+        fragment_collect_mow_count || fragment_collect_cutter_level || fragment_collect_mow_speed || fragment_collect_path_space) {
         mow_count.reset();
         mow_mode.reset();
         cutter_height.reset();
@@ -257,6 +324,34 @@ void get_changed_status(nlohmann::json& root_json) {
         rid_switch.reset();
         enable_adaptive_head.reset();
         nest_switch.reset();
+        work_mode.reset();
+        grass_collect_mow_count.reset();
+        grass_collect_cutter_level.reset();
+        grass_collect_mow_speed.reset();
+        grass_collect_path_space.reset();
+        leaf_collect_mow_count.reset();
+        leaf_collect_cutter_level.reset();
+        leaf_collect_mow_speed.reset();
+        leaf_collect_path_space.reset();
+        fragment_collect_mow_count.reset();
+        fragment_collect_cutter_level.reset();
+        fragment_collect_mow_speed.reset();
+        fragment_collect_path_space.reset();
+        nlohmann::json json_temp_grass_collect;
+        json_temp_grass_collect["mow_count"] = grass_collect_mow_count();
+        json_temp_grass_collect["cutter_level"] = grass_collect_cutter_level();
+        json_temp_grass_collect["mow_speed"] = grass_collect_mow_speed();
+        json_temp_grass_collect["path_space"] = grass_collect_path_space();
+        nlohmann::json json_temp_leaf_collect;
+        json_temp_leaf_collect["mow_count"] = leaf_collect_mow_count();
+        json_temp_leaf_collect["cutter_level"] = leaf_collect_cutter_level();
+        json_temp_leaf_collect["mow_speed"] = leaf_collect_mow_speed();
+        json_temp_leaf_collect["path_space"] = leaf_collect_path_space();
+        nlohmann::json json_temp_fragment_collect;
+        json_temp_fragment_collect["mow_count"] = fragment_collect_mow_count();
+        json_temp_fragment_collect["cutter_level"] = fragment_collect_cutter_level();
+        json_temp_fragment_collect["mow_speed"] = fragment_collect_mow_speed();
+        json_temp_fragment_collect["path_space"] = fragment_collect_path_space();
         nlohmann::json param_set;
         param_set.merge_patch({
             {"cutter_height", cutter_height()},
@@ -266,22 +361,28 @@ void get_changed_status(nlohmann::json& root_json) {
             {"rid_switch", rid_switch()},
             {"enable_adaptive_head", enable_adaptive_head()},
             {"nest_switch", nest_switch()},
+            {"work_mode", work_mode()},
+            {"mow_collect", json_temp_grass_collect},
+            {"mow_sweep", json_temp_leaf_collect},
+            {"mow_shred", json_temp_fragment_collect},
             {"time", GetSystemTickMs()},
         });
         root_json.merge_patch({{"param_set", param_set}});
     }
 
-    if (nest_mow_count || nest_cutter_height || nest_pobctl_switch || nest_pobctl_level) {
+    if (nest_mow_count || nest_cutter_height || nest_pobctl_switch || nest_pobctl_level || nest_cutter_level) {
         nest_mow_count.reset();
         nest_cutter_height.reset();
         nest_pobctl_switch.reset();
         nest_pobctl_level.reset();
+        nest_cutter_level.reset();
         nlohmann::json nest_param_set;
         nest_param_set.merge_patch({
             {"mow_count", nest_mow_count()},
             {"cutter_height", nest_cutter_height()},
             {"pobctl_switch", nest_pobctl_switch()},
             {"pobctl_level", nest_pobctl_level()},
+            {"cutter_level", nest_cutter_level()},
             {"time", GetSystemTickMs()},
         });
         root_json.merge_patch({{"nest_param_set", nest_param_set}});
@@ -492,12 +593,26 @@ void init_config() {
     nest_cutter_height.reset(DevShmObj::dev_cfg_shm.GetInt("nest_cutter_height", 50));
     nest_pobctl_switch.reset(DevShmObj::dev_cfg_shm.GetInt("nest_visual_ignore_obstacle_switch", 1));
     nest_pobctl_level.reset(DevShmObj::dev_cfg_shm.GetInt("nest_obstacle_avoid_level", 1));
+    nest_cutter_level.reset(DevShmObj::dev_cfg_shm.GetInt("nest_cutter_level", 2));
     anti_loss_switch.reset(DevShmObj::dev_cfg_shm.GetBool("anti_loss_mode", false));
     anti_loss_radius.reset(DevShmObj::dev_cfg_shm.GetInt("anti_loss_radius", 50));
     camera_switch.reset(DevShmObj::dev_cfg_shm.GetInt("camera_switch", 0));
     rtk_base_state.reset(DevShmObj::dev_cfg_shm.GetInt("rtk_base_state", 1));
     nrtk_base_sdk.reset(DevShmObj::dev_cfg_shm.GetInt("nrtk_base_sdk", 1));
     child_lock_switch.reset(DevShmObj::dev_cfg_shm.GetInt("child_lock_switch", 0));
+    work_mode.reset(DevShmObj::dev_cfg_shm.GetInt("work_mode", 0));
+    grass_collect_mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("grass_collect_count", 1));
+    grass_collect_cutter_level.reset(DevShmObj::dev_cfg_shm.GetInt("grass_collect_cutter_level", 3));
+    grass_collect_mow_speed.reset(DevShmObj::dev_cfg_shm.GetInt("grass_collect_zig_zag_speed", 400));
+    grass_collect_path_space.reset(DevShmObj::dev_cfg_shm.GetInt("grass_collect_zig_zag_gap", 1));
+    leaf_collect_mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("leaf_collect_count", 2));
+    leaf_collect_cutter_level.reset(DevShmObj::dev_cfg_shm.GetInt("leaf_collect_cutter_level", 3));
+    leaf_collect_mow_speed.reset(DevShmObj::dev_cfg_shm.GetInt("leaf_collect_zig_zag_speed", 300));
+    leaf_collect_path_space.reset(DevShmObj::dev_cfg_shm.GetInt("leaf_collect_zig_zag_gap", 0));
+    fragment_collect_mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("mow_count", 1));
+    fragment_collect_cutter_level.reset(DevShmObj::dev_cfg_shm.GetInt("mow_cutter_level", 1));
+    fragment_collect_mow_speed.reset(DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_speed", 400));
+    fragment_collect_path_space.reset(DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_gap", 1));
     light_switch.reset(DevShmObj::dev_cfg_shm.GetInt("light_switch_new", 1));
 }
 
@@ -629,6 +744,11 @@ void changed_nest_pobctl_level(int value) {
     DevShmObj::dev_cfg_shm.SetInt("nest_obstacle_avoid_level", value);
 }
 
+void changed_nest_cutter_level(int value) {
+    LOGI("changed_nest_cutter_level:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("nest_cutter_level", value);
+}
+
 void changed_pobctl_switch(int value) {
     LOGI("changed_pobctl_switch:%d", value);
     DevShmObj::dev_cfg_shm.SetInt("visual_ignore_obstacle_switch", value);
@@ -647,6 +767,83 @@ void changed_camera_switch(int value) {
 void changed_child_lock_switch(int value) {
     LOGI("changed_child_lock_switch:%d", value);
     DevShmObj::dev_cfg_shm.SetInt("child_lock_switch", value);
+}
+
+void changed_work_mode(int value) {
+    LOGI("changed_work_mode:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("work_mode", value);
+}
+
+void changed_grass_collect_mow_count(int value) {
+    LOGI("changed_grass_collect_mow_count:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("grass_collect_count", value);
+    EventBusService::Instance()->SendEvent(EV_MOW_COUNT_CHANGE, &value, sizeof(value));
+}
+
+void changed_grass_collect_cutter_level(int value) {
+    LOGI("changed_grass_collect_cutter_level:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("grass_collect_cutter_level", value);
+    EventBusService::Instance()->SendEvent(EV_CUTTER_SPEED_CHANGE, &value, sizeof(value));
+}
+
+void changed_grass_collect_mow_speed(int value) {
+    LOGI("changed_grass_collect_mow_speed:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("grass_collect_zig_zag_speed", value);
+    EventBusService::Instance()->SendEvent(EV_ZIGZAG_SPEED_CHANGE, &value, sizeof(value));
+}
+
+void changed_grass_collect_path_space(int value) {
+    LOGI("changed_grass_collect_path_space:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("grass_collect_zig_zag_gap", value);
+    EventBusService::Instance()->SendEvent(EV_ZIGZAG_GAP_CHANGE, &value, sizeof(value));
+}
+
+void changed_leaf_collect_mow_count(int value) {
+    LOGI("changed_leaf_collect_mow_count:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("leaf_collect_count", value);
+    EventBusService::Instance()->SendEvent(EV_MOW_COUNT_CHANGE, &value, sizeof(value));
+}
+
+void changed_leaf_collect_cutter_level(int value) {
+    LOGI("changed_leaf_collect_cutter_level:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("leaf_collect_cutter_level", value);
+    EventBusService::Instance()->SendEvent(EV_CUTTER_SPEED_CHANGE, &value, sizeof(value));
+}
+
+void changed_leaf_collect_mow_speed(int value) {
+    LOGI("changed_leaf_collect_mow_speed:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("leaf_collect_zig_zag_speed", value);
+    EventBusService::Instance()->SendEvent(EV_ZIGZAG_SPEED_CHANGE, &value, sizeof(value));
+}
+
+void changed_leaf_collect_path_space(int value) {
+    LOGI("changed_leaf_collect_path_space:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("leaf_collect_zig_zag_gap", value);
+    EventBusService::Instance()->SendEvent(EV_ZIGZAG_GAP_CHANGE, &value, sizeof(value));
+}
+
+void changed_fragment_collect_mow_count(int value) {
+    LOGI("changed_fragment_collect_mow_count:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("mow_count", value);
+    EventBusService::Instance()->SendEvent(EV_MOW_COUNT_CHANGE, &value, sizeof(value));
+}
+
+void changed_fragment_collect_cutter_level(int value) {
+    LOGI("changed_fragment_collect_cutter_level:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("mow_cutter_level", value);
+    EventBusService::Instance()->SendEvent(EV_CUTTER_SPEED_CHANGE, &value, sizeof(value));
+}
+
+void changed_fragment_collect_mow_speed(int value) {
+    LOGI("changed_fragment_collect_mow_speed:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("mow_zig_zag_speed", value);
+    EventBusService::Instance()->SendEvent(EV_ZIGZAG_SPEED_CHANGE, &value, sizeof(value));
+}
+
+void changed_fragment_collect_path_space(int value) {
+    LOGI("changed_fragment_collect_path_space:%d", value);
+    DevShmObj::dev_cfg_shm.SetInt("mow_zig_zag_gap", value);
+    EventBusService::Instance()->SendEvent(EV_ZIGZAG_GAP_CHANGE, &value, sizeof(value));
 }
 
 std::string McuVersionConver(uint32_t version) {

@@ -33,7 +33,12 @@
 #include <unordered_set>
 #include "map_area_json.h"
 #include "rtk_manager.h"
-
+#include <mutex>
+#include <vector>
+#include <algorithm>
+#include <chrono>
+#include <thread>
+#include "lidar_data_collection_cloud_handle.h"
 namespace fs = std::filesystem;
 
 EventBusService::EventBusService() {
@@ -120,8 +125,14 @@ EventBusService::EventBusService() {
         {EV_SHUTDOWN, std::bind(&EventBusService::ev_user_shutdown_handle, this, std::placeholders::_1)},
         {EV_UI_BORAD_INFO_REQUEST, std::bind(&EventBusService::ev_ui_info_request_handle, this, std::placeholders::_1)},
         {EV_UPDATE_TRACK_POINT, std::bind(&EventBusService::ev_update_track_point_handle, this, std::placeholders::_1)},
+        {EV_WORK_MODE_CHANGE, std::bind(&EventBusService::ev_work_mode_change_handle, this, std::placeholders::_1)},
         {EV_UPDATE_RTK_BASE_INFO, std::bind(&EventBusService::ev_update_rtk_base_info_handle, this, std::placeholders::_1)},
         {EV_NAVI_DUMP_GRASS_REMOVE_EID, std::bind(&EventBusService::ev_navi_dump_grass_remove_eid_handle, this, std::placeholders::_1)},   
+        {EV_LDSLAM_RELOC_PT_LACK, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
+        {EV_LDSLAM_QUAL_INIT_FAIL, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
+        {EV_LDSLAM_MAP_STATUS_ERR, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
+        {EV_LDSLAM_SENSOR_LIDAR_LESS, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)}, 
+        {EV_ERROR_LIDAR_FAILURE_TIMEOUT, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)}, 
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -410,7 +421,18 @@ void EventBusService::ev_ui_start_handle(EvMsg &msg) {
 }
 
 void EventBusService::ev_ui_cutter_done_handle(EvMsg &msg) {
-    DevParamInfo::mow_count = DevShmObj::dev_cfg_shm.GetInt("mow_count", 1);
+    DevParamInfo::fragment_collect_mow_count = DevShmObj::dev_cfg_shm.GetInt("mow_count", 1);
+    DevParamInfo::fragment_collect_cutter_level = DevShmObj::dev_cfg_shm.GetInt("mow_cutter_level", 2);
+    DevParamInfo::fragment_collect_mow_speed = DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_speed", 400);
+    DevParamInfo::fragment_collect_path_space = DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_gap", 15);
+    DevParamInfo::leaf_collect_mow_count = DevShmObj::dev_cfg_shm.GetInt("leaf_collect_count", 1);
+    DevParamInfo::leaf_collect_cutter_level = DevShmObj::dev_cfg_shm.GetInt("leaf_collect_cutter_level", 2);
+    DevParamInfo::leaf_collect_mow_speed = DevShmObj::dev_cfg_shm.GetInt("leaf_collect_zig_zag_speed", 400);
+    DevParamInfo::leaf_collect_path_space = DevShmObj::dev_cfg_shm.GetInt("leaf_collect_zig_zag_gap", 15);
+    DevParamInfo::grass_collect_mow_count = DevShmObj::dev_cfg_shm.GetInt("grass_collect_count", 1);
+    DevParamInfo::grass_collect_cutter_level = DevShmObj::dev_cfg_shm.GetInt("grass_collect_cutter_level", 2);
+    DevParamInfo::grass_collect_mow_speed = DevShmObj::dev_cfg_shm.GetInt("grass_collect_zig_zag_speed", 400);
+    DevParamInfo::grass_collect_path_space = DevShmObj::dev_cfg_shm.GetInt("grass_collect_zig_zag_gap", 15);
     DevParamInfo::mow_mode = DevShmObj::dev_cfg_shm.GetInt("mow_mode", 0);
     DevParamInfo::cutter_height = DevShmObj::dev_cfg_shm.GetInt("cutter_height", 50);
     DevParamInfo::mow_head = DevShmObj::dev_cfg_shm.GetInt("mow_head", 0);
@@ -486,7 +508,6 @@ void EventBusService::ev_mapping_forbid_path_done_handle(EvMsg &msg) {
     if (RemoteMapManager::Instance()->LoadShmMapForbidToFile() == true) {
         EventBusService::Instance()->SendEvent(EV_ACTIVE_FORBID_AREA);
         if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-            // FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
             MapAreaJson::MapAreaInfo map_area_info;
             RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
             FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
@@ -1072,6 +1093,15 @@ void EventBusService::ev_update_track_point_handle(EvMsg& msg) {
     FileParamInfo::need_upload_data_point = true;
 }
 
+void EventBusService::ev_work_mode_change_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_work_mode_change_handle");
+    if (msg.data_len > 0) {
+        uint8_t work_mode = *(uint8_t *)msg.data;
+        LOGD("work_mode:%d", work_mode);
+        DevParamInfo::work_mode = work_mode;
+    }
+}
+
 void EventBusService::ev_update_rtk_base_info_handle(EvMsg& msg) {
     LOGD("EventBusService::ev_update_rtk_base_info_handle");
     if (msg.data_len > 0) {
@@ -1138,4 +1168,134 @@ void EventBusService::ev_navi_dump_grass_remove_eid_handle(EvMsg& msg) {
         LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
         RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
     }
+}
+
+// 主处理函数
+void EventBusService::ev_lidar_data_collection_handle(EvMsg& msg) {
+    
+    // 常量定义
+    const std::string points_bin_filepath = "/mnt/UDISK/PCD/points.bin";
+    const std::string map_pcdbin_filepath = "/mnt/UDISK/PCD/ikdtree_map.pcdbin";
+    const std::string belief_map_bin_filepath = "/mnt/UDISK/PCD/belief_map.bin";
+    const std::string base_dir = "/mnt/UDISK/mp_data/lidar_data_collection";
+    const std::string pending_dir = base_dir;  // 直接使用同一目录，不移动
+
+    // 1. 前置检查
+    if (msg.id == EV_ERROR_LIDAR_FAILURE_TIMEOUT) {
+        if (!FileUtils::FileExist(belief_map_bin_filepath)) {
+            LOGE("%s does not exist!", belief_map_bin_filepath.c_str());
+            return;
+        }
+    } else {
+        if (!FileUtils::FileExist(points_bin_filepath)) {
+            LOGE("%s does not exist!", points_bin_filepath.c_str());
+            return;
+        }
+        if (msg.id != EV_LDSLAM_SENSOR_LIDAR_LESS && msg.id != EV_LDSLAM_MAP_STATUS_ERR &&
+            !FileUtils::FileExist(map_pcdbin_filepath)) {
+            LOGE("%s does not exist!", map_pcdbin_filepath.c_str());
+            return;
+        }
+    }
+
+    // 2. 获取割草机状态和时间
+    ModUIBoardStatusFb mow_status;
+    ShmMod shm_mod_;
+    shm_mod_.GetModByID(MOD_ID_UI_BOARD_STATUS_FB, &mow_status);
+    std::string status = EnumToString((MowStatus)mow_status.MowerStatus);
+    uint64_t now = GetSystemTick();
+    struct tm* t = GetSystemLocalTime(now);
+
+    // 3. 根据事件类型生成基础文件名（不含扩展名）
+    char base_name[256] = {0};
+    if (msg.id == EV_LDSLAM_SENSOR_LIDAR_LESS) {
+        snprintf(base_name, sizeof(base_name), "%02d%02d%02d_%02d%02d%02d_%s_lidar_less_data_collection",
+                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec, status.c_str());
+    } else if (msg.id == EV_LDSLAM_MAP_STATUS_ERR) {
+        snprintf(base_name, sizeof(base_name), "%02d%02d%02d_%02d%02d%02d_%s_map_status_err_data_collection",
+                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec, status.c_str());
+    } else if (msg.id == EV_ERROR_LIDAR_FAILURE_TIMEOUT) {
+        snprintf(base_name, sizeof(base_name), "%02d%02d%02d_%02d%02d%02d_%s_belief_map_data_collection",
+                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec, status.c_str());
+    } else {
+        snprintf(base_name, sizeof(base_name), "%02d%02d%02d_%02d%02d%02d_%s_lidar_data_collection",
+                 t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec, status.c_str());
+    }
+
+    // 4. 创建临时工作目录（用于打包）
+    std::string work_dir = base_dir + "/" + base_name;
+    if (!FileUtils::CreateDir(work_dir)) {
+        LOGE("Create dir[%s] failed!", work_dir.c_str());
+        return;
+    }
+
+    if (msg.id == EV_ERROR_LIDAR_FAILURE_TIMEOUT) {
+        std::string belief_map_bin_target = work_dir + "/belief_map.bin";
+        if (!fs::exists(belief_map_bin_filepath)) {
+            LOGE("belief_map_bin disappeared before copy");
+            FileUtils::RemoveDir(work_dir);
+            return;
+        }
+        char cp_cmd[512] = {0};
+        snprintf(cp_cmd, sizeof(cp_cmd), "cp %s %s", belief_map_bin_filepath.c_str(), belief_map_bin_target.c_str());
+        int ret = system(cp_cmd);
+        if (ret != 0) {
+            LOGE("Copy belief_map_bin failed with cp command, ret=%d, cmd=%s", ret, cp_cmd);
+            FileUtils::RemoveDir(work_dir);
+            return;
+        }
+    } else {
+        // 5. 复制点云文件（增强健壮性）
+        std::string points_target = work_dir + "/points.bin";
+        if (!fs::exists(points_bin_filepath)) {
+            LOGE("points.bin disappeared before copy");
+            FileUtils::RemoveDir(work_dir);
+            return;
+        }
+        char cp_cmd[512] = {0};
+        snprintf(cp_cmd, sizeof(cp_cmd), "cp %s %s", points_bin_filepath.c_str(), points_target.c_str());
+        int ret = system(cp_cmd);
+        if (ret != 0) {
+            LOGE("Copy points.bin failed with cp command, ret=%d, cmd=%s", ret, cp_cmd);
+            FileUtils::RemoveDir(work_dir);
+            return;
+        }
+
+        // 6. 可选复制地图文件（同样处理）
+        if (msg.id != EV_LDSLAM_SENSOR_LIDAR_LESS && msg.id != EV_LDSLAM_MAP_STATUS_ERR) {
+            std::string map_target = work_dir + "/ikdtree_map.pcdbin";
+            if (!fs::exists(map_pcdbin_filepath)) {
+                LOGE("map file disappeared before copy");
+                FileUtils::RemoveDir(work_dir);
+                return;
+            }
+            memset(cp_cmd, 0, sizeof(cp_cmd));
+            snprintf(cp_cmd, sizeof(cp_cmd), "cp %s %s", map_pcdbin_filepath.c_str(), map_target.c_str());
+            ret = system(cp_cmd);
+            if (ret != 0) {
+                LOGE("Copy map file failed with cp command, ret=%d, cmd=%s", ret, cp_cmd);
+                fs::remove_all(work_dir);
+                return;
+            }
+        }
+    }
+    
+    // 7. 打包压缩（使用 std::filesystem 和 minizip 等库会更好，这里仍用 tar 但改进错误处理）
+    std::string zip_file = base_dir + "/" + base_name + ".zip.gz";
+    char cmd[512] = {0};
+    snprintf(cmd, sizeof(cmd), "tar -zcvf %s -C %s .", zip_file.c_str(), work_dir.c_str());
+    int ret = system(cmd);
+    if (ret != 0) {
+        LOGE("Tar command failed, ret=%d, cmd=%s", ret, cmd);
+        FileUtils::RemoveDir(work_dir);
+        return;
+    }
+
+    // 8. 清理临时目录
+    FileUtils::RemoveDir(work_dir);
+
+    LOGD("Generated lidar data package: %s", zip_file.c_str());
+    // 9. 上传处理（使用线程异步上传文件）
+    std::string system_version = DevParamInfo::fw_version.system_version;
+    LidarDataCollectionCloudHandle::GetInstance().HandleLidarDataCollection(system_version,base_dir);
 }

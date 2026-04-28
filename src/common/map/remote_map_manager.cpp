@@ -215,7 +215,8 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
 void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
     std::vector<MapAreaJson::DumpArea>& dump_grass_areas, std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, 
     std::vector<int>& delete_remote_forbid_areas, std::vector<int>& delete_dump_areas,std::vector<MapAreaJson::RegionArea>& region_areas,
-    std::vector<MapAreaJson::RidArea>& ridable_areas, std::vector<int>& delete_ridable_areas) {
+    std::vector<MapAreaJson::RidArea>& ridable_areas, std::vector<int>& delete_ridable_areas,std::vector<MapAreaJson::RestoreDefaultParam>& restore_custom_areas,
+    std::vector<MapAreaJson::RestoreDefaultParam>& restore_region_areas, std::vector<MapAreaJson::RestoreDefaultParam>& restore_ridable_areas) {
     std::lock_guard<std::mutex> lock(area_mutex_);
 
     MapAreaJson::MapAreaInfo map_area_info;
@@ -399,6 +400,63 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
             LOGI("region_areas id is exist, need update.  id = %d", id);
         }
     } 
+    
+    // 区域割草模式参数恢复成默认值
+    for (auto itor : restore_custom_areas) {
+        int restore_id = itor.id;
+        for (auto &target_element : map_area_info.custom_areas) {
+            if (target_element.id == restore_id) {
+                if (itor.restore_default == 1) {
+                    LOGI("restore_custom_areas id = %d, restore_default = 1", restore_id);
+                    target_element.mow_collect = MapAreaJson::MowPatternParam{1, 2, 400, 1};
+                } else if (itor.restore_default == 2) {
+                    LOGI("restore_custom_areas id = %d, restore_default = 2", restore_id);
+                    target_element.mow_sweep = MapAreaJson::MowPatternParam{2, 2, 300, 0};
+                } else if (itor.restore_default == 3) {
+                    LOGI("restore_custom_areas id = %d, restore_default = 3", restore_id);
+                    target_element.mow_shred = MapAreaJson::MowPatternParam{1, 1, 400, 1};
+                }
+                break;
+            }
+        }
+    }
+    for (auto itor : restore_region_areas) {
+        int restore_id = itor.id;
+        for (auto &target_element : map_area_info.region_areas) {
+            if (target_element.id == restore_id) {
+                if (itor.restore_default == 1) {
+                    LOGI("restore_region_areas id = %d, restore_default = 1", restore_id);
+                    target_element.mow_collect = MapAreaJson::MowPatternParam{1, 2, 400, 1};
+                } else if (itor.restore_default == 2) {
+                    LOGI("restore_region_areas id = %d, restore_default = 2", restore_id);
+                    target_element.mow_sweep = MapAreaJson::MowPatternParam{2, 2, 300, 0};
+                } else if (itor.restore_default == 3) {
+                    LOGI("restore_region_areas id = %d, restore_default = 3", restore_id);
+                    target_element.mow_shred = MapAreaJson::MowPatternParam{1, 1, 400, 1};
+                }
+                break;
+            }
+        }
+    }
+    for (auto itor : restore_ridable_areas) {
+        int restore_id = itor.id;
+        for (auto &target_element : map_area_info.ridable_areas) {
+            if (target_element.id == restore_id) {
+                if (itor.restore_default == 1) {
+                    LOGI("restore_ridable_areas id = %d, restore_default = 1", restore_id);
+                    target_element.mow_collect = MapAreaJson::RidMowPatternParam{1, 2};
+                } else if (itor.restore_default == 2) {
+                    LOGI("restore_ridable_areas id = %d, restore_default = 2", restore_id);
+                    target_element.mow_sweep = MapAreaJson::RidMowPatternParam{2, 2};
+                } else if (itor.restore_default == 3) {
+                    LOGI("restore_ridable_areas id = %d, restore_default = 3", restore_id);
+                    target_element.mow_shred = MapAreaJson::RidMowPatternParam{1, 1};
+                }
+                break;
+            }
+        }
+    }
+
     // 判断选中的划区数组是否存在  
     try {    
         std::string active_area = DevModelStatus::active_area();
@@ -428,7 +486,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
             DevModelStatus::active_area = new_active_area_array.dump();
         }
     } catch (const std::exception& e) { // 对 nlohmann::json::parse() 返回值进行验证,经实测，解析出错时不会对其它逻辑产生影响；
-        LOGE("active_area error[%s]",e.what());
+        LOGE("active_area error[%s] DevModelStatus::active_area[%s]",e.what(),DevModelStatus::active_area().c_str());
     }
     
     map_area_info.area_id = GetCurrTsStr();
@@ -557,7 +615,7 @@ int RemoteMapManager::SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
         return -1;
     }
     // 写完之后回读，确保写入成功；
-    char read_buffer[512] = {0};
+    char read_buffer[4096] = {0};
     FileUtils::ReadBinaryFile(AREA_SETTING,read_buffer,sizeof(read_buffer));
     if (FileUtils::ReadBinaryFile(AREA_SETTING,read_buffer,sizeof(read_buffer)) < 0) {
         LOGE("ReadBinaryFile %s failed!!!",AREA_SETTING);
@@ -890,7 +948,7 @@ void RemoteMapManager::NaviUpdateParam(void){
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
         LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     } else {
@@ -935,7 +993,7 @@ void RemoteMapManager::NaviUpdateRidableBorderParam(){
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
         LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     } else {
