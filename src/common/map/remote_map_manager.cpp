@@ -215,11 +215,6 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
 // 比较两个 CustomArea 数组，返回是否完全相同（按 id 匹配，顺序无关）
 // 发现不同参数时直接打印日志
 inline bool IsCustomAreaVectorEqual(const std::vector<MapAreaJson::CustomArea>& a, const std::vector<MapAreaJson::CustomArea>& b) {
-    if (a.size() != b.size()) {
-        LOGI("CustomArea vector size changed: old=%zu new=%zu", a.size(), b.size());
-        return false;
-    }
-    
     std::unordered_map<int, size_t> b_index_map;
     for (size_t i = 0; i < b.size(); ++i) {
         b_index_map[b[i].id] = i;
@@ -231,7 +226,6 @@ inline bool IsCustomAreaVectorEqual(const std::vector<MapAreaJson::CustomArea>& 
         auto it = b_index_map.find(a_item.id);
         if (it == b_index_map.end()) {
             LOGI("CustomArea id[%d] not found in new vector", a_item.id);
-            // is_equal = false;
             continue;
         }
         
@@ -310,17 +304,161 @@ inline bool IsCustomAreaVectorEqual(const std::vector<MapAreaJson::CustomArea>& 
         }
     }
     
-    // 检查 b 中有但 a 中没有的（新增）
-    // std::unordered_set<int> a_ids;
-    // for (const auto& item : a) {
-    //     a_ids.insert(item.id);
-    // }
-    // for (const auto& b_item : b) {
-    //     if (a_ids.find(b_item.id) == a_ids.end()) {
-    //         LOGI("CustomArea id[%d] is NEW", b_item.id);
-    //         is_equal = false;
-    //     }
-    // }
+    return is_equal;
+}
+
+inline bool IsRidAreaVectorEqual(const std::vector<MapAreaJson::RidArea>& a, const std::vector<MapAreaJson::RidArea>& b) {   
+    std::unordered_map<int, size_t> b_index_map;
+    for (size_t i = 0; i < b.size(); ++i) {
+        b_index_map[b[i].id] = i;
+    }
+    
+    bool is_equal = true;
+    
+    for (const auto& a_item : a) {
+        auto it = b_index_map.find(a_item.id);
+        if (it == b_index_map.end()) {
+            LOGI("RidArea id[%d] not found in new vector", a_item.id);
+            continue;
+        }
+        
+        const auto& b_item = b[it->second];
+        
+        // 逐个字段比较，发现不同立即打印
+        if (a_item.name != b_item.name) {
+            LOGI("RidArea id[%d] name changed: [%s] -> [%s]", a_item.id, a_item.name.c_str(), b_item.name.c_str());
+            is_equal = false;
+        }
+        if (a_item.cutter_height != b_item.cutter_height) {
+            LOGI("RidArea id[%d] cutter_height changed: [%d] -> [%d]", a_item.id, a_item.cutter_height, b_item.cutter_height);
+            is_equal = false;
+        }
+        if (a_item.mow_order != b_item.mow_order) {
+            LOGI("RidArea id[%d] mow_order changed: [%d] -> [%d]", a_item.id, a_item.mow_order, b_item.mow_order);
+            is_equal = false;
+        }
+        if (a_item.ride_distance != b_item.ride_distance) {
+            LOGI("RidArea id[%d] ride_distance changed: [%d] -> [%d]", a_item.id, a_item.ride_distance, b_item.ride_distance);
+            is_equal = false;
+        }
+        if (a_item.vertexs != b_item.vertexs) {
+            LOGI("RidArea id[%d] vertexs changed", a_item.id);
+            is_equal = false;
+        }
+        if (a_item.mow_collect.mow_count != b_item.mow_collect.mow_count ||
+            a_item.mow_collect.cutter_level != b_item.mow_collect.cutter_level) {
+            LOGI("RidArea id[%d] mow_collect changed: (%d,%d) -> (%d,%d)",
+                 a_item.id,
+                 a_item.mow_collect.mow_count, a_item.mow_collect.cutter_level,
+                 b_item.mow_collect.mow_count, b_item.mow_collect.cutter_level);
+            is_equal = false;
+        }
+        if (a_item.mow_sweep.mow_count != b_item.mow_sweep.mow_count ||
+            a_item.mow_sweep.cutter_level != b_item.mow_sweep.cutter_level) {
+            LOGI("RidArea id[%d] mow_sweep changed: (%d,%d) -> (%d,%d)",
+                 a_item.id,
+                 a_item.mow_sweep.mow_count, a_item.mow_sweep.cutter_level,
+                 b_item.mow_sweep.mow_count, b_item.mow_sweep.cutter_level);
+            is_equal = false;
+        }
+        if (a_item.mow_shred.mow_count != b_item.mow_shred.mow_count ||
+            a_item.mow_shred.cutter_level != b_item.mow_shred.cutter_level) {
+            LOGI("RidArea id[%d] mow_shred changed: (%d,%d) -> (%d,%d)",
+                 a_item.id,
+                 a_item.mow_shred.mow_count, a_item.mow_shred.cutter_level,
+                 b_item.mow_shred.mow_count, b_item.mow_shred.cutter_level);
+            is_equal = false;
+        }
+    }
+    
+    return is_equal;
+}
+
+inline bool IsRegionAreaVectorEqual(const std::vector<MapAreaJson::RegionArea>& a, const std::vector<MapAreaJson::RegionArea>& b) {
+    std::unordered_map<int, size_t> b_index_map;
+    for (size_t i = 0; i < b.size(); ++i) {
+        b_index_map[b[i].id] = i;
+    }
+    
+    bool is_equal = true;
+    
+    for (const auto& a_item : a) {
+        auto it = b_index_map.find(a_item.id);
+        if (it == b_index_map.end()) {
+            LOGI("RegionArea id[%d] not found in new vector", a_item.id);
+            continue;
+        }
+        
+        const auto& b_item = b[it->second];
+        
+        // 逐个字段比较，发现不同立即打印
+        if (a_item.name != b_item.name) {
+            LOGI("RegionArea id[%d] name changed: [%s] -> [%s]", a_item.id, a_item.name.c_str(), b_item.name.c_str());
+            is_equal = false;
+        }
+        if (a_item.cutter_height != b_item.cutter_height) {
+            LOGI("RegionArea id[%d] cutter_height changed: [%d] -> [%d]", a_item.id, a_item.cutter_height, b_item.cutter_height);
+            is_equal = false;
+        }
+        if (a_item.enable_adaptive_head != b_item.enable_adaptive_head) {
+            LOGI("RegionArea id[%d] enable_adaptive_head changed: [%d] -> [%d]", a_item.id, a_item.enable_adaptive_head, b_item.enable_adaptive_head);
+            is_equal = false;
+        }
+        if (a_item.mow_count != b_item.mow_count) {
+            LOGI("RegionArea id[%d] mow_count changed: [%d] -> [%d]", a_item.id, a_item.mow_count, b_item.mow_count);
+            is_equal = false;
+        }
+        if (a_item.mow_head != b_item.mow_head) {
+            LOGI("RegionArea id[%d] mow_head changed: [%d] -> [%d]", a_item.id, a_item.mow_head, b_item.mow_head);
+            is_equal = false;
+        }
+        if (a_item.obstacle_avoid_level != b_item.obstacle_avoid_level) {
+            LOGI("RegionArea id[%d] obstacle_avoid_level changed: [%d] -> [%d]", a_item.id, a_item.obstacle_avoid_level, b_item.obstacle_avoid_level);
+            is_equal = false;
+        }
+        if (a_item.visual_ignore_obstacle_switch != b_item.visual_ignore_obstacle_switch) {
+            LOGI("RegionArea id[%d] visual_ignore_obstacle_switch changed: [%d] -> [%d]", a_item.id, a_item.visual_ignore_obstacle_switch, b_item.visual_ignore_obstacle_switch);
+            is_equal = false;
+        }
+        if (a_item.x != b_item.x) {
+            LOGI("RegionArea id[%d] x changed: [%d] -> [%d]", a_item.id, a_item.x, b_item.x);
+            is_equal = false;
+        }
+        if (a_item.y != b_item.y) {
+            LOGI("RegionArea id[%d] y changed: [%d] -> [%d]", a_item.id, a_item.y, b_item.y);
+            is_equal = false;
+        }
+        if (a_item.mow_collect.mow_count != b_item.mow_collect.mow_count ||
+            a_item.mow_collect.cutter_level != b_item.mow_collect.cutter_level ||
+            a_item.mow_collect.mow_speed != b_item.mow_collect.mow_speed ||
+            a_item.mow_collect.path_space != b_item.mow_collect.path_space) {
+            LOGI("RegionArea id[%d] mow_collect changed: (%d,%d,%d,%d) -> (%d,%d,%d,%d)",
+                 a_item.id,
+                 a_item.mow_collect.mow_count, a_item.mow_collect.cutter_level, a_item.mow_collect.mow_speed, a_item.mow_collect.path_space,
+                 b_item.mow_collect.mow_count, b_item.mow_collect.cutter_level, b_item.mow_collect.mow_speed, b_item.mow_collect.path_space);
+            is_equal = false;
+        }
+        if (a_item.mow_sweep.mow_count != b_item.mow_sweep.mow_count ||
+            a_item.mow_sweep.cutter_level != b_item.mow_sweep.cutter_level ||
+            a_item.mow_sweep.mow_speed != b_item.mow_sweep.mow_speed ||
+            a_item.mow_sweep.path_space != b_item.mow_sweep.path_space) {
+            LOGI("RegionArea id[%d] mow_sweep changed: (%d,%d,%d,%d) -> (%d,%d,%d,%d)",
+                 a_item.id,
+                 a_item.mow_sweep.mow_count, a_item.mow_sweep.cutter_level, a_item.mow_sweep.mow_speed, a_item.mow_sweep.path_space,
+                 b_item.mow_sweep.mow_count, b_item.mow_sweep.cutter_level, b_item.mow_sweep.mow_speed, b_item.mow_sweep.path_space);
+            is_equal = false;
+        }
+        if (a_item.mow_shred.mow_count != b_item.mow_shred.mow_count ||
+            a_item.mow_shred.cutter_level != b_item.mow_shred.cutter_level ||
+            a_item.mow_shred.mow_speed != b_item.mow_shred.mow_speed ||
+            a_item.mow_shred.path_space != b_item.mow_shred.path_space) {
+            LOGI("RegionArea id[%d] mow_shred changed: (%d,%d,%d,%d) -> (%d,%d,%d,%d)",
+                 a_item.id,
+                 a_item.mow_shred.mow_count, a_item.mow_shred.cutter_level, a_item.mow_shred.mow_speed, a_item.mow_shred.path_space,
+                 b_item.mow_shred.mow_count, b_item.mow_shred.cutter_level, b_item.mow_shred.mow_speed, b_item.mow_shred.path_space);
+            is_equal = false;
+        }
+    }
     
     return is_equal;
 }
@@ -614,6 +752,16 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
     if (!IsCustomAreaVectorEqual(old_map_area_info.custom_areas, map_area_info.custom_areas)) {
         LOGI("custom_areas changed, send event EV_CUSTOM_AREA_PARAM_CHANGE");
         EventBusService::Instance()->SendEvent(EV_CUSTOM_AREA_PARAM_CHANGE);        
+    }
+
+    if (!IsRidAreaVectorEqual(old_map_area_info.ridable_areas, map_area_info.ridable_areas)) {
+        LOGI("ridable_areas changed, send event EV_BORDER_PARAM_CHANGE");
+        EventBusService::Instance()->SendEvent(EV_BORDER_PARAM_CHANGE);        
+    }
+
+    if (!IsRegionAreaVectorEqual(old_map_area_info.region_areas, map_area_info.region_areas)) {
+        LOGI("region_areas changed, send event EV_AUTO_AREA_PARAM_CHANGE");
+        EventBusService::Instance()->SendEvent(EV_AUTO_AREA_PARAM_CHANGE);        
     }
     
     if (dump_grass_areas_changed) {
