@@ -642,8 +642,8 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
             }
         } else if (product_info_.is_use_lidar != 0) {
             ModLSlamFactoryTestFb *data = (ModLSlamFactoryTestFb *)(msg.data);
-            LOGI("%d, %f, %f, %f, %f, %f, %f, %f", data->status, data->error_radius, data->error_x, data->error_y, data->direction_z,
-                data->inliers_weight_ratio,data->surface_distance,data->surface_distance_rmse);
+            LOGI("%d, %f, %f, %f, %f, %f, %f, %f, %f, %f", data->status, data->error_radius, data->error_x, data->error_y, data->direction_z,
+                data->inliers_weight_ratio,data->surface_distance,data->surface_distance_rmse,data->vio_lio_error_max,data->vio_lio_error_rmse);
             nlohmann::json lslamTest;
             lslamTest["status"] = data->status;
             lslamTest["error_radius"] = data->error_radius;
@@ -653,6 +653,8 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
             lslamTest["inliers_weight_ratio"] = data->inliers_weight_ratio;
             lslamTest["surface_distance"] = data->surface_distance;
             lslamTest["surface_distance_rmse"] = data->surface_distance_rmse;
+            lslamTest["vio_lio_error_max"] = data->vio_lio_error_max;
+            lslamTest["vio_lio_error_rmse"] = data->vio_lio_error_rmse;
 
             auto ble_obj = ModelManager::Instance()->BleModel();
             if (ble_obj) {
