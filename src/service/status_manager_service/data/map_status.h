@@ -45,6 +45,7 @@ const std::string MappingSubStateStr[] = {
     "border_mapping", 
     "point", 
     "free_control", 
+    "build_out_dump_zone"
     "dump_mapping",
     "sub_max"
 };
