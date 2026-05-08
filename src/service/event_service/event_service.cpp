@@ -640,7 +640,8 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
                 std::string json_string = vslamTest.dump();
                 ble_obj->PubData(LD_BLE_CMD_ALGORITHM_FACTORY_TEST, (char *)json_string.c_str(), json_string.size());
             }
-        } else if (product_info_.is_use_lidar != 0) {
+        }
+        if (product_info_.is_use_lidar != 0) {
             ModLSlamFactoryTestFb *data = (ModLSlamFactoryTestFb *)(msg.data);
             LOGI("%d, %f, %f, %f, %f, %f, %f, %f, %f, %f", data->status, data->error_radius, data->error_x, data->error_y, data->direction_z,
                 data->inliers_weight_ratio,data->surface_distance,data->surface_distance_rmse,data->vio_lio_error_max,data->vio_lio_error_rmse);
