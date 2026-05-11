@@ -31,10 +31,15 @@ void TaskHandle::OnInit()
     shm_mod.GetModByID(MOD_ID_BOARD_COLLECT_STATE_FB, &grass_state_fb);
     ModBoardGrassErrType error_state = grass_state_fb.err;
     EventBus evb;
-    if (error_state.state.deflector_hall_break) {
+    if (error_state.state.deflector_hall_break == 1 && grass_state_fb.grass_box_check != 1) {
         LOGD(" TaskHandle::OnInit() SendEvent(EV_ERROR_DEFLECTOR_HALL_BREAK)");
         evb.SendEvent(EV_ERROR_DEFLECTOR_HALL_BREAK);
-    }  
+    }
+    // 集草框损坏且档草板不再位，报错
+    if (error_state.state.grassbag_hall_break == 1 && grass_state_fb.grass_deflector != 1) {
+        LOGD(" CollectorBoardProcessor::ModErrorStateFbHandler SendEvent(EV_ERROR_GRASS_HALL_BREAK)");
+        evb.SendEvent(EV_ERROR_GRASS_HALL_BREAK);
+    }
 }
 
 int TaskHandle::exec_handle(LDCtrlCmd::ReqAllPath& data)
