@@ -130,8 +130,7 @@ void get_all_status(nlohmann::json& root_json) {
         case MS_SUB_TASK::MSST_BUILD_BRIDGE:
             mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
             mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
-            mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;
-            mapping_task_json["dump_highlight"] = current_mapping_task().mapping_dump_highlight;
+            mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;   
             break;
         case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
             mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;
@@ -139,6 +138,8 @@ void get_all_status(nlohmann::json& root_json) {
             break;
         case MS_SUB_TASK::MSST_BUILD_OUT_DUMP_ZONE:
             mapping_task_json["pending"] = current_mapping_task().mapping_dump_pending;
+            mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;
+            mapping_task_json["dump_highlight"] = current_mapping_task().mapping_dump_highlight;
             break;
         default:
             break;
@@ -247,7 +248,6 @@ void get_changed_status(nlohmann::json& root_json) {
                 mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
                 mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
                 mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;
-                mapping_task_json["dump_highlight"] = current_mapping_task().mapping_dump_highlight;
                 break;
             case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
                 mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;
@@ -255,6 +255,8 @@ void get_changed_status(nlohmann::json& root_json) {
                 break;
             case MS_SUB_TASK::MSST_BUILD_OUT_DUMP_ZONE:
                 mapping_task_json["pending"] = current_mapping_task().mapping_dump_pending;
+                mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;
+                mapping_task_json["dump_highlight"] = current_mapping_task().mapping_dump_highlight;
                 break;
             default:
                 break;
