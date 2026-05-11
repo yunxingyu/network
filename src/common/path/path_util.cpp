@@ -482,6 +482,10 @@ bool PathUtil::GetCloseDumpRegionWarn(bool &is_bridge_in_dump_region) {
     return SHM_NAVIMAP->GetCloseDumpRegionWarn(is_bridge_in_dump_region);
 }
 
+bool PathUtil::GetCanCreateDumpRegion(bool &can_create) {
+    return SHM_NAVIMAP->GetCanCreateDumpRegion(can_create);
+}
+
 bool PathUtil::GetEditBorderStart(bool &is_border_start) {
     return SHM_NAVIMAP->GetEditBorderStart(is_border_start);
 }

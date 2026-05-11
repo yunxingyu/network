@@ -171,6 +171,8 @@ public:
     bool GetMowRecordHistoryPathData(const ModMowRecordFb &mow_record_fb);
 
     void LogCoordinate(MowPath& mow_path,const std::string& tag);
+
+    bool GetCanCreateDumpRegion(bool &can_create);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()
