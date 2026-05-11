@@ -133,6 +133,7 @@ EventBusService::EventBusService() {
         {EV_LDSLAM_MAP_STATUS_ERR, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
         {EV_LDSLAM_SENSOR_LIDAR_LESS, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)}, 
         {EV_ERROR_LIDAR_FAILURE_TIMEOUT, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)}, 
+        {EV_NAVI_DUMP_GRASS_DISABLE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_disable_region_handle, this, std::placeholders::_1)}
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -1298,4 +1299,32 @@ void EventBusService::ev_lidar_data_collection_handle(EvMsg& msg) {
     // 9. 上传处理（使用线程异步上传文件）
     std::string system_version = DevParamInfo::fw_version.system_version;
     LidarDataCollectionCloudHandle::GetInstance().HandleLidarDataCollection(system_version,base_dir);
+}
+
+void EventBusService::ev_navi_dump_grass_disable_region_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_navi_dump_grass_disable_region_handle");
+    if (msg.data_len > 0) {
+        std::string str(reinterpret_cast<const char*>(msg.data), msg.data_len);
+        nlohmann::json j = nlohmann::json::parse(str);
+        LOGD("msg.data:%s",j.dump(2).c_str());
+        std::vector<int> dump_grass_id = j["dump_grass_id"].get<std::vector<int>>();
+        MapAreaJson::MapAreaInfo map_area_info;
+        RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+        for (auto itor : dump_grass_id) {
+            int disable_id = itor;
+            LOGD("=====================dump_grass_id[%d]",disable_id);
+            for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
+                auto target_id = target_element->id;
+                if (target_id == disable_id) {
+                    LOGD("===================== find dump_grass_id[%d] disable success!",disable_id);
+                    // 失效对应的倒草区
+                    target_element->disable = true;
+                }
+                ++target_element;
+            }
+        }
+        j = map_area_info; 
+        LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
+        RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
+    }
 }
