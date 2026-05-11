@@ -155,7 +155,7 @@ public:
 
     bool GetCreateElecBridgeDone(bool &is_bridge_close);
 
-    bool GetCreateDumpRegionWarn(bool &is_bridge_in_dump_region);
+    bool GetCloseDumpRegionWarn(bool &is_bridge_in_dump_region);
 
     bool GetEditBorderStart(bool &is_border_start);
 
