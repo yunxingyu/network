@@ -209,6 +209,7 @@ const EV_ID iot_events_list[] = {
     EV_LDSLAM_SENSOR_LIDAR_LESS,               // 雷达埋点：雷达数据异常,雷达原始点云过少
     EV_ERROR_LIDAR_FAILURE_TIMEOUT,            // lidar失效超时
     EV_NAVI_DUMP_GRASS_DISABLE_REGION,         // 地图编辑时设置失效倒草区域
+    EV_NAVI_DUMP_GRASS_REMOVE_REGION,          // 地图编辑时删除倒草区
 };
 
 /**
