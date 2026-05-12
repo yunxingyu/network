@@ -214,10 +214,14 @@ void get_changed_status(nlohmann::json& root_json) {
     }
     bool is_dump_highlight = false;
     if (PATH_UTIL_OBJ->GetCanCreateDumpRegion(is_dump_highlight)) {
+        // LOGD("========== is_dump_highlight[%d]",is_dump_highlight ? 1 : 0);
         if (current_mapping_task().mapping_dump_highlight != is_dump_highlight) {
             LOGI("last_dump_highlight_flag[%d], cur_dump_highlight[%d]", current_mapping_task().mapping_dump_highlight, is_dump_highlight);
             current_mapping_task().mapping_dump_highlight = is_dump_highlight;
+            mapping_task_changed = true; // 确保每一次改变都及时上报
         }
+    } else {
+        LOGE("GetCanCreateDumpRegion failed!!!");
     }
 
     // LOGD("**********get_changed_status task:%d,pending:%d,task_id:%llu,mapping_task_changed:%d", 
@@ -259,6 +263,7 @@ void get_changed_status(nlohmann::json& root_json) {
                 mapping_task_json["dump_highlight"] = current_mapping_task().mapping_dump_highlight;
                 break;
             default:
+                LOGE("current_mapping_task().mapping_type[%d] wrong!!!!",current_mapping_task().mapping_type);
                 break;
             }
             

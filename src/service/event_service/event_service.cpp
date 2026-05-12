@@ -1345,9 +1345,20 @@ void EventBusService::ev_navi_dump_grass_remove_region_handle(EvMsg& msg) {
             for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
                 auto target_id = target_element->id;
                 if (target_id == disable_id) {
-                    LOGD("===================== find dump_grass_id[%d] remove success!",disable_id);
+                    // 删除倒草区对应的电子桥
+                    if (target_element->eid >= 0) {
+                        LOGD("===================== find dump_grass_id[%d] eid[%D] and delete success!",disable_id,target_element->eid);
+                        nlohmann::json id_json;
+                        std::vector<int> vec_id;
+                        vec_id.push_back(target_element->eid);
+                        id_json["id"] = vec_id;
+                        std::string data_json = id_json.dump();
+                        EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, data_json.c_str(), data_json.size());
+                        target_element->eid = -1;             
+                    } 
                     // 删除对应的倒草区
                     target_element = map_area_info.dump_grass_areas.erase(target_element);
+                    LOGD("===================== find dump_grass_id[%d] remove success!",disable_id);
                 } else {
                     ++target_element;
                 }  
