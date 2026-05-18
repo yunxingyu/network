@@ -68,6 +68,57 @@ public:
                 if(root_json.contains("nest_switch")){
                     protocol_data.nest_switch = root_json["nest_switch"].get<int>();
                 }
+                if (root_json.contains("work_mode")) {
+                    protocol_data.work_mode = root_json["work_mode"].get<int>();
+                }
+                if (root_json.contains("mow_collect")) {
+                    protocol_data.mow_collect = MowPatternParam{};
+                    if (root_json["mow_collect"].contains("mow_count")) {
+                        protocol_data.mow_collect->mow_count = root_json["mow_collect"]["mow_count"].get<int>();
+                    }
+                    if (root_json["mow_collect"].contains("cutter_level")) {
+                        protocol_data.mow_collect->cutter_level = root_json["mow_collect"]["cutter_level"].get<int>();
+                    }
+                    if (root_json["mow_collect"].contains("mow_speed")) {
+                        protocol_data.mow_collect->mow_speed = root_json["mow_collect"]["mow_speed"].get<int>();
+                    }
+                    if (root_json["mow_collect"].contains("path_space")) {
+                        protocol_data.mow_collect->path_space = root_json["mow_collect"]["path_space"].get<int>();
+                    }
+                }
+                if (root_json.contains("mow_sweep")) {
+                    protocol_data.mow_sweep = MowPatternParam{};
+                    if (root_json["mow_sweep"].contains("mow_count")) {
+                        protocol_data.mow_sweep->mow_count = root_json["mow_sweep"]["mow_count"].get<int>();
+                    }
+                    if (root_json["mow_sweep"].contains("cutter_level")) {
+                        protocol_data.mow_sweep->cutter_level = root_json["mow_sweep"]["cutter_level"].get<int>();
+                    }
+                    if (root_json["mow_sweep"].contains("mow_speed")) {
+                        protocol_data.mow_sweep->mow_speed = root_json["mow_sweep"]["mow_speed"].get<int>();
+                    }
+                    if (root_json["mow_sweep"].contains("path_space")) {
+                        protocol_data.mow_sweep->path_space = root_json["mow_sweep"]["path_space"].get<int>();
+                    }
+                }
+                if (root_json.contains("mow_shred")) {
+                    protocol_data.mow_shred = MowPatternParam{};
+                    if (root_json["mow_shred"].contains("mow_count")) {
+                        protocol_data.mow_shred->mow_count = root_json["mow_shred"]["mow_count"].get<int>();
+                    }
+                    if (root_json["mow_shred"].contains("cutter_level")) {
+                        protocol_data.mow_shred->cutter_level = root_json["mow_shred"]["cutter_level"].get<int>();
+                    }
+                    if (root_json["mow_shred"].contains("mow_speed")) {
+                        protocol_data.mow_shred->mow_speed = root_json["mow_shred"]["mow_speed"].get<int>();
+                    }
+                    if (root_json["mow_shred"].contains("path_space")) {
+                        protocol_data.mow_shred->path_space = root_json["mow_shred"]["path_space"].get<int>();
+                    }
+                }
+                if (root_json.contains("restore_default")) {
+                    protocol_data.restore_default = root_json["restore_default"].get<int>();
+                }
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG == cmd)
             {
@@ -148,6 +199,9 @@ public:
                 }
                 if (root_json.contains("pobctl_level")) {
                     protocol_data.pobctl_level = root_json["pobctl_level"].get<int>();
+                }
+                if (root_json.contains("cutter_level")) {
+                    protocol_data.cutter_level = root_json["cutter_level"].get<int>();
                 }
             }
             return true;
@@ -504,6 +558,7 @@ public:
         return true;
     }
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ClearRTKMove &protocol_data) {
+        JSON_TO_PROTOCOL(protocol_data, data)
         LOGD("ClearRTKMove recv msg: %s", data);
         return true;
     }
