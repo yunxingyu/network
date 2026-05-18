@@ -350,7 +350,7 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         last_path_id_             = mow_all_path.path_id;
 
         if (start_send_pos_ > 0 && start_send_pos_ < mow_all_path.path_points.size()) {
-            mow_all_path.path_points.erase(mow_all_path.path_points.begin(), mow_all_path.path_points.begin() + start_send_pos_);
+            mow_all_path.path_points.erase(mow_all_path.path_points.begin(), mow_all_path.path_points.begin() + start_send_pos_ - 1);
             LogCoordinate(mow_all_path,std::string("GetCurPathData after erase"));
         }
         
@@ -384,7 +384,7 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
  
         cur_send_pos   = mow_path_new.path_len;
         cur_start_pos  = (total_pos <= mow_path_new.path_len) ? cur_start_pos : cur_start_pos + (total_pos - mow_path_new.path_len); 
-        LOGD("GetCurPathData mow_all_path.path_id[%lu] mow_all_path.path_len[%lu] mow_path_downsampling.path_len[%lu] mow_path_new.path_len[%lu] cur_start_pos[%lu] cur_send_pos[%lu]", \
+        LOGD("GetCurPathData mow_all_path.path_id[%lu] mow_all_path.path_len[%lu] mow_path_downsampling.path_len[%lu] mow_path_new.path_len[%lu] cur_start_pos[%u] cur_send_pos[%u]", \
             mow_all_path.path_id,mow_all_path.path_len,mow_path_downsampling.path_len,mow_path_new.path_len,cur_start_pos,cur_send_pos);
         
         // 记录pathid对应的当前路径坐标的索引；
