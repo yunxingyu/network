@@ -397,7 +397,7 @@ void MapHandle::UploadMappingPath() {
             }
 
             if (cur_total_pos == cur_total_pos_last_ && buff.path_id == path_id_last_) { // 避免重复上报相同的路径；
-                LOGW("cur_total_pos dont change!!!cur_total_pos[%u] cur_total_pos[%lu]",cur_total_pos,buff.path_id);
+                LOGW("cur_total_pos dont change!!!cur_total_pos[%u] path_id[%lu]",cur_total_pos,buff.path_id);
                 SleepMs(200);
                 continue;
             }

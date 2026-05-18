@@ -138,7 +138,7 @@ public:
     bool GetCurPathData(uint32_t increment, std::string& str_path);
     uint32_t last_start_pos_ {0};
     uint32_t last_all_path_point_len_ {0};
-    uint64_t last_path_id_{0};
+    uint64_t last_path_id_{0},new_path_id_{0};
     uint32_t start_send_pos_ {0};
     std::string last_path_str;
 
@@ -179,6 +179,9 @@ public:
     bool GetMowRecordHistoryPathData(const ModMowRecordFb &mow_record_fb);
 
     void LogCoordinate(MowPath& mow_path,const std::string& tag);
+
+    void SetNewPathid(uint64_t path_id);
+
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

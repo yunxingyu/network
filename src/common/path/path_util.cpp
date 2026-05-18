@@ -307,6 +307,10 @@ void PathUtil::LogCoordinate(MowPath& mow_path, const std::string& tag) {
     }
 }
 
+void PathUtil::SetNewPathid(uint64_t path_id) {
+    new_path_id_ = path_id;
+}
+
 bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
     MowPath mow_all_path, mow_path_new;
     uint32_t cur_send_pos = 0,cur_start_pos = 0;
@@ -329,19 +333,17 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         LogCoordinate(mow_all_path,std::string("GetCurPathData SHM_PATH->GetAllPathPoint"));
         
         // 每次切换pathid时，需要从新的pathid最新路径点开始上报数据，避免跳点；
-        last_all_path_point_len_  = mow_all_path.path_len;
-        if (last_path_id_ != mow_all_path.path_id){
-            last_path_id_   = mow_all_path.path_id;
+        if ( last_path_id_ != new_path_id_&& new_path_id_ == mow_all_path.path_id) {
             start_send_pos_ = mow_all_path.path_len; 
+            LOGD("PathUtil::GetCurPathData new pathid: %lu start_send_pos_ :%lu",new_path_id_,start_send_pos_); 
         }
+        
+        last_all_path_point_len_  = mow_all_path.path_len;
+        last_path_id_             = mow_all_path.path_id;
 
         if (start_send_pos_ > 0 && start_send_pos_ < mow_all_path.path_points.size()) {
             mow_all_path.path_points.erase(mow_all_path.path_points.begin(), mow_all_path.path_points.begin() + start_send_pos_);
             LogCoordinate(mow_all_path,std::string("GetCurPathData after erase"));
-        } else {
-            LOGE("mow_all_path.path_points.erase failed! start_send_pos_[%lu] mow_all_path.path_points.siz[%lu]", \
-                start_send_pos_,mow_all_path.path_points.size());
-            return false;
         }
         
         // 路径数据降采样
@@ -356,6 +358,10 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         LogCoordinate(mow_path_downsampling,std::string("GetCurPathData PathDownsamplingMowPath"));
 
         // 获取路径最新的增量数据
+        if (mow_path_downsampling.path_len < increment) {
+            increment = mow_path_downsampling.path_len;
+        }
+        
         if (GetPathPoint(increment, mow_path_downsampling, mow_path_new) == false) {
             LOGE("GetPathPoint failed!");
             return false;
