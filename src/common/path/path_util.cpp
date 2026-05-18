@@ -371,6 +371,7 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         }
         LOGD("GetPathPoint increment[%u]",increment);
         
+        mow_path_new = mow_path_downsampling;
         if (GetPathPoint(increment, mow_path_downsampling, mow_path_new) == false) {
             LOGE("GetPathPoint failed!");
             return false;
@@ -669,7 +670,7 @@ bool PathUtil::GetPathPoint(uint32_t path_num, const MowPath &mow_path_src, MowP
     }
 
     uint32_t path_offset = mow_path_src.path_len - path_num;
-
+    
     if (mow_path_dst.path_id == mow_path_src.path_id) {
         if (path_offset >= mow_path_src.path_len) {
             LOGE("get path offset out of bounds");
