@@ -141,6 +141,7 @@ public:
     uint64_t last_path_id_{0},new_path_id_{0};
     uint32_t start_send_pos_ {0};
     std::string last_path_str;
+    std::map<uint64_t,uint32_t> pathid_curpose_map;
 
     /**
      * @brief 蓝牙发送割草路径获取接口

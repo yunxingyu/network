@@ -328,7 +328,7 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
             LOGE("last_path_str is empty!");
             return false;
         }
-        str_path = last_path_str;  // 如果机器静止不动，则上报上一次的路径点，不要再降采样、序列化等流程； 
+        str_path = last_path_str;  // 如果机器静止不动，则上报上一次的路径点，不需要再降采样、序列化等流程； 
     } else {
         LogCoordinate(mow_all_path,std::string("GetCurPathData SHM_PATH->GetAllPathPoint"));
         
@@ -336,6 +336,14 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         if ( last_path_id_ != new_path_id_&& new_path_id_ == mow_all_path.path_id) {
             start_send_pos_ = mow_all_path.path_len; 
             LOGD("PathUtil::GetCurPathData new pathid: %lu start_send_pos_ :%lu",new_path_id_,start_send_pos_); 
+
+            // 获取pathid对应的上一次路径坐标的索引；
+            auto it = pathid_curpose_map.find(mow_path_new.path_id);
+            if (it == pathid_curpose_map.end()) {
+                cur_start_pos = 0;
+            } else {
+                cur_start_pos = pathid_curpose_map[mow_path_new.path_id];
+            }
         }
         
         last_all_path_point_len_  = mow_all_path.path_len;
@@ -361,6 +369,7 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         if (mow_path_downsampling.path_len < increment) {
             increment = mow_path_downsampling.path_len;
         }
+        LOGD("GetPathPoint increment[%u]",increment);
         
         if (GetPathPoint(increment, mow_path_downsampling, mow_path_new) == false) {
             LOGE("GetPathPoint failed!");
@@ -372,15 +381,20 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
             return false;
         }
         LogCoordinate(mow_path_new,std::string("GetCurPathData GetPathPoint"));
+ 
         cur_send_pos   = mow_path_new.path_len;
-        cur_start_pos  = (total_pos <= increment) ? 0 : total_pos - mow_path_new.path_len; 
-        if (last_start_pos_ != 0 && last_start_pos_ == cur_start_pos) {
-            LOGE("cur_start_pos remains unchanged. cur_start_pos[%lu]",cur_start_pos);
-            return false;
-        }
+        cur_start_pos  = (total_pos <= mow_path_new.path_len) ? cur_start_pos : cur_start_pos + (total_pos - mow_path_new.path_len); 
         LOGD("GetCurPathData mow_all_path.path_id[%lu] mow_all_path.path_len[%lu] mow_path_downsampling.path_len[%lu] mow_path_new.path_len[%lu] cur_start_pos[%lu] cur_send_pos[%lu]", \
             mow_all_path.path_id,mow_all_path.path_len,mow_path_downsampling.path_len,mow_path_new.path_len,cur_start_pos,cur_send_pos);
-
+        
+        // 记录pathid对应的当前路径坐标的索引；
+        auto it = pathid_curpose_map.find(mow_path_new.path_id);
+        if (it == pathid_curpose_map.end()) {
+            pathid_curpose_map.insert({mow_path_new.path_id,cur_start_pos});
+        } else {
+            pathid_curpose_map[mow_path_new.path_id] = cur_start_pos;
+        }
+        
         LdPathDataHead s3_file_head;
         s3_file_head.head_len       = sizeof(LdPathDataHead);
         s3_file_head.version        = LD_PATH_DATA_HEAD_VERSION;
@@ -388,7 +402,6 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         s3_file_head.total_pos      = cur_send_pos;
         s3_file_head.start_pos      = cur_start_pos;
         s3_file_head.path_id        = mow_path_new.path_id;
-        last_start_pos_             = cur_start_pos;
         // 路径点序列化
         std::vector<char> lz4_buffer;
         std::vector<char> base64_buffer;
