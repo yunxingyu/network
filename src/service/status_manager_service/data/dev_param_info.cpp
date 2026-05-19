@@ -582,7 +582,7 @@ void init_fw_version() {
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BOARD_COLLECTOR_VERINFO_FB, &collector_board_info);
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_LIDAR_INFO_FB, &lidar_info);
 
-    fw_version.system_version   = system_version;
+    fw_version.system_version   = "0.0.2";
     fw_version.image_version    = image_version;
     fw_version.main_board       = McuVersionConver(main_board_info.app_version);
     fw_version.exten_board      = McuVersionConver(exten_board_info.app_version);

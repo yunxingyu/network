@@ -11,6 +11,8 @@
 #include <filesystem>
 #include <iostream>
 
+#include <aws/crt/Api.h>
+
 namespace fs = std::filesystem;
 
 namespace AwsS3 {
@@ -168,6 +170,12 @@ namespace AwsS3 {
             return -1;
         }
 
+        // STS方式
+        if (upload_file_req.auth_mode == S3Protocol::AUTH_MODE_STS) {
+            return UploadFileBySts(param, file_path, timeout);
+        }
+
+        // 预链接方式（默认）
         // 仅在获取预链接时加锁，传输阶段支持多线程并发
         S3Param s3_data;
         {
@@ -205,6 +213,12 @@ namespace AwsS3 {
             return -1;
         }
 
+        // STS方式
+        if (upload_file_req.auth_mode == S3Protocol::AUTH_MODE_STS) {
+            return UploadDataBySts(param, data, len, timeout);
+        }
+
+        // 预链接方式（默认）
         S3Param s3_data;
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -244,6 +258,12 @@ namespace AwsS3 {
             return -1;
         }
 
+        // STS方式
+        if (download_file_req.auth_mode == S3Protocol::AUTH_MODE_STS) {
+            return DownloadFileBySts(param, timeout, call_back);
+        }
+
+        // 预链接方式（默认）
         if (download_file_req.is_silent == 1) {
             std::lock_guard<std::mutex> lock(mutex_);
             AwsS3::S3StsParam stru_sts_param;
@@ -455,7 +475,7 @@ namespace AwsS3 {
         if (FileUtils::FileDirExists(MOW_RECORD_FILE_TMP_DIR) == true) {
             FileUtils::RemoveDir(MOW_RECORD_FILE_TMP_DIR);
         }
-        
+
         if (find_ok == false) {
             LOGE("find record_data failed");
             return false;
@@ -465,7 +485,7 @@ namespace AwsS3 {
         try {
             LOGD("Parsing JSON param: %s", param.c_str());
             nlohmann::json json_param = nlohmann::json::parse(param);
-            
+
             // 检查是否有嵌套的 mow_record_data 结构
             if (json_param.contains("mow_record_data")) {
                 LOGD("Found nested mow_record_data structure");
@@ -504,5 +524,271 @@ namespace AwsS3 {
         int ret = client.SendPostRequest(record_url, {}, query_param.dump(), response_param, 30, "");
         LOGD("SendMowRecordData: ret[%d], record_url[%s], sn[%s], param[%s]", ret, record_url.c_str(), sn.c_str(), response_param.c_str());
         return ret == 0 ? true : false;
+    }
+
+    // ========== STS方式实现 ==========
+
+    std::shared_ptr<S3StsClient> AwsS3Platform::GetStsClient(const ArnInfo& arn_info) {
+        bool is_device = (&arn_info == &device_arn_);
+        auto& client = is_device ? device_sts_client_ : log_sts_client_;
+
+        if (client) {
+            return client;
+        }
+
+        client = std::make_shared<S3StsClient>();
+        StsConfig config;
+        config.access_key_id = arn_info.access_key_id;
+        config.secret_access_key = arn_info.secret_access_key;
+        config.session_token = arn_info.session_token;
+        config.region = arn_info.region;
+        config.bucket = arn_info.bucket;
+
+        if (!client->Init(config)) {
+            LOGE("GetStsClient: init failed, bucket=%s", arn_info.bucket.c_str());
+            client.reset();
+            return nullptr;
+        }
+        LOGI("GetStsClient: created client for bucket=%s, region=%s",
+             arn_info.bucket.c_str(), arn_info.region.c_str());
+        return client;
+    }
+
+    bool AwsS3Platform::RequestStsArn() {
+        Net::HttpClient client;
+        std::string url_prefix = MachineInfo::url_prefix;
+        std::string sn = MachineInfo::dev_sn;
+        std::string verification_token = HttpUtil::get_ld_token(sn);
+
+        nlohmann::json query_param = {{"sn", sn}, {"verification_token", verification_token}};
+        std::string url = url_prefix + "device/v2/role/arn";
+        std::string response;
+
+        int ret = client.SendPostRequest(url, {}, query_param.dump(), response, 10, "");
+        LOGD("RequestStsArn: ret[%d], url[%s], response[%s]", ret, url.c_str(), response.c_str());
+
+        if (ret != 0) {
+            LOGE("RequestStsArn: HTTP request failed, ret=%d", ret);
+            return false;
+        }
+
+        return ParseStsArnResponse(response);
+    }
+
+    bool AwsS3Platform::ParseStsArnResponse(const std::string& response) {
+        try {
+            nlohmann::json json_param = nlohmann::json::parse(response);
+
+            if (json_param.contains("code") && json_param["code"] != 0) {
+                LOGE("ParseStsArnResponse: server error, code=%d, response=%s",
+                     json_param["code"].get<int>(), response.c_str());
+                return false;
+            }
+
+            if (!json_param.contains("data")) {
+                LOGE("ParseStsArnResponse: missing data field, response=%s", response.c_str());
+                return false;
+            }
+
+            auto& data = json_param["data"];
+            uint64_t now = GetSystemTickSec();
+
+            auto parse_arn = [&](const std::string& key, ArnInfo& arn) -> bool {
+                if (!data.contains(key)) {
+                    LOGE("ParseStsArnResponse: missing %s", key.c_str());
+                    return false;
+                }
+                auto& j = data[key];
+                arn.access_key_id = j.value("access_key_id", "");
+                arn.secret_access_key = j.value("secret_access_key", "");
+                arn.session_token = j.value("session_token", "");
+                arn.region = j.value("region_id", "");
+                arn.bucket = j.value("bucket_name", "");
+                arn.dirs.clear();
+                if (j.contains("dir") && j["dir"].is_object()) {
+                    for (auto& [k, v] : j["dir"].items()) {
+                        if (v.is_string()) {
+                            arn.dirs[k] = v.get<std::string>();
+                        }
+                    }
+                }
+                if (arn.access_key_id.empty() || arn.secret_access_key.empty() || arn.bucket.empty()) {
+                    LOGE("ParseStsArnResponse: %s missing required fields", key.c_str());
+                    return false;
+                }
+                return true;
+            };
+
+            if (!parse_arn("device_arn", device_arn_)) return false;
+            if (!parse_arn("log_arn", log_arn_)) return false;
+
+            uint64_t duration = data.value("duration_seconds", 3600);
+            arn_expire_time_ = now + duration;
+            LOGI("ParseStsArnResponse: device_bucket=%s, log_bucket=%s, dirs_count=%zu/%zu, expire_at=%lu",
+                 device_arn_.bucket.c_str(), log_arn_.bucket.c_str(),
+                 device_arn_.dirs.size(), log_arn_.dirs.size(), arn_expire_time_);
+            return true;
+        } catch (nlohmann::json::parse_error& e) {
+            LOGE("ParseStsArnResponse: JSON parse error: %s", e.what());
+            return false;
+        } catch (std::exception& e) {
+            LOGE("ParseStsArnResponse: exception: %s", e.what());
+            return false;
+        }
+    }
+
+    bool AwsS3Platform::RefreshStsArnIfNeeded() {
+        // 提前5分钟刷新
+        if (arn_expire_time_ == 0 || GetSystemTickSec() + 300 >= arn_expire_time_) {
+            LOGI("RefreshStsArnIfNeeded: STS ARN expired or not fetched, refreshing...");
+            if (RequestStsArn()) {
+                // 凭证已更新，清除旧client以使用新凭证
+                device_sts_client_.reset();
+                log_sts_client_.reset();
+                return true;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    std::pair<const AwsS3Platform::ArnInfo*, std::string> AwsS3Platform::ResolveArnAndDir(
+        const std::string& category, const std::string& sub_category) {
+        if (category == "log") {
+            if (sub_category == "picture") {
+                return {&device_arn_, device_arn_.dirs.count("image") ? device_arn_.dirs["image"] : ""};
+            }
+            return {&log_arn_, log_arn_.dirs.count("device") ? log_arn_.dirs["device"] : ""};
+        }
+        if (category == "record") {
+            return {&device_arn_, device_arn_.dirs.count("record") ? device_arn_.dirs["record"] : ""};
+        }
+        // 默认分支: category="device" 时使用设备数据目录前缀
+        // 注意: sub_category 在此分支中未参与dir_prefix拼接，子目录路径需包含在 file_name 中
+        return {&device_arn_, device_arn_.dirs.count("device") ? device_arn_.dirs["device"] : ""};
+    }
+
+    int AwsS3Platform::UploadFileBySts(const std::string& param, const std::string& file_path, int timeout) {
+        S3Protocol::UploadFileRequest req;
+        try {
+            req = nlohmann::json::parse(param);
+        } catch (nlohmann::json::parse_error &e) {
+            LOGE("UploadFileBySts: parse param failed: %s", e.what());
+            return -1;
+        }
+
+        std::string bucket;
+        std::string key;
+        std::shared_ptr<S3StsClient> client;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (!RefreshStsArnIfNeeded()) {
+                LOGE("UploadFileBySts: failed to refresh STS ARN");
+                return -1;
+            }
+
+            auto arn_dir = ResolveArnAndDir(req.category, req.sub_category);
+            const ArnInfo* arn_info = arn_dir.first;
+            const std::string& dir_prefix = arn_dir.second;
+            if (!arn_info || dir_prefix.empty()) {
+                LOGE("UploadFileBySts: failed to resolve ARN for category=%s, sub_category=%s",
+                     req.category.c_str(), req.sub_category.c_str());
+                return -1;
+            }
+
+            client = GetStsClient(*arn_info);
+            if (!client) {
+                return -1;
+            }
+
+            bucket = arn_info->bucket;
+            key = dir_prefix + req.file_name;
+        }
+
+        LOGI("UploadFileBySts: bucket=%s, key=%s, file=%s", bucket.c_str(), key.c_str(), file_path.c_str());
+        return client->UploadFile(bucket, key, file_path, timeout);
+    }
+
+    int AwsS3Platform::UploadDataBySts(const std::string& param, const char* data, long len, int timeout) {
+        S3Protocol::UploadFileRequest req;
+        try {
+            req = nlohmann::json::parse(param);
+        } catch (nlohmann::json::parse_error &e) {
+            LOGE("UploadDataBySts: parse param failed: %s", e.what());
+            return -1;
+        }
+
+        std::string bucket;
+        std::string key;
+        std::shared_ptr<S3StsClient> client;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (!RefreshStsArnIfNeeded()) {
+                LOGE("UploadDataBySts: failed to refresh STS ARN");
+                return -1;
+            }
+
+            auto arn_dir = ResolveArnAndDir(req.category, req.sub_category);
+            const ArnInfo* arn_info = arn_dir.first;
+            const std::string& dir_prefix = arn_dir.second;
+            if (!arn_info || dir_prefix.empty()) {
+                LOGE("UploadDataBySts: failed to resolve ARN for category=%s, sub_category=%s",
+                     req.category.c_str(), req.sub_category.c_str());
+                return -1;
+            }
+
+            client = GetStsClient(*arn_info);
+            if (!client) {
+                return -1;
+            }
+
+            bucket = arn_info->bucket;
+            key = dir_prefix + req.file_name;
+        }
+
+        LOGI("UploadDataBySts: bucket=%s, key=%s, len=%ld", bucket.c_str(), key.c_str(), len);
+        return client->UploadData(bucket, key, data, len, timeout);
+    }
+
+    int AwsS3Platform::DownloadFileBySts(const std::string& param, int timeout, std::function<void(int)> call_back) {
+        S3Protocol::DownLoadFileRequest req;
+        try {
+            req = nlohmann::json::parse(param);
+        } catch (nlohmann::json::parse_error &e) {
+            LOGE("DownloadFileBySts: parse param failed: %s", e.what());
+            return -1;
+        }
+
+        std::string bucket;
+        std::string key;
+        std::string file_path = req.file_path;
+        std::shared_ptr<S3StsClient> client;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (!RefreshStsArnIfNeeded()) {
+                LOGE("DownloadFileBySts: failed to refresh STS ARN");
+                return -1;
+            }
+
+            auto arn_dir = ResolveArnAndDir(req.category, req.sub_category);
+            const ArnInfo* arn_info = arn_dir.first;
+            const std::string& dir_prefix = arn_dir.second;
+            if (!arn_info || dir_prefix.empty()) {
+                LOGE("DownloadFileBySts: failed to resolve ARN for category=%s, sub_category=%s",
+                     req.category.c_str(), req.sub_category.c_str());
+                return -1;
+            }
+
+            client = GetStsClient(*arn_info);
+            if (!client) {
+                return -1;
+            }
+
+            bucket = arn_info->bucket;
+            key = dir_prefix + req.file_name;
+        }
+
+        LOGI("DownloadFileBySts: bucket=%s, key=%s, save=%s", bucket.c_str(), key.c_str(), file_path.c_str());
+        return client->DownloadFile(bucket, key, file_path, timeout, call_back);
     }
 }

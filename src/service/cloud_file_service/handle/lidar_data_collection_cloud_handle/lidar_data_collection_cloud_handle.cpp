@@ -91,6 +91,7 @@ bool LidarDataCollectionCloudHandle::TryUploadLidarFile(const std::string& local
     upload_request.sub_category = "device";
     upload_request.file_type = "lidar_data_collection";
     upload_request.category = "log";
+    upload_request.auth_mode = S3Protocol::AUTH_MODE_STS;
 
     char remote_path[512] = {0}; // 文件名长度不会超出512 bytes；
     snprintf(remote_path, sizeof(remote_path), "%s/%02d%02d%02d/lidar_data_collection/%s",
