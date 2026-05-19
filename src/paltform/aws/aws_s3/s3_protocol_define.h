@@ -39,7 +39,7 @@ struct DownLoadFileRequest {
     std::string category;       //s3文件服务 桶名称
     std::string sub_category;   //s3文件服务 子目录
     std::string file_name;      //s3文件服务 文件路径如 2024-08-24/test.log
-    int auth_mode = AUTH_MODE_PRESIGN_URL; // 认证模式 0-预链接 1-STS
+    int auth_mode = AUTH_MODE_STS; // 认证模式 0-预链接 1-STS（默认STS）
 };
 
 inline void to_json(nlohmann::json& j, const DownLoadFileRequest& req) {
@@ -58,7 +58,7 @@ inline void from_json(const nlohmann::json& j, DownLoadFileRequest& req) {
     if (j.contains("auth_mode")) {
         j.at("auth_mode").get_to(req.auth_mode);
     } else {
-        req.auth_mode = AUTH_MODE_PRESIGN_URL;
+        req.auth_mode = AUTH_MODE_STS;
     }
 }
 

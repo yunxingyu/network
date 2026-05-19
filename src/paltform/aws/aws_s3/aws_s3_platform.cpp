@@ -527,16 +527,22 @@ namespace AwsS3 {
     }
 
     // ========== STS方式实现 ==========
-
     std::shared_ptr<S3StsClient> AwsS3Platform::GetStsClient(const ArnInfo& arn_info) {
-        bool is_device = (&arn_info == &device_arn_);
-        auto& client = is_device ? device_sts_client_ : log_sts_client_;
-
-        if (client) {
-            return client;
+        std::shared_ptr<S3StsClient>* client_ptr = nullptr;
+        if (&arn_info == &device_arn_) {
+            client_ptr = &device_sts_client_;
+        } else if (&arn_info == &log_arn_) {
+            client_ptr = &log_sts_client_;
+        } else {
+            LOGE("GetStsClient: unknown ARN");
+            return nullptr;
         }
 
-        client = std::make_shared<S3StsClient>();
+        if (*client_ptr) {
+            return *client_ptr;
+        }
+
+        *client_ptr = std::make_shared<S3StsClient>();
         StsConfig config;
         config.access_key_id = arn_info.access_key_id;
         config.secret_access_key = arn_info.secret_access_key;
@@ -544,14 +550,14 @@ namespace AwsS3 {
         config.region = arn_info.region;
         config.bucket = arn_info.bucket;
 
-        if (!client->Init(config)) {
+        if (!(*client_ptr)->Init(config)) {
             LOGE("GetStsClient: init failed, bucket=%s", arn_info.bucket.c_str());
-            client.reset();
+            client_ptr->reset();
             return nullptr;
         }
         LOGI("GetStsClient: created client for bucket=%s, region=%s",
              arn_info.bucket.c_str(), arn_info.region.c_str());
-        return client;
+        return *client_ptr;
     }
 
     bool AwsS3Platform::RequestStsArn() {
@@ -604,6 +610,10 @@ namespace AwsS3 {
                 arn.session_token = j.value("session_token", "");
                 arn.region = j.value("region_id", "");
                 arn.bucket = j.value("bucket_name", "");
+                // region 为空时使用 data 级别的 region_id
+                if (arn.region.empty()) {
+                    arn.region = data.value("region_id", "");
+                }
                 arn.dirs.clear();
                 if (j.contains("dir") && j["dir"].is_object()) {
                     for (auto& [k, v] : j["dir"].items()) {
@@ -663,8 +673,12 @@ namespace AwsS3 {
         if (category == "record") {
             return {&device_arn_, device_arn_.dirs.count("record") ? device_arn_.dirs["record"] : ""};
         }
-        // 默认分支: category="device" 时使用设备数据目录前缀
-        // 注意: sub_category 在此分支中未参与dir_prefix拼接，子目录路径需包含在 file_name 中
+        if (category == "firmware") {
+            std::string prefix = device_arn_.dirs.count("firmware") ? device_arn_.dirs["firmware"] : "firmware/";
+            LOGI("ResolveArnAndDir: firmware using device_arn, bucket=%s, prefix=%s",
+                 device_arn_.bucket.c_str(), prefix.c_str());
+            return {&device_arn_, prefix};
+        }
         return {&device_arn_, device_arn_.dirs.count("device") ? device_arn_.dirs["device"] : ""};
     }
 
@@ -759,6 +773,36 @@ namespace AwsS3 {
             return -1;
         }
 
+        // file_name 缺失时，从 url 中提取 S3 对象路径
+        std::string effective_file_name = req.file_name;
+        if (effective_file_name.empty() && !req.url.empty()) {
+            std::string path = req.url;
+            size_t proto_end = path.find("://");
+            if (proto_end != std::string::npos) {
+                size_t path_start = path.find('/', proto_end + 3);
+                if (path_start != std::string::npos) {
+                    path = path.substr(path_start + 1); // 去掉开头的 /
+                } else {
+                    path.clear();
+                }
+            }
+            // 去掉 query string
+            size_t query_pos = path.find('?');
+            if (query_pos != std::string::npos) {
+                path = path.substr(0, query_pos);
+            }
+            effective_file_name = path;
+            LOGI("DownloadFileBySts: extracted file_name from url: %s", effective_file_name.c_str());
+        }
+
+        if (effective_file_name.empty()) {
+            LOGE("DownloadFileBySts: file_name is empty and url has no valid path");
+            return -1;
+        }
+
+        // category 为空时使用默认 device 桶
+        std::string category = req.category.empty() ? std::string("device") : req.category;
+
         std::string bucket;
         std::string key;
         std::string file_path = req.file_path;
@@ -770,12 +814,12 @@ namespace AwsS3 {
                 return -1;
             }
 
-            auto arn_dir = ResolveArnAndDir(req.category, req.sub_category);
+            auto arn_dir = ResolveArnAndDir(category, req.sub_category);
             const ArnInfo* arn_info = arn_dir.first;
             const std::string& dir_prefix = arn_dir.second;
             if (!arn_info || dir_prefix.empty()) {
                 LOGE("DownloadFileBySts: failed to resolve ARN for category=%s, sub_category=%s",
-                     req.category.c_str(), req.sub_category.c_str());
+                     category.c_str(), req.sub_category.c_str());
                 return -1;
             }
 
@@ -785,7 +829,7 @@ namespace AwsS3 {
             }
 
             bucket = arn_info->bucket;
-            key = dir_prefix + req.file_name;
+            key = dir_prefix + effective_file_name;
         }
 
         LOGI("DownloadFileBySts: bucket=%s, key=%s, save=%s", bucket.c_str(), key.c_str(), file_path.c_str());
