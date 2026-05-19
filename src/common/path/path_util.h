@@ -9,7 +9,7 @@
 #include <navi_stat.h>
 #include "data_common.h"
 #include "map_data.h"
-
+#include <utility>
 #pragma pack(push, 1)
 
 #define MNT_UDISK_MP_DATA           "/mnt/UDISK/mp_data/"
@@ -139,9 +139,9 @@ public:
     uint32_t last_start_pos_ {0};
     uint32_t last_all_path_point_len_ {0};
     uint64_t last_path_id_{0},new_path_id_{0};
-    uint32_t start_send_pos_ {0};
+    uint32_t start_send_pos_ {0},record_cur_pos_base_{0};
     std::string last_path_str;
-    std::map<uint64_t,uint32_t> pathid_curpose_map;
+    std::map<uint64_t, std::pair<uint32_t, uint32_t>> pathid_curpose_map_;
 
     /**
      * @brief 蓝牙发送割草路径获取接口
