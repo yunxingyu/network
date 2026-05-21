@@ -292,7 +292,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime &data) {
             std::string time_str = json_data.dump();
             EventBusService::Instance()->SendEvent(EV_APP_SET_SYSTEM_TIME, time_str.c_str(), time_str.size());
         }
-    } catch (nlohmann::json::parse_error &e) {
+    } catch (nlohmann::json::exception &e) {
         LOGE("exec_handle LocalTime json parse error:%s", e.what());
         return -1;
     }

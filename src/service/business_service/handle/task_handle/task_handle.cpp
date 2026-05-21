@@ -203,7 +203,7 @@ int TaskHandle::StartNavTask(LDCtrlCmd::MowPoint& data)
         std::string str_json_data = json_data.dump();
         EventBusService::Instance()->SendEvent(EV_START_GO_TARGET_POINT_CMD, str_json_data.c_str(), str_json_data.length());
         DevModelStatus::update_point_xy(data.x, data.y);
-    } catch (const nlohmann::json::parse_error &e) {
+    } catch (const nlohmann::json::exception &e) {
         LOGE("mow_point json parse error:%s", e.what());
         return -1;
     }
@@ -217,7 +217,7 @@ int TaskHandle::StartRegionMowTask(std::string& data)
         LOGD("EV_START_AUTO_ZONE_MOW_CMD str_json_data[%s]",data.c_str());
         EventBusService::Instance()->SendEvent(EV_START_AUTO_ZONE_MOW_CMD, data.c_str(), data.length());
         DevModelStatus::region_area = data;
-    } catch (const nlohmann::json::parse_error &e) {
+    } catch (const nlohmann::json::exception &e) {
         LOGE("mow_point json parse error:%s", e.what());
         return -1;
     }
@@ -262,7 +262,7 @@ int TaskHandle::DeleteSubMap(LDCtrlCmd::DeleteSubMap& data) {
         nlohmann::json json_data = data;
         std::string str_json_data = json_data.dump();
         EventBusService::Instance()->SendEvent(EV_APP_DELETE_SUB_REGION, str_json_data.c_str(), str_json_data.length());
-    } catch (const nlohmann::json::parse_error &e) {
+    } catch (const nlohmann::json::exception &e) {
         LOGE("delete_sub_map json parse error:%s", e.what());
         return -1;
     }

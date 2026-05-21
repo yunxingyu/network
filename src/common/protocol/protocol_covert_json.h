@@ -13,7 +13,7 @@ using namespace LDCtrlCmd;
         nlohmann::json root_json = nlohmann::json::parse(str_data); \
         protocol_data = root_json; \
     } \
-    catch (nlohmann::json::parse_error& e){ \
+    catch (nlohmann::json::exception& e){ \
         LOGE("parse service protocol error: %s", e.what()); \
         return false; \
     } \
@@ -176,7 +176,7 @@ public:
             }
             return true;
         }
-        catch (nlohmann::json::parse_error& e){
+        catch (nlohmann::json::exception& e){
             std::cout << "parse service param protocol error: " << e.what() << std::endl;
         }
         LOGE("covert_to_protocol error recv msg: [%s]", data);
@@ -205,7 +205,7 @@ public:
                 }
             }
             return true;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             std::cout << "parse service param protocol error: " << e.what() << std::endl;
         }
         LOGE("covert_to_protocol error recv msg: [%s]", data);
@@ -243,7 +243,7 @@ public:
                 nlohmann::json root_json = nlohmann::json::parse(data);
                 protocol_data.task_data.mow_area_ids = root_json.dump();
                 LOGD("mow_area_ids: %s", root_json.dump().c_str());
-            }catch (nlohmann::json::parse_error& e){
+            }catch (nlohmann::json::exception& e){
                 std::cout << "parse service task protocol error: " << e.what() << std::endl;
                 return false;
             }
@@ -268,7 +268,7 @@ public:
             try{
                 nlohmann::json root_json = nlohmann::json::parse(data);
                 protocol_data.task_data.mow_point = root_json;
-            }catch (nlohmann::json::parse_error& e){
+            }catch (nlohmann::json::exception& e){
                 std::cout << "parse service task protocol error: " << e.what() << std::endl;
                 return false;
             }
@@ -296,7 +296,7 @@ public:
             try{
                 nlohmann::json root_json = nlohmann::json::parse(data);
                 protocol_data.task_data.mow_area_ids = root_json.dump();
-            }catch (nlohmann::json::parse_error& e){
+            }catch (nlohmann::json::exception& e){
                 std::cout << "TaskCtrlCmd::START_REGION_MOW parse service task protocol error: " << e.what() << std::endl;
                 return false;
             }
@@ -309,7 +309,7 @@ public:
             try {
                 nlohmann::json root_json = nlohmann::json::parse(data);
                 protocol_data.task_data.delete_sub_map = root_json;
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 LOGE("parse service DeleteSubMap protocol error: %s", e.what());
                 return false;
             }
@@ -341,7 +341,7 @@ public:
                 if (root_json.contains("timestamp")) {
                     protocol_data.timestamp = root_json["timestamp"].get<int>();
                 }
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 LOGE("parse service MappingCtrl protocol error: %s", e.what());
                 return false;
             }
@@ -373,7 +373,7 @@ public:
                 if (root_json.contains("dump_grass_areas")) {
                     protocol_data.dump_grass_areas = root_json["dump_grass_areas"].get<std::vector<MapAreaJson::DumpArea>>();
                 }
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 LOGE("parse service DumpMappingCtrl protocol error: %s", e.what());
                 return false;
             }
@@ -402,7 +402,7 @@ public:
                 if (root_json.contains("timestamp")) {
                     protocol_data.timestamp = root_json["timestamp"].get<int>();
                 }
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 std::cout << "parse service ForbidMappingCtrl protocol error: " << e.what() << std::endl;
                 return false;
             }
@@ -459,7 +459,7 @@ public:
                 if (root_json.contains("id")) {
                     protocol_data.id = root_json["id"].get<std::vector<int>>();
                 }
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 LOGE("parse service BridgeMappingCtrl protocol error: %s", e.what());
                 return false;
             }
@@ -498,7 +498,7 @@ public:
                 if (root_json.contains("points")) {
                     protocol_data.points = root_json["points"].get<std::vector<std::array<int, 2>>>();
                 }
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 LOGE("parse service BorderMappingCtrl protocol error: %s", e.what());
                 return false;
             }
@@ -675,7 +675,7 @@ public:
                 protocol_data.child_lock_switch = root_json["child_lock_switch"].get<int>();
             }
             return true;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             LOGE("covert_to_protocol recv DeviceConfig msg[%s], error[%s]", data, e.what());
         }
         return false;
@@ -692,7 +692,7 @@ public:
                 protocol_data.fourg_switch = root_json["fourg_switch"].get<int>();
             }
             return true;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             LOGE("covert_to_protocol recv NetConfig msg[%s], error[%s]", data, e.what());
         }
         return false;
@@ -720,7 +720,7 @@ public:
             }
 
             return true;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             LOGE("covert_to_protocol recv CtlRtkBaseSet msg[%s], error[%s]", data, e.what());
         }
         return false;
