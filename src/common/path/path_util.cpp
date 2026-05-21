@@ -193,7 +193,7 @@ bool PathUtil::GetMowPathData(uint32_t increment, std::string& str_path) {
     uint32_t cur_start_pos = (total_pos <= increment) ? 0 : total_pos - mow_path_.path_len; // 计算起始点位在总点位中的排序 = 获取全部路径点 - 发送路径点个数
 
     if (last_start_pos != 0 && last_start_pos == cur_start_pos) {
-        LOGE("PathUtil::GetMowPathData last_start_pos[%lu] == cur_start_pos[%lu] !!!",last_start_pos,cur_start_pos);
+        // LOGE("PathUtil::GetMowPathData last_start_pos[%lu] == cur_start_pos[%lu] !!!",last_start_pos,cur_start_pos);
         return false;
     }
     LOGD("total_pos:%d,total_pos_old:%d,total_pos_new:%d,last_start_pos:%d,last_send_pos:%d,cur_start_pos:%d,cur_send_pos:%d,shmpath_len:%d",
@@ -253,9 +253,7 @@ void PathUtil::LogCoordinate(MowPath& mow_path, const std::string& tag) {
     static uint32_t last_path_len = 0;
     static uint64_t last_path_id = 0;
     static std::string last_tag;
-    LOGD("[%s]path_id[%lu],path_len[%lu]\n", tag.c_str(), mow_path.path_id, mow_path.path_len);
-
-    // 特定设备状态下不打印详细点坐标
+    
     if (DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::IDLE ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::PAUSE ||
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE ||
@@ -265,6 +263,7 @@ void PathUtil::LogCoordinate(MowPath& mow_path, const std::string& tag) {
         DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::SHUTDOWN) {
         return;
     }
+    LOGD("[%s]path_id[%lu],path_len[%lu]\n",tag.c_str(),mow_path.path_id,mow_path.path_len);
 
     // 减少重复打印：路径长度、ID 和 tag 均未变化时跳过
     if (last_path_len == mow_path.path_len && last_path_id == mow_path.path_id && last_tag == tag) {
