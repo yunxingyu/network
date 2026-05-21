@@ -784,7 +784,7 @@ int MapHandle::exec_handle(LDCtrlCmd::MultiMapCtl data) {
                     std::ifstream area_file(MULTI_MAP_LIST_INFO);
                     area_file >> root_json;
                     area_file.close();
-                } catch (nlohmann::json::parse_error &e) {
+                } catch (nlohmann::json::exception &e) {
                     LOGE("parse get remote forbid data error");
                     root_json = {{"map_list", nlohmann::json::array()}};
                 }

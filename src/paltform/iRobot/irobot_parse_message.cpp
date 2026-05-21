@@ -44,7 +44,7 @@ ParseResult iRobotMessageParser::ParseiRobotMessage(const std::string& json_str)
         LOGD("Parsed message - command: %s, data: %s", command.c_str(), data.dump().c_str());
         return ParseResult(true, command, data);
         
-    } catch (const nlohmann::json::parse_error& e) {
+    } catch (const nlohmann::json::exception& e) {
         LOGE("JSON parse error: %s", e.what());
         return ParseResult(false, "", {}, "JSON parse error: " + std::string(e.what()));
     } catch (const std::exception& e) {

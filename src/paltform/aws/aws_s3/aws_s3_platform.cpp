@@ -163,7 +163,7 @@ namespace AwsS3 {
         try {
             nlohmann::json json_param = nlohmann::json::parse(param);
             upload_file_req = json_param;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             std::cout << "parse upload param" << e.what() << std::endl;
             return -1;
         }
@@ -200,7 +200,7 @@ namespace AwsS3 {
         try {
             nlohmann::json json_param = nlohmann::json::parse(param);
             upload_file_req = json_param;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             std::cout << "parse upload param" << e.what() << std::endl;
             return -1;
         }
@@ -239,7 +239,7 @@ namespace AwsS3 {
         try {
             nlohmann::json json_param = nlohmann::json::parse(param);
             download_file_req = json_param;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             std::cout << "parse down param" << e.what() << std::endl;
             return -1;
         }
@@ -335,7 +335,7 @@ namespace AwsS3 {
             s3_data.date        = json_param["data"]["fields"]["x-amz-date"].get<std::string>();
             s3_data.signature   = json_param["data"]["fields"]["x-amz-signature"].get<std::string>();
             s3_data.url         = json_param["data"]["url"];
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             LOGD("parse s3 sts param param = [%s] parse_error:[%s]", param.c_str(), e.what());
             return false;
         }
@@ -419,7 +419,7 @@ namespace AwsS3 {
 
             MachineInfo::url_prefix = url;
 
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             LOGD("parse s3 sts param param = [%s] parse_error:[%s]", response_param.c_str(), e.what());
             return false;
         }

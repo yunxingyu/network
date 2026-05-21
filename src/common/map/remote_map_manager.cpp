@@ -106,7 +106,7 @@ void RemoteMapManager::DeleteMap()
     }
     FileUtils::CreateEmptyFile(AREA_SETTING);
     FileUtils::WriteBinaryFile(AREA_SETTING, area_info_json.c_str(), area_info_json.length());
-
+    
     LOGD("RemoteMapManager::DeleteMap(): DELETED REMOTE_FORBID_AREA");
     if (FileUtils::FileExist(REMOTE_FORBID_AREA) == false) {
         FileUtils::CreateEmptyFile(REMOTE_FORBID_AREA);
@@ -859,7 +859,7 @@ void RemoteMapManager::GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
         std::ifstream area_file(AREA_SETTING);
         area_file >> root_json;
         area_file.close();
-    } catch (nlohmann::json::parse_error &e) {
+    } catch (nlohmann::json::exception &e) {
         LOGE("parse get remote forbid data error");
         root_json = {{"remote_forbid_areas", nlohmann::json::array()},
                      {"forbid_areas", nlohmann::json::array()}, 
@@ -917,7 +917,7 @@ void RemoteMapManager::GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_i
         LOGD("RemoteMapManager::GetMapRidAreaInfo ridable_areas:%s",j.dump().c_str());
 
         area_file.close();
-    } catch (nlohmann::json::parse_error &e) {
+    } catch (nlohmann::json::exception &e) {
         LOGE("parse get rid_area data error");
         root_json["ridable_areas"] = nlohmann::json::array();
     }
