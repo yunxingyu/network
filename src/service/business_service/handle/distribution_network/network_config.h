@@ -59,6 +59,8 @@ typedef enum {
 #define SETUP_4G_CMD    "/oem/bin/4g_setup.sh &"
 
 #define POOR_WIFI_RSSI_TIMES    30
+#define GOOD_WIFI_RSSI_TIMES    30
+#define CONNECT_4G_TIMEOUT_MS   (5 * 1000 * 60)
 #define ERROR_4G_TIME   30 * 1000   // WiFi与路由断开连接，4G异常
 #define WIFI_NO_NET_TIMES   2           // 检测路由无网络
 #define CHECK_WIFI_TIME     30 * 1000   // 检测路由是否有网络间隔时间 单位[ms]
