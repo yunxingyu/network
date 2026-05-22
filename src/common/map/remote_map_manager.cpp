@@ -1156,67 +1156,55 @@ std::string RemoteMapManager::GetAreaId() {
     return map_area_info.area_id;
 }
 
-void RemoteMapManager::NaviUpdateParam(void){
+void RemoteMapManager::NaviUpdateParam(void) {
     MapAreaJson::MapAreaInfo map_area_info;
     RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
-    
-    // 更新分区id
-    auto region_areas = map_area_info.region_areas;
-    for(auto area : region_areas){
-        bool is_find_id = false;
-        int id = SHM_NAVIMAP->GetCurID(area.x,area.y);
-        LOGD("region_areas x:%d,y:%d,id:%d", area.x, area.y, id);
-        if (id >= 0 && id <= 99) {
-            area.id = id;
-            for(auto &target_element : map_area_info.region_areas){
-                if(target_element.id == id){
-                    is_find_id = true;
-                    target_element = area; // 这里进行更新。
-                    break;
-                }
-            }
-        }
-        if(!is_find_id){
-            map_area_info.region_areas.push_back(area);
-            LOGI("region_areas id need update.  id = %d", id);
-        }else{
-            LOGI("region_areas id is exist, need update.  id = %d", id);
-        }
-    } 
-    // 删除重复id
-    std::vector<MapAreaJson::RegionArea> tmp;
-    for (const auto &item : map_area_info.region_areas) {
-        int x = item.x;
-        int y = item.y;
-        int id = item.id;
-        LOGD("x:%d,y:%d,id:%d", x, y, id);
-        bool is_repeat = false;
-        for (const auto &item2 : tmp) {
-            int x2 = item2.x;
-            int y2 = item2.y;
-            int id2 = item2.id;     
-            LOGD("x2:%d,y2:%d,id2:%d", x2, y2, id2);
-            if (id == id2 && (x != x2 || y != y2)) {
-                is_repeat = true;
-                LOGD("has find id[%d] is repeat", id);
-                break;
-            }       
-        }
-        if (is_repeat == false) {
-            tmp.push_back(item);
+
+    // 1. 收集有效点（重新计算 id）
+    std::vector<MapAreaJson::RegionArea> valid_areas;
+    for (const auto& area : map_area_info.region_areas) {
+        int new_id = SHM_NAVIMAP->GetCurID(area.x, area.y);
+        LOGD("x:%d,y:%d,new_id:%d, old_id:%d", area.x, area.y, new_id, area.id);
+        if (new_id >= 0 && new_id <= 99) {
+            MapAreaJson::RegionArea new_area = area;
+            new_area.id = new_id;
+            valid_areas.push_back(new_area);
         }
     }
+
+    // 2. 去重（保留第一个出现的相同 id）
+    std::vector<MapAreaJson::RegionArea> unique_areas;
+    for (const auto& area : valid_areas) {
+        bool duplicate = false;
+        for (const auto& exist : unique_areas) {
+            if (exist.id == area.id && (exist.x != area.x || exist.y != area.y)) {
+                duplicate = true;
+                LOGD("duplicate id %d, discard (x=%d,y=%d)", area.id, area.x, area.y);
+                break;
+            }
+        }
+        if (!duplicate) {
+            unique_areas.push_back(area);
+        }
+    }
+
+    // 3. 更新时间戳
     char area_time_str[32] = {0};
     uint64_t now = GetSystemTick();
     tm *t = GetSystemLocalTime(now);
-    snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d",
+             t->tm_year + 1900, t->tm_mon + 1, t->tm_mday,
+             t->tm_hour, t->tm_min, t->tm_sec);
+
+    map_area_info.region_areas = unique_areas;
     map_area_info.area_id = std::string(area_time_str);
-    map_area_info.region_areas = tmp;
+
+    // 4. 保存
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-        FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
-        LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
+        FileParamInfo::cur_used_area_id = map_area_info.area_id;
+        LOGD("FileParamInfo::cur_used_area_id = %s", FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     } else {
         LOGE("NaviUpdateRidableBorderParam build iot map tar gz failed");
