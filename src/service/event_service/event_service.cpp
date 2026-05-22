@@ -1319,7 +1319,8 @@ void EventBusService::ev_navi_dump_grass_disable_region_handle(EvMsg& msg) {
                 if (target_id == disable_id) {
                     LOGD("===================== find dump_grass_id[%d] disable success!",disable_id);
                     // 失效对应的倒草区
-                    target_element->disable = true;
+                    // target_element->disable = true;
+                    target_element->disable = !target_element->disable;// 应规控要求，这里进行取反操作；
                 }
                 ++target_element;
             }
