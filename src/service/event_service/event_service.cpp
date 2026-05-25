@@ -355,13 +355,15 @@ void EventBusService::MowerStatusHandle() {
     }
 
     MapStatus::MappingTask task = MapStatus::current_mapping_task();
-    task.mapping_sub_state = (MOWER_SUB_STATUS)mow_status.sub_status;
-    task.mapping_type = (MS_SUB_TASK)mow_status.sub_task;
-    if (prev_mow_status.MowerStatus != (int)DevModelStatus::EU_DevModel::MAPPING && 
-        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING) {
-        // 其他任务切到建图任务，重新生成任务ID
+    if ((prev_mow_status.MowerStatus != (int)DevModelStatus::EU_DevModel::MAPPING && 
+        DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::MAPPING) || 
+        task.mapping_sub_state != (MOWER_SUB_STATUS)mow_status.sub_status) {
+        // 其他任务切到建图任务，,或者子状态改变，重新生成任务ID
         task.mapping_task_id = GetSystemTickMs();
     }
+    task.mapping_sub_state = (MOWER_SUB_STATUS)mow_status.sub_status;
+    task.mapping_type = (MS_SUB_TASK)mow_status.sub_task;
+
     if (prev_mow_status.MowerStatus == (int)DevModelStatus::EU_DevModel::MAPPING && 
         DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
         task.mapping_map_pending = 0;
