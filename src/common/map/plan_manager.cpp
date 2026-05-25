@@ -38,7 +38,7 @@ void PlanManager::GetPlanInfo(MapAreaJson::MapPlanInfo& plan_info) {
         plan_file >> root_json;
         plan_file.close();
         LOGD("GetPlanInfo TIMING_CONFIG[%s]",root_json.dump().c_str());
-    } catch (nlohmann::json::parse_error &e) {
+    } catch (nlohmann::json::exception &e) {
         LOGE("parse get %s data error", TIMING_CONFIG);
         root_json = {{"appointment", nlohmann::json::array()},
                      {"no_disturb", nlohmann::json::array()}};

@@ -767,6 +767,7 @@ void EventBusService::ev_mow_path_id_change_handle(EvMsg& msg) {
             DevModelStatus::pathid_type_map.insert({mow_path_id_pair.second,type}); //将path与task_type关联；
             DevModelStatus::pathid_type_map_mutx.unlock();
         }
+        PathUtil::Instance()->SetNewPathid(mow_path_id_pair.second);
         
         switch (type)
         {

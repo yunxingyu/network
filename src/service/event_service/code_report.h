@@ -208,6 +208,7 @@ const EV_ID iot_events_list[] = {
     EV_LDSLAM_MAP_STATUS_ERR,                  // 雷达埋点：建图报错
     EV_LDSLAM_SENSOR_LIDAR_LESS,               // 雷达埋点：雷达数据异常,雷达原始点云过少
     EV_ERROR_LIDAR_FAILURE_TIMEOUT,            // lidar失效超时
+    EV_NAVI_ELECTRONIC_BRIDGE_LENGTH_EXCEED_LIMIT, // 建电子桥超过最大电子桥长度限制
 };
 
 /**
@@ -288,6 +289,7 @@ const std::map<EV_ID, int> event_map {
     {EV_NAVI_DUMP_GRASS_FAIL,                   1068},      // 割草失败
     {EV_RAIN_WHEN_BUILD_MAP,                    1069},      // 建图过程中下雨
     {EV_WORK_MODE_CHANGE,                       1071},      // 工作模式改变
+    {EV_NAVI_ELECTRONIC_BRIDGE_LENGTH_EXCEED_LIMIT,  1072},      // 建电子桥超过最大电子桥长度限制
 };
 
 /**

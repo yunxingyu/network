@@ -9,7 +9,7 @@
 #include <navi_stat.h>
 #include "data_common.h"
 #include "map_data.h"
-
+#include <utility>
 #pragma pack(push, 1)
 
 #define MNT_UDISK_MP_DATA           "/mnt/UDISK/mp_data/"
@@ -134,6 +134,15 @@ public:
 
     bool GetZonePathData(uint32_t increment, std::string& str_path);
 
+    // 将GetMowPathData和GetZonePathData统一，合成一个函数；
+    bool GetCurPathData(uint32_t increment, std::string& str_path);
+    uint32_t last_start_pos_ {0};
+    uint32_t last_all_path_point_len_ {0};
+    uint64_t last_path_id_{0},new_path_id_{0};
+    uint32_t start_send_pos_ {0},record_cur_pos_base_{0};
+    std::string last_path_str;
+    std::map<uint64_t, std::pair<uint32_t, uint32_t>> pathid_curpose_map_;
+
     /**
      * @brief 蓝牙发送割草路径获取接口
      * 
@@ -171,6 +180,9 @@ public:
     bool GetMowRecordHistoryPathData(const ModMowRecordFb &mow_record_fb);
 
     void LogCoordinate(MowPath& mow_path,const std::string& tag);
+
+    void SetNewPathid(uint64_t path_id);
+
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()
