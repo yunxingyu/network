@@ -159,6 +159,7 @@ int ParamHandle::exec_handle(LDCtrlCmd::ParamSet& data)
         DevParamInfo::work_mode = value;
         nret = 1;
         LOGD("work_mode:%d", value);
+        EventBusService::Instance()->SendEvent(EV_WORK_MODE_CHANGE, &value, sizeof(value));
     }
     if (data.mow_collect) {
         if (data.mow_collect->mow_count) {
