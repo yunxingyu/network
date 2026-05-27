@@ -331,7 +331,7 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         }
         
         if (last_path_str.empty()) { // 减少日志打印
-            if (last_path_id_ != 0) {
+            if (last_path_id_ != 0 || last_all_path_point_len_ != 0)) {
                 LOGE("last_path_str is empty!");
             }
             return false;
