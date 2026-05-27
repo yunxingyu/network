@@ -495,9 +495,7 @@ namespace DevModelStatus {
                 curpath_json["time"] = GetSystemTickMs();
                 root_json.merge_patch({{"curpath", curpath_json}});
                 net_last_send_path_time = NowMs();
-            } else {
-                LOGE("GetCurPathData failed!");
-            }
+            } 
         }       
     }
 
