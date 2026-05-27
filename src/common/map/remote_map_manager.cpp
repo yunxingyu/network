@@ -113,6 +113,9 @@ void RemoteMapManager::DeleteMap()
     }
     std::string forbid_area_info_json = "{\"forbid_areas\":[]}";
     FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, forbid_area_info_json.c_str(), forbid_area_info_json.size());
+    LOGD("RemoteMapManager::DeleteMap(): clear active_area and region_area");
+    DevModelStatus::active_area = "{\"id\":[]}";
+    DevModelStatus::region_area = "{\"points\":[]}";
 }
 
 bool RemoteMapManager::LoadShmMapDataToFile(std::string& str_map_id)
