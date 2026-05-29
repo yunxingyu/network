@@ -279,7 +279,7 @@ void EventBusService::MessageProcessThread() {
             error_list.pop();
         }
 
-        SleepMs(1000);
+        SleepMs(50);
     }
 }
 
