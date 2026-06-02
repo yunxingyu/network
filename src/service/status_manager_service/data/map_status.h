@@ -63,7 +63,7 @@ struct MappingTask {
     int mapping_border_startable;           // 边界编辑是否可开始，0或1
     int mapping_border_stopable;            // 边界编辑是否可停止，0或1
     int mapping_dump_pending;               // 倒草区域等待确认，1成功，0失败
-    int mapping_dump_highlight;             // 是否允许高亮创建倒草区按键，1允许，0不允许
+    int mapping_dump_highlight;             // 是否允许高亮创建倒草区按键
     
     MappingTask() : 
     mapping_task_id(0), 

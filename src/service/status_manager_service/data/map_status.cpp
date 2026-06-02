@@ -100,7 +100,7 @@ void get_all_status(nlohmann::json& root_json) {
             current_mapping_task().mapping_bridge_in_dump_region = is_bridge_in_dump_region;
         }
     }
-    bool is_dump_highlight = false;
+    uint8_t is_dump_highlight = 0;
     if (PATH_UTIL_OBJ->GetCanCreateDumpRegion(is_dump_highlight)) {
         if (current_mapping_task().mapping_dump_highlight != is_dump_highlight) {
             LOGI("last_dump_highlight_flag[%d], cur_dump_highlight[%d]", current_mapping_task().mapping_dump_highlight, is_dump_highlight);
@@ -212,7 +212,7 @@ void get_changed_status(nlohmann::json& root_json) {
             current_mapping_task = task;
         }
     }
-    bool is_dump_highlight = false;
+    uint8_t is_dump_highlight = 0;
     if (PATH_UTIL_OBJ->GetCanCreateDumpRegion(is_dump_highlight)) {
         // LOGD("========== is_dump_highlight[%d]",is_dump_highlight ? 1 : 0);
         if (current_mapping_task().mapping_dump_highlight != is_dump_highlight) {

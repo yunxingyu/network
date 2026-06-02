@@ -482,7 +482,7 @@ bool PathUtil::GetCloseDumpRegionWarn(bool &is_bridge_in_dump_region) {
     return SHM_NAVIMAP->GetCloseDumpRegionWarn(is_bridge_in_dump_region);
 }
 
-bool PathUtil::GetCanCreateDumpRegion(bool &can_create) {
+bool PathUtil::GetCanCreateDumpRegion(uint8_t &can_create) {
     return SHM_NAVIMAP->GetCanCreateDumpRegion(can_create);
 }
 

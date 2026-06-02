@@ -172,7 +172,7 @@ public:
 
     void LogCoordinate(MowPath& mow_path,const std::string& tag);
 
-    bool GetCanCreateDumpRegion(bool &can_create);
+    bool GetCanCreateDumpRegion(uint8_t &can_create);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()
