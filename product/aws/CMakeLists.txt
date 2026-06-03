@@ -118,7 +118,8 @@ if(PLATFORM_rk3576)
     TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
         ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/include/
         ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/)
-    link_directories(${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/lib/lib64)
+    # link_directories(${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/lib/lib64)
+    target_link_directories(${PROJECT_NAME} PRIVATE ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/lib/lib64)
     set(LIB_SOURCES rkwifibt)
 elseif(PLATFORM_mr527)
     TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
