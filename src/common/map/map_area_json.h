@@ -138,6 +138,7 @@ struct DumpArea {
     int id = 0;             // 区域标识
     std::string name;       // 区域名称
     std::vector<std::array<int, 2>> vertexs;    // 坐标
+    bool disable = false; // 标识倒草区是否失效
 };
 
 inline void to_json(nlohmann::json& j, const DumpArea& a) {
@@ -146,7 +147,8 @@ inline void to_json(nlohmann::json& j, const DumpArea& a) {
         {"eid", a.eid},
         {"id", a.id},
         {"name", a.name},
-        {"vertexs", a.vertexs}
+        {"vertexs", a.vertexs},
+        {"disable", a.disable}
     };
 }
 inline void from_json(const nlohmann::json& j, DumpArea& a) {
@@ -155,6 +157,7 @@ inline void from_json(const nlohmann::json& j, DumpArea& a) {
     if (j.contains("id")) j.at("id").get_to(a.id);
     if (j.contains("name")) j.at("name").get_to(a.name);
     if (j.contains("vertexs")) j.at("vertexs").get_to(a.vertexs);
+    if (j.contains("disable")) j.at("disable").get_to(a.disable);
 }
 
 struct RegionArea {
