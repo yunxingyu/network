@@ -134,6 +134,8 @@ EventBusService::EventBusService() {
         {EV_LDSLAM_MAP_STATUS_ERR, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
         {EV_LDSLAM_SENSOR_LIDAR_LESS, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)}, 
         {EV_ERROR_LIDAR_FAILURE_TIMEOUT, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)}, 
+        {EV_NAVI_DUMP_GRASS_DISABLE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_disable_region_handle, this, std::placeholders::_1)},
+        {EV_NAVI_DUMP_GRASS_REMOVE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_remove_region_handle, this, std::placeholders::_1)}
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -1297,7 +1299,6 @@ void EventBusService::ev_lidar_data_collection_handle(EvMsg& msg) {
 
         // 8. 清理临时目录
         FileUtils::RemoveDir(work_dir);
-
         LOGD("Generated lidar data package: %s", zip_file.c_str());
         
         // 9. 上传处理（调用原有接口）
@@ -1305,4 +1306,73 @@ void EventBusService::ev_lidar_data_collection_handle(EvMsg& msg) {
         LidarDataCollectionCloudHandle::GetInstance().HandleLidarDataCollection(system_version, base_dir);
     }).detach();
     // ========== 异步任务开始，函数立即返回 ==========
+}
+
+void EventBusService::ev_navi_dump_grass_disable_region_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_navi_dump_grass_disable_region_handle");
+    if (msg.data_len > 0) {
+        std::string str(reinterpret_cast<const char*>(msg.data), msg.data_len);
+        nlohmann::json j = nlohmann::json::parse(str);
+        LOGD("msg.data:%s",j.dump(2).c_str());
+        std::vector<int> dump_grass_id = j["dump_grass_id"].get<std::vector<int>>();
+        MapAreaJson::MapAreaInfo map_area_info;
+        RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+        for (auto itor : dump_grass_id) {
+            int disable_id = itor;
+            LOGD("=====================dump_grass_id[%d]",disable_id);
+            for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
+                auto target_id = target_element->id;
+                if (target_id == disable_id) {
+                    LOGD("===================== find dump_grass_id[%d] disable success!",disable_id);
+                    // 失效对应的倒草区
+                    // target_element->disable = true;
+                    target_element->disable = !target_element->disable;// 应规控要求，这里进行取反操作；
+                }
+                ++target_element;
+            }
+        }
+        j = map_area_info; 
+        LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
+        RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
+    }
+}
+
+void EventBusService::ev_navi_dump_grass_remove_region_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_navi_dump_grass_remove_region_handle");
+    if (msg.data_len > 0) {
+        std::string str(reinterpret_cast<const char*>(msg.data), msg.data_len);
+        nlohmann::json j = nlohmann::json::parse(str);
+        LOGD("msg.data:%s",j.dump(2).c_str());
+        std::vector<int> dump_grass_id = j["dump_grass_id"].get<std::vector<int>>();
+        MapAreaJson::MapAreaInfo map_area_info;
+        RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+        for (auto itor : dump_grass_id) {
+            int disable_id = itor;
+            LOGD("=====================dump_grass_id[%d]",disable_id);
+            for (auto target_element = map_area_info.dump_grass_areas.begin(); target_element != map_area_info.dump_grass_areas.end();) {
+                auto target_id = target_element->id;
+                if (target_id == disable_id) {
+                    // 删除倒草区对应的电子桥
+                    if (target_element->eid >= 0) {
+                        LOGD("===================== find dump_grass_id[%d] eid[%D] and delete success!",disable_id,target_element->eid);
+                        nlohmann::json id_json;
+                        std::vector<int> vec_id;
+                        vec_id.push_back(target_element->eid);
+                        id_json["id"] = vec_id;
+                        std::string data_json = id_json.dump();
+                        EventBusService::Instance()->SendEvent(EV_NAVI_DELETE_EBRIDGE, data_json.c_str(), data_json.size());
+                        target_element->eid = -1;             
+                    } 
+                    // 删除对应的倒草区
+                    target_element = map_area_info.dump_grass_areas.erase(target_element);
+                    LOGD("===================== find dump_grass_id[%d] remove success!",disable_id);
+                } else {
+                    ++target_element;
+                }  
+            }
+        }
+        j = map_area_info; 
+        LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
+        RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
+    }
 }

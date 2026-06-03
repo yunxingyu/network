@@ -164,7 +164,7 @@ public:
 
     bool GetCreateElecBridgeDone(bool &is_bridge_close);
 
-    bool GetCreateDumpRegionWarn(bool &is_bridge_in_dump_region);
+    bool GetCloseDumpRegionWarn(bool &is_bridge_in_dump_region);
 
     bool GetEditBorderStart(bool &is_border_start);
 
@@ -183,6 +183,7 @@ public:
 
     void SetNewPathid(uint64_t path_id);
 
+    bool GetCanCreateDumpRegion(uint8_t &can_create);
 };
 
 #define PATH_UTIL_OBJ PathUtil::Instance()

@@ -186,6 +186,8 @@ private:
 
     inline void ev_work_mode_change_handle(EvMsg& msg);
     inline void ev_lidar_data_collection_handle(EvMsg& msg);
+    inline void ev_navi_dump_grass_disable_region_handle(EvMsg& msg);
+    inline void ev_navi_dump_grass_remove_region_handle(EvMsg& msg);
     void upload_all_pending_files(const std::string& dir_path, const std::string& system_version);
     bool try_upload_lidar_file(const std::string& local_path, const std::string& remote_name,
                                 const std::string& system_version, struct tm* t);
