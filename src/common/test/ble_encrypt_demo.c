@@ -309,12 +309,11 @@ static int demo_init(void)
     snprintf(g_bt.bt_name, sizeof(g_bt.bt_name)-1, "rkbt_demo");
     snprintf(g_bt.ble_content.ble_name,
              sizeof(g_bt.ble_content.ble_name)-1, "rkble_demo");
-    g_bt.io_capability = IO_CAPABILITY_NOINPUTNOOUTPUT;
+    g_bt.io_capability = IO_CAPABILITY_DISPLAYYESNO;
     g_bt.profile |= PROFILE_BLE;
 
     /* GATT service */
-    static char *w_props[] = {"write","write-without-response",
-                               "encrypt-read","encrypt-write",NULL};
+    static char *w_props[] = {"write","write-without-response","encrypt-write",NULL};
     static char *n_props[] = {"read","notify","encrypt-read",NULL};
     RkBleGattService *g = &g_bt.ble_content.gatt_instance[0];
     g->server_uuid.uuid       = DEMO_SERVICE_UUID;
@@ -350,8 +349,12 @@ static void demo_deinit(void)
 /* ====================================================================
  * main
  * ==================================================================== */
-static volatile bool g_run = true;
-static void sig_handler(int s) { g_run = false; }
+static GMainLoop *main_loop = NULL;
+static void sig_handler(int s) { 
+    if (main_loop) {
+        g_main_loop_quit(main_loop);
+    }
+}
 
 int main(int argc, char *argv[])
 {
@@ -364,8 +367,15 @@ int main(int argc, char *argv[])
            TAG " ║ rkble_demo / ABCD     ║\n"
            TAG " ╚════════════════════════╝\n\n");
 
+    main_loop = g_main_loop_new(NULL, FALSE);
+
     if (demo_init() < 0) return 1;
-    while (g_run) sleep(1);
+    
+    g_main_loop_run(main_loop);
+    
     demo_deinit();
+    if (main_loop) {
+        g_main_loop_unref(main_loop);
+    }
     return 0;
 }
