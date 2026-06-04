@@ -150,23 +150,6 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC
 
 TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_http mpc curl ${COMMON_LIB} ${LIB_SOURCES})
 
-##################################################
-### TEST_AES
-##################################################
-
-FILE(GLOB_RECURSE TEST_AES_SRC_LIST
-    "${TOP_CMAKE_DIR}/network/src/common/test/test_aes.cpp"
-)
-
-ADD_EXECUTABLE(${PROJECT_NAME}_test_aes ${TEST_AES_SRC_LIST})
-
-
-TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_aes PUBLIC 
-    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
-    ${TOP_CMAKE_DIR}/network/src/common/ble/
-)
-
-TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_aes mpc ${COMMON_LIB} ${LIB_SOURCES})
 endif()
 
 set(PROJECTNAME "iot")

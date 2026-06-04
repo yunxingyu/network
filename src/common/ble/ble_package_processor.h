@@ -12,17 +12,19 @@
 #pragma once
 
 #include "ld_ble_protocol.h"
+#include "ble_crypto.h"
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <vector>
 #include <iostream>
-#include "aes128.h"
+#include <memory>
 #include "ld_log.h"
 
 class BlePackageProcessor {
 public:
-    BlePackageProcessor(/* args */);
+    BlePackageProcessor();  // 默认使用 Aes128EcbCrypto（向后兼容）
+    explicit BlePackageProcessor(std::unique_ptr<BleCrypto> crypto);
     ~BlePackageProcessor();
 
     /**
@@ -83,20 +85,10 @@ public:
     bool BuildAllPacket(const char *data, int len, uint8_t pack_type, uint8_t pack_cmd, std::vector<LDBleSendPackage> &data_vec);
 
 private:
-    /**
-     * @brief 加密AES-128m数据位16字节整数倍
-     * 
-     * @param data 
-     * @param len 
-     */
-    void AES_ENCRYPT(uint8_t *data, int len);
+    std::unique_ptr<BleCrypto> crypto_;
 
     /**
-     * @brief 解密AES-128m数据位16字节整数倍
-     * 
-     * @param data 
-     * @param len 
+     * @brief 启动时加密器自检，打印当前使用的加密策略
      */
-    void AES_DECRYPT(uint8_t *data, int len);
-
+    void SelfTest();
 };

@@ -21,6 +21,12 @@ BleClient::~BleClient() {
 void BleClient::OnInit() {
     BleLogInit();
 
+#if defined(BLE_DISABLE_APP_ENCRYPT)
+    LOGI("BLE app-layer AES-128: DISABLED (rely on link-layer AES-CCM)");
+#else
+    LOGI("BLE app-layer AES-128: ENABLED (AES-128 ECB)");
+#endif
+
     // TODO:蓝牙广播名字 产品型号_SN后4位
     Json::Value machine_info;
     if (JsoncppParseRead().ReadFileToJson(MACHINE_INFO_PATH, machine_info)) {

@@ -15,10 +15,13 @@
 #include "ble_service.h"
 #include "ble_task.h"
 #include "ble_package_processor.h"
+#include "ble_crypto_aes128.h"
+#include "ble_crypto_null.h"
 #include <functional>
 #include <string>
 #include <thread>
 #include <map>
+#include <memory>
 
 #define DEVICE_BLE_LOG_FILE_PATH   "/mnt/UDISK/mp_data/ble_logs/"
 #define MAX_BLE_LOG_SIZE            (30 * 1024 * 1024)
@@ -122,7 +125,11 @@ private:
     bool thread_flag_           = false;
     std::thread ble_thread_;
 
-    BlePackageProcessor ble_processor_;
+#if defined(BLE_DISABLE_APP_ENCRYPT)
+    BlePackageProcessor ble_processor_{std::make_unique<NullBleCrypto>()};
+#else
+    BlePackageProcessor ble_processor_;  // 默认构造器 → Aes128EcbCrypto
+#endif
     std::map<uint8_t,LDBleTotalPackage> recv_pack_map_;     //蓝牙协议数据包
 
     std::string log_name_ = "";             // 蓝牙日志名

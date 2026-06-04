@@ -1,20 +1,7 @@
 #include "ble_package_processor.h"
+#include "ble_crypto_aes128.h"
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
-
-// uint8_t y[4] -> uint32_t x
-#define LOAD32H(x, y)                                                                  \
-    do { (x) = ((uint32_t)((y)[0] & 0xff) << 24) | ((uint32_t)((y)[1] & 0xff) << 16) | \
-               ((uint32_t)((y)[2] & 0xff) << 8) | ((uint32_t)((y)[3] & 0xff)); } while (0)
-
-// uint32_t x -> uint8_t y[4]
-#define STORE32H(x, y)                          \
-    do {                                        \
-        (y)[0] = (uint8_t)(((x) >> 24) & 0xff); \
-        (y)[1] = (uint8_t)(((x) >> 16) & 0xff); \
-        (y)[2] = (uint8_t)(((x) >> 8) & 0xff);  \
-        (y)[3] = (uint8_t)((x) & 0xff);         \
-    } while (0)
 
 // --------------------------------------------------------------
 //                          CRC16校验
@@ -66,7 +53,45 @@ static uint16_t CRC16_Cal(uint16_t inital, const uint8_t *pchMsg, int32_t offset
     return ((chCRCHi << 8) | chCRCLo);
 }
 
-BlePackageProcessor::BlePackageProcessor(/* args */) {}
+BlePackageProcessor::BlePackageProcessor()
+    : crypto_(std::make_unique<Aes128EcbCrypto>()) {
+    SelfTest();
+}
+
+BlePackageProcessor::BlePackageProcessor(std::unique_ptr<BleCrypto> crypto)
+    : crypto_(std::move(crypto)) {
+    SelfTest();
+}
+
+void BlePackageProcessor::SelfTest() {
+    // 使用一段固定的测试数据进行加密/解密自检
+    uint8_t test_data[16] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF,
+                             0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77};
+    uint8_t original[16];
+    memcpy(original, test_data, 16);
+
+    crypto_->Encrypt(test_data, 16);
+
+    bool encrypted = (memcmp(test_data, original, 16) != 0);
+
+    if (encrypted) {
+        // 数据被修改 → 确认是 AES 加密器
+        char hex[33] = {0};
+        for (int i = 0; i < 16; i++) sprintf(hex + i * 2, "%02x", test_data[i]);
+        LOGI("BlePackageProcessor self-test: AES-128 ECB encryption ACTIVE, ciphertext: %s", hex);
+
+        // 解密验证 round-trip
+        crypto_->Decrypt(test_data, 16);
+        if (memcmp(test_data, original, 16) == 0) {
+            LOGI("BlePackageProcessor self-test: AES decrypt OK, round-trip verified");
+        } else {
+            LOGE("BlePackageProcessor self-test: AES decrypt MISMATCH! data corrupted");
+        }
+    } else {
+        // 数据未被修改 → NullBleCrypto（明文透传）
+        LOGI("BlePackageProcessor self-test: app-layer encryption DISABLED (plaintext pass-through, rely on link-layer AES-CCM)");
+    }
+}
 
 BlePackageProcessor::~BlePackageProcessor() {}
 
@@ -133,7 +158,7 @@ bool BlePackageProcessor::ParseData(uint8_t *data, int len, LDBleSubPackage &ble
     }
 
     // TODO: AES-128 解密
-    AES_DECRYPT((uint8_t *)data + PACK_HEARD_LEN, data_len);
+    crypto_->Decrypt((uint8_t *)data + PACK_HEARD_LEN, data_len);
     // LOGI("AES-128 decrypt data:==========");
     // for (int i = 0; i < len; i++)
     // {
@@ -227,7 +252,7 @@ void BlePackageProcessor::BuildPacket(LDBleHeader &pack_header, const char *src_
         // LOGW("len[%d]: %d %d %d %d %d %d %d %d %d %d %s", src_len, pack_data.data[0],pack_data.data[1],pack_data.data[2],pack_data.data[3],pack_data.data[4], 
         //     pack_data.data[5],pack_data.data[6],pack_data.data[7],pack_data.data[8],pack_data.data[9],pack_data.data + PACK_HEARD_LEN);
         // AES加密
-        AES_ENCRYPT((uint8_t *)pack_data.data + PACK_HEARD_LEN, data_len);
+        crypto_->Encrypt((uint8_t *)pack_data.data + PACK_HEARD_LEN, data_len);
     }
 
     // 校验和
@@ -267,77 +292,4 @@ bool BlePackageProcessor::BuildAllPacket(const char *data, int len, uint8_t pack
     }
 
     return true;
-}
-
-// 加密AES-128m数据位16字节整数倍
-void BlePackageProcessor::AES_ENCRYPT(uint8_t *data, int len) {
-    if (len % 16 != 0) {
-        return;
-    }
-
-    // AES-128加密矩阵
-    uint32_t aes_key[AES_KEY_SIZE] = {AES_KEY};
-    uint32_t exp_Key[AES_EXPKEY_SIZE] = {0};
-    AES_keyschedule_enc(aes_key, exp_Key);
-
-    // int out_len = len/16;
-
-    for (int i = 0; i < len; i += 16) {
-
-        // 转换为4个整数
-        uint32_t aes_in[4] = {0};
-        // printf("aes_in: ");
-        for (int n = 0; n < 4; n++) {
-            LOAD32H(*(aes_in + n), data + i + 4 * n);
-            // printf(" %08x ", *(aes_in+n));
-        }
-        // printf("\n");
-
-        uint32_t aes_out[4] = {0};
-        AES_encrypt((uint32_t *)&aes_in, (uint32_t *)&aes_out, exp_Key);
-
-        // 写入数据
-        // printf("aes_out: ");
-        for (int m = 0; m < 4; m++) {
-            STORE32H(*(aes_out + m), data + i + 4 * m);
-            // printf(" %08x ", *(aes_out+m));
-        }
-        // printf("\n");
-    }
-}
-
-// 解密AES-128m数据位16字节整数倍
-void BlePackageProcessor::AES_DECRYPT(uint8_t *data, int len) {
-    if (len % 16 != 0) {
-        LOGE("data is not 16 bytes integer multiple");
-        return;
-    }
-
-    // AES-128加密矩阵
-    uint32_t aes_key[AES_KEY_SIZE] = {AES_KEY};
-    uint32_t exp_Key[AES_EXPKEY_SIZE] = {0};
-    AES_keyschedule_dec(aes_key, exp_Key);
-
-    for (int i = 0; i < len; i += 16) {
-
-        // 转换为4个整数
-        uint32_t aes_in[4] = {0};
-        // printf("aes_in: ");
-        for (int n = 0; n < 4; n++) {
-            LOAD32H(*(aes_in + n), data + i + 4 * n);
-            // printf(" %08x ", *(aes_in+n));
-        }
-        // printf("\n");
-
-        uint32_t aes_out[4] = {0};
-        AES_decrypt((uint32_t *)&aes_in, (uint32_t *)&aes_out, exp_Key);
-
-        // 写入数据
-        // printf("aes_out: ");
-        for (int m = 0; m < 4; m++) {
-            STORE32H(*(aes_out + m), data + i + 4 * m);
-            // printf(" %08x ", *(aes_out+m));
-        }
-        // printf("\n");
-    }
 }
