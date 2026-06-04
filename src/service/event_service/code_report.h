@@ -413,6 +413,7 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_RMOTOR_BASEVOLTAGE,                  2127},      // 右轮电机基准电压异常
     {EV_ERROR_RMOTOR_OVERSPEED,                    2128},      // 右轮电机超速
     {EV_GRASS_SHIELD_PLUG_OUT_WHILE_WORKING,       2129},      // 工作中挡草板被取出
+    {EV_ERROR_RTK_AND_LIDAR_FAIL_VIO_TIMEOUT,      2155},      // RTK和雷达VIO双重失效超时
 
 };
 
