@@ -574,13 +574,19 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
     auto map_handle = BusinessService::Instance()->GetMapHandle();
     if (map_handle) {
         map_handle->SendMappingPathClosed(1);
-        FileParamInfo::sub_map_state = UPLOAD_IN_PROGRESS;
+        // FileParamInfo::sub_map_state = UPLOAD_IN_PROGRESS;
     }
     // 保存建图边缘路径
     std::string map_id;
     if (RemoteMapManager::Instance()->LoadShmMapDataToFile(map_id) && RemoteMapManager::Instance()->BuildIotMapTarGz()) {
         FileParamInfo::cur_used_map_id = map_id;
         FileParamInfo::cur_used_path_id = map_id;
+
+        if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {
+            FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+        } else {
+            FileParamInfo::sub_area_state = UPLOAD_SUCCESS;
+        }
 
         LOGD("ev_mapping_remote_ctrl_path_done_handle, bt_state:%d", ConnectedStatus::bt_state());
         // TODO:地图逻辑调整，地图闭合之后取消蓝牙主动发送地图文件，不一致的话app会蓝牙申请地图
