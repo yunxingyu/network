@@ -259,27 +259,22 @@ namespace DevModelStatus {
             root_json.merge_patch({{"ota_status", ota_status_json}});
         }
 
-        if (!active_area().empty()) {
-            try {
-                nlohmann::json active_area_json = nlohmann::json::parse(active_area());
-                active_area_json["time"] = GetSystemTickMs();
-                root_json.merge_patch({{"active_area", active_area_json}});
-            } catch (nlohmann::json::exception &e) {
-                root_json["active_area"]["id"] = nlohmann::json::array();
-                root_json["active_area"]["time"] = GetSystemTickMs();
-            }
+        try {
+            nlohmann::json active_area_json = nlohmann::json::parse(active_area());
+            active_area_json["time"] = GetSystemTickMs();
+            root_json.merge_patch({{"active_area", active_area_json}});
+        } catch (nlohmann::json::exception &e) {
+            root_json["active_area"]["id"] = nlohmann::json::array();
+            root_json["active_area"]["time"] = GetSystemTickMs();
         }
 
-
-        if (!region_area().empty()) {
-            try {
-                nlohmann::json region_area_json = nlohmann::json::parse(region_area());
-                region_area_json["time"] = GetSystemTickMs();
-                root_json.merge_patch({{"region_area", region_area_json}});
-            } catch (nlohmann::json::exception &e) {
-                root_json["region_area"]["points"] = nlohmann::json::array();
-                root_json["region_area"]["time"] = GetSystemTickMs();
-            }
+        try {
+            nlohmann::json region_area_json = nlohmann::json::parse(region_area());
+            region_area_json["time"] = GetSystemTickMs();
+            root_json.merge_patch({{"region_area", region_area_json}});
+        } catch (nlohmann::json::exception &e) {
+            root_json["region_area"]["points"] = nlohmann::json::array();
+            root_json["region_area"]["time"] = GetSystemTickMs();
         }
 
         {
@@ -491,30 +486,17 @@ namespace DevModelStatus {
 
     void get_curPath(nlohmann::json &root_json) {
         static int32_t net_last_send_path_time = NowMs();
-        if (dev_model() == EU_DevModel::ZONE_MOWING) {
-            if (NowMs() - net_last_send_path_time > 2000) {
-                std::string str_path_data;
-                if (PathUtil::Instance()->GetZonePathData(12, str_path_data)) {
-                    nlohmann::json curpath_json;
-                    curpath_json["value"] = str_path_data;
-                    curpath_json["time"] = GetSystemTickMs();
-                    root_json.merge_patch({{"curpath", curpath_json}});
-                    net_last_send_path_time = NowMs();
-                }
-            }
-        } else {
-            // TODO:考虑蓝牙负载情况,建图期间不更新curpath
-            if(dev_model() != EU_DevModel::MAPPING && NowMs() - net_last_send_path_time > 2000){
-                std::string str_path_data;
-                if (PathUtil::Instance()->GetMowPathData(12, str_path_data)) {
-                    nlohmann::json curpath_json;
-                    curpath_json["value"] = str_path_data;
-                    curpath_json["time"] = GetSystemTickMs();
-                    root_json.merge_patch({{"curpath", curpath_json}});
-                    net_last_send_path_time = NowMs();
-                }
-            }
-        }        
+        // 考虑蓝牙负载情况,无论何种割草模式，统一建图期间不更新curpath
+        if(dev_model() != EU_DevModel::MAPPING && NowMs() - net_last_send_path_time > 2000) {
+            std::string str_path_data;
+            if (PathUtil::Instance()->GetCurPathData(12, str_path_data)) {
+                nlohmann::json curpath_json;
+                curpath_json["value"] = str_path_data;
+                curpath_json["time"] = GetSystemTickMs();
+                root_json.merge_patch({{"curpath", curpath_json}});
+                net_last_send_path_time = NowMs();
+            } 
+        }       
     }
 
     void get_pose(nlohmann::json &root_json) {

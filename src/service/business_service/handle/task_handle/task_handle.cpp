@@ -31,10 +31,15 @@ void TaskHandle::OnInit()
     shm_mod.GetModByID(MOD_ID_BOARD_COLLECT_STATE_FB, &grass_state_fb);
     ModBoardGrassErrType error_state = grass_state_fb.err;
     EventBus evb;
-    if (error_state.state.deflector_hall_break) {
+    if (error_state.state.deflector_hall_break == 1 && grass_state_fb.grass_box_check != 1) {
         LOGD(" TaskHandle::OnInit() SendEvent(EV_ERROR_DEFLECTOR_HALL_BREAK)");
         evb.SendEvent(EV_ERROR_DEFLECTOR_HALL_BREAK);
-    }  
+    }
+    // 集草框损坏且档草板不再位，报错
+    if (error_state.state.grassbag_hall_break == 1 && grass_state_fb.grass_deflector != 1) {
+        LOGD(" CollectorBoardProcessor::ModErrorStateFbHandler SendEvent(EV_ERROR_GRASS_HALL_BREAK)");
+        evb.SendEvent(EV_ERROR_GRASS_HALL_BREAK);
+    }
 }
 
 int TaskHandle::exec_handle(LDCtrlCmd::ReqAllPath& data)
@@ -163,7 +168,7 @@ int TaskHandle::StartMowTask()
 
 int TaskHandle::StartMowAreaTask(std::string& data)
 {
-    LOGD("=========== StartMowAreaTask ===========");
+    LOGD("=========== StartMowAreaTask =========== data[%s]",data.c_str());
     DevModelStatus::active_area = data;
     EventBusService::Instance()->SendEvent(EV_START_CUSTOM_AREA_MOW_CMD, data.c_str(), data.length());
     return 1;
@@ -198,7 +203,7 @@ int TaskHandle::StartNavTask(LDCtrlCmd::MowPoint& data)
         std::string str_json_data = json_data.dump();
         EventBusService::Instance()->SendEvent(EV_START_GO_TARGET_POINT_CMD, str_json_data.c_str(), str_json_data.length());
         DevModelStatus::update_point_xy(data.x, data.y);
-    } catch (const nlohmann::json::parse_error &e) {
+    } catch (const nlohmann::json::exception &e) {
         LOGE("mow_point json parse error:%s", e.what());
         return -1;
     }
@@ -212,7 +217,7 @@ int TaskHandle::StartRegionMowTask(std::string& data)
         LOGD("EV_START_AUTO_ZONE_MOW_CMD str_json_data[%s]",data.c_str());
         EventBusService::Instance()->SendEvent(EV_START_AUTO_ZONE_MOW_CMD, data.c_str(), data.length());
         DevModelStatus::region_area = data;
-    } catch (const nlohmann::json::parse_error &e) {
+    } catch (const nlohmann::json::exception &e) {
         LOGE("mow_point json parse error:%s", e.what());
         return -1;
     }
@@ -257,7 +262,7 @@ int TaskHandle::DeleteSubMap(LDCtrlCmd::DeleteSubMap& data) {
         nlohmann::json json_data = data;
         std::string str_json_data = json_data.dump();
         EventBusService::Instance()->SendEvent(EV_APP_DELETE_SUB_REGION, str_json_data.c_str(), str_json_data.length());
-    } catch (const nlohmann::json::parse_error &e) {
+    } catch (const nlohmann::json::exception &e) {
         LOGE("delete_sub_map json parse error:%s", e.what());
         return -1;
     }

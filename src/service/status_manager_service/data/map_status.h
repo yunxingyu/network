@@ -46,6 +46,7 @@ const std::string MappingSubStateStr[] = {
     "point", 
     "free_control", 
     "dump_mapping",
+    "grass_dumping",
     "sub_max"
 };
 
@@ -62,6 +63,7 @@ struct MappingTask {
     int mapping_border_startable;           // 边界编辑是否可开始，0或1
     int mapping_border_stopable;            // 边界编辑是否可停止，0或1
     int mapping_dump_pending;               // 倒草区域等待确认，1成功，0失败
+    int mapping_dump_highlight;             // 是否允许高亮创建倒草区按键
     
     MappingTask() : 
     mapping_task_id(0), 
@@ -74,7 +76,8 @@ struct MappingTask {
     mapping_bridge_in_dump_region(0),
     mapping_border_startable(0), 
     mapping_border_stopable(0),
-    mapping_dump_pending(0)
+    mapping_dump_pending(0),
+    mapping_dump_highlight(0)
     {}
 
     // 添加比较操作符
@@ -89,7 +92,8 @@ struct MappingTask {
                mapping_bridge_in_dump_region != other.mapping_bridge_in_dump_region ||
                mapping_border_startable != other.mapping_border_startable ||
                mapping_border_stopable != other.mapping_border_stopable ||
-               mapping_dump_pending != other.mapping_dump_pending;
+               mapping_dump_pending != other.mapping_dump_pending ||
+               mapping_dump_highlight != other.mapping_dump_highlight;
     }
     
     bool operator==(const MappingTask& other) const {
@@ -110,7 +114,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     mapping_bridge_in_dump_region,
     mapping_border_startable, 
     mapping_border_stopable,
-    mapping_dump_pending
+    mapping_dump_pending,
+    mapping_dump_highlight
 )
 
 // 建图任务相关

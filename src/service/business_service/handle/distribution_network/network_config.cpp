@@ -41,7 +41,7 @@ NetworkConfig *NetworkConfig::instance_ = nullptr;
 std::mutex NetworkConfig::instance_mutex_;
 NetworkConfig::NetworkConfig() {
     ld4g_module_manager_.RegisterOpt4GFdCallback([this](bool flag) -> bool {
-        LOGD("---------------------ld4g_module_manager_.RegisterOpt4GFdCallback[%d]",flag?1:0);
+        LOGD("ld4g_module_manager_.RegisterOpt4GFdCallback[%d]",flag?1:0);
         return this->OpenOrClose4GFd(flag);
     });
 }
@@ -72,7 +72,7 @@ NetworkConfig *NetworkConfig::Instance() {
 
 void NetworkConfig::Init(/*BaseIot *iot*/) {
     ld4g_module_manager_.SetIOTURL(MachineInfo::aws_iot_host());
-    LOGD("-------------------------ld4g_module_manager_.SetIOTURL[%s]",MachineInfo::aws_iot_host().c_str());
+    LOGD("ld4g_module_manager_.SetIOTURL[%s]",MachineInfo::aws_iot_host().c_str());
 
     ModProductInfoFb product_info;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info);
@@ -290,11 +290,12 @@ void NetworkConfig::CheckNetworkState() {
     char ip_address[16] = "";
     WLAN0_MODE new_wlan0_mode = WM_NULL;
     USB0_MODE new_usb0_mode = UM_NULL;
-    static uint64_t last_connect_time_ms = GetSystemTickMs();
+    static uint64_t last_connect_time_ms = GetSystemTickMs(),last_4g_connect_time_ms;
     static uint8_t no_net_times = 0;
     static uint32_t check_time = CHECK_WIFI_TIME;
     static bool connected = false;
     static int wifi_rssi = 0;
+    static size_t ping_count = 0;
     bool get_ret = GetWifiInfo(connected, wifi_rssi);
     if (get_ret && connected && wifi_rssi != 0) {
         if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true && ip_address[0] != 0) {
@@ -311,13 +312,24 @@ void NetworkConfig::CheckNetworkState() {
                     }
                     if (wlan0_model_ == WM_STA) {
                         poor_signal_nums_++;
-                        if (poor_signal_nums_ > POOR_WIFI_RSSI_TIMES && WifiPingAwsIotHost() == false) {
-                            LOGD("current wifi quality is poor, need switch 4G, poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(), good_signal_nums_.load());
-                            new_wlan0_mode = WM_STA_POOR;
-                            poor_signal_nums_ = 0;
-                            good_signal_nums_ = 0;
+                        if (poor_signal_nums_ > POOR_WIFI_RSSI_TIMES) {
+                            // WiFi RSSI异常、PING通，再判断MQTT连接是否成功，失败切4G
+                            bool is_wifi_ping_aws = WifiPingAwsIotHost();
+                            bool is_iot_connected = ModelManager::Instance()->IotNetWorkModel()->IsConnected();
+                            LOGD("current wifi quality is poor, need switch 4G, poor_signal_nums_:%d,good_signal_nums_:%d, is_wifi_ping_aws:%d, is_iot_connected:%d", 
+                                poor_signal_nums_.load(),good_signal_nums_.load(),is_wifi_ping_aws ? 1 :0,is_iot_connected ? 1 : 0);
+                            if (!is_wifi_ping_aws || (is_wifi_ping_aws && !is_iot_connected)) {
+                                new_wlan0_mode = WM_STA_POOR;
+                                poor_signal_nums_ = 0;
+                                good_signal_nums_ = 0;
+                                LOGD("new_wlan0_mode = WM_STA_POOR");
+                            } else {
+                                new_wlan0_mode = WM_STA; 
+                                LOGD("new_wlan0_mode = WM_STA");
+                            }
                         } else {
                             new_wlan0_mode = WM_STA;
+                            LOGD("new_wlan0_mode = WM_STA");
                         }
                         LOGD("wifi_rssi:%d, poor_signal_nums_:%d,good_signal_nums_:%d", wifi_rssi, poor_signal_nums_.load(), good_signal_nums_.load());
                     } else if (wlan0_model_ == WM_NULL || wlan0_model_ == WM_AP) {
@@ -325,46 +337,89 @@ void NetworkConfig::CheckNetworkState() {
                         new_wlan0_mode = WM_STA;
                     } else {
                         // TODO:判断为弱网后,rssi小于-60情景,网络也有可能是能用的,rssi仅作为参考，具体以ping结果为准
-                        if (WifiPingAwsIotHost() == true) {
-                            LOGD("current wifi quality is good, need switch wifi, poor_signal_nums_:%d,good_signal_nums_:%d,wifi_rssi:%d", poor_signal_nums_.load(), good_signal_nums_.load(), wifi_rssi);
-                            new_wlan0_mode = WM_STA;
-                            poor_signal_nums_ = 0;
-                            good_signal_nums_ = 0;
-                            no_net_times = 0;
+                        // 防抖机制,五分钟内禁止4g -> wifi切换
+                        if (last_4g_connect_time_ms == 0 || (last_4g_connect_time_ms != 0 && GetSystemTickMs() - last_4g_connect_time_ms > CONNECT_4G_TIMEOUT_MS)) {
+                            last_4g_connect_time_ms = 0;
+                            // 4G切WiFi，WiFi RSSI持续稳定、PING连续五次通过丢包率0，切回WiFi
+                            if (WifiPingAwsIotHost()) {
+                                ping_count ++;
+                            } else {
+                                ping_count = 0;
+                            }
+                            const size_t PING_COUNT = 5;
+                            if (ping_count == PING_COUNT) {
+                                LOGD("wifi_rssi < -58 Wifi ping AwsIotHost success! 4G -> wifi poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(),good_signal_nums_.load());
+                                new_wlan0_mode = WM_STA;
+                                poor_signal_nums_ = 0;
+                                good_signal_nums_ = 0;
+                                no_net_times = 0;
+                                ping_count = 0;
+                            } else {
+                                new_wlan0_mode = WM_STA_POOR;
+                                LOGW("wifi_rssi < -58 new_wlan0_mode = WM_STA_POOR ping_count[%lu]",ping_count);
+                            }
                         } else {
                             new_wlan0_mode = WM_STA_POOR;
+                            LOGW("wifi_rssi < -58 last_4g_connect_time_ms[%lu] GetSystemTickMs() - last_4g_connect_time_ms[%lu]",
+                                last_4g_connect_time_ms,GetSystemTickMs() - last_4g_connect_time_ms);
                         }
                     }
                 } else {
                     if (wlan0_model_ == WM_STA_POOR) {
                         good_signal_nums_++;
-                        if (good_signal_nums_ > 10 && WifiPingAwsIotHost()) {
-                            LOGD("current wifi quality is good, need switch wifi, poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(), good_signal_nums_.load());
-                            new_wlan0_mode = WM_STA;
-                            poor_signal_nums_ = 0;
-                            good_signal_nums_ = 0;
-                            no_net_times = 0;
+                        if (good_signal_nums_ > GOOD_WIFI_RSSI_TIMES) {
+                            // 防抖机制,五分钟内禁止4g -> wifi切换
+                            if (last_4g_connect_time_ms == 0 || (last_4g_connect_time_ms != 0 && GetSystemTickMs() - last_4g_connect_time_ms > CONNECT_4G_TIMEOUT_MS)) {
+                                last_4g_connect_time_ms = 0;
+                                // 4G切WiFi，WiFi RSSI持续稳定、PING连续五次通过丢包率0，切回WiFi
+                                if (WifiPingAwsIotHost()) {
+                                    ping_count ++;
+                                } else {
+                                    ping_count = 0;
+                                }
+                                const size_t PING_COUNT = 5;
+                                if (ping_count == PING_COUNT) {
+                                    LOGD("wifi_rssi > -58 Wifi ping AwsIotHost success! 4G -> wifi poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(),good_signal_nums_.load());
+                                    new_wlan0_mode = WM_STA;
+                                    poor_signal_nums_ = 0;
+                                    good_signal_nums_ = 0;
+                                    no_net_times = 0;
+                                    ping_count = 0;
+                                } else {
+                                    new_wlan0_mode = WM_STA_POOR;
+                                    LOGW("wifi_rssi > -58 new_wlan0_mode = WM_STA_POOR ping_count[%lu]",ping_count);
+                                }
+                            } else {
+                                new_wlan0_mode = WM_STA_POOR;
+                                LOGW("wifi_rssi > -58 last_4g_connect_time_ms[%lu] GetSystemTickMs() - last_4g_connect_time_ms[%lu]",
+                                    last_4g_connect_time_ms,GetSystemTickMs() - last_4g_connect_time_ms);
+                            }
                         } else {
                             new_wlan0_mode = WM_STA_POOR;
                         }
                         LOGD("wifi_rssi:%d, poor_signal_nums_:%d,good_signal_nums_:%d", wifi_rssi, poor_signal_nums_.load(), good_signal_nums_.load());
                     } else {
-                        new_wlan0_mode = WM_STA;
-
-                        if (GetSystemTickMs() - last_connect_time_ms >= check_time) {
-                            // 智能检测 首先判断ping ping不通间隔时间调整到30秒 ping通的话间隔时间调整到3分钟
-                            if (PingAwsIotHost(WIFI_NETWORK_INTERFACE, MachineInfo::aws_iot_host(), 4, 1, 75.00, 5) == false) {
-                                if (++no_net_times >= WIFI_NO_NET_TIMES) {
-                                    new_wlan0_mode = WM_STA_POOR;
+                        if (last_4g_connect_time_ms != 0) {
+                            new_wlan0_mode = WM_STA_POOR; 
+                            // LOGD("new_wlan0_mode = WM_STA_POOR");
+                        } else {
+                            new_wlan0_mode = WM_STA;
+                            // LOGD("new_wlan0_mode = WM_STA");
+                            if (GetSystemTickMs() - last_connect_time_ms >= check_time) {
+                                // 智能检测 首先判断ping ping不通间隔时间调整到30秒 ping通的话间隔时间调整到3分钟
+                                if (PingAwsIotHost(WIFI_NETWORK_INTERFACE, MachineInfo::aws_iot_host(), 4, 1, 75.00, 5) == false) {
+                                    if (++no_net_times >= WIFI_NO_NET_TIMES) {
+                                        new_wlan0_mode = WM_STA_POOR;
+                                        no_net_times = 0;
+                                    }
+                                    check_time = CHECK_WIFI_TIME;
+                                } else {
                                     no_net_times = 0;
+                                    check_time = STA_CHECK_WIFI_TIME;
                                 }
-                                check_time = CHECK_WIFI_TIME;
-                            } else {
-                                no_net_times = 0;
-                                check_time = STA_CHECK_WIFI_TIME;
-                            }
 
-                            last_connect_time_ms = GetSystemTickMs();
+                                last_connect_time_ms = GetSystemTickMs();
+                            }
                         }
                     }
                 }
@@ -401,6 +456,7 @@ void NetworkConfig::CheckNetworkState() {
                 // 无网络，拉起4G，4g开启成功再切换网络
                 if (Connect24GNet() == 0 && (register_status == 1 || register_status == 5)) {
                     ResetMqtt();
+                    last_4g_connect_time_ms = GetSystemTickMs();
                 } else {
                     LOGW("wlan0_model_[%d] register status[%d] connect 4G faild!", wlan0_model_.load(), register_status);
                 }
@@ -413,6 +469,7 @@ void NetworkConfig::CheckNetworkState() {
             LOGD("wlan0_model_ from %d to %d, need open 4G", wlan0_model_.load(), new_wlan0_mode);
             if (Connect24GNet() == 0 && (register_status == 1 || register_status == 5)) {
                 ResetMqtt();
+                last_4g_connect_time_ms = GetSystemTickMs();
             } else {
                 LOGW("wlan0_model_[%d] register status[%d] connect 4G faild!", wlan0_model_.load(), register_status);
             }
@@ -653,7 +710,7 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
 
 int NetworkConfig::Check4GRegisterStatus() {
     auto status = ld4g_module_manager_.Check4GRegisterStatus();
-    // LOGD("++++++++++++++++++++++++ ld4g_module_manager_.Check4GRegisterStatus() [%d]",status);
+    // LOGD("ld4g_module_manager_.Check4GRegisterStatus() [%d]",status);
     return status;
 }
 

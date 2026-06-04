@@ -94,12 +94,20 @@ void get_all_status(nlohmann::json& root_json) {
         }
     }
     bool is_bridge_in_dump_region = false;
-    if (PATH_UTIL_OBJ->GetCreateDumpRegionWarn(is_bridge_in_dump_region)) {
+    if (PATH_UTIL_OBJ->GetCloseDumpRegionWarn(is_bridge_in_dump_region)) {
         if (current_mapping_task().mapping_bridge_in_dump_region != is_bridge_in_dump_region) {
             LOGI("last_bridge_in_dump_region_flag[%d], cur_bridge_in_dump_region_flag[%d]", current_mapping_task().mapping_bridge_in_dump_region, is_bridge_in_dump_region);
             current_mapping_task().mapping_bridge_in_dump_region = is_bridge_in_dump_region;
         }
     }
+    uint8_t is_dump_highlight = 0;
+    if (PATH_UTIL_OBJ->GetCanCreateDumpRegion(is_dump_highlight)) {
+        if (current_mapping_task().mapping_dump_highlight != is_dump_highlight) {
+            LOGI("last_dump_highlight_flag[%d], cur_dump_highlight[%d]", current_mapping_task().mapping_dump_highlight, is_dump_highlight);
+            current_mapping_task().mapping_dump_highlight = is_dump_highlight;
+        }
+    }
+
 
     {
         nlohmann::json mapping_task_json;
@@ -122,7 +130,7 @@ void get_all_status(nlohmann::json& root_json) {
         case MS_SUB_TASK::MSST_BUILD_BRIDGE:
             mapping_task_json["startable"] = current_mapping_task().mapping_bridge_startable;
             mapping_task_json["stopable"] = current_mapping_task().mapping_bridge_stopable;
-            mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;
+            mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;   
             break;
         case MS_SUB_TASK::MSST_BUILD_EDIT_MAP:
             mapping_task_json["startable"] = current_mapping_task().mapping_border_startable;
@@ -130,6 +138,8 @@ void get_all_status(nlohmann::json& root_json) {
             break;
         case MS_SUB_TASK::MSST_BUILD_OUT_DUMP_ZONE:
             mapping_task_json["pending"] = current_mapping_task().mapping_dump_pending;
+            mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;
+            mapping_task_json["dump_highlight"] = current_mapping_task().mapping_dump_highlight;
             break;
         default:
             break;
@@ -194,13 +204,24 @@ void get_changed_status(nlohmann::json& root_json) {
         }
     }
     bool is_bridge_in_dump_region = false;
-    if (PATH_UTIL_OBJ->GetCreateDumpRegionWarn(is_bridge_in_dump_region)) {
+    if (PATH_UTIL_OBJ->GetCloseDumpRegionWarn(is_bridge_in_dump_region)) {
         if (current_mapping_task().mapping_bridge_in_dump_region != is_bridge_in_dump_region) {
             LOGI("last_bridge_in_dump_region_flag[%d], cur_bridge_in_dump_region_flag[%d]", current_mapping_task().mapping_bridge_in_dump_region, is_bridge_in_dump_region);
             MappingTask task = current_mapping_task();
             task.mapping_bridge_in_dump_region = is_bridge_in_dump_region;
             current_mapping_task = task;
         }
+    }
+    uint8_t is_dump_highlight = 0;
+    if (PATH_UTIL_OBJ->GetCanCreateDumpRegion(is_dump_highlight)) {
+        // LOGD("========== is_dump_highlight[%d]",is_dump_highlight ? 1 : 0);
+        if (current_mapping_task().mapping_dump_highlight != is_dump_highlight) {
+            LOGI("last_dump_highlight_flag[%d], cur_dump_highlight[%d]", current_mapping_task().mapping_dump_highlight, is_dump_highlight);
+            current_mapping_task().mapping_dump_highlight = is_dump_highlight;
+            mapping_task_changed = true; // 确保每一次改变都及时上报
+        }
+    } else {
+        LOGE("GetCanCreateDumpRegion failed!!!");
     }
 
     // LOGD("**********get_changed_status task:%d,pending:%d,task_id:%llu,mapping_task_changed:%d", 
@@ -238,8 +259,11 @@ void get_changed_status(nlohmann::json& root_json) {
                 break;
             case MS_SUB_TASK::MSST_BUILD_OUT_DUMP_ZONE:
                 mapping_task_json["pending"] = current_mapping_task().mapping_dump_pending;
+                mapping_task_json["in_dump"] = current_mapping_task().mapping_bridge_in_dump_region;
+                mapping_task_json["dump_highlight"] = current_mapping_task().mapping_dump_highlight;
                 break;
             default:
+                LOGE("current_mapping_task().mapping_type[%d] wrong!!!!",current_mapping_task().mapping_type);
                 break;
             }
             

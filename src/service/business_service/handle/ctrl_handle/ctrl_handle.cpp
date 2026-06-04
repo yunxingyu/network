@@ -292,7 +292,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::LocalTime &data) {
             std::string time_str = json_data.dump();
             EventBusService::Instance()->SendEvent(EV_APP_SET_SYSTEM_TIME, time_str.c_str(), time_str.size());
         }
-    } catch (nlohmann::json::parse_error &e) {
+    } catch (nlohmann::json::exception &e) {
         LOGE("exec_handle LocalTime json parse error:%s", e.what());
         return -1;
     }
@@ -561,7 +561,12 @@ int CtrlHandle::exec_handle(LDCtrlCmd::UserUnbind data) {
 
 // 清除基站被移动过的状态
 int CtrlHandle::exec_handle(LDCtrlCmd::ClearRTKMove data) {
-    LOGD("CtrlHandle ClearRTKMove ...");
+    LOGD("CtrlHandle ClearRTKMove ... is_move[%d]",data.is_move);
+    if (data.is_move) {
+        LOGD("SendEvent EV_RTK_MODULE_FRAME_CLEAR");
+        EventBusService::Instance()->SendEvent(EV_RTK_MODULE_FRAME_CLEAR);
+    }
+    
     ConnectedStatus::set_rtk_move_sta(0);
     return 1;
 }

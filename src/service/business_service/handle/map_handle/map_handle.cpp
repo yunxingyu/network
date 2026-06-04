@@ -230,7 +230,10 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
         data.delete_dump_areas,
         data.region_areas,
         data.ridable_areas,
-        data.delete_ridable_areas);
+        data.delete_ridable_areas,
+        data.restore_custom_areas,
+        data.restore_region_areas,
+        data.restore_ridable_areas);
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
         MapAreaJson::MapAreaInfo map_area_info;
@@ -394,7 +397,7 @@ void MapHandle::UploadMappingPath() {
             }
 
             if (cur_total_pos == cur_total_pos_last_ && buff.path_id == path_id_last_) { // 避免重复上报相同的路径；
-                LOGW("cur_total_pos dont change!!!cur_total_pos[%u] cur_total_pos[%lu]",cur_total_pos,buff.path_id);
+                LOGW("cur_total_pos dont change!!!cur_total_pos[%u] path_id[%lu]",cur_total_pos,buff.path_id);
                 SleepMs(200);
                 continue;
             }
@@ -557,7 +560,9 @@ void MapHandle::CheckDumpArea(const LDCtrlCmd::DumpMappingCtrl& data) {
                 EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA);
 
                 if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-                    FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+                    MapAreaJson::MapAreaInfo map_area_info;
+                    RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
+                    FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
                     LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
                     FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
                     LOGD("recv check dump area ok!!!");
@@ -779,7 +784,7 @@ int MapHandle::exec_handle(LDCtrlCmd::MultiMapCtl data) {
                     std::ifstream area_file(MULTI_MAP_LIST_INFO);
                     area_file >> root_json;
                     area_file.close();
-                } catch (nlohmann::json::parse_error &e) {
+                } catch (nlohmann::json::exception &e) {
                     LOGE("parse get remote forbid data error");
                     root_json = {{"map_list", nlohmann::json::array()}};
                 }
