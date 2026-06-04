@@ -344,7 +344,19 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 	 * "write-without-response"
 	 * "encrypt-read"
 	 */
-	static char* chr_props[] = { (char*)"read", (char*)"write", (char*)"notify", (char*)"indicate", (char*)"write-without-response", NULL };
+	// FFF2: APP → 设备写通道，只需 write 相关属性
+	// encrypt-write 触发 BLE 链路层 AES-CCM 加密（BlueZ 权限检查机制）
+	static char* chr_write_props[] = {
+		(char*)"write", (char*)"write-without-response",
+		(char*)"encrypt-write", NULL
+	};
+
+	// FFF1: 设备 → APP 通知通道，只需 read/notify 相关属性
+	// encrypt-read 触发链路层加密，notify 不能和 indicate 同时存在（BlueZ 拒绝注册）
+	static char* chr_notify_props[] = {
+		(char*)"read", (char*)"notify",
+		(char*)"encrypt-read", NULL
+	};
 
 	//必须确定蓝牙是否已开启
 	if (rk_bt_is_open()) {
@@ -394,8 +406,11 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
         LOGE("snprintf len[%d] sizeof(bt_content_.ble_content.ble_name) [%lu]",len,sizeof(bt_content_.ble_content.ble_name));
     }
 
-	//设备IO能力
-	bt_content_.io_capability = IO_CAPABILITY_NOINPUTNOOUTPUT;
+	// IO 能力设置：
+	// IO_CAPABILITY_NOINPUTNOOUTPUT = JustWorks，Android 每次都必须弹框（canBondWithoutDialog=false）
+	// IO_CAPABILITY_DISPLAYYESNO = Numeric Comparison，配合 JustWorksRepairing=always 可静默重配对
+	// phone.log 分析：BOND_STATE_CHANGED 每 3 秒广播一次，每次触发新弹框，根源是 JustWorks 无法静默
+	bt_content_.io_capability = IO_CAPABILITY_DISPLAYYESNO;
 
 	//如果要开启文件传输功能，buildroot必须打开BR2_TOOLCHAIN_GLIBC_GCONV_LIBS_COPY配置,且必须全部clean重新编译
 	//Buildroot: Must be enable BR2_TOOLCHAIN_GLIBC_GCONV_LIBS_COPY
@@ -410,10 +425,10 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 		gatt = &(bt_content_.ble_content.gatt_instance[0]);
 		gatt->server_uuid.uuid = LD_NET_CFG_BLUEZ_SERVICE_UUID;
 		gatt->chr_uuid[0].uuid = LD_NET_CFG_WRITE_UUID;
-		gatt->chr_uuid[0].chr_props = chr_props;
+		gatt->chr_uuid[0].chr_props = chr_write_props;   // FFF2: 写通道
 
 		gatt->chr_uuid[1].uuid = LD_NET_CFG_NOTIFY_CHARACTERISTIC;
-		gatt->chr_uuid[1].chr_props = chr_props;
+		gatt->chr_uuid[1].chr_props = chr_notify_props;  // FFF1: 通知通道
 		gatt->chr_cnt = 2;
 
 		//SERVICE_UUID1
@@ -464,6 +479,9 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 	rk_bt_register_state_callback(BtTestStateCb);
     rk_bt_register_vendor_callback(BtRegisterVendorCallback);
 
+	// 注册认证回调：当手机端触发配对时，SDK 会调用 AuthFunc
+	bt_content_.cb_auth_func = GattServer::AuthFunc;
+
 	//default state
 	bt_content_.init = false;
 	bt_content_.connecting = false;
@@ -474,15 +492,21 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 
 	//bt config file
 	memset(&conf, 0, sizeof(struct bt_conf));
-	//both BR/EDR and LE enabled, "dual", "le" or "bredr"
-	conf.mode = "dual";
+	// 使用纯 LE 模式，避免 Classic BT 触发 CTKD 双重配对路径
+	// 日志分析：dual 模式下 Android 会同时发起 BR/EDR 和 BLE 配对，导致重复弹框
+	conf.mode = "le";
 	//0 = disable timer, i.e. stay discoverable forever
 	conf.discoverableTimeout = "1800";
     conf.Class = "0x240414";
     conf.BleName = bt_content_.ble_content.ble_name;
 
-	//custom pincode
-	conf.ssp = conf.SecureConnections = "on";
+	// SSP=on 保留 Just Works 流程支持
+	// SecureConnections=on: 加密模式必须开启，建立 AES-128 加密链路
+	// 注意：需配合 IO_CAPABILITY_DISPLAYYESNO + JustWorksRepairing=always
+	// 才能保证首次配对只弹一次框，后续重连静默处理，不会触发配对弹框循环
+	// （历史问题：NOINPUTNOOUTPUT + SecureConnections=on 会在已连接链路上反复发 Security_Request）
+	conf.ssp = "on";
+	conf.SecureConnections = "on";
 	bt_content_.pincode = "1234";
 
 	//gatt client (default true)
@@ -635,7 +659,11 @@ int GattServer::CreateBtConf(struct bt_conf *conf) {
 		fputs(cmdline, fp);
 	}
 
-	sprintf(cmdline, "Privacy = on\n");
+	// Privacy = off：关闭 RPA（Resolvable Private Address）
+	// 日志分析：Privacy=on 导致每次 BT 栈重启生成新 RPA，Android 无法匹配历史 bond
+	// （"no record of that device" × 3，两秒内地址从 12:A0 变为 0A:83）
+	// 使用固定地址后，Android 可复用 bond 记录，无需重新配对
+	sprintf(cmdline, "Privacy = off\n");
 	fputs(cmdline, fp);
 	fputs("\n", fp);
 
@@ -661,26 +689,34 @@ int GattServer::CreateBtConf(struct bt_conf *conf) {
 	return 0;
 }
 
+/* rkbt_send_confirm is exported by librkwifibt.so but not declared in SDK headers */
+extern "C" void rkbt_send_confirm(uint8_t *confirm, uint32_t *code);
+
 /*
  * Function: handle bluetooth authentication event
  * Parameters:
  * @confirm: authentication request confirmation value
  * @code: authentication request code
- * 
+ *
+ * When RKBT_AUTH_CONFIRM arrives, MUST call rkbt_send_confirm to accept pairing.
+ * Without this call, SDK treats it as no-response → pairing timeout → Android
+ * re-initiates pairing → infinite pairing dialog loop.
+ *
  * Return: NULL
  */
 void GattServer::AuthFunc(uint8_t *confirm, uint32_t *code) {
 	int val = *confirm;
-	// pthread_t thread_id;
-	LOGD("auth event");
+	LOGD("auth event: val=%d", val);
 
 	if (val == RKBT_AUTH_CONFIRM) {
-		LOGD("request confirm");
-		// pthread_create(&thread_id, NULL, bt_test_thread_func, NULL);
-	} else if (val == RKBT_AUTH_CANCEL)
-		LOGD("request canceled");
-	else
-		LOGE("invailed request");
+		uint8_t v = RKBT_AUTH_CONFIRM;
+		rkbt_send_confirm(&v, NULL);
+		LOGD("pairing auto-accepted (JustWorks)");
+	} else if (val == RKBT_AUTH_CANCEL) {
+		LOGD("pairing cancelled by peer");
+	} else {
+		LOGE("invailed auth request: val=%d", val);
+	}
 
 	if (code)
 		LOGD("Display code: %06u", *code);
@@ -792,6 +828,11 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 
 	//LINK STATE
 	case RK_BT_STATE_BLE_CONNECTED:
+		if (rdev) {
+			LOGD("BLE_CONNECTED [%s] bonded(BR/LE)=%d/%d",
+				 rdev->remote_address,
+				 rdev->br_bonded, rdev->ble_bonded);
+		}
         if (bt_connection_callback_ != nullptr) {
             gatts_connection_event_t event = gatts_connection_event_t::BT_GATT_CONNECTION;
             bt_connection_callback_(const_cast<char*>("RK_BT_STATE_CONNECTED_ALREADY"),event,0);
