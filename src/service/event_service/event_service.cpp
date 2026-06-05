@@ -1371,6 +1371,7 @@ void EventBusService::ev_navi_dump_grass_remove_region_handle(EvMsg& msg) {
                     } 
                     // 删除对应的倒草区
                     target_element = map_area_info.dump_grass_areas.erase(target_element);
+                    EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA); 
                     LOGD("===================== find dump_grass_id[%d] remove success!",disable_id);
                 } else {
                     ++target_element;
