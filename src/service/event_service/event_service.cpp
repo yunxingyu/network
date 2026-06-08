@@ -582,10 +582,10 @@ void EventBusService::ev_mapping_remote_ctrl_path_done_handle(EvMsg &msg) {
         FileParamInfo::cur_used_map_id = map_id;
         FileParamInfo::cur_used_path_id = map_id;
 
-        if (FileParamInfo::cur_used_area_id() != FileParamInfo::has_uploaded_area_id()) {
-            FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+        if (FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id()) {
+            FileParamInfo::sub_map_state = UPLOAD_IN_PROGRESS;
         } else {
-            FileParamInfo::sub_area_state = UPLOAD_SUCCESS;
+            FileParamInfo::sub_map_state = UPLOAD_SUCCESS;
         }
 
         LOGD("ev_mapping_remote_ctrl_path_done_handle, bt_state:%d", ConnectedStatus::bt_state());
