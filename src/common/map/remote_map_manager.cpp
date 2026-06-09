@@ -663,13 +663,13 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
             if (target_element.id == restore_id) {
                 if (itor.restore_default == 1) {
                     LOGI("restore_custom_areas id = %d, restore_default = 1", restore_id);
-                    target_element.mow_collect = MapAreaJson::MowPatternParam{1, 2, 400, 1};
+                    target_element.mow_collect = MapAreaJson::MowPatternParam{1, 2, 400, 1,true};
                 } else if (itor.restore_default == 2) {
                     LOGI("restore_custom_areas id = %d, restore_default = 2", restore_id);
-                    target_element.mow_sweep = MapAreaJson::MowPatternParam{2, 2, 300, 0};
+                    target_element.mow_sweep = MapAreaJson::MowPatternParam{2, 2, 300, 0, true};
                 } else if (itor.restore_default == 3) {
                     LOGI("restore_custom_areas id = %d, restore_default = 3", restore_id);
-                    target_element.mow_shred = MapAreaJson::MowPatternParam{1, 1, 400, 1};
+                    target_element.mow_shred = MapAreaJson::MowPatternParam{1, 1, 400, 1, true};
                 }
                 break;
             }
@@ -681,13 +681,13 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
             if (target_element.id == restore_id) {
                 if (itor.restore_default == 1) {
                     LOGI("restore_region_areas id = %d, restore_default = 1", restore_id);
-                    target_element.mow_collect = MapAreaJson::MowPatternParam{1, 2, 400, 1};
+                    target_element.mow_collect = MapAreaJson::MowPatternParam{1, 2, 400, 1, true};
                 } else if (itor.restore_default == 2) {
                     LOGI("restore_region_areas id = %d, restore_default = 2", restore_id);
-                    target_element.mow_sweep = MapAreaJson::MowPatternParam{2, 2, 300, 0};
+                    target_element.mow_sweep = MapAreaJson::MowPatternParam{2, 2, 300, 0, true};
                 } else if (itor.restore_default == 3) {
                     LOGI("restore_region_areas id = %d, restore_default = 3", restore_id);
-                    target_element.mow_shred = MapAreaJson::MowPatternParam{1, 1, 400, 1};
+                    target_element.mow_shred = MapAreaJson::MowPatternParam{1, 1, 400, 1, true};
                 }
                 break;
             }
@@ -699,13 +699,13 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
             if (target_element.id == restore_id) {
                 if (itor.restore_default == 1) {
                     LOGI("restore_ridable_areas id = %d, restore_default = 1", restore_id);
-                    target_element.mow_collect = MapAreaJson::RidMowPatternParam{1, 2};
+                    target_element.mow_collect = MapAreaJson::RidMowPatternParam{1, 2, true};
                 } else if (itor.restore_default == 2) {
                     LOGI("restore_ridable_areas id = %d, restore_default = 2", restore_id);
-                    target_element.mow_sweep = MapAreaJson::RidMowPatternParam{2, 2};
+                    target_element.mow_sweep = MapAreaJson::RidMowPatternParam{2, 2, true};
                 } else if (itor.restore_default == 3) {
                     LOGI("restore_ridable_areas id = %d, restore_default = 3", restore_id);
-                    target_element.mow_shred = MapAreaJson::RidMowPatternParam{1, 1};
+                    target_element.mow_shred = MapAreaJson::RidMowPatternParam{1, 1, true};
                 }
                 break;
             }

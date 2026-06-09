@@ -1379,7 +1379,27 @@ void EventBusService::ev_navi_dump_grass_remove_region_handle(EvMsg& msg) {
             }
         }
         j = map_area_info; 
+        char area_time_str[32] = {0};
+        uint64_t now = GetSystemTick();
+        tm *t = GetSystemLocalTime(now);
+        snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d",
+                t->tm_year + 1900, t->tm_mon + 1, t->tm_mday,
+                t->tm_hour, t->tm_min, t->tm_sec);
+        map_area_info.area_id = std::string(area_time_str);
+
         LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
         RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
+        if (RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info) < 0) {
+            LOGE("SaveMapAreaInfo failed!!!");
+            return;
+        }
+        
+        if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+            FileParamInfo::cur_used_area_id = map_area_info.area_id;
+            LOGD("FileParamInfo::cur_used_area_id = %s", FileParamInfo::cur_used_area_id().c_str());
+            FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+        } else {
+            LOGE("NaviUpdateRidableBorderParam build iot map tar gz failed");
+        }
     }
 }
