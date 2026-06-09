@@ -290,8 +290,11 @@ const std::map<EV_ID, int> event_map {
     {EV_MOW_FINISH_WITH_GRASS_BAG,              1067},      // 带集草袋完成割草
     {EV_NAVI_DUMP_GRASS_FAIL,                   1068},      // 割草失败
     {EV_RAIN_WHEN_BUILD_MAP,                    1069},      // 建图过程中下雨
-    {EV_NAVI_ELECTRONIC_BRIDGE_LENGTH_EXCEED_LIMIT,  1072},      // 建电子桥超过最大电子桥长度限制
+    {EV_NAVI_ELECTRONIC_BRIDGE_LENGTH_EXCEED_LIMIT,  1072}, // 建电子桥超过最大电子桥长度限制
     {EV_WORK_MODE_CHANGE,                       1073},      // 工作模式改变
+    {EV_BATTERY_TEMP_HIGH,                      1078},      // 电池温度过高，触发回充
+    {EV_BATTERY_TEMP_RECOVER_RESUME_MOW,        1079},      // 电池温度恢复继续工作
+    {EV_ERROR_BATTERY_TEMP_HIGH_CAN_NOT_WORK,   1080},      // 电池温度过高不能工作
 };
 
 /**
