@@ -1,6 +1,8 @@
 #include "LD4GModuleManager.h"
 #include "connect_status.h"
 #include "event_service.h"
+#include "4g_setup_controller.h"
+#include "default_config.h"
 
 #ifdef _WIN32
 #include "MyCommon.h"
@@ -707,10 +709,10 @@ void LDSpace::LD4GModuleManager::dealRebootAlgorithmBoard(bool is_force_reset) {
 
     if (setResetTime(currMin, 0)) {  // 更新标志文件。
         OpenOrClose4GFd(false);
-        system("/oem/bin/4g_setup.sh off &");	// 先掉电
+        FourGSetupController::Instance()->PowerDown();  // 先掉电
         LOGI("deal RebootAlgorithmBoard.  power off ... ");
         SleepMs(1500);
-        system("/oem/bin/4g_setup.sh  &");	 // 再上电
+        FourGSetupController::Instance()->Start4G(NET4G_NETWORK_INTERFACE);    // 再上电
         LOGI("deal RebootAlgorithmBoard.  power on ... ");
         m_reset_ts_ms_ = GetSystemTickMs(); 
         is_need_open_4g_fd_ = true;  // 记录上电时间，待会要重新打开fd
