@@ -29,23 +29,34 @@ void RemoteMapManager::OnInit()
     bool is_map_null = false;
     uint64_t map_id = 0;
     MapData map_data;
-    if(PathUtil::Instance()->GetMapData(map_data) == false){
-        LOGE("form shm get map data failed!");
-        cur_map_id_ = 0;
-        cur_map_path_id_ = 0;
-        is_map_null = true;
-    }else{
-        map_id = map_data.GetId();
-        uint64_t map_size = map_data.MapSize();
-        LOGD("RemoteMapManager::OnInit(): map id is %llu, path_size id is %llu", map_id, map_size);
-        if(map_id == 0){
-            LOGE("shm map id is 0!");
-            cur_map_id_ = 0;
-            cur_map_path_id_ = 0;
-            is_map_null = true;
-        }
-    }
 
+    if (FileUtils::FileExist(REMOTE_MAP) == true){
+        int timeout = 0;
+        while (timeout < 300) { // 超时设置30秒
+            if(PathUtil::Instance()->GetMapData(map_data) == false) {
+                LOGE("form shm get map data failed!");
+                cur_map_id_ = 0;
+                cur_map_path_id_ = 0;
+                is_map_null = true;
+            } else {
+                map_id = map_data.GetId();
+                uint64_t map_size = map_data.MapSize();
+                LOGD("RemoteMapManager::OnInit(): map id is %llu, path_size id is %llu", map_id, map_size);
+                if(map_id == 0) {
+                    LOGE("shm map id is 0!");
+                    cur_map_id_ = 0;
+                    cur_map_path_id_ = 0;
+                    is_map_null = true;
+                }
+                break;
+            }
+            timeout ++;
+            LOGW("PathUtil::Instance()->GetMapData timeout[%d]",timeout);
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }    
+    } else {
+        LOGE("REMOTE_MAP does not exit!!!");
+    }
 
     if(is_map_null == true){
         DeleteMap();
