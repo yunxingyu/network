@@ -211,7 +211,7 @@ void StatusManagerService::IsUploadMapData() {
         return;
 
     // wifi已连接/4G
-    if ((ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1) && DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::MAPPING) {
+    if ((ConnectedStatus::wifi_state() == 1 || ConnectedStatus::net4g_state() == 1)) {
         // 判断地图数据是否已上传，未上传则开启上传线程
         if ((!FileParamInfo::cur_used_map_id().empty() && FileParamInfo::cur_used_map_id() != FileParamInfo::has_uploaded_map_id()) || 
             (!FileParamInfo::cur_used_plan_id().empty() && FileParamInfo::cur_used_plan_id() != FileParamInfo::has_uploaded_plan_id()) ||
