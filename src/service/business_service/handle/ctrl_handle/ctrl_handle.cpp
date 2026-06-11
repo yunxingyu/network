@@ -451,7 +451,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     LOGD("ota download package end. spend:%lld(s)", GetSystemTickSec() - start_t);
 
     // 下载失败，删除临时文件
-    fs::path dest_temp_path = str_dest_temp_file;
+    // fs::path dest_temp_path = str_dest_temp_file;
     if (is_download_success != 0) {
         LOGE("download failed");
         if (ota_upgrade_type == 0) {
@@ -477,9 +477,9 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     LOGD("download success. str_dest_file:%s", str_dest_file.c_str());
 
     // 下载成功，重命名文件
-    fs::path dest_path = str_dest_file;
+    // fs::path dest_path = str_dest_file;
     try {
-        fs::copy(dest_temp_path, dest_path, fs::copy_options::update_existing);
+        fs::copy(str_dest_temp_file, str_dest_file, fs::copy_options::update_existing);
     } catch (const fs::filesystem_error &e) {
         std::cerr << e.what() << std::endl;
         LOGE("ota download copy file failed: %s", e.what());
@@ -492,8 +492,8 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
 
     // 删除临时文件
     try {
-        if (fs::exists(dest_temp_path)) {
-            fs::remove(dest_temp_path);
+        if (fs::exists(str_dest_temp_file)) {
+            fs::remove(str_dest_temp_file);
         }
     } catch (const fs::filesystem_error &e) {
         std::cerr << e.what() << std::endl;
