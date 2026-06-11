@@ -17,6 +17,10 @@ using namespace LDCtrlCmd;
         LOGE("parse service protocol error: %s", e.what()); \
         return false; \
     } \
+    catch (std::exception& e){ \
+        LOGE("parse service protocol std error: %s", e.what()); \
+        return false; \
+    } \
     return true; \
 
 
@@ -576,12 +580,17 @@ public:
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, AntiLossRadius &protocol_data) {
-        LOGD("AlgorithmFactoryTest recv msg: %s", data);
-        nlohmann::json root_json = nlohmann::json::parse(data);
-        if (root_json.contains("data")) {
-            protocol_data.radius = root_json["data"].get<int>();
+        LOGD("AntiLossRadius recv msg: %s", data);
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if (root_json.contains("data")) {
+                protocol_data.radius = root_json["data"].get<int>();
+            }
+            return true;
+        } catch (nlohmann::json::exception &e) {
+            LOGE("covert_to_protocol recv AntiLossRadius msg[%s], error[%s]", data, e.what());
         }
-        return true;
+        return false;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ExitRemote &protocol_data){
@@ -602,12 +611,17 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqAllMappingPath &protocol_data)
     {
         LOGD("ReqAllMappingPath recv msg: %s", data);
-        nlohmann::json root_json = nlohmann::json::parse(data);
-        if (root_json.contains("start_pos") && root_json["start_pos"].is_number_integer()) {
-            protocol_data.start_pos = root_json.value("start_pos", 0);
-            LOGD("protocol_data.start_pos: %d", protocol_data.start_pos);
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if (root_json.contains("start_pos") && root_json["start_pos"].is_number_integer()) {
+                protocol_data.start_pos = root_json.value("start_pos", 0);
+                LOGD("protocol_data.start_pos: %d", protocol_data.start_pos);
+            }
+            return true;
+        } catch (nlohmann::json::exception &e) {
+            LOGE("covert_to_protocol recv ReqAllMappingPath msg[%s], error[%s]", data, e.what());
         }
-        return true;
+        return false;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, CleanMode &protocol_data)
@@ -619,17 +633,22 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRemote &protocol_data)
     {
         LOGD("MowRemote recv msg: %s", data);
-        nlohmann::json root_json = nlohmann::json::parse(data);
-        bool bret = false;
-        if (root_json.contains("cutter_height")) {
-            protocol_data.cutter_height = root_json["cutter_height"].get<int>();
-            bret = true;
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            bool bret = false;
+            if (root_json.contains("cutter_height")) {
+                protocol_data.cutter_height = root_json["cutter_height"].get<int>();
+                bret = true;
+            }
+            if (root_json.contains("cutter_ctl")) {
+                protocol_data.cutter_ctl = root_json["cutter_ctl"].get<int>();
+                bret = true;
+            }
+            return bret;
+        } catch (nlohmann::json::exception &e) {
+            LOGE("covert_to_protocol recv MowRemote msg[%s], error[%s]", data, e.what());
         }
-        if (root_json.contains("cutter_ctl")) {
-            protocol_data.cutter_ctl = root_json["cutter_ctl"].get<int>();
-            bret = true;
-        }
-        return bret;
+        return false;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, DeviceConfig &protocol_data)
