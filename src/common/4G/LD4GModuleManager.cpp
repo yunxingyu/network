@@ -124,7 +124,8 @@ static bool checkNetworkPing(const std::string& host,
     int count = 4,
     float* avg_latency = nullptr,
     float* packet_loss = nullptr,
-    float lossThreshold = 50.0f)
+    float lossThreshold = 50.0f,
+    const std::string& interface = "")
 {
 #ifdef _WIN32
     return false;
@@ -132,7 +133,13 @@ static bool checkNetworkPing(const std::string& host,
     // -c: 发送 count 个包
     // -W: 每个包等待最大 1 秒
     // -w: 整体最大等待时间 5 秒
-    std::string cmd = "ping -c " + std::to_string(count) + " -W 1 -w 5 " + host;
+    // -I: 指定网络接口
+    std::string cmd;
+    if (!interface.empty()) {
+        cmd = "ping -I " + interface + " -c " + std::to_string(count) + " -W 1 -w 5 " + host;
+    } else {
+        cmd = "ping -c " + std::to_string(count) + " -W 1 -w 5 " + host;
+    }
 
     FILE* pipe = popen(cmd.c_str(), "r");
     if (!pipe) {
@@ -249,7 +256,12 @@ void LDSpace::LD4GModuleManager::Run() {
             if (start_atcmd_timeout_time == 0) {
                 start_atcmd_timeout_time = GetSystemTickMs();
             }
-            m_4g_register_status_ = -1; //  AT 指令查询注册状态超时则复位4G注册状态
+            if (!netStatusIsOk()) {
+                m_4g_register_status_ = -1; //  AT 指令查询注册状态超时且网络不通则复位4G注册状态
+            } else {
+                // AT指令查询超时，但4G网络能ping通时，不重置注册状态，避免CheckNetworkState()误判断关闭4G
+                LOGI("LD4GModuleManager::Run() AT timeout but 4G ping OK, keep register status[%d]", m_4g_register_status_);
+            }
         } else {
             start_atcmd_timeout_time = 0;
         }
@@ -665,6 +677,11 @@ void LDSpace::LD4GModuleManager::dealResetOpt() {
 
 bool  LDSpace::LD4GModuleManager::netStatusIsOk() {
     return checkNetworkPing(m_str_url_) || checkNetworkPing("1.1.1.1");
+}
+
+bool  LDSpace::LD4GModuleManager::net4GStatusIsOk() {
+    return checkNetworkPing(m_str_url_, 4, nullptr, nullptr, 50.0f, NET4G_NETWORK_INTERFACE)
+        || checkNetworkPing("1.1.1.1", 4, nullptr, nullptr, 50.0f, NET4G_NETWORK_INTERFACE);
 }
 
 // 返回分钟。
