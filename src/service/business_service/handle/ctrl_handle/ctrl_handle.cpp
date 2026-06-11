@@ -27,7 +27,9 @@
 
 #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
 #define OTA_DIR_PATH "/tmp/mowpack_tmp"
-#define SILENT_OTA_VERSION_PATH "/tmp/mowpack_tmp/silent_version.json"
+#define SILENT_OTA_VERSION_PATH "/tmp/mowpack_silent_tmp/silent_version.json"
+#define SILENT_OTA_FILE_DEST_PATH "/tmp/mowpack_silent_tmp/mowpack_all.bin"
+#define SILENT_OTA_DIR_PATH "/tmp/mowpack_silent_tmp"
 
 #define OTA_DOWNLOAD_TIME_OUT 30 * 60   // OTA超时时间 单位[s]
 
@@ -368,9 +370,15 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     std::string url = data.url;
     std::string ota_md5 = data.md5;
     std::string category = data.category;
+    int ota_upgrade_type = ota_upgrade_type_; // 避免多线程情况下全局变量变化出现异常；
 
     std::string str_root_dir = OTA_DIR_PATH;
     std::string str_dest_file = OTA_FILE_DEST_PATH;
+    if (data.silent_upgrade == 1) { // 静默升级与正常OTA升级的固件文件路径分开
+        str_root_dir = SILENT_OTA_FILE_DEST_PATH;
+        str_dest_file = SILENT_OTA_DIR_PATH;
+    }
+
     std::string str_dest_temp_file = str_dest_file + "_tmp";
     if (!fs::exists(str_root_dir)) {
         fs::create_directories(str_root_dir);
@@ -446,7 +454,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     fs::path dest_temp_path = str_dest_temp_file;
     if (is_download_success != 0) {
         LOGE("download failed");
-        if (ota_upgrade_type_ == 0) {
+        if (ota_upgrade_type == 0) {
             DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::DOWNLOAD_FAILED);
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         }
@@ -459,7 +467,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
 
     if (strcmp(md5out, ota_md5.c_str()) != 0) {
         LOGE("ota download md5 check failed, md5out:%s, ota_md5:%s", md5out, ota_md5.c_str());
-        if (ota_upgrade_type_ == 0) {
+        if (ota_upgrade_type == 0) {
             DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::MD5_ERROR); // MD5校验失败
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         }
@@ -475,7 +483,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     } catch (const fs::filesystem_error &e) {
         std::cerr << e.what() << std::endl;
         LOGE("ota download copy file failed: %s", e.what());
-        if (ota_upgrade_type_ == 0) {
+        if (ota_upgrade_type == 0) {
             DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::DOWNLOAD_FAILED);
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         }
@@ -491,7 +499,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
         std::cerr << e.what() << std::endl;
     }
 
-    if (ota_upgrade_type_ == 0) {
+    if (ota_upgrade_type == 0) {
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
     } else {
         // 静默升级下载成功，记录版本号
