@@ -474,7 +474,7 @@ bool FourGSetupController::StartDhcpClient(const std::string &ifname) {
 
     std::string pid_file = "/var/run/udhcpc." + ifname + ".pid";
     std::string cmd = "udhcpc -i " + ifname + " -p " + pid_file +
-                      " -x hostname:Sweep -s /usr/share/udhcpc/default.script -S";
+                      " -x hostname:Sweep -s /usr/share/udhcpc/default.script -S &";
 
     int ret = system(cmd.c_str());
     if (ret != 0) {
