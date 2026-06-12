@@ -56,6 +56,7 @@ typedef enum {
     CNM_AP      = 3,    // AP
 } NET_MODE;
 
+#define SETUP_4G_CMD    "/oem/bin/4g_setup.sh &"
 
 #define POOR_WIFI_RSSI_TIMES    30
 #define GOOD_WIFI_RSSI_TIMES    30
