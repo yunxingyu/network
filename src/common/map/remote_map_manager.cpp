@@ -54,9 +54,7 @@ void RemoteMapManager::OnInit()
                 timeout ++;
                 LOGW("PathUtil::Instance()->GetMapData timeout[%d]",timeout);
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
-            } 
-            is_map_null = true;
-            LOGE("PathUtil::Instance()->GetMapData timeout wrong!!!");   
+            }
         } else {
             is_map_null = true;
             LOGE("REMOTE_MAP does not exit!!!");
