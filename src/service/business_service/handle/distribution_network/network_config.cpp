@@ -3,6 +3,7 @@
 #include "system_utils.h"
 #include "date_time.h"
 #include "dev_shm.h"
+#include "4g_setup_controller.h"
 
 #include "machine_info.h"
 #include "connect_status.h"
@@ -119,6 +120,7 @@ std::string NetworkConfig::ParseStrToStaInfo(const std::string &line, const std:
 
 void NetworkConfig::NetworkConfigThread(void) {
     LOGD("NetworkConfig::NetworkConfigThread");
+    LDSpace::FourGSetupController::Instance()->Start4G(NET4G_NETWORK_INTERFACE);
     while (thread_running_) {
         if (is_distributing_net_) {
             DistributionNetCheck();
@@ -251,10 +253,21 @@ int NetworkConfig::Connect24GNet() {
         return 0;
     }
     
-    std::string net_4g_open_cmd = "ifconfig " + std::string(NET4G_NETWORK_INTERFACE) + " up";
-    system(net_4g_open_cmd.c_str());
-    system(SETUP_4G_CMD);
-    LOGD("*****************Open 4G device ***********");
+    if (!LDSpace::FourGSetupController::Instance()->BringInterfaceUp(NET4G_NETWORK_INTERFACE)) {
+        LOGE("Connect24GNet: bringInterfaceUp(%s) failed", NET4G_NETWORK_INTERFACE);
+        return -1;
+    }
+
+    if (!LDSpace::FourGSetupController::Instance()->ConfigureApn()) {
+        LOGW("Connect24GNet: configureApn() failed, continue without APN config");
+    }
+
+    if (!LDSpace::FourGSetupController::Instance()->StartDhcpClient(NET4G_NETWORK_INTERFACE)) {
+        LOGE("Connect24GNet: startDhcpClient(%s) failed", NET4G_NETWORK_INTERFACE);
+        return -1;
+    }
+
+    LOGD("*****************Open 4G device (via API) success ***********");
 
     int cnt = 0;
     while (1) {
@@ -556,9 +569,8 @@ void NetworkConfig::Close4G() {
     // TODO:测试存在指令关不掉4G网卡 分析调用wifi_config时会拉起4G
     if (is_has_4g_) {
         // 关闭4G网卡
-        std::string net_4g_close_cmd = "ifconfig " + std::string(NET4G_NETWORK_INTERFACE) + " down";
         LOGD("*****************close 4g net**********");
-        system(net_4g_close_cmd.c_str());
+        LDSpace::FourGSetupController::Instance()->BringInterfaceDown(NET4G_NETWORK_INTERFACE);
 
         int cnt = 0;
         while (IsExist4GNet() == true) {
@@ -567,7 +579,7 @@ void NetworkConfig::Close4G() {
                 break;
             }
 
-            system(net_4g_close_cmd.c_str());
+            LDSpace::FourGSetupController::Instance()->BringInterfaceDown(NET4G_NETWORK_INTERFACE);
 
             //sleep(1);
             SleepMs(2000);
