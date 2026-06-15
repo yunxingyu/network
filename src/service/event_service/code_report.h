@@ -292,6 +292,9 @@ const std::map<EV_ID, int> event_map {
     {EV_RAIN_WHEN_BUILD_MAP,                    1069},      // 建图过程中下雨
     {EV_NAVI_ELECTRONIC_BRIDGE_LENGTH_EXCEED_LIMIT,  1072}, // 建电子桥超过最大电子桥长度限制
     {EV_WORK_MODE_CHANGE,                       1073},      // 工作模式改变
+    {EV_CPU_FREQUENCY_ABNORMAL,                 1075},      // CPU温度搞频率异常，机器会回充
+    {EV_CPU_TEMP_RECOVER_RESUME_MOW,            1076},      // CPU温度恢复继续工作
+    {EV_CPU_TEMP_HIGH_CAN_NOT_WORK,             1077},      // CPU温度过高不能工作
     {EV_NAVI_SET_DUMP_AREA_STOP,                1081},      // 设置倒草区域停止
     {EV_NAVI_CREATE_EBRIDGE_STOP,               1082},      // 创建电子桥停止
 };
