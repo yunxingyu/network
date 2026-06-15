@@ -589,25 +589,20 @@ void NetworkConfig::Close4G() {
 
 bool NetworkConfig::IsExist4GNet() {
     std::string cmd = "route -n | grep '" + std::string(NET4G_NETWORK_INTERFACE) + "' | grep 'UG' | awk '{print $5}'";
-    FILE *fd = popen(cmd.c_str(), "r");
+    FILE *pipe = popen(cmd.c_str(), "r");
 
-    if (fd == NULL) {
-        LOGE("open cmd null");
+    if (pipe == nullptr) {
+        LOGE("popen failed for 4G route check");
         return false;
     }
 
     char buff[1024] = {0};
-    if (fgets(buff, sizeof(buff), fd) != NULL) {
-        std::string str_line = buff;
-        // LOGE("str_line[%d]:%s", str_line.size(), str_line.c_str());
-        if (str_line.empty() == false) {
-            fclose(fd);
-            return true;
-        }
-    }
+    bool exists = (fgets(buff, sizeof(buff), pipe) != nullptr);
 
-    fclose(fd);
-    return false;
+    if (pclose(pipe) == -1) {
+        LOGE("pclose failed");
+    }
+    return exists;
 }
 
 int NetworkConfig::GetWifiRssi() {
