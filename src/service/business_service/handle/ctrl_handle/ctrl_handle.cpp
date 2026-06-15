@@ -25,11 +25,14 @@
 #include <atomic>
 #include <fstream>
 
-#define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
-#define OTA_DIR_PATH "/tmp/mowpack_tmp"
-#define SILENT_OTA_VERSION_PATH "/tmp/mowpack_silent_tmp/silent_version.json"
-#define SILENT_OTA_FILE_DEST_PATH "/tmp/mowpack_silent_tmp/mowpack_all.bin"
-#define SILENT_OTA_DIR_PATH "/tmp/mowpack_silent_tmp"
+// #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
+// #define OTA_DIR_PATH "/tmp/mowpack_tmp"
+// #define SILENT_OTA_VERSION_PATH "/tmp/mowpack_silent_tmp/silent_version.json"
+// #define SILENT_OTA_FILE_DEST_PATH "/tmp/mowpack_silent_tmp/mowpack_all.bin"
+// #define SILENT_OTA_DIR_PATH "/tmp/mowpack_silent_tmp"
+
+#define MOWPACK_ALL_BIN "mowpack_all.bin"
+#define SILENT_VERSION_JSON "silent_version.json"
 
 #define OTA_DOWNLOAD_TIME_OUT 30 * 60   // OTA超时时间 单位[s]
 
@@ -202,9 +205,9 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
             return -1;
         }
         // 2. 已经下载过该版本，则不进行重复下载
-        if (FileUtils::FileExist(SILENT_OTA_VERSION_PATH)) {
+        if (FileUtils::FileExist(std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(SILENT_VERSION_JSON))) {
             Json::Value ver;
-            if (JsoncppParseRead().ReadFileToJson(SILENT_OTA_VERSION_PATH, ver)) {
+            if (JsoncppParseRead().ReadFileToJson(std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(SILENT_VERSION_JSON), ver)) {
                 if (ver.isMember("version") && ver["version"].isString()) {
                     std::string download_version = ver["version"].asString().c_str();
                     if (CompareVersion(download_version, ota_version) == true) {
@@ -372,11 +375,11 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     std::string category = data.category;
     int ota_upgrade_type = ota_upgrade_type_; // 避免多线程情况下全局变量变化出现异常；
 
-    std::string str_root_dir = OTA_DIR_PATH;
-    std::string str_dest_file = OTA_FILE_DEST_PATH;
+    std::string str_root_dir = UPDATE_PACKAGE_DIR;
+    std::string str_dest_file = std::string(UPDATE_PACKAGE_DIR) + std::string(MOWPACK_ALL_BIN);
     if (data.silent_upgrade == 1) { // 静默升级与正常OTA升级的固件文件路径分开
-        str_root_dir = SILENT_OTA_FILE_DEST_PATH;
-        str_dest_file = SILENT_OTA_DIR_PATH;
+        str_root_dir = std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(MOWPACK_ALL_BIN);
+        str_dest_file = SILENT_UPDATE_PACKAGE_DIR;
     }
 
     std::string str_dest_temp_file = str_dest_file + "_tmp";
@@ -547,9 +550,9 @@ bool CtrlHandle::SaveSilentOtaVersion(const std::string& version) {
         builder["indentation"] = "";
         std::string json_str = Json::writeString(builder, root);
         
-        std::ofstream file(SILENT_OTA_VERSION_PATH, std::ios::out | std::ios::trunc);
+        std::ofstream file(std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(SILENT_VERSION_JSON), std::ios::out | std::ios::trunc);
         if (!file.is_open()) {
-            LOGE("failed to open file: %s", SILENT_OTA_VERSION_PATH);
+            LOGE("failed to open file: %s", std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(SILENT_VERSION_JSON));
             return false;
         }
         file << json_str;
