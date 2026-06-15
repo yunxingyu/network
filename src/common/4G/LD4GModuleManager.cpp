@@ -554,6 +554,9 @@ LDSpace::AT_CMD_RESULT LDSpace::LD4GModuleManager::checkout4GStatus() {
     AT_CMD_RESULT result = sendATCommandAndCheckResult("AT+cereg?", response);
     if (result == AT_CMD_RESULT_SUCCESS) {
         praseCEREG(response);
+        if (m_4g_register_status_ == 1 || m_4g_register_status_ == 5) {
+            sendATCommandAndCheckResult("AT+CGPADDR", response); // 4G已注册成功后查询ip，供应商要求仅输出即可
+        }
     } else if (result == AT_CMD_RESULT_TIMEOUT) {
         return AT_CMD_RESULT_TIMEOUT;
     }
@@ -577,6 +580,7 @@ LDSpace::AT_CMD_RESULT LDSpace::LD4GModuleManager::checkout4GStatus() {
         SleepMs(100);
     }
     sendATCommandAndCheckResult("AT+CGDCONT?", response); // 德达要求，仅仅输出即可。
+    sendATCommandAndCheckResult("AT+QENG=\"servingcell\"", response); // 供应商要求，仅输出即可
     return result;
 }
 
