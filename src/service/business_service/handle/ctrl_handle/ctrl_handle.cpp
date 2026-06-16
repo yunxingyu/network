@@ -378,8 +378,8 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     std::string str_root_dir = UPDATE_PACKAGE_DIR;
     std::string str_dest_file = std::string(UPDATE_PACKAGE_DIR) + std::string(MOWPACK_ALL_BIN);
     if (data.silent_upgrade == 1) { // 静默升级与正常OTA升级的固件文件路径分开
-        str_root_dir = std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(MOWPACK_ALL_BIN);
-        str_dest_file = SILENT_UPDATE_PACKAGE_DIR;
+        str_root_dir = SILENT_UPDATE_PACKAGE_DIR;
+        str_dest_file = std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(MOWPACK_ALL_BIN);
     }
 
     std::string str_dest_temp_file = str_dest_file + "_tmp";
