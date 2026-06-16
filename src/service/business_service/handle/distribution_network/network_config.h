@@ -24,6 +24,7 @@
 #include <thread>
 #include <mutex>
 #include <atomic>
+#include <cstdint>
 
 typedef enum {
     DISTRIBUT_NET_IDLE              = 0,    // 空闲
@@ -59,6 +60,7 @@ typedef enum {
 
 #define POOR_WIFI_RSSI_TIMES    30
 #define GOOD_WIFI_RSSI_TIMES    30
+#define WIFI_DISCONNECT_TIMES   10          // WiFi读取失败/无IP连续次数阈值，达到后才判定真断开切4G(防瞬断抖动)
 #define CONNECT_4G_TIMEOUT_MS   (5 * 1000 * 60)
 #define ERROR_4G_TIME   30 * 1000   // WiFi与路由断开连接，4G异常
 #define WIFI_NO_NET_TIMES   2           // 检测路由无网络
@@ -269,6 +271,8 @@ public:
     std::string net_sta_pwd_                {""};               // 连接热点密码
     std::atomic<int> poor_signal_nums_      {0};                // 信号强度WiFi弱网统计
     std::atomic<int> good_signal_nums_      {0};                // 信号强度WiFi恢复统计
+    std::atomic<int> wifi_disconnect_nums_  {0};                // WiFi读取失败/无IP防抖统计(单次瞬断不切4G)
+    uint64_t last_4g_connect_time_ms_       {0};                // 最近一次切到4G的系统时间戳(4G->WiFi防抖)
 
     std::atomic<bool> is_distributing_Flag_  {false};   
 };
