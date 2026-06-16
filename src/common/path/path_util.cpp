@@ -349,6 +349,12 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
                 record_cur_pos_base_ = 0;
                 // LOGD("PathUtil::GetCurPathData record_cur_pos_base_[%u]",record_cur_pos_base_);
             } else {
+                // 在割草过程中触发了重定位，会把重定位的路径点加入当前pathid，但是当切回当前pathid时，之前的重定位路径点会被去除，导致pathid路径数据回退。
+                if (it->second.first > mow_all_path.path_len) {
+                    LOGW("Path coordinate count rollback! start_send_pos_[%lu] < mow_all_path.path_len[%lu]",it->second.first,mow_all_path.path_len);
+                    it->second.first = mow_all_path.path_len;
+                }
+                
                 start_send_pos_ = it->second.first;
                 record_cur_pos_base_ = it->second.second;
                 LOGD("PathUtil::GetCurPathData record_cur_pos_base_[%u] new pathid: %lu start_send_pos_ :%lu",record_cur_pos_base_,new_path_id_,start_send_pos_);
