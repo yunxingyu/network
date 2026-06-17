@@ -25,9 +25,14 @@
 #include <atomic>
 #include <fstream>
 
-#define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
-#define OTA_DIR_PATH "/tmp/mowpack_tmp"
-#define SILENT_OTA_VERSION_PATH "/tmp/mowpack_tmp/silent_version.json"
+// #define OTA_FILE_DEST_PATH "/tmp/mowpack_tmp/mowpack_all.bin"
+// #define OTA_DIR_PATH "/tmp/mowpack_tmp"
+// #define SILENT_OTA_VERSION_PATH "/tmp/mowpack_silent_tmp/silent_version.json"
+// #define SILENT_OTA_FILE_DEST_PATH "/tmp/mowpack_silent_tmp/mowpack_all.bin"
+// #define SILENT_OTA_DIR_PATH "/tmp/mowpack_silent_tmp"
+
+#define MOWPACK_ALL_BIN "mowpack_all.bin"
+#define SILENT_VERSION_JSON "silent_version.json"
 
 #define OTA_DOWNLOAD_TIME_OUT 30 * 60   // OTA超时时间 单位[s]
 
@@ -200,9 +205,9 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
             return -1;
         }
         // 2. 已经下载过该版本，则不进行重复下载
-        if (FileUtils::FileExist(SILENT_OTA_VERSION_PATH)) {
+        if (FileUtils::FileExist(std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(SILENT_VERSION_JSON))) {
             Json::Value ver;
-            if (JsoncppParseRead().ReadFileToJson(SILENT_OTA_VERSION_PATH, ver)) {
+            if (JsoncppParseRead().ReadFileToJson(std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(SILENT_VERSION_JSON), ver)) {
                 if (ver.isMember("version") && ver["version"].isString()) {
                     std::string download_version = ver["version"].asString().c_str();
                     if (CompareVersion(download_version, ota_version) == true) {
@@ -368,9 +373,15 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     std::string url = data.url;
     std::string ota_md5 = data.md5;
     std::string category = data.category;
+    int ota_upgrade_type = ota_upgrade_type_; // 避免多线程情况下全局变量变化出现异常；
 
-    std::string str_root_dir = OTA_DIR_PATH;
-    std::string str_dest_file = OTA_FILE_DEST_PATH;
+    std::string str_root_dir = UPDATE_PACKAGE_DIR;
+    std::string str_dest_file = std::string(UPDATE_PACKAGE_DIR) + std::string(MOWPACK_ALL_BIN);
+    if (data.silent_upgrade == 1) { // 静默升级与正常OTA升级的固件文件路径分开
+        str_root_dir = SILENT_UPDATE_PACKAGE_DIR;
+        str_dest_file = std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(MOWPACK_ALL_BIN);
+    }
+
     std::string str_dest_temp_file = str_dest_file + "_tmp";
     if (!fs::exists(str_root_dir)) {
         fs::create_directories(str_root_dir);
@@ -443,10 +454,10 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     LOGD("ota download package end. spend:%lld(s)", GetSystemTickSec() - start_t);
 
     // 下载失败，删除临时文件
-    fs::path dest_temp_path = str_dest_temp_file;
+    // fs::path dest_temp_path = str_dest_temp_file;
     if (is_download_success != 0) {
         LOGE("download failed");
-        if (ota_upgrade_type_ == 0) {
+        if (ota_upgrade_type == 0) {
             DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::DOWNLOAD_FAILED);
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         }
@@ -459,7 +470,7 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
 
     if (strcmp(md5out, ota_md5.c_str()) != 0) {
         LOGE("ota download md5 check failed, md5out:%s, ota_md5:%s", md5out, ota_md5.c_str());
-        if (ota_upgrade_type_ == 0) {
+        if (ota_upgrade_type == 0) {
             DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::MD5_ERROR); // MD5校验失败
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         }
@@ -469,13 +480,13 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     LOGD("download success. str_dest_file:%s", str_dest_file.c_str());
 
     // 下载成功，重命名文件
-    fs::path dest_path = str_dest_file;
+    // fs::path dest_path = str_dest_file;
     try {
-        fs::copy(dest_temp_path, dest_path, fs::copy_options::update_existing);
+        fs::copy(str_dest_temp_file, str_dest_file, fs::copy_options::update_existing);
     } catch (const fs::filesystem_error &e) {
         std::cerr << e.what() << std::endl;
         LOGE("ota download copy file failed: %s", e.what());
-        if (ota_upgrade_type_ == 0) {
+        if (ota_upgrade_type == 0) {
             DevModelStatus::update_ota_state(DevModelStatus::EU_OtaState::DOWNLOAD_FAILED);
             EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_FAIL);
         }
@@ -484,14 +495,14 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
 
     // 删除临时文件
     try {
-        if (fs::exists(dest_temp_path)) {
-            fs::remove(dest_temp_path);
+        if (fs::exists(str_dest_temp_file)) {
+            fs::remove(str_dest_temp_file);
         }
     } catch (const fs::filesystem_error &e) {
         std::cerr << e.what() << std::endl;
     }
 
-    if (ota_upgrade_type_ == 0) {
+    if (ota_upgrade_type == 0) {
         EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS);
     } else {
         // 静默升级下载成功，记录版本号
@@ -539,9 +550,9 @@ bool CtrlHandle::SaveSilentOtaVersion(const std::string& version) {
         builder["indentation"] = "";
         std::string json_str = Json::writeString(builder, root);
         
-        std::ofstream file(SILENT_OTA_VERSION_PATH, std::ios::out | std::ios::trunc);
+        std::ofstream file(std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(SILENT_VERSION_JSON), std::ios::out | std::ios::trunc);
         if (!file.is_open()) {
-            LOGE("failed to open file: %s", SILENT_OTA_VERSION_PATH);
+            LOGE("failed to open file: %s", std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(SILENT_VERSION_JSON));
             return false;
         }
         file << json_str;

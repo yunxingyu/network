@@ -405,7 +405,7 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         
         // 记录pathid对应的当前路径坐标的索引；
         pathid_curpose_map_[mow_path_new.path_id] = {mow_all_path_len,cur_start_pos + cur_send_pos};
-        LOGD("GetCurPathData pathid_curpose_map_ pathid[7%lu] mow_all_path_len[%u] cur_start_pos[%u]",
+        LOGD("GetCurPathData pathid_curpose_map_ pathid[%lu] mow_all_path_len[%u] cur_start_pos[%u]",
             mow_path_new.path_id,pathid_curpose_map_[mow_path_new.path_id].first,pathid_curpose_map_[mow_path_new.path_id].second);
         
         LdPathDataHead s3_file_head;
