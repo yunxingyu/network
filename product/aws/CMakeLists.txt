@@ -4,7 +4,7 @@ SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -pthread")
 # SET(CMAKE_EXE_LINKER_FLAGS "-Wl,-gc-sections -z noexecstack")
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -march=native")
 # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -march=native")
-SET(BUILD_TEST OFF)
+# BUILD_TEST is controlled by ./mm -t flag; do NOT override here
 
 ###########
 # aws-crt-cpp
@@ -149,70 +149,90 @@ TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto nghttp2 wolfssl ${COMM
 
 if(BUILD_TEST)
 #################################################
-##     TEST_MQTT
+##     TEST_MQTT (legacy — broken, needs machine_info.cpp + libs)
 ##################################################
-FILE(GLOB_RECURSE TEST_SRC_LIST
-    "${TOP_CMAKE_DIR}/network/src/common/test/test_mqtt.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/mqtt/*.cpp"
-)
-
-ADD_EXECUTABLE(${PROJECT_NAME}_test_mqtt ${TEST_SRC_LIST})
-
-
-TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PUBLIC 
-    ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
-    ${TOP_CMAKE_DIR}/network/src/common/mqtt/
-)
-if(USE_THIRD_PARTY_CURL)
-    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PRIVATE ${CURL_INSTALL_DIR}/include)
-    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_mqtt PRIVATE ${CURL_INSTALL_DIR}/lib)
-endif()
-if(USE_THIRD_PARTY_OPENSSL)
-    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_mqtt PRIVATE ${OPENSSL_INSTALL_DIR}/lib)
-endif()
-TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt mpc curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+# FILE(GLOB_RECURSE TEST_SRC_LIST
+#     "${TOP_CMAKE_DIR}/network/src/common/test/test_mqtt.cpp"
+#     "${TOP_CMAKE_DIR}/network/src/common/mqtt/*.cpp"
+# )
+# ADD_EXECUTABLE(${PROJECT_NAME}_test_mqtt ${TEST_SRC_LIST})
+# TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PUBLIC
+#     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
+#     ${TOP_CMAKE_DIR}/network/src/common/mqtt/
+#     ${TOP_CMAKE_DIR}/libs/libmpc/include/
+# )
+# TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt mpc curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
 
 ##################################################
-### TEST_HTTP
+### TEST_HTTP (legacy — broken, needs machine_info.cpp + libs)
 ##################################################
-FILE(GLOB_RECURSE TEST_HTTP_SRC_LIST
-    "${TOP_CMAKE_DIR}/network/src/common/test/test_http.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
-)
-
-ADD_EXECUTABLE(${PROJECT_NAME}_test_http ${TEST_HTTP_SRC_LIST})
-
-
-TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC 
-    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
-    ${TOP_CMAKE_DIR}/network/src/common/http/
-)
-if(USE_THIRD_PARTY_CURL)
-    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PRIVATE ${CURL_INSTALL_DIR}/include)
-    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_http PRIVATE ${CURL_INSTALL_DIR}/lib)
-endif()
-if(USE_THIRD_PARTY_OPENSSL)
-    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_http PRIVATE ${OPENSSL_INSTALL_DIR}/lib)
-endif()
-TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_http mpc curl ${COMMON_LIB} ${LIB_SOURCES})
+# FILE(GLOB_RECURSE TEST_HTTP_SRC_LIST
+#     "${TOP_CMAKE_DIR}/network/src/common/test/test_http.cpp"
+#     "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
+# )
+# ADD_EXECUTABLE(${PROJECT_NAME}_test_http ${TEST_HTTP_SRC_LIST})
+# TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC
+#     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+#     ${TOP_CMAKE_DIR}/network/src/common/http/
+#     ${TOP_CMAKE_DIR}/libs/libmpc/include/
+# )
+# TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_http mpc curl ${COMMON_LIB} ${LIB_SOURCES})
 
 ##################################################
-### TEST_AES
+### TEST_AES (legacy — broken, needs machine_info.cpp + libs)
 ##################################################
+# FILE(GLOB_RECURSE TEST_AES_SRC_LIST
+#     "${TOP_CMAKE_DIR}/network/src/common/test/test_aes.cpp"
+# )
+# ADD_EXECUTABLE(${PROJECT_NAME}_test_aes ${TEST_AES_SRC_LIST})
+# TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_aes PUBLIC
+#     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+#     ${TOP_CMAKE_DIR}/network/src/common/ble/
+#     ${TOP_CMAKE_DIR}/libs/libmpc/include/
+# )
+# TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_aes mpc ${COMMON_LIB} ${LIB_SOURCES})
 
-FILE(GLOB_RECURSE TEST_AES_SRC_LIST
-    "${TOP_CMAKE_DIR}/network/src/common/test/test_aes.cpp"
-)
+	##################################################
+	### TEST_JSON_PARSE (MQTT & BLE JSON parsing)
+	##################################################
 
-ADD_EXECUTABLE(${PROJECT_NAME}_test_aes ${TEST_AES_SRC_LIST})
+	# GTest — compile from source (cross-compile safe, no arch mismatch)
+	set(GTEST_SRC_DIR "/usr/src/googletest/googletest")
+	set(GTEST_INCLUDE "${GTEST_SRC_DIR}/include")
+	set(GTEST_ALL_CC "${GTEST_SRC_DIR}/src/gtest-all.cc")
+	set(GTEST_MAIN_CC "${GTEST_SRC_DIR}/src/gtest_main.cc")
 
+	if(EXISTS ${GTEST_ALL_CC} AND EXISTS ${GTEST_MAIN_CC})
+		FILE(GLOB_RECURSE TEST_JSON_PARSE_SRC_LIST
+			"${TOP_CMAKE_DIR}/network/src/common/test/test_json_parse.cpp"
+		)
 
-TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_aes PUBLIC 
-    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
-    ${TOP_CMAKE_DIR}/network/src/common/ble/
-)
+		ADD_EXECUTABLE(${PROJECT_NAME}_test_json_parse
+			${TEST_JSON_PARSE_SRC_LIST}
+			${GTEST_ALL_CC}
+			${GTEST_MAIN_CC}
+		)
 
-TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_aes mpc ${COMMON_LIB} ${LIB_SOURCES})
+		TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_json_parse PUBLIC
+			${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+			${TOP_CMAKE_DIR}/network/src/common/protocol/
+			${TOP_CMAKE_DIR}/network/src/common/protocol/define/
+			${TOP_CMAKE_DIR}/network/src/common/map/
+			${TOP_CMAKE_DIR}/network/src/common/ble/
+			${TOP_CMAKE_DIR}/network/src/paltform/aws/aws_iot/
+			${TOP_CMAKE_DIR}/network/src/interface/
+			${TOP_CMAKE_DIR}/libs/libmpc/include/
+			${GTEST_INCLUDE}
+			${GTEST_SRC_DIR}
+		)
+
+		TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_json_parse mpc ${COMMON_LIB} ${LIB_SOURCES} pthread)
+
+		add_test(NAME json_parse_test COMMAND ${PROJECT_NAME}_test_json_parse)
+	else()
+		message(WARNING "GTest source not found — skipping iot_test_json_parse. Install: sudo apt install libgtest-dev")
+	endif()
+
 endif()
 
 set(PROJECTNAME "iot")

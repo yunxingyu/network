@@ -22,7 +22,7 @@ bool g_running = false;
 // }
 
 int main(int argc, char *argv[]) {
-    LOGD("hello. new iot. ...... ");
+    LOGD("hello. new iot. ....... ");
     g_running = true;
     // auto tt0 = GetNow_Steady_Sec();
     
