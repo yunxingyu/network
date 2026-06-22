@@ -47,6 +47,7 @@ const std::string MappingSubStateStr[] = {
     "free_control", 
     "dump_mapping",
     "grass_dumping",
+    "relocating",
     "sub_max"
 };
 
