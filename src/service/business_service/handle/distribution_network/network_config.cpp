@@ -3,6 +3,7 @@
 #include "system_utils.h"
 #include "date_time.h"
 #include "dev_shm.h"
+#include "4g_setup_controller.h"
 
 #include "machine_info.h"
 #include "connect_status.h"
@@ -119,6 +120,7 @@ std::string NetworkConfig::ParseStrToStaInfo(const std::string &line, const std:
 
 void NetworkConfig::NetworkConfigThread(void) {
     LOGD("NetworkConfig::NetworkConfigThread");
+    LDSpace::FourGSetupController::Instance()->Start4G(NET4G_NETWORK_INTERFACE);
     while (thread_running_) {
         if (is_distributing_net_) {
             DistributionNetCheck();
@@ -210,6 +212,11 @@ void NetworkConfig::DistributionNetCheck() {
                 EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_SUCCESS);
                 SendConnectSrting(DISTRIBUT_NET_SUCCESS);
                 wlan0_model_ = WM_STA;
+                // 配网成功：复位弱网/瞬断计数与4G防抖时间戳，避免历史脏状态导致刚配网成功又被切回4G
+                poor_signal_nums_ = 0;
+                good_signal_nums_ = 0;
+                wifi_disconnect_nums_ = 0;
+                last_4g_connect_time_ms_ = 0;
                 break;
             }
             SleepMs(10);
@@ -251,10 +258,21 @@ int NetworkConfig::Connect24GNet() {
         return 0;
     }
     
-    std::string net_4g_open_cmd = "ifconfig " + std::string(NET4G_NETWORK_INTERFACE) + " up";
-    system(net_4g_open_cmd.c_str());
-    system(SETUP_4G_CMD);
-    LOGD("*****************Open 4G device ***********");
+    if (!LDSpace::FourGSetupController::Instance()->BringInterfaceUp(NET4G_NETWORK_INTERFACE)) {
+        LOGE("Connect24GNet: bringInterfaceUp(%s) failed", NET4G_NETWORK_INTERFACE);
+        return -1;
+    }
+
+    if (!LDSpace::FourGSetupController::Instance()->ConfigureApn()) {
+        LOGW("Connect24GNet: configureApn() failed, continue without APN config");
+    }
+
+    if (!LDSpace::FourGSetupController::Instance()->StartDhcpClient(NET4G_NETWORK_INTERFACE)) {
+        LOGE("Connect24GNet: startDhcpClient(%s) failed", NET4G_NETWORK_INTERFACE);
+        return -1;
+    }
+
+    LOGD("*****************Open 4G device (via API) success ***********");
 
     int cnt = 0;
     while (1) {
@@ -290,7 +308,7 @@ void NetworkConfig::CheckNetworkState() {
     char ip_address[16] = "";
     WLAN0_MODE new_wlan0_mode = WM_NULL;
     USB0_MODE new_usb0_mode = UM_NULL;
-    static uint64_t last_connect_time_ms = GetSystemTickMs(),last_4g_connect_time_ms;
+    static uint64_t last_connect_time_ms = GetSystemTickMs();
     static uint8_t no_net_times = 0;
     static uint32_t check_time = CHECK_WIFI_TIME;
     static bool connected = false;
@@ -338,8 +356,8 @@ void NetworkConfig::CheckNetworkState() {
                     } else {
                         // TODO:判断为弱网后,rssi小于-60情景,网络也有可能是能用的,rssi仅作为参考，具体以ping结果为准
                         // 防抖机制,五分钟内禁止4g -> wifi切换
-                        if (last_4g_connect_time_ms == 0 || (last_4g_connect_time_ms != 0 && GetSystemTickMs() - last_4g_connect_time_ms > CONNECT_4G_TIMEOUT_MS)) {
-                            last_4g_connect_time_ms = 0;
+                        if (last_4g_connect_time_ms_ == 0 || (last_4g_connect_time_ms_ != 0 && GetSystemTickMs() - last_4g_connect_time_ms_ > CONNECT_4G_TIMEOUT_MS)) {
+                            last_4g_connect_time_ms_ = 0;
                             // 4G切WiFi，WiFi RSSI持续稳定、PING连续五次通过丢包率0，切回WiFi
                             if (WifiPingAwsIotHost()) {
                                 ping_count ++;
@@ -348,7 +366,7 @@ void NetworkConfig::CheckNetworkState() {
                             }
                             const size_t PING_COUNT = 5;
                             if (ping_count == PING_COUNT) {
-                                LOGD("wifi_rssi < -58 Wifi ping AwsIotHost success! 4G -> wifi poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(),good_signal_nums_.load());
+                                LOGD("wifi_rssi < -69 Wifi ping AwsIotHost success! 4G -> wifi poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(),good_signal_nums_.load());
                                 new_wlan0_mode = WM_STA;
                                 poor_signal_nums_ = 0;
                                 good_signal_nums_ = 0;
@@ -356,12 +374,12 @@ void NetworkConfig::CheckNetworkState() {
                                 ping_count = 0;
                             } else {
                                 new_wlan0_mode = WM_STA_POOR;
-                                LOGW("wifi_rssi < -58 new_wlan0_mode = WM_STA_POOR ping_count[%lu]",ping_count);
+                                LOGW("wifi_rssi < -69 new_wlan0_mode = WM_STA_POOR ping_count[%lu]",ping_count);
                             }
                         } else {
                             new_wlan0_mode = WM_STA_POOR;
-                            LOGW("wifi_rssi < -58 last_4g_connect_time_ms[%lu] GetSystemTickMs() - last_4g_connect_time_ms[%lu]",
-                                last_4g_connect_time_ms,GetSystemTickMs() - last_4g_connect_time_ms);
+                            LOGW("wifi_rssi < -69 last_4g_connect_time_ms_[%lu] GetSystemTickMs() - last_4g_connect_time_ms_[%lu]",
+                                last_4g_connect_time_ms_,GetSystemTickMs() - last_4g_connect_time_ms_);
                         }
                     }
                 } else {
@@ -369,8 +387,8 @@ void NetworkConfig::CheckNetworkState() {
                         good_signal_nums_++;
                         if (good_signal_nums_ > GOOD_WIFI_RSSI_TIMES) {
                             // 防抖机制,五分钟内禁止4g -> wifi切换
-                            if (last_4g_connect_time_ms == 0 || (last_4g_connect_time_ms != 0 && GetSystemTickMs() - last_4g_connect_time_ms > CONNECT_4G_TIMEOUT_MS)) {
-                                last_4g_connect_time_ms = 0;
+                            if (last_4g_connect_time_ms_ == 0 || (last_4g_connect_time_ms_ != 0 && GetSystemTickMs() - last_4g_connect_time_ms_ > CONNECT_4G_TIMEOUT_MS)) {
+                                last_4g_connect_time_ms_ = 0;
                                 // 4G切WiFi，WiFi RSSI持续稳定、PING连续五次通过丢包率0，切回WiFi
                                 if (WifiPingAwsIotHost()) {
                                     ping_count ++;
@@ -379,7 +397,7 @@ void NetworkConfig::CheckNetworkState() {
                                 }
                                 const size_t PING_COUNT = 5;
                                 if (ping_count == PING_COUNT) {
-                                    LOGD("wifi_rssi > -58 Wifi ping AwsIotHost success! 4G -> wifi poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(),good_signal_nums_.load());
+                                    LOGD("wifi_rssi > -69 Wifi ping AwsIotHost success! 4G -> wifi poor_signal_nums_:%d,good_signal_nums_:%d", poor_signal_nums_.load(),good_signal_nums_.load());
                                     new_wlan0_mode = WM_STA;
                                     poor_signal_nums_ = 0;
                                     good_signal_nums_ = 0;
@@ -387,21 +405,21 @@ void NetworkConfig::CheckNetworkState() {
                                     ping_count = 0;
                                 } else {
                                     new_wlan0_mode = WM_STA_POOR;
-                                    LOGW("wifi_rssi > -58 new_wlan0_mode = WM_STA_POOR ping_count[%lu]",ping_count);
+                                    LOGW("wifi_rssi > -69 new_wlan0_mode = WM_STA_POOR ping_count[%lu]",ping_count);
                                 }
                             } else {
                                 new_wlan0_mode = WM_STA_POOR;
-                                LOGW("wifi_rssi > -58 last_4g_connect_time_ms[%lu] GetSystemTickMs() - last_4g_connect_time_ms[%lu]",
-                                    last_4g_connect_time_ms,GetSystemTickMs() - last_4g_connect_time_ms);
+                                LOGW("wifi_rssi > -69 last_4g_connect_time_ms_[%lu] GetSystemTickMs() - last_4g_connect_time_ms_[%lu]",
+                                    last_4g_connect_time_ms_,GetSystemTickMs() - last_4g_connect_time_ms_);
                             }
                         } else {
                             new_wlan0_mode = WM_STA_POOR;
                         }
                         LOGD("wifi_rssi:%d, poor_signal_nums_:%d,good_signal_nums_:%d", wifi_rssi, poor_signal_nums_.load(), good_signal_nums_.load());
                     } else {
-                        if (last_4g_connect_time_ms != 0) {
+                        if (last_4g_connect_time_ms_ != 0) {
                             new_wlan0_mode = WM_STA_POOR; 
-                            // LOGD("new_wlan0_mode = WM_STA_POOR");
+                            LOGD("good rssi but recently on 4G, new_wlan0_mode = WM_STA_POOR, last_4g_connect_time_ms_:%lu", last_4g_connect_time_ms_);
                         } else {
                             new_wlan0_mode = WM_STA;
                             // LOGD("new_wlan0_mode = WM_STA");
@@ -429,6 +447,29 @@ void NetworkConfig::CheckNetworkState() {
         }
     }
     
+    // 防抖：当前在WM_STA(已连上WiFi)但本轮未能确认有效WiFi状态(iw读取失败/无IP/169.254)时，
+    // 边缘信号下"iw dev wlan0 link"会偶发返回"Not connected"，单次瞬断不应直接切4G。
+    // 连续 WIFI_DISCONNECT_TIMES 次都读不到，才认定真断开，允许后续 WM_STA 分支拉起4G。
+    if (wlan0_model_ == WM_STA) {
+        if (new_wlan0_mode == WM_STA || new_wlan0_mode == WM_STA_POOR || new_wlan0_mode == WM_AP) {
+            wifi_disconnect_nums_ = 0;
+        } else {
+            // new_wlan0_mode == WM_NULL：本轮没能确认WiFi STA有效
+            wifi_disconnect_nums_++;
+            if (wifi_disconnect_nums_ < WIFI_DISCONNECT_TIMES) {
+                new_wlan0_mode = WM_STA;   // 防抖窗口内保持WiFi，避免抖动切4G
+                LOGD("wifi state uncertain, hold WM_STA, wifi_disconnect_nums_:%d/%d",
+                     wifi_disconnect_nums_.load(), WIFI_DISCONNECT_TIMES);
+            } else {
+                LOGW("wifi disconnect confirmed after %d times, allow switch to 4G", wifi_disconnect_nums_.load());
+                wifi_disconnect_nums_ = 0;
+                // new_wlan0_mode保持WM_NULL，后续switch(WM_STA)分支会开4G
+            }
+        }
+    } else {
+        wifi_disconnect_nums_ = 0;
+    }
+
     bool is_exit_4g = IsExist4GNet();   // 4G是否存在
     int register_status = -1;           // 4G注册状态,前后统一用单一变量判断,避免状态漏掉
     if (is_exit_4g) {
@@ -456,7 +497,7 @@ void NetworkConfig::CheckNetworkState() {
                 // 无网络，拉起4G，4g开启成功再切换网络
                 if (Connect24GNet() == 0 && (register_status == 1 || register_status == 5)) {
                     ResetMqtt();
-                    last_4g_connect_time_ms = GetSystemTickMs();
+                    last_4g_connect_time_ms_ = GetSystemTickMs();
                 } else {
                     LOGW("wlan0_model_[%d] register status[%d] connect 4G faild!", wlan0_model_.load(), register_status);
                 }
@@ -469,7 +510,7 @@ void NetworkConfig::CheckNetworkState() {
             LOGD("wlan0_model_ from %d to %d, need open 4G", wlan0_model_.load(), new_wlan0_mode);
             if (Connect24GNet() == 0 && (register_status == 1 || register_status == 5)) {
                 ResetMqtt();
-                last_4g_connect_time_ms = GetSystemTickMs();
+                last_4g_connect_time_ms_ = GetSystemTickMs();
             } else {
                 LOGW("wlan0_model_[%d] register status[%d] connect 4G faild!", wlan0_model_.load(), register_status);
             }
@@ -556,9 +597,8 @@ void NetworkConfig::Close4G() {
     // TODO:测试存在指令关不掉4G网卡 分析调用wifi_config时会拉起4G
     if (is_has_4g_) {
         // 关闭4G网卡
-        std::string net_4g_close_cmd = "ifconfig " + std::string(NET4G_NETWORK_INTERFACE) + " down";
         LOGD("*****************close 4g net**********");
-        system(net_4g_close_cmd.c_str());
+        LDSpace::FourGSetupController::Instance()->BringInterfaceDown(NET4G_NETWORK_INTERFACE);
 
         int cnt = 0;
         while (IsExist4GNet() == true) {
@@ -567,7 +607,7 @@ void NetworkConfig::Close4G() {
                 break;
             }
 
-            system(net_4g_close_cmd.c_str());
+            LDSpace::FourGSetupController::Instance()->BringInterfaceDown(NET4G_NETWORK_INTERFACE);
 
             //sleep(1);
             SleepMs(2000);
@@ -577,25 +617,20 @@ void NetworkConfig::Close4G() {
 
 bool NetworkConfig::IsExist4GNet() {
     std::string cmd = "route -n | grep '" + std::string(NET4G_NETWORK_INTERFACE) + "' | grep 'UG' | awk '{print $5}'";
-    FILE *fd = popen(cmd.c_str(), "r");
+    FILE *pipe = popen(cmd.c_str(), "r");
 
-    if (fd == NULL) {
-        LOGE("open cmd null");
+    if (pipe == nullptr) {
+        LOGE("popen failed for 4G route check");
         return false;
     }
 
     char buff[1024] = {0};
-    if (fgets(buff, sizeof(buff), fd) != NULL) {
-        std::string str_line = buff;
-        // LOGE("str_line[%d]:%s", str_line.size(), str_line.c_str());
-        if (str_line.empty() == false) {
-            fclose(fd);
-            return true;
-        }
-    }
+    bool exists = (fgets(buff, sizeof(buff), pipe) != nullptr);
 
-    fclose(fd);
-    return false;
+    if (pclose(pipe) == -1) {
+        LOGE("pclose failed");
+    }
+    return exists;
 }
 
 int NetworkConfig::GetWifiRssi() {

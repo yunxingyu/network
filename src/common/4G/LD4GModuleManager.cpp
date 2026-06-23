@@ -1,6 +1,8 @@
 #include "LD4GModuleManager.h"
 #include "connect_status.h"
 #include "event_service.h"
+#include "4g_setup_controller.h"
+#include "default_config.h"
 
 #ifdef _WIN32
 #include "MyCommon.h"
@@ -122,7 +124,8 @@ static bool checkNetworkPing(const std::string& host,
     int count = 4,
     float* avg_latency = nullptr,
     float* packet_loss = nullptr,
-    float lossThreshold = 50.0f)
+    float lossThreshold = 50.0f,
+    const std::string& interface = "")
 {
 #ifdef _WIN32
     return false;
@@ -130,7 +133,13 @@ static bool checkNetworkPing(const std::string& host,
     // -c: 发送 count 个包
     // -W: 每个包等待最大 1 秒
     // -w: 整体最大等待时间 5 秒
-    std::string cmd = "ping -c " + std::to_string(count) + " -W 1 -w 5 " + host;
+    // -I: 指定网络接口
+    std::string cmd;
+    if (!interface.empty()) {
+        cmd = "ping -I " + interface + " -c " + std::to_string(count) + " -W 1 -w 5 " + host;
+    } else {
+        cmd = "ping -c " + std::to_string(count) + " -W 1 -w 5 " + host;
+    }
 
     FILE* pipe = popen(cmd.c_str(), "r");
     if (!pipe) {
@@ -247,7 +256,12 @@ void LDSpace::LD4GModuleManager::Run() {
             if (start_atcmd_timeout_time == 0) {
                 start_atcmd_timeout_time = GetSystemTickMs();
             }
-            m_4g_register_status_ = -1; //  AT 指令查询注册状态超时则复位4G注册状态
+            if (!netStatusIsOk()) {
+                m_4g_register_status_ = -1; //  AT 指令查询注册状态超时且网络不通则复位4G注册状态
+            } else {
+                // AT指令查询超时，但4G网络能ping通时，不重置注册状态，避免CheckNetworkState()误判断关闭4G
+                LOGI("LD4GModuleManager::Run() AT timeout but 4G ping OK, keep register status[%d]", m_4g_register_status_);
+            }
         } else {
             start_atcmd_timeout_time = 0;
         }
@@ -540,6 +554,9 @@ LDSpace::AT_CMD_RESULT LDSpace::LD4GModuleManager::checkout4GStatus() {
     AT_CMD_RESULT result = sendATCommandAndCheckResult("AT+cereg?", response);
     if (result == AT_CMD_RESULT_SUCCESS) {
         praseCEREG(response);
+        if (m_4g_register_status_ == 1 || m_4g_register_status_ == 5) {
+            sendATCommandAndCheckResult("AT+CGPADDR", response); // 4G已注册成功后查询ip，供应商要求仅输出即可
+        }
     } else if (result == AT_CMD_RESULT_TIMEOUT) {
         return AT_CMD_RESULT_TIMEOUT;
     }
@@ -563,6 +580,7 @@ LDSpace::AT_CMD_RESULT LDSpace::LD4GModuleManager::checkout4GStatus() {
         SleepMs(100);
     }
     sendATCommandAndCheckResult("AT+CGDCONT?", response); // 德达要求，仅仅输出即可。
+    sendATCommandAndCheckResult("AT+QENG=\"servingcell\"", response); // 供应商要求，仅输出即可
     return result;
 }
 
@@ -665,6 +683,11 @@ bool  LDSpace::LD4GModuleManager::netStatusIsOk() {
     return checkNetworkPing(m_str_url_) || checkNetworkPing("1.1.1.1");
 }
 
+bool  LDSpace::LD4GModuleManager::net4GStatusIsOk() {
+    return checkNetworkPing(m_str_url_, 4, nullptr, nullptr, 50.0f, NET4G_NETWORK_INTERFACE)
+        || checkNetworkPing("1.1.1.1", 4, nullptr, nullptr, 50.0f, NET4G_NETWORK_INTERFACE);
+}
+
 // 返回分钟。
 long long LDSpace::LD4GModuleManager::getPrevResetTime()
 {
@@ -707,10 +730,10 @@ void LDSpace::LD4GModuleManager::dealRebootAlgorithmBoard(bool is_force_reset) {
 
     if (setResetTime(currMin, 0)) {  // 更新标志文件。
         OpenOrClose4GFd(false);
-        system("/oem/bin/4g_setup.sh off &");	// 先掉电
+        FourGSetupController::Instance()->PowerDown();  // 先掉电
         LOGI("deal RebootAlgorithmBoard.  power off ... ");
         SleepMs(1500);
-        system("/oem/bin/4g_setup.sh  &");	 // 再上电
+        FourGSetupController::Instance()->Start4G(NET4G_NETWORK_INTERFACE);    // 再上电
         LOGI("deal RebootAlgorithmBoard.  power on ... ");
         m_reset_ts_ms_ = GetSystemTickMs(); 
         is_need_open_4g_fd_ = true;  // 记录上电时间，待会要重新打开fd
