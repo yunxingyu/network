@@ -22,9 +22,9 @@ void BleClient::OnInit() {
     BleLogInit();
 
 #if defined(BLE_DISABLE_APP_ENCRYPT)
-    LOGI("BLE app-layer AES-128: DISABLED (rely on link-layer AES-CCM)");
+    LOGI("BLE app-layer AES-128: DISABLED (rely on link-layer AES-CCM). Dual-stack default send = secure-link(plaintext)");
 #else
-    LOGI("BLE app-layer AES-128: ENABLED (AES-128 ECB)");
+    LOGI("BLE app-layer AES-128: ENABLED (AES-128 ECB). Dual-stack default send = legacy-aes");
 #endif
 
     // TODO:蓝牙广播名字 产品型号_SN后4位
@@ -116,6 +116,8 @@ void BleClient::UpdateConnected(bool connect_flag) {
         last_heart_ms_ = 0;
         connected_time_ms = 0;
         ConnectedStatus::bt_state = 0;
+        ble_processor_.ResetMode();   // 断连：清锁定的数据模式，下次连接重新探测
+        recv_pack_map_.clear();       // 清跨连接残留的组包缓冲
     }
 
     if (connect_flag == true) {
@@ -175,6 +177,7 @@ void BleClient::GatConnectCb(char *addr, gatts_connection_event_t event, int err
         LOGD("gatt server Connected: %s", addr);
 
     } else if (event == BT_GATT_DISCONNECT) {
+        UpdateConnected(false);   // GATT 断开同样复位（与 GATT_CONNECTION→UpdateConnected(true) 对称）
         LOGD("gatt server Disconnected: %s", addr);
 
     } else {

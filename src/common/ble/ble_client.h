@@ -125,11 +125,9 @@ private:
     bool thread_flag_           = false;
     std::thread ble_thread_;
 
-#if defined(BLE_DISABLE_APP_ENCRYPT)
-    BlePackageProcessor ble_processor_{std::make_unique<NullBleCrypto>()};
-#else
-    BlePackageProcessor ble_processor_;  // 默认构造器 → Aes128EcbCrypto
-#endif
+    // 双栈 processor：同时持有 AES / Null 两个 crypto，运行期按首包探测锁定本连接数据模式；
+    // 默认发送模式由 BLE_DISABLE_APP_ENCRYPT 决定（见 BlePackageProcessor::kDefaultMode）。
+    BlePackageProcessor ble_processor_;
     std::map<uint8_t,LDBleTotalPackage> recv_pack_map_;     //蓝牙协议数据包
 
     std::string log_name_ = "";             // 蓝牙日志名

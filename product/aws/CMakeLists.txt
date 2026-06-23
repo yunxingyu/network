@@ -134,10 +134,11 @@ endif()
 # 添加IoT平台编译定义
 TARGET_COMPILE_DEFINITIONS(${PROJECT_NAME} PRIVATE IOT_PLATFORM_NAME=${IOT_PLATFORM_NAME})
 
-# rk3576 为新项目，已启用链路层 AES-CCM 加密，关闭应用层 AES-128 加密以提升性能
+# rk3576 启用链路层 AES-CCM 加密，默认走 SECURE_LINK（应用层 AES/CRC 关闭），首包探测后可兼容旧 App
 if(PLATFORM_rk3576)
     TARGET_COMPILE_DEFINITIONS(${PROJECT_NAME} PRIVATE BLE_DISABLE_APP_ENCRYPT=1)
-    MESSAGE(STATUS "BLE app-layer AES-128: DISABLED (link-layer AES-CCM only)")
+    MESSAGE(STATUS "BLE app-layer AES-128: DISABLED default (link-layer AES-CCM); dual-stack runtime per-connection")
+    MESSAGE(STATUS "BLE TX format: runtime per-connection (LEGACY_AES=AES+pad+CRC / SECURE_LINK=plaintext), RX tolerant")
 else()
     MESSAGE(STATUS "BLE app-layer AES-128: ENABLED (AES-128 ECB)")
 endif()

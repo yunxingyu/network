@@ -1,5 +1,6 @@
 #include "ble_package_processor.h"
 #include "ble_crypto_aes128.h"
+#include "ble_crypto_null.h"
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
 
@@ -54,43 +55,65 @@ static uint16_t CRC16_Cal(uint16_t inital, const uint8_t *pchMsg, int32_t offset
 }
 
 BlePackageProcessor::BlePackageProcessor()
-    : crypto_(std::make_unique<Aes128EcbCrypto>()) {
+    : aes_crypto_(std::make_unique<Aes128EcbCrypto>()),
+      null_crypto_(std::make_unique<NullBleCrypto>()) {
     SelfTest();
 }
 
-BlePackageProcessor::BlePackageProcessor(std::unique_ptr<BleCrypto> crypto)
-    : crypto_(std::move(crypto)) {
-    SelfTest();
+void BlePackageProcessor::ResetMode() {
+    data_mode_ = BleDataMode::UNKNOWN;
+}
+
+BleCrypto* BlePackageProcessor::ActiveSendCrypto() const {
+    switch (data_mode_) {
+        case BleDataMode::LEGACY_AES:
+            return aes_crypto_.get();
+        case BleDataMode::SECURE_LINK:
+            return null_crypto_.get();
+        case BleDataMode::UNKNOWN:
+        default:
+            return (kDefaultMode == BleDataMode::LEGACY_AES) ? aes_crypto_.get() : null_crypto_.get();
+    }
+}
+
+BleDataMode BlePackageProcessor::ActiveSendMode() const {
+    return (data_mode_ != BleDataMode::UNKNOWN) ? data_mode_ : kDefaultMode;
 }
 
 void BlePackageProcessor::SelfTest() {
-    // 使用一段固定的测试数据进行加密/解密自检
+    // 固定测试向量分别自检两个 crypto
     uint8_t test_data[16] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF,
                              0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77};
     uint8_t original[16];
     memcpy(original, test_data, 16);
 
-    crypto_->Encrypt(test_data, 16);
-
-    bool encrypted = (memcmp(test_data, original, 16) != 0);
-
-    if (encrypted) {
-        // 数据被修改 → 确认是 AES 加密器
+    // AES round-trip 自检
+    aes_crypto_->Encrypt(test_data, 16);
+    bool aes_active = (memcmp(test_data, original, 16) != 0);
+    if (aes_active) {
         char hex[33] = {0};
         for (int i = 0; i < 16; i++) sprintf(hex + i * 2, "%02x", test_data[i]);
-        LOGI("BlePackageProcessor self-test: AES-128 ECB encryption ACTIVE, ciphertext: %s", hex);
-
-        // 解密验证 round-trip
-        crypto_->Decrypt(test_data, 16);
+        aes_crypto_->Decrypt(test_data, 16);
         if (memcmp(test_data, original, 16) == 0) {
-            LOGI("BlePackageProcessor self-test: AES decrypt OK, round-trip verified");
+            LOGI("BlePackageProcessor self-test: AES-128 ECB ACTIVE, round-trip OK, ciphertext: %s", hex);
         } else {
-            LOGE("BlePackageProcessor self-test: AES decrypt MISMATCH! data corrupted");
+            LOGE("BlePackageProcessor self-test: AES-128 ECB decrypt MISMATCH! data corrupted");
         }
     } else {
-        // 数据未被修改 → NullBleCrypto（明文透传）
-        LOGI("BlePackageProcessor self-test: app-layer encryption DISABLED (plaintext pass-through, rely on link-layer AES-CCM)");
+        LOGE("BlePackageProcessor self-test: AES crypto did NOT modify data!");
     }
+
+    // Null 透传自检
+    memcpy(test_data, original, 16);
+    null_crypto_->Encrypt(test_data, 16);
+    if (memcmp(test_data, original, 16) == 0) {
+        LOGI("BlePackageProcessor self-test: Null crypto OK (plaintext pass-through, rely on link-layer AES-CCM)");
+    } else {
+        LOGE("BlePackageProcessor self-test: Null crypto BROKEN (modified data)!");
+    }
+
+    LOGI("BlePackageProcessor dual-stack ready, default send mode = %s",
+         kDefaultMode == BleDataMode::LEGACY_AES ? "LEGACY_AES" : "SECURE_LINK");
 }
 
 BlePackageProcessor::~BlePackageProcessor() {}
@@ -109,8 +132,9 @@ bool BlePackageProcessor::ParseData(uint8_t *data, int len, LDBleSubPackage &ble
     // printf("\n");
 
     char err_buff[256] = {0};
-    if (len < MIN_PACK_LEN) {
-        sprintf(err_buff, "data len is too short %d < 12", len);
+    // 最小帧长：以无 CRC 的最短帧（10B 头 + 0 payload）为准，容收模式兼容带/不带 CRC 两种帧
+    if (len < PACK_HEARD_LEN) {
+        sprintf(err_buff, "data len is too short %d < %d", len, PACK_HEARD_LEN);
         err_msg = err_buff;
         return false;
     }
@@ -122,14 +146,7 @@ bool BlePackageProcessor::ParseData(uint8_t *data, int len, LDBleSubPackage &ble
         return false;
     }
 
-    // TODO: 校验数据尾
-    uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)data, 2, len - 4);
-    if (crc != ((uint16_t)data[len - 2] << 8) + (uint16_t)data[len - 1]) {
-        sprintf(err_buff, "data crc is not correct %04x != %04x", crc, ((uint16_t)data[len - 2] << 8) + (uint16_t)data[len - 1]);
-        err_msg = err_buff;
-        return false;
-    }
-
+    // 先读固定头里的权威长度字段 data_len（两协议版本都在偏移 6），用于下面确定性判定 CRC 是否存在
     uint8_t pack_type = (uint8_t)data[2];  // 包类型
     uint8_t pack_cmd = (uint8_t)data[3];   // 指令ID
     uint8_t pack_total = (uint8_t)data[4]; // 总包数
@@ -137,9 +154,23 @@ bool BlePackageProcessor::ParseData(uint8_t *data, int len, LDBleSubPackage &ble
     uint8_t data_len = (uint8_t)data[6];   // 加密后数据长度
     uint8_t data_len2 = (uint8_t)data[7];  // 加密前数据长度
 
-    // TODO: 校验数据长度
-    if (len != MIN_PACK_LEN + data_len) {
-        sprintf(err_buff, "data len is not correct recv_len[%d] != pack_len[%d]", len, MIN_PACK_LEN + data_len);
+    // 容收（tolerant）：用 data_len 自描述推 CRC 是否存在——确定性整数比对，非启发式探测。
+    //   len == 头+data_len+2 → 带 CRC（老 App / mr527）：校验尾部 CRC
+    //   len == 头+data_len   → 无 CRC（新 App / rk3576 安全连接）：跳过校验
+    //   其余                 → 长度真不符，拒绝
+    int len_no_crc = PACK_HEARD_LEN + data_len;
+    int len_with_crc = len_no_crc + CRC_DATA_LEN;
+    bool has_crc = false;   // 长度判定得出；加密模式据此独判（有 CRC ⟺ LEGACY_AES，见下方解密选模式）
+    if (len == len_with_crc) {
+        has_crc = true;
+        uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)data, 2, len - 4);
+        if (crc != ((uint16_t)data[len - 2] << 8) + (uint16_t)data[len - 1]) {
+            sprintf(err_buff, "data crc is not correct %04x != %04x", crc, ((uint16_t)data[len - 2] << 8) + (uint16_t)data[len - 1]);
+            err_msg = err_buff;
+            return false;
+        }
+    } else if (len != len_no_crc) {
+        sprintf(err_buff, "data len is not correct recv_len[%d] no_crc[%d] with_crc[%d]", len, len_no_crc, len_with_crc);
         err_msg = err_buff;
         return false;
     }
@@ -157,8 +188,27 @@ bool BlePackageProcessor::ParseData(uint8_t *data, int len, LDBleSubPackage &ble
         return false;
     }
 
-    // TODO: AES-128 解密
-    crypto_->Decrypt((uint8_t *)data + PACK_HEARD_LEN, data_len);
+    // 应用层解密：按本连接数据模式选 crypto。
+    // - data_len==0（ACK/空包）：无 payload，无需解密也无需判模式。
+    // - 首包：以"CRC 有无 ⟺ 加密模式"独判（发送侧 BuildPacket 把 AES/补齐/CRC 三者绑在同一模式）：
+    //   有 CRC → LEGACY_AES（AES 解密）；无 CRC → SECURE_LINK（明文）。
+    uint8_t *payload = (uint8_t *)data + PACK_HEARD_LEN;
+    if (data_len > 0) {
+        BleCrypto *recv_crypto = nullptr;
+#if defined(BLE_DISABLE_APP_ENCRYPT)
+        // rk3576（安全连接平台）：应用层双栈，兼容旧 App（AES-128-ECB）与新 App（明文，依赖链路层 AES-CCM）。
+        if (data_mode_ == BleDataMode::UNKNOWN) {
+            data_mode_ = has_crc ? BleDataMode::LEGACY_AES : BleDataMode::SECURE_LINK;
+            LOGI("BLE data-mode LOCKED: %s (cmd=0x%02x, by length)",
+                 data_mode_ == BleDataMode::LEGACY_AES ? "LEGACY_AES" : "SECURE_LINK", pack_cmd);
+        }
+        recv_crypto = (data_mode_ == BleDataMode::LEGACY_AES) ? aes_crypto_.get() : null_crypto_.get();
+#else
+        // mr527（legacy 平台）：链路层开放、仅应用层 AES，所有客户端都发 AES，无需模式判定。
+        recv_crypto = aes_crypto_.get();
+#endif
+        recv_crypto->Decrypt(payload, data_len);
+    }
     // LOGI("AES-128 decrypt data:==========");
     // for (int i = 0; i < len; i++)
     // {
@@ -226,10 +276,16 @@ std::string BlePackageProcessor::BuildResponseCode(int code) {
 // 单包打包
 void BlePackageProcessor::BuildPacket(LDBleHeader &pack_header, const char *src_data, int src_offset, int src_len, LDBleSendPackage &pack_data) {
     memset(pack_data.data, 0, MAX_PACK_LEN);
-    // 数据16字节对齐
-    uint8_t data_len = (src_len % 16 == 0) ? src_len : (src_len + 16 - src_len % 16);
+    // 发送格式跟随本连接锁定的数据模式（与 ActiveSendCrypto / ActiveSendMode 同源），而非编译宏：
+    //   LEGACY_AES（旧 App）：应用层 AES-128-ECB → 负载 16 字节补齐 + 帧尾 CRC16
+    //   SECURE_LINK（新 App）：无应用层加密 → 不补齐、不带 CRC（依赖链路层 AES-CCM）
+    // 同一份固件即可兼容新旧 App：上行帧的补齐/CRC 与首包探测锁定的模式保持一致。
+    // 注：补齐必须与 AES 同源——AES-ECB 按 16 字节块运算，LEGACY_AES 下若不补齐会导致 AES 对齐错误。
+    const bool legacy = (ActiveSendMode() == BleDataMode::LEGACY_AES);
+    uint8_t data_len = legacy ? ((src_len % 16 == 0) ? src_len : (src_len + 16 - src_len % 16)) : src_len;
     uint8_t data_len2 = src_len;
-    uint8_t cur_pack_total_len = MIN_PACK_LEN + data_len;
+    // 帧总长 = 头(10) + 负载；LEGACY_AES 再含 2 字节 CRC 尾
+    uint8_t cur_pack_total_len = PACK_HEARD_LEN + data_len + (legacy ? CRC_DATA_LEN : 0);
 
     pack_data.data_len = cur_pack_total_len;
 
@@ -251,18 +307,16 @@ void BlePackageProcessor::BuildPacket(LDBleHeader &pack_header, const char *src_
         memcpy(pack_data.data + PACK_HEARD_LEN, src_data + src_offset, src_len);
         // LOGW("len[%d]: %d %d %d %d %d %d %d %d %d %d %s", src_len, pack_data.data[0],pack_data.data[1],pack_data.data[2],pack_data.data[3],pack_data.data[4], 
         //     pack_data.data[5],pack_data.data[6],pack_data.data[7],pack_data.data[8],pack_data.data[9],pack_data.data + PACK_HEARD_LEN);
-        // AES加密
-        crypto_->Encrypt((uint8_t *)pack_data.data + PACK_HEARD_LEN, data_len);
+        // 应用层加密：跟随本连接数据模式（未锁定用编译期默认 kDefaultMode）
+        ActiveSendCrypto()->Encrypt((uint8_t *)pack_data.data + PACK_HEARD_LEN, data_len);
     }
 
-    // 校验和
-    uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)(pack_data.data), 2, cur_pack_total_len - 4);
-    // char msg_buff[64];
-    // sprintf(msg_buff, "data crc is %04x", crc);
-    // LOGD("%s", msg_buff);
-
-    pack_data.data[cur_pack_total_len - 2] = (char)((crc >> 8) & 0x00ff);
-    pack_data.data[cur_pack_total_len - 1] = (char)(crc & 0x00ff);
+    // CRC 尾：仅 LEGACY_AES（旧 App）附带；SECURE_LINK 由链路层 AES-CCM 保护完整性，不带应用层 CRC
+    if (legacy) {
+        uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)(pack_data.data), 2, cur_pack_total_len - 4);
+        pack_data.data[cur_pack_total_len - 2] = (char)((crc >> 8) & 0x00ff);
+        pack_data.data[cur_pack_total_len - 1] = (char)(crc & 0x00ff);
+    }
 
     return;
 }
