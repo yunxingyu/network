@@ -380,6 +380,10 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
                     mow_path_downsampling.path_len,mow_path_downsampling.path_points.size());
                 return false;
             }
+            // 降采样后路径长度低于增量时，就获取原始路径最新的增量路径上报；
+            if(mow_path_downsampling.path_len < increment) {
+                mow_path_downsampling = mow_all_path;
+            }
         } else {
             mow_path_downsampling = mow_all_path;
         }
