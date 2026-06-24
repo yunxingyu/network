@@ -32,7 +32,13 @@
 #define PACKAGE_TYPE_CMD_CTL        0x01    // 指令控制包
 #define PACKAGE_TYPE_ACK_CTL        0x02    // ACK应答包
 
-#define BLE_PROTOCOL_VERSION        1   // 蓝牙协议版本号
+// 蓝牙协议版本号：作为广播 manufacturer data 第二段（{SN}_<版本>），App 扫描阶段据此判断安全模式。
+//   版本 1 (LEGACY)：应用层 AES-128-ECB（mr527 及未启用链路加密的设备）
+//   版本 2 (SECURE)：应用层明文，仅依赖链路层 AES-CCM（rk3576 安全连接）
+// rk3576 SDK 把 manufacturer data 硬限 16 字节，SN(16 字符) 占满后只够 1 字符后缀，"_2" 放得下，"_sec=1" 会被截断。
+#define BLE_PROTOCOL_VERSION_LEGACY     1
+#define BLE_PROTOCOL_VERSION_SECURE     2
+#define BLE_PROTOCOL_VERSION            BLE_PROTOCOL_VERSION_LEGACY   // 默认值，向后兼容(factory 等旧引用)
 
 /**
  * @brief 乐动蓝牙协议

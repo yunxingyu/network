@@ -134,6 +134,15 @@ endif()
 # 添加IoT平台编译定义
 TARGET_COMPILE_DEFINITIONS(${PROJECT_NAME} PRIVATE IOT_PLATFORM_NAME=${IOT_PLATFORM_NAME})
 
+# rk3576 启用链路层 AES-CCM 加密，默认走 SECURE_LINK（应用层 AES/CRC 关闭），首包探测后可兼容旧 App
+if(PLATFORM_rk3576)
+    TARGET_COMPILE_DEFINITIONS(${PROJECT_NAME} PRIVATE BLE_DISABLE_APP_ENCRYPT=1)
+    MESSAGE(STATUS "BLE app-layer AES-128: DISABLED default (link-layer AES-CCM); dual-stack runtime per-connection")
+    MESSAGE(STATUS "BLE TX format: runtime per-connection (LEGACY_AES=AES+pad+CRC / SECURE_LINK=plaintext), RX tolerant")
+else()
+    MESSAGE(STATUS "BLE app-layer AES-128: ENABLED (AES-128 ECB)")
+endif()
+
 # 使用 third_party curl/OpenSSL 时加入头文件与库路径
 if(USE_THIRD_PARTY_CURL)
     TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PRIVATE ${CURL_INSTALL_DIR}/include)
@@ -238,23 +247,27 @@ if(USE_THIRD_PARTY_OPENSSL)
 endif()
 TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_http mpc curl ${COMMON_LIB} ${LIB_SOURCES})
 
+endif()
+
 ##################################################
-### TEST_AES
+## BLE NI Demo (rk3576 only)
+##  BLE Notify/Indicate 共存测试，仅 rk3576 平台
 ##################################################
-
-FILE(GLOB_RECURSE TEST_AES_SRC_LIST
-    "${TOP_CMAKE_DIR}/network/src/common/test/test_aes.cpp"
-)
-
-ADD_EXECUTABLE(${PROJECT_NAME}_test_aes ${TEST_AES_SRC_LIST})
-
-
-TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_aes PUBLIC 
-    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
-    ${TOP_CMAKE_DIR}/network/src/common/ble/
-)
-
-TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_aes mpc ${COMMON_LIB} ${LIB_SOURCES})
+if(PLATFORM_rk3576)
+    ADD_EXECUTABLE(ble_ni_demo
+        ${TOP_CMAKE_DIR}/network/src/common/test/ble_ni_demo.c
+    )
+    TARGET_INCLUDE_DIRECTORIES(ble_ni_demo PRIVATE
+        ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/include/
+        ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/
+    )
+    TARGET_LINK_DIRECTORIES(ble_ni_demo PRIVATE
+        ${TOP_CMAKE_DIR}/network/src/common/ble/ble_sdk/rk3576/lib/lib64
+    )
+    TARGET_LINK_LIBRARIES(ble_ni_demo rkwifibt pthread)
+    MESSAGE(STATUS "BLE NI Demo: ENABLED (ble_ni_demo target)")
+else()
+    MESSAGE(STATUS "BLE NI Demo: SKIPPED (rk3576 only)")
 endif()
 
 set(PROJECTNAME "iot")

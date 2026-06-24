@@ -15,10 +15,13 @@
 #include "ble_service.h"
 #include "ble_task.h"
 #include "ble_package_processor.h"
+#include "ble_crypto_aes128.h"
+#include "ble_crypto_null.h"
 #include <functional>
 #include <string>
 #include <thread>
 #include <map>
+#include <memory>
 
 #define DEVICE_BLE_LOG_FILE_PATH   "/mnt/UDISK/mp_data/ble_logs/"
 #define MAX_BLE_LOG_SIZE            (30 * 1024 * 1024)
@@ -122,6 +125,8 @@ private:
     bool thread_flag_           = false;
     std::thread ble_thread_;
 
+    // 双栈 processor：同时持有 AES / Null 两个 crypto，运行期按首包探测锁定本连接数据模式；
+    // 默认发送模式由 BLE_DISABLE_APP_ENCRYPT 决定（见 BlePackageProcessor::kDefaultMode）。
     BlePackageProcessor ble_processor_;
     std::map<uint8_t,LDBleTotalPackage> recv_pack_map_;     //蓝牙协议数据包
 

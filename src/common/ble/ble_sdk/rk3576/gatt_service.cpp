@@ -386,7 +386,17 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
         snprintf(ble_name_, sizeof(ble_name_), ble_name_chr);
     }
     if (ble_broadcast == nullptr) {
-        snprintf(broadcast_info_, sizeof(broadcast_info_), "%s_%d", sn.c_str(), BLE_PROTOCOL_VERSION);
+        // broadcast_info_ 会原样填入 manufacturer data（前2字节作 manufacturer_id，其余进 manufacturer_data[25]）。
+        // App 按 '_' 分割取第一段为 SN，故必须保证 SN 为首段且内部不含 '_'。
+        // 第二段为协议版本号(见 BLE_PROTOCOL_VERSION_*)，App 据此判断安全模式：
+        //   version>=2(SECURE) → 发明文；version 1(LEGACY) → 发应用层 AES。
+        // 用版本号而非 "sec=1"：rk3576 SDK 把 manufacturer data 硬限 16 字节，SN 占满后只够 1 字符后缀，
+        // "_2" 放得下，"_sec=1" 会被截断。与下方 crypto 策略同源于 BLE_DISABLE_APP_ENCRYPT 宏。
+#if defined(BLE_DISABLE_APP_ENCRYPT)
+        snprintf(broadcast_info_, sizeof(broadcast_info_), "%s_%d", sn.c_str(), BLE_PROTOCOL_VERSION_SECURE);
+#else
+        snprintf(broadcast_info_, sizeof(broadcast_info_), "%s_%d", sn.c_str(), BLE_PROTOCOL_VERSION_LEGACY);
+#endif
     } else {
         snprintf(broadcast_info_, sizeof(broadcast_info_), ble_broadcast);
     }
@@ -445,7 +455,7 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 		bt_content_.ble_content.srv_cnt = 1;
 
 		/* Fill adv data */
-		/* Appearance */
+		/* Appearance（改用协议版本号后，_2 数据段=16B 在 16 字节配额内放得下，Appearance 可保留） */
 		bt_content_.ble_content.Appearance = 0x0080;
         
 		/* Tx power */
@@ -829,9 +839,10 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	//LINK STATE
 	case RK_BT_STATE_BLE_CONNECTED:
 		if (rdev) {
-			LOGD("BLE_CONNECTED [%s] bonded(BR/LE)=%d/%d",
+			LOGI("BLE_CONNECTED [%s] ble_bonded=%d(%s) br_bonded=%d",
 				 rdev->remote_address,
-				 rdev->br_bonded, rdev->ble_bonded);
+				 rdev->ble_bonded, rdev->ble_bonded ? "bond-HIT" : "bond-NEW",
+				 rdev->br_bonded);
 		}
         if (bt_connection_callback_ != nullptr) {
             gatts_connection_event_t event = gatts_connection_event_t::BT_GATT_CONNECTION;
@@ -884,7 +895,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 	case RK_BT_STATE_BONDED:
 	case RK_BT_STATE_BLE_BONDED:
 		if (rdev != NULL)
-			LOGD("+ %s [%s|%d]:%s:%s ", rdev->br_bonded ? "STATE_BONDED" : "STATE_BLE_BONDED",
+			LOGI("+ BOND established(%s) [%s|%d]:%s:%s ", rdev->br_bonded ? "BR" : "BLE",
 				rdev->remote_address,
 				rdev->rssi,
 				rdev->remote_address_type,
@@ -898,7 +909,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 				rdev->remote_alias);
 		break;
 	case RK_BT_STATE_PAIR_FAILED:
-		LOGD("+ STATE_BOND/PAIR FAILED ");
+		LOGW("+ STATE_BOND/PAIR FAILED ");
 		break;
 
 	case RK_BT_STATE_CONNECT_FAILED:
@@ -1207,8 +1218,8 @@ void GattServer::BtTestBleRecvDataCallback(const char *uuid, char *data, int *le
 
 	//CLIENT ROLE
 	case RK_BLE_GATT_SERVER_READ_NOT_PERMIT_BY_REMOTE:
-		//error handle: org.bluez.Error.NotPermitted
-		LOGE("+++ ble client recv error: %s +++", data);
+		//error handle: org.bluez.Error.NotPermitted —— 链路未加密时 encrypt-read/write 被拒
+		LOGE("+++ ble link NOT encrypted, encrypt-* rejected: %s +++", data);
 	case RK_BLE_GATT_CLIENT_READ_BY_LOCAL:
 		LOGD("+++ ble client recv from remote: data uuid:%s, len:%d+++", uuid, *len);
 		for (int i = 0 ; i < *len; i++) {
