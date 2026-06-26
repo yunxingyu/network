@@ -38,6 +38,8 @@ namespace DevModelStatus {
     ModAntiLossPose anti_loss_pose{0, {0, 0}};
     ParamMonitor<bool> anti_loss_pose_change{false};
 
+    ParamMonitor<std::string> url_prefix_current {""};
+
     std::mutex pathid_type_map_mutx;
     std::map<uint64_t,int> pathid_type_map;
 
@@ -302,6 +304,8 @@ namespace DevModelStatus {
         }
     
         get_anti_loss_pose(root_json);
+
+        root_json.merge_patch({{"url_prefix_current", url_prefix_current()}});
     }
 
     void get_changed_status(nlohmann::json &root_json) {
@@ -313,6 +317,12 @@ namespace DevModelStatus {
             root_json.merge_patch({{"mode", mode}});
         }
         get_upgrading_status(root_json);
+
+        if (url_prefix_current) {
+            root_json.merge_patch({{"url_prefix_current", url_prefix_current()}});
+            url_prefix_current.reset();
+        }
+        
 
         // 检查mow_task变化
         if (mow_task_changed) {

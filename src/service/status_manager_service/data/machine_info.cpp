@@ -6,6 +6,7 @@
 #include <file_utils.h>
 #include "ld_log.h"
 #include "platform_type.h"
+#include "dev_model_status.h"
 
 namespace fs = std::filesystem;
 
@@ -36,6 +37,7 @@ void on_init()
         std::string str_url_prefix = root_json["url_prefix"].get<std::string>();
         dev_sn = str_dev_sn;
         url_prefix = str_url_prefix;
+        DevModelStatus::url_prefix_current = url_prefix;
         LOGI("dev_sn:%s, url_prefix:%s", dev_sn.c_str(), url_prefix.c_str());
 
     if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
@@ -56,6 +58,62 @@ void on_init()
     }
     } catch (nlohmann::json::parse_error &e) {
         std::cout << "parse aws param error: " << e.what() << std::endl;
+    }
+}
+
+bool UpdateUrlPrefix(const std::string& new_url) {
+    // 白名单
+    const std::vector<std::string> allowed_urls = {
+        "http://61.144.189.143:21489/api/dev/",
+        "https://api.anthbot.com/api/v1/"
+    };
+    
+    // 检查是否在白名单中
+    bool valid = false;
+    for (const auto& allowed : allowed_urls) {
+        if (new_url == allowed) {
+            valid = true;
+            break;
+        }
+    }
+    if (!valid) {
+        LOGE("Invalid url_prefix: %s, not in allowed list", new_url.c_str());
+        return false;
+    }
+    
+    // 如果与当前 url_prefix 相同，不做任何操作
+    if (url_prefix == new_url) {
+        LOGI("url_prefix already set to %s, no change needed", new_url.c_str());
+        return true;
+    }
+    
+    // 执行更新
+    try {
+        nlohmann::json root_json;
+        std::ifstream jfile(MACHIN_INFO_FILE);
+        if (!jfile.is_open()) {
+            LOGE("Failed to open file: %s", MACHIN_INFO_FILE);
+            return false;
+        }
+        jfile >> root_json;
+        jfile.close();
+
+        root_json["url_prefix"] = new_url;
+        url_prefix = new_url;  // 更新内存中的全局变量
+
+        std::ofstream ofile(MACHIN_INFO_FILE);
+        if (!ofile.is_open()) {
+            LOGE("Failed to open file for writing: %s", MACHIN_INFO_FILE);
+            return false;
+        }
+        ofile << root_json.dump(4);
+        ofile.close();
+        DevModelStatus::url_prefix_current = url_prefix;
+        LOGI("Updated url_prefix to %s", new_url.c_str());
+        return true;
+    } catch (const std::exception& e) {
+        LOGE("Exception updating url_prefix: %s", e.what());
+        return false;
     }
 }
 
