@@ -247,9 +247,9 @@ const std::map<EV_ID, int> event_map {
     {EV_OTA_FIRMWARE_START,                     1026},      // 开始升级
     {EV_CAN_NOT_DO_SCHEDULE_ON_WORK,            1027},      // 割草中不能执行预约
     {EV_MOW_CANNOT_ARRIVE,                      1028},      // 割草区域无法到达
-    {EV_ERROR_RTK_BASE_HAS_MOVED_OR_TILT,       1029},      // RTK基站移动或倾斜
+    {EV_ERROR_RTK_BASE_HAS_MOVED_OR_TILT,       1070},      // RTK基站移动或倾斜
     {EV_ERROR_RTK_BASE_MOVE,                    1029},      // RTK基站异常移动
-    {EV_ERROR_RTK_BASE_SLOPE,                   1029},      // RTK基站异常倾斜
+    {EV_ERROR_RTK_BASE_SLOPE,                   1069},      // RTK基站异常倾斜
     {EV_NAVI_DOCK_SHELTERED,                    1031},      // 未检测到来自充电桩的红外信号，充电桩可能被遮挡
     {EV_FACTORY_RESET_SUCCESS,                  1032},      // 恢复出厂设置成功
     {EV_CAN_NOT_DO_TIME_WORK_IN_SLIENT_MODE,    1033},      // 勿扰模式不能执行预约
@@ -418,6 +418,31 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_RMOTOR_BASEVOLTAGE,                  2127},      // 右轮电机基准电压异常
     {EV_ERROR_RMOTOR_OVERSPEED,                    2128},      // 右轮电机超速
     {EV_GRASS_SHIELD_PLUG_OUT_WHILE_WORKING,       2129},      // 工作中挡草板被取出
+    {EV_PERCEP_STEREO_CAMERA_NO_DATA,           2154},      // 未进入RTK模式，相机异常，由感知发出事件
+    {EV_PERCEP_STEREO_OCCU,                     2130},      // 未进入RTK模式，相机被遮挡，由感知发出事件
+    {EV_PERCEP_STEREO_LITTLE_OCCU,              2131},      // 相机被遮挡，且遮挡分割面积较小，由感知发出事件
+    {EV_PERCEP_STEREO_MIDDLE_OCCU,              2132},      // 相机被遮挡，且遮挡分割面积适中，由感知发出事件
+    {EV_PERCEP_STEREO_FULL_OCCU,                2133},      // 相机被遮挡，且遮挡分割面积较大，由感知发出事件
+    {EV_PERCEP_STEREO_DIRTY_CLOSE,              2134},      // 用户未启用RTK模式，由规控发出事件
+    {EV_PERCEP_STEREO_DIRTY_NO_RTKMAP,          2135},      // 进入rtk模式，没有历史rtk图层
+    {EV_PERCEP_STEREO_DIRTY_BAD_RTK,            2136},      // 进入RTK模式后，RTK信号不稳定
+    {EV_PERCEP_STEREO_DIRTY_AFTER_MOW,          2137},      // RTK模式切割完成后仍然处于遮挡状态，原地报错
+    {EV_RELOCATION_FAIL_LORA_DISCONNECT,        2138},      // RTK==1，lora断连
+    {EV_RELOCATION_FAIL_LOW_CONFIDENCE,         2139},      // RTK==4，置信度<4，置信度低
+    {EV_RELOCATION_FAIL_NO_FIX,                 2140},      // RTK>1 && RTK!=4，未固定
+    {EV_RELOCATION_FAIL_NO_ACTION,              2141},      // 是否有重定位动作
+    {EV_RELOCATION_FAIL_RTK_STATE,              2142},      // 报错时RTK状态，置信度，龄期
+    {EV_ERROR_RTK_COMM_LORA_DISCONNECT,         2143},      // 1、RTK==1，lora断连超15分钟
+    {EV_ERROR_RTK_COMM_LOW_CONFIDENCE,          2144},      // 2、RTK==4，置信度==0，置信度低超15分钟
+    {EV_ERROR_RTK_COMM_NO_FIX,                  2145},      // 3、RTK>1 && RTK!=4，未固定超15分钟
+    {EV_ERROR_RTK_COMM_RTKVIO_FAIL,             2146},      // 4、rtk和vio均失效达到5分钟，大概率是夜间
+    {EV_ERROR_RTK_COMM_RTK_STATE,               2147},      // 5、报错时RTK状态，置信度，龄期
+    {EV_RTK_INIT_FAIL_LORA_DISCONNECT,          2148},      // 1、RTK==1，lora断连
+    {EV_RTK_INIT_FAIL_LOW_CONFIDENCE,           2149},      // 2、RTK==4，置信度==0，置信度低
+    {EV_RTK_INIT_FAIL_NO_FIX,                   2150},      // 3、RTK>1 && RTK!=4，未固定
+    {EV_RTK_INIT_FAIL_NO_DONE,                  2151},      // 4、是否完成下桩
+    {EV_RTK_INIT_FAIL_NRTK,                     2152},      // 5、是否使用NRTK初始化
+    {EV_RTK_INIT_FAIL_RTK_STATE,                2153},      // 6、报错时RTK状态，置信度，龄期
 };
 
 // 相机异常事件码，仅用于后台统计，不提示用户
