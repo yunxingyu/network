@@ -350,22 +350,7 @@ void CtrlHandle::factory_reset() {
     FileParamInfo::cur_used_area_id = "";
     FileParamInfo::has_uploaded_area_id = "";
 
-    std::this_thread::sleep_for(std::chrono::seconds(10));
-
-    std::thread([this]() {
-        std::string record_dir = MOW_RECORD_FILE_DIR;
-        if (fs::exists(record_dir)) {
-            fs::remove_all(record_dir);
-        }
-        fs::create_directory(record_dir);
-
-        std::this_thread::sleep_for(std::chrono::seconds(30));
-
-        NetworkConfig::Instance()->ResetNetConfig();
-
-        EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_SHUTDOWN_CMD);
-    }).detach();
-
+    EventBusService::Instance()->SendEvent(EV_FACTORY_RESET_SHUTDOWN_CMD);
     return;
 }
 
