@@ -477,8 +477,8 @@ bool PathUtil::GetCreateElecBridgeDone(bool &is_bridge_close) {
     return SHM_NAVIMAP->GetCreateElecBridgeDone(is_bridge_close);
 }
 
-bool PathUtil::GetCreateDumpRegionWarn(bool &is_bridge_in_dump_region) {
-    return SHM_NAVIMAP->GetCreateDumpRegionWarn(is_bridge_in_dump_region);
+bool PathUtil::GetCloseDumpRegionWarn(bool &is_bridge_in_dump_region) {
+    return SHM_NAVIMAP->GetCloseDumpRegionWarn(is_bridge_in_dump_region);
 }
 
 bool PathUtil::GetEditBorderStart(bool &is_border_start) {

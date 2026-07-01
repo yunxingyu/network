@@ -94,7 +94,7 @@ void get_all_status(nlohmann::json& root_json) {
         }
     }
     bool is_bridge_in_dump_region = false;
-    if (PATH_UTIL_OBJ->GetCreateDumpRegionWarn(is_bridge_in_dump_region)) {
+    if (PATH_UTIL_OBJ->GetCloseDumpRegionWarn(is_bridge_in_dump_region)) {
         if (current_mapping_task().mapping_bridge_in_dump_region != is_bridge_in_dump_region) {
             LOGI("last_bridge_in_dump_region_flag[%d], cur_bridge_in_dump_region_flag[%d]", current_mapping_task().mapping_bridge_in_dump_region, is_bridge_in_dump_region);
             current_mapping_task().mapping_bridge_in_dump_region = is_bridge_in_dump_region;
@@ -194,7 +194,7 @@ void get_changed_status(nlohmann::json& root_json) {
         }
     }
     bool is_bridge_in_dump_region = false;
-    if (PATH_UTIL_OBJ->GetCreateDumpRegionWarn(is_bridge_in_dump_region)) {
+    if (PATH_UTIL_OBJ->GetCloseDumpRegionWarn(is_bridge_in_dump_region)) {
         if (current_mapping_task().mapping_bridge_in_dump_region != is_bridge_in_dump_region) {
             LOGI("last_bridge_in_dump_region_flag[%d], cur_bridge_in_dump_region_flag[%d]", current_mapping_task().mapping_bridge_in_dump_region, is_bridge_in_dump_region);
             MappingTask task = current_mapping_task();
