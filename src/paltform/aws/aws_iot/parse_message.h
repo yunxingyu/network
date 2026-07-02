@@ -63,6 +63,19 @@ namespace Aws {
                 }
 
                 // 2. 处理ServiceTopic话题 支持在线指令处理
+                // 首先检查是否有 url_prefix_target 字段（特殊处理）
+                try {
+                    nlohmann::json message_json = nlohmann::json::parse(message);
+                    if (message_json.contains("state") && message_json["state"].contains("desired") &&
+                        message_json["state"]["desired"].contains("url_prefix_target")) {
+                        nlohmann::json target = message_json["state"]["desired"]["url_prefix_target"];
+                        items.push_back({"url_prefix_target", target.dump()});
+                        return std::make_tuple(0, "", std::move(items));
+                    }
+                } catch (...) {
+                    // 忽略解析错误，继续后续流程
+                }
+                
                 try {
                     nlohmann::json message_json = nlohmann::json::parse(message);
                     std::string cmd = message_json["state"]["desired"]["cmd"].get<std::string>();

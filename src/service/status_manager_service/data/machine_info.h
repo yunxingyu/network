@@ -11,7 +11,6 @@
 #include <string>
 
 #define MACHIN_INFO_FILE "/oem/bin/sys_data/factory/machine_info.json"
-
 namespace MachineInfo
 {
 
@@ -27,5 +26,7 @@ extern ParamMonitor<std::string> aws_ca_path;  //aws_iot CA路径
 #endif
 
 void on_init();
+
+bool UpdateUrlPrefix(const std::string& new_url);
 
 }

@@ -14,6 +14,7 @@
 #include "jsoncpp/jsonparse.h"
 #include "platform_type.h"
 #include <cstring>
+#include "machine_info.h"
 
 using namespace Aws::Iot;
 
@@ -123,8 +124,32 @@ void TaskExecute::ProcessSingleAwsCommand(const std::string &str_cmd, const std:
         ConnectedStatus::app_online = 1;
         common_timer_ptr_->Start(60);
         return;
+    } else if (str_cmd == "url_prefix_target") {
+        try {
+            nlohmann::json json_obj = nlohmann::json::parse(json_data);
+            if (json_obj.contains("url") && json_obj["url"].is_string()) {
+                std::string new_url = json_obj["url"].get<std::string>();
+                if (MachineInfo::UpdateUrlPrefix(new_url)) {
+                    std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd, 1);
+                    mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state);
+                    LOGI("url_prefix_target updated to %s", new_url.c_str());
+                } else {
+                    std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, -1);
+                    mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state);
+                    LOGE("Failed to update url_prefix");
+                }
+            } else {
+                LOGE("url_prefix_target missing 'url' field or not string");
+                std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, -2);
+                mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state);
+            }
+        } catch (const std::exception& e) {
+            LOGE("Exception parsing url_prefix_target: %s", e.what());
+            std::string str_state = JsonParse::ParseReplyCodeMessage(str_cmd, -3);
+            mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state);
+        }
+        return;  // 已处理，不再查找 protocol_map
     }
-
     auto itor = Protocol::protocol_map.find(str_cmd);
     if (itor != Protocol::protocol_map.end()) {
         auto iot_cmd = itor->second;
