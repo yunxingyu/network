@@ -293,6 +293,8 @@ extern ParamMonitor<bool> err_code_change;      // 错误码变化标志
 extern ModAntiLossPose anti_loss_pose;  // 防丢位置信息
 void change_anti_loss_pose();
 
+extern ParamMonitor<std::string> url_prefix_current;
+
 /**
  * @brief 参数初始化
  */
