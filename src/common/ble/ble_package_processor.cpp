@@ -160,7 +160,7 @@ bool BlePackageProcessor::ParseData(uint8_t *data, int len, LDBleSubPackage &ble
     //   其余                 → 长度真不符，拒绝
     int len_no_crc = PACK_HEARD_LEN + data_len;
     int len_with_crc = len_no_crc + CRC_DATA_LEN;
-    bool has_crc = false;   // 长度判定得出；加密模式据此独判（有 CRC ⟺ LEGACY_AES，见下方解密选模式）
+    [[maybe_unused]] bool has_crc = false;   // 长度判定得出；加密模式据此独判（有 CRC ⟺ LEGACY_AES，见下方解密选模式）
     if (len == len_with_crc) {
         has_crc = true;
         uint16_t crc = CRC16_Cal(0xFFFF, (uint8_t *)data, 2, len - 4);
