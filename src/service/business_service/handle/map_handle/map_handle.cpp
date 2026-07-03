@@ -230,7 +230,9 @@ int MapHandle::exec_handle(LDCtrlCmd::AreaSetCtrl data) {
         data.delete_dump_areas,
         data.region_areas,
         data.ridable_areas,
-        data.delete_ridable_areas);
+        data.delete_ridable_areas,
+        data.edge_cutting_areas,
+        data.delete_edge_cutting_areas);
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
         MapAreaJson::MapAreaInfo map_area_info;

@@ -212,10 +212,19 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
     return true;
 }
 
-void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
-    std::vector<MapAreaJson::DumpArea>& dump_grass_areas, std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, 
-    std::vector<int>& delete_remote_forbid_areas, std::vector<int>& delete_dump_areas,std::vector<MapAreaJson::RegionArea>& region_areas,
-    std::vector<MapAreaJson::RidArea>& ridable_areas, std::vector<int>& delete_ridable_areas) {
+void RemoteMapManager::LoadMapAreaToFile(
+    std::vector<MapAreaJson::ForbidArea>& forbid_areas,
+    std::vector<MapAreaJson::CustomArea>& custom_areas,
+    std::vector<MapAreaJson::DumpArea>& dump_grass_areas,
+    std::vector<int>& delete_custom_areas,
+    std::vector<int>& delete_forbid_areas,
+    std::vector<int>& delete_remote_forbid_areas,
+    std::vector<int>& delete_dump_areas,
+    std::vector<MapAreaJson::RegionArea>& region_areas,
+    std::vector<MapAreaJson::RidArea>& ridable_areas,
+    std::vector<int>& delete_ridable_areas,
+    const std::vector<MapAreaJson::EdgeCuttingArea>& edge_cutting_areas,
+    const std::vector<int>& delete_edge_cutting_areas) {
     std::lock_guard<std::mutex> lock(area_mutex_);
 
     MapAreaJson::MapAreaInfo map_area_info;
@@ -236,7 +245,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
     }
 
-    for(auto itor : delate_forbid_areas){
+    for(auto itor : delete_forbid_areas){
         int delete_id = itor;
         for(auto target_element = map_area_info.forbid_areas.begin(); target_element != map_area_info.forbid_areas.end();){
             auto target_id = target_element->id;
@@ -429,6 +438,32 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
     } catch (const std::exception& e) { // 对 nlohmann::json::parse() 返回值进行验证,经实测，解析出错时不会对其它逻辑产生影响；
         LOGE("active_area error[%s]",e.what());
+    }
+
+    // ---- 处理打边区域 ----
+    // 1. 删除
+    for (int del_id : delete_edge_cutting_areas) {
+        auto it = std::remove_if(map_area_info.edge_cutting_areas.begin(),
+                                 map_area_info.edge_cutting_areas.end(),
+                                 [del_id](const MapAreaJson::EdgeCuttingArea& area) {
+                                     return area.id == del_id;
+                                 });
+        map_area_info.edge_cutting_areas.erase(it, map_area_info.edge_cutting_areas.end());
+    }
+
+    // 2. 添加或更新
+    for (const auto& new_area : edge_cutting_areas) {
+        bool found = false;
+        for (auto& area : map_area_info.edge_cutting_areas) {
+            if (area.id == new_area.id) {
+                area = new_area;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            map_area_info.edge_cutting_areas.push_back(new_area);
+        }
     }
     
     map_area_info.area_id = GetCurrTsStr();

@@ -64,15 +64,30 @@ struct AreaSetCtrl {
     std::vector<MapAreaJson::ForbidArea> forbid_areas;  // 禁区信息
     std::vector<MapAreaJson::DumpArea> dump_grass_areas;// 倒草区域信息
     std::vector<MapAreaJson::RidArea> ridable_areas;    // 骑线区域信息
+    std::vector<MapAreaJson::EdgeCuttingArea> edge_cutting_areas; // 打边区域信息
     
     std::vector<int> delete_custom_areas;
     std::vector<int> delete_forbid_areas;
     std::vector<int> delete_remote_forbid_areas;
     std::vector<int> delete_dump_areas;
     std::vector<int> delete_ridable_areas;
+    std::vector<int> delete_edge_cutting_areas;
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AreaSetCtrl, ridable_areas, region_areas,custom_areas, forbid_areas, dump_grass_areas, 
-    delete_custom_areas, delete_forbid_areas, delete_remote_forbid_areas, delete_dump_areas, delete_ridable_areas)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
+    AreaSetCtrl,
+    ridable_areas,
+    region_areas,
+    custom_areas,
+    forbid_areas,
+    dump_grass_areas,
+    edge_cutting_areas,                
+    delete_custom_areas,
+    delete_forbid_areas,
+    delete_remote_forbid_areas,
+    delete_dump_areas,
+    delete_ridable_areas,
+    delete_edge_cutting_areas              
+)
 
 struct DeleteMap
 {};

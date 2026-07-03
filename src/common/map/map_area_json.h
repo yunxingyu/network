@@ -95,6 +95,28 @@ struct MapRidAreaInfo
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapRidAreaInfo, area_id, ridable_areas)
 
+// 子结构：割草收集/粉碎/清扫参数
+struct MowSubParam {
+    int cutter_level;
+    int mow_count;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MowSubParam, cutter_level, mow_count)
+
+// 打边参数结构
+struct EdgeCuttingArea {
+    int id;
+    std::string name;
+    int cutter_height;
+    int cutting_distance;
+    int mow_order;
+    MowSubParam mow_collect;
+    MowSubParam mow_shred;
+    MowSubParam mow_sweep;
+    std::vector<std::array<int, 2>> vertexs;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(EdgeCuttingArea, id, name, cutter_height, cutting_distance, mow_order,
+                                                mow_collect, mow_shred, mow_sweep, vertexs)
+
 struct MapAreaInfo {
     std::string area_id;
     std::vector<ForbidArea> forbid_areas;          // 禁区
@@ -103,8 +125,9 @@ struct MapAreaInfo {
     std::vector<DumpArea> dump_grass_areas;             // 倒草区域
     std::vector<RegionArea> region_areas; // 自动划区信息
     std::vector<MapAreaJson::RidArea> ridable_areas; // 骑线区域
+    std::vector<EdgeCuttingArea> edge_cutting_areas; // 打边区域
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapAreaInfo, ridable_areas,area_id, forbid_areas, custom_areas, remote_forbid_areas, dump_grass_areas,region_areas)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapAreaInfo, ridable_areas,area_id, forbid_areas, custom_areas, remote_forbid_areas, dump_grass_areas,region_areas,edge_cutting_areas)
 
 /**
  * @brief 预约勿扰计划
@@ -133,5 +156,4 @@ struct MapPlanInfo {
     std::vector<PlanValue> no_disturb;      // 勿扰割草计划
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapPlanInfo, plan_id, timezone, timezone_sec, appointment, no_disturb)
-
 }
