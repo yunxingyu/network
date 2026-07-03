@@ -1340,7 +1340,27 @@ void EventBusService::ev_navi_dump_grass_disable_region_handle(EvMsg& msg) {
         }
         j = map_area_info; 
         LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
-        RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
+        char area_time_str[32] = {0};
+        uint64_t now = GetSystemTick();
+        tm *t = GetSystemLocalTime(now);
+        snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d",
+                t->tm_year + 1900, t->tm_mon + 1, t->tm_mday,
+                t->tm_hour, t->tm_min, t->tm_sec);
+        map_area_info.area_id = std::string(area_time_str);
+
+        LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
+        if (RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info) < 0) {
+            LOGE("SaveMapAreaInfo failed!!!");
+            return;
+        }
+        EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA); 
+        if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
+            FileParamInfo::cur_used_area_id = map_area_info.area_id;
+            LOGD("FileParamInfo::cur_used_area_id = %s", FileParamInfo::cur_used_area_id().c_str());
+            FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
+        } else {
+            LOGE("ev_navi_dump_grass_disable_region_handle build iot map tar gz failed");
+        }   
     }
 }
 
@@ -1371,8 +1391,7 @@ void EventBusService::ev_navi_dump_grass_remove_region_handle(EvMsg& msg) {
                         target_element->eid = -1;             
                     } 
                     // 删除对应的倒草区
-                    target_element = map_area_info.dump_grass_areas.erase(target_element);
-                    EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA); 
+                    target_element = map_area_info.dump_grass_areas.erase(target_element);                   
                     LOGD("===================== find dump_grass_id[%d] remove success!",disable_id);
                 } else {
                     ++target_element;
@@ -1389,18 +1408,17 @@ void EventBusService::ev_navi_dump_grass_remove_region_handle(EvMsg& msg) {
         map_area_info.area_id = std::string(area_time_str);
 
         LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
-        RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
         if (RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info) < 0) {
             LOGE("SaveMapAreaInfo failed!!!");
             return;
         }
-        
+        EventBusService::Instance()->SendEvent(EV_APP_UPDATE_DUMP_AREA); 
         if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
             FileParamInfo::cur_used_area_id = map_area_info.area_id;
             LOGD("FileParamInfo::cur_used_area_id = %s", FileParamInfo::cur_used_area_id().c_str());
             FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
         } else {
-            LOGE("NaviUpdateRidableBorderParam build iot map tar gz failed");
+            LOGE("ev_navi_dump_grass_remove_region_handle build iot map tar gz failed");
         }
     }
 }
