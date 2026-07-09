@@ -6,6 +6,7 @@
 #include "log_data_defined.h"
 #include "machine_info.h"
 #include "nlohmann/json.hpp"
+#include "s3_url_util.h"
 #include <chrono>
 #include <md5.h>
 #include <filesystem>
@@ -773,25 +774,24 @@ namespace AwsS3 {
             return -1;
         }
 
-        // file_name 缺失时，从 url 中提取 S3 对象路径
+        // presigned URL 已自带签名，直接 HTTP GET 下载，无需 STS 凭证重新签名；
+        // 否则 STS 凭证 + key 拼接会拼出不存在的 S3 路径，导致 403
+        // if (S3UrlUtil::IsPresignedS3Url(req.url)) {
+        //     LOGI("DownloadFileBySts: presigned URL, direct download: %s", req.url.c_str());
+        //     if (s3_http_client_ptr_) {
+        //         return s3_http_client_ptr_->DownloadFile(req.url, req.file_path, timeout, call_back);
+        //     }
+        //     LOGE("DownloadFileBySts: s3_http_client_ptr_ is null");
+        //     return -1;
+        // }
+
+        // file_name 缺失时，从 url 中提取 S3 对象 key（去掉 host、bucket 名、query string）
+        // 注意：从 url 提取的已是完整 S3 key，后续不再拼接 dir_prefix，避免前缀重复（如 firmware/firmware/）
         std::string effective_file_name = req.file_name;
+        bool key_from_url = false;
         if (effective_file_name.empty() && !req.url.empty()) {
-            std::string path = req.url;
-            size_t proto_end = path.find("://");
-            if (proto_end != std::string::npos) {
-                size_t path_start = path.find('/', proto_end + 3);
-                if (path_start != std::string::npos) {
-                    path = path.substr(path_start + 1); // 去掉开头的 /
-                } else {
-                    path.clear();
-                }
-            }
-            // 去掉 query string
-            size_t query_pos = path.find('?');
-            if (query_pos != std::string::npos) {
-                path = path.substr(0, query_pos);
-            }
-            effective_file_name = path;
+            effective_file_name = S3UrlUtil::ExtractS3KeyFromUrl(req.url);
+            key_from_url = true;
             LOGI("DownloadFileBySts: extracted file_name from url: %s", effective_file_name.c_str());
         }
 
@@ -829,7 +829,9 @@ namespace AwsS3 {
             }
 
             bucket = arn_info->bucket;
-            key = dir_prefix + effective_file_name;
+            // url 提取的 key 已是完整路径（含目录前缀），无需再拼 dir_prefix；
+            // 调用方通过 file_name 传入的则是相对路径，需拼接 dir_prefix
+            key = key_from_url ? effective_file_name : (dir_prefix + effective_file_name);
         }
 
         LOGI("DownloadFileBySts: bucket=%s, key=%s, save=%s", bucket.c_str(), key.c_str(), file_path.c_str());
