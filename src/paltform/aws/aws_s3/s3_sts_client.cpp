@@ -378,6 +378,7 @@ int S3StsClient::DownloadFile(const std::string& bucket, const std::string& key,
     config.headers = std::move(headers);
     config.timeout_sec = timeout > 0 ? timeout : 300;
     config.connect_timeout_sec = 30;
+    config.enable_resume = true; // OTA 固件包较大，启用断点续传避免弱网下从头重下
 
     // 进度回调适配：字节数 -> 百分比
     Net::ProgressCallback progress_adapter;

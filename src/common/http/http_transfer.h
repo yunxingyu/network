@@ -30,6 +30,7 @@ struct TransferConfig {
     long timeout_sec = 300;                // 总超时（秒）
     long connect_timeout_sec = 30;         // 连接超时（秒）
     bool verify_ssl = true;                // 是否校验 SSL
+    bool enable_resume = false;            // 是否启用断点续传（GET 下载时从已下载位置续传）
 };
 
 /**

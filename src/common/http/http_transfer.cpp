@@ -4,6 +4,8 @@
 #include <cstring>
 #include <cstdio>
 #include <mutex>
+#include <chrono>
+#include <thread>
 
 namespace Net {
 
@@ -104,6 +106,10 @@ static void ConfigureCurlCommon(CURL* curl, const TransferConfig& config, Transf
     // 超时
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, config.timeout_sec);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, config.connect_timeout_sec);
+    // 低速超时：传输速度低于 1 byte/s 持续 60 秒则失败，避免网络断开时长时间阻塞
+    // （网络断开后 curl 不自动重连，靠此选项快速失败以触发上层重试续传）
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60L);
 
     // 多线程必须禁用信号，防止域名解析异常导致 crash
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
@@ -285,6 +291,21 @@ int HttpPutFile(const TransferConfig& config,
     return 0;
 }
 
+// 读取已下载文件大小（用于断点续传），文件不存在或失败返回 0
+static curl_off_t get_downloaded_file_size(const char* filename) {
+    FILE* fp = fopen(filename, "rb");
+    if (!fp) {
+        return 0;
+    }
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fclose(fp);
+        return 0;
+    }
+    curl_off_t size = ftello(fp);
+    fclose(fp);
+    return size > 0 ? size : 0;
+}
+
 // ========== HTTP GET 下载到文件 ==========
 
 int HttpGetFile(const TransferConfig& config,
@@ -295,62 +316,120 @@ int HttpGetFile(const TransferConfig& config,
         return -1;
     }
 
-    FILE* fp = fopen(file_path.c_str(), "wb");
-    if (!fp) {
-        LOGE("HttpGetFile: failed to open file %s", file_path.c_str());
-        return -1;
-    }
+    const bool resume = config.enable_resume;
+    const long total_timeout = config.timeout_sec > 0 ? config.timeout_sec : 300;
+    const auto start_ts = std::chrono::steady_clock::now();
 
-    CURL* curl = curl_easy_init();
-    if (!curl) {
-        LOGE("HttpGetFile: curl_easy_init failed");
+    while (true) {
+        // 总超时兜底（续传模式下覆盖整个下载周期，含多次重试）
+        auto elapsed_sec = std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::steady_clock::now() - start_ts).count();
+        if (elapsed_sec >= total_timeout) {
+            LOGE("HttpGetFile: total timeout %lds exceeded, file=%s", total_timeout, file_path.c_str());
+            return -1;
+        }
+        if (cancel_flag && cancel_flag->load(std::memory_order_relaxed)) {
+            LOGW("HttpGetFile: cancelled");
+            return -1;
+        }
+
+        // 断点续传：读取已下载文件大小，续传时用追加模式打开
+        curl_off_t resume_offset = 0;
+        const char* open_mode = "wb";
+        if (resume) {
+            resume_offset = get_downloaded_file_size(file_path.c_str());
+            open_mode = "ab";
+            LOGI("HttpGetFile: resume download, offset=%lld, file=%s", (long long)resume_offset, file_path.c_str());
+        }
+
+        FILE* fp = fopen(file_path.c_str(), open_mode);
+        if (!fp) {
+            LOGE("HttpGetFile: failed to open file %s", file_path.c_str());
+            return -1;
+        }
+
+        CURL* curl = curl_easy_init();
+        if (!curl) {
+            LOGE("HttpGetFile: curl_easy_init failed");
+            fclose(fp);
+            return -1;
+        }
+
+        struct curl_slist* headers = nullptr;
+        for (const auto& h : config.headers) {
+            headers = curl_slist_append(headers, h.c_str());
+        }
+
+        TransferContext ctx;
+        ctx.cancel_flag = cancel_flag;
+        ctx.is_upload = false;
+        // 续传时 curl 返回 206，dltotal 为剩余大小，需换算成整体进度避免 percent 从 0 跳
+        if (resume_offset > 0 && progress) {
+            ctx.progress_cb = [progress, resume_offset](int64_t total, int64_t now) {
+                int64_t full_total = resume_offset + total;
+                int64_t full_now = resume_offset + now;
+                if (full_total > 0) {
+                    progress(full_total, full_now);
+                }
+            };
+        } else {
+            ctx.progress_cb = progress;
+        }
+
+        curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L);
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write_file_cb);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
+        if (resume_offset > 0) {
+            curl_easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, resume_offset);
+        }
+
+        ConfigureCurlCommon(curl, config, &ctx);
+
+        CURLcode res = curl_easy_perform(curl);
+
+        long http_code = 0;
+        if (res == CURLE_OK) {
+            curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+        }
+
+        curl_slist_free_all(headers);
+        curl_easy_cleanup(curl);
         fclose(fp);
+
+        int ret = -1;
+        if (res == CURLE_ABORTED_BY_CALLBACK) {
+            LOGW("HttpGetFile: cancelled");
+        } else if (res != CURLE_OK) {
+            LOGE("HttpGetFile: curl error: %s", curl_easy_strerror(res));
+        } else if (http_code < 200 || http_code >= 300) {
+            LOGE("HttpGetFile: HTTP error %ld", http_code);
+        } else {
+            ret = 0;
+        }
+
+        if (ret == 0) {
+            return 0;  // 下载成功
+        }
+
+        // 续传模式 + curl 层失败（网络中断/低速超时）：保留文件，等待 5 秒后重试续传
+        // 由 total_timeout 兜底，网络恢复后自动从断点继续
+        if (resume && res != CURLE_OK) {
+            LOGW("HttpGetFile: network error, keep partial file, retry resume after 5s");
+            for (int i = 0; i < 50; ++i) {
+                if (cancel_flag && cancel_flag->load(std::memory_order_relaxed)) break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+            continue;  // 回到循环开头，重新读 offset 续传
+        }
+
+        // HTTP 错误（收到完整响应但状态码非 2xx）：文件可能含错误响应体，删除
+        // 未启用续传：保持原有删除行为
+        if (res == CURLE_OK || !resume) {
+            ::remove(file_path.c_str());
+        }
         return -1;
     }
-
-    struct curl_slist* headers = nullptr;
-    for (const auto& h : config.headers) {
-        headers = curl_slist_append(headers, h.c_str());
-    }
-
-    TransferContext ctx;
-    ctx.cancel_flag = cancel_flag;
-    ctx.progress_cb = std::move(progress);
-    ctx.is_upload = false;
-
-    curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L);
-    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write_file_cb);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
-
-    ConfigureCurlCommon(curl, config, &ctx);
-
-    CURLcode res = curl_easy_perform(curl);
-
-    long http_code = 0;
-    if (res == CURLE_OK) {
-        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
-    }
-
-    curl_slist_free_all(headers);
-    curl_easy_cleanup(curl);
-    fclose(fp);
-
-    int ret = -1;
-    if (res == CURLE_ABORTED_BY_CALLBACK) {
-        LOGW("HttpGetFile: cancelled");
-    } else if (res != CURLE_OK) {
-        LOGE("HttpGetFile: curl error: %s", curl_easy_strerror(res));
-    } else if (http_code < 200 || http_code >= 300) {
-        LOGE("HttpGetFile: HTTP error %ld", http_code);
-    } else {
-        ret = 0;
-    }
-
-    if (ret != 0) {
-        ::remove(file_path.c_str());
-    }
-    return ret;
 }
 
 } // namespace Net
