@@ -318,25 +318,29 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         return false;
     }
 
+    bool is_work_mode = (DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::IDLE && 
+                        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::PAUSE && 
+                        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::CHARGE && 
+                        DevModelStatus::dev_model() != DevModelStatus::EU_DevModel::SLEEP);
     uint32_t mow_all_path_len = mow_all_path.path_len;   
-    if (mow_all_path.path_id != 0 || mow_all_path.path_len != 0 || mow_all_path.path_points.size() != 0) { // 减少日志打印
+    if (is_work_mode && (mow_all_path.path_id != 0 || mow_all_path.path_len != 0 || mow_all_path.path_points.size() != 0)) { // 减少日志打印
         LOGD("GetCurPathData path_id[%lu] path_len[%lu] path_points_size[%lu]", \
             mow_all_path.path_id,mow_all_path.path_len,mow_all_path.path_points.size());
     }
 
     if (last_path_id_ == mow_all_path.path_id && last_all_path_point_len_ == mow_all_path.path_len) {
-        if (last_path_id_ != 0 || last_all_path_point_len_ != 0) { // 减少日志打印
+        if (is_work_mode && (last_path_id_ != 0 || last_all_path_point_len_ != 0)) { // 减少日志打印
             LOGE("The path remains unchanged. The robot may be stationary and not report path information. \
                 path_id[%lu] path_len[%lu]",last_path_id_,last_all_path_point_len_);
         }
         
         if (last_path_str.empty()) { // 减少日志打印
-            if (last_path_id_ != 0 || last_all_path_point_len_ != 0) {
+            if (is_work_mode && (last_path_id_ != 0 || last_all_path_point_len_ != 0)) {
                 LOGE("last_path_str is empty!");
-            }
-            return false;
+            }    
         }
-        str_path = last_path_str;  // 如果机器静止不动，则上报上一次的路径点，不需要再降采样、序列化等流程； 
+        return false; // 如果机器静止不动，不要重复上报路径点； 
+        // str_path = last_path_str;  // 如果机器静止不动，则上报上一次的路径点，不需要再降采样、序列化等流程； 
     } else {
         LogCoordinate(mow_all_path,std::string("GetCurPathData SHM_PATH->GetAllPathPoint"));
         
