@@ -201,11 +201,10 @@ struct LDBleSubPackage {
     LDBleData pack_data;
 };
 
-// 总包数据
 struct LDBleTotalPackage {
-    uint8_t pack_total; // 总包数
-    uint8_t pack_cmd;   // 指令ID
-    uint8_t pack_type;  // 包类型 0x01:指令包， 0x01:数据包
+    uint8_t pack_total = 0; // 总包数
+    uint8_t pack_cmd = 0;   // 指令ID
+    uint8_t pack_type = 0;  // 包类型 0x01:指令包， 0x02:数据包
     std::map<uint8_t, LDBleData> data_map;
 };
 
