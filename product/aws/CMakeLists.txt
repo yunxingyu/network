@@ -9,6 +9,8 @@ SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -pthread")
 ###########
 # aws-crt-cpp
 ###########
+set(AWS_LIB_DIR ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/mr527)
+
 function(aws_use_package package_name)
     set(DEP_AWS_LIBS ${DEP_AWS_LIBS} ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/lib/mr527/lib${package_name}.so PARENT_SCOPE)
 endfunction()

@@ -379,10 +379,10 @@ int CtrlHandle::aws_s3_download_ota(LDCtrlCmd::OtaStart &data) {
     s3_download_file_request.url = url;
     s3_download_file_request.file_path = str_dest_temp_file;
     s3_download_file_request.is_silent = data.silent_upgrade;
+    s3_download_file_request.category = category; // 无论是否静默升级都设置，避免 DownloadFileBySts 走默认 device 前缀
     // 静默升级， 获取欲连接
     if (data.silent_upgrade == 1) {
         LOGW("silent_upgrade");
-        s3_download_file_request.category = category;
         s3_download_file_request.sub_category = category;
         s3_download_file_request.file_name = url;
         
