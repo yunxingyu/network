@@ -156,40 +156,44 @@ bool BlePackageProcessor::ParseData(uint8_t *data, int len, LDBleSubPackage &ble
 }
 
 /**
- * @brief 将对包进行组装
+ * @brief 按分包序号确定性组装总包（清理由包序列驱动，不依赖超时）
+ *
+ * 规则：
+ * - pack_id==1：权威会话起点，清空重建
+ * - cmd/total 与缓存不一致：旧残留失效，以当前包为新会话起点重建
+ * - 重复 pack_id：幂等忽略
+ * - 其余：同会话新分包，追加
+ *
  * @param ble_total_package
  * @param ble_package
- * @return true 是否接收到完整的包
- * @return false
+ * @return true 已收齐；false 未收齐
  */
 bool BlePackageProcessor::AllPacketsReceived(LDBleTotalPackage &ble_total_package, LDBleSubPackage &ble_package) {
-    if (ble_package.pack_header.pack_id == 1) {
-        // 载入数据包
-        ble_total_package.pack_cmd = ble_package.pack_header.pack_cmd;
-        ble_total_package.pack_total = ble_package.pack_header.pack_total;
-        ble_total_package.pack_type = ble_package.pack_header.pack_type;
+    const LDBleHeader &h = ble_package.pack_header;
+
+    if (h.pack_id == 1) {
+        // 首包：权威会话起点，无条件重建
+        ble_total_package.pack_cmd = h.pack_cmd;
+        ble_total_package.pack_total = h.pack_total;
+        ble_total_package.pack_type = h.pack_type;
         ble_total_package.data_map.clear();
-        ble_total_package.data_map.emplace(ble_package.pack_header.pack_id, ble_package.pack_data);
-
-        // LOGD("start first pack data, pack_cmd = %02x, pack_total = %d", ble_package.pack_header.pack_cmd, ble_package.pack_header.pack_total);
-    } else {
-        if (ble_package.pack_header.pack_cmd != ble_total_package.pack_cmd) {
-            LOGD("pack_cmd is not same, old_cmd = %02x, new_cmd = %02x", ble_total_package.pack_cmd, ble_package.pack_header.pack_cmd);
-            return false;
-        }
-
-        if (ble_package.pack_header.pack_total != ble_total_package.pack_total) {
-            LOGD("pack_total is not same, old_total = %d, new_total = %d", ble_total_package.pack_total, ble_package.pack_header.pack_total);
-            return false;
-        }
-        ble_total_package.data_map.emplace(ble_package.pack_header.pack_id, ble_package.pack_data);
+        ble_total_package.data_map.emplace(h.pack_id, ble_package.pack_data);
+    } else if (ble_total_package.pack_cmd != h.pack_cmd || ble_total_package.pack_total != h.pack_total) {
+        // 元数据不一致：旧残留已失效，以当前包为新会话起点重建
+        LOGD("pack meta changed, rebuild. cmd old:%02x new:%02x, total old:%d new:%d",
+             ble_total_package.pack_cmd, h.pack_cmd, ble_total_package.pack_total, h.pack_total);
+        ble_total_package.pack_cmd = h.pack_cmd;
+        ble_total_package.pack_total = h.pack_total;
+        ble_total_package.pack_type = h.pack_type;
+        ble_total_package.data_map.clear();
+        ble_total_package.data_map.emplace(h.pack_id, ble_package.pack_data);
+    } else if (ble_total_package.data_map.count(h.pack_id) == 0) {
+        // 同会话新分包：追加
+        ble_total_package.data_map.emplace(h.pack_id, ble_package.pack_data);
     }
+    // 其余情况为重复包，幂等忽略
 
-    if (ble_total_package.pack_total == ble_total_package.data_map.size()) {
-        return true;
-    }
-
-    return false;
+    return ble_total_package.pack_total > 0 && ble_total_package.data_map.size() == ble_total_package.pack_total;
 }
 
 std::string BlePackageProcessor::BuildResponseCode(int code) {
