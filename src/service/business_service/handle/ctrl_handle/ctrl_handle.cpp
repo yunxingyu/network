@@ -241,6 +241,11 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
     }
     FileUtils::CreateDir(UPDATE_PACKAGE_DIR);
 
+    if (FileUtils::FileDirExists(SILENT_UPDATE_PACKAGE_DIR) == true) {
+        FileUtils::RemoveDir(SILENT_UPDATE_PACKAGE_DIR);
+    }
+    FileUtils::CreateDir(SILENT_UPDATE_PACKAGE_DIR);
+    
     std::thread download_thread(std::bind(&CtrlHandle::aws_s3_download_ota, this, data));
     download_thread.detach();
 
