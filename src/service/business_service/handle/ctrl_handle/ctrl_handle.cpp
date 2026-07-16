@@ -199,18 +199,18 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
     ota_upgrade_type_ = ota_upgrade_type;
     if (ota_upgrade_type_ == 1) {
         // 静默升级
-        // 1. 版本号比当前版本号大，则不进行升级
+        // 1. 目标版本号比当前版本号小，则不进行升级
         if (CompareVersion(ota_version, DevParamInfo::fw_version.system_version) == true) {
             LOGD("version[%s], don`t need upgrade", ota_version.c_str());
             return -1;
         }
-        // 2. 已经下载过该版本，则不进行重复下载
+        // 2. 目标版本小于等于已经下载过的版本，则不进行重复下载
         if (FileUtils::FileExist(std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(SILENT_VERSION_JSON))) {
             Json::Value ver;
             if (JsoncppParseRead().ReadFileToJson(std::string(SILENT_UPDATE_PACKAGE_DIR) + std::string(SILENT_VERSION_JSON), ver)) {
                 if (ver.isMember("version") && ver["version"].isString()) {
                     std::string download_version = ver["version"].asString().c_str();
-                    if (CompareVersion(download_version, ota_version) == true) {
+                    if (CompareVersion(ota_version, download_version) == true) {
                         LOGD("has download bin[%s], don`t double download", download_version.c_str());
                         return -1;
                     }
@@ -241,6 +241,11 @@ int CtrlHandle::exec_handle(LDCtrlCmd::OtaStart &data) {
     }
     FileUtils::CreateDir(UPDATE_PACKAGE_DIR);
 
+    if (FileUtils::FileDirExists(SILENT_UPDATE_PACKAGE_DIR) == true) {
+        FileUtils::RemoveDir(SILENT_UPDATE_PACKAGE_DIR);
+    }
+    FileUtils::CreateDir(SILENT_UPDATE_PACKAGE_DIR);
+    
     std::thread download_thread(std::bind(&CtrlHandle::aws_s3_download_ota, this, data));
     download_thread.detach();
 
