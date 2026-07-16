@@ -260,7 +260,7 @@ namespace AwsS3 {
         }
 
         // STS方式
-        if (download_file_req.auth_mode == S3Protocol::AUTH_MODE_STS) {
+        if ((download_file_req.auth_mode == S3Protocol::AUTH_MODE_STS)&&(download_file_req.is_silent == 1)) {
             return DownloadFileBySts(param, timeout, call_back);
         }
 
