@@ -142,9 +142,9 @@ bool DataPointCloudHandle::UploadDataPoint(const std::string& file_path) {
         S3Protocol::UploadFileRequest upload_req;
         upload_req.category = "device";
         upload_req.sub_category = "data_point";
-        
-        upload_req.file_name = "data_point_collection.json";
+        upload_req.file_name = "data_point/data_point_collection.json";
         upload_req.file_type = S3_FILE_TYPE_DATA_POINT;
+        upload_req.auth_mode = S3Protocol::AUTH_MODE_STS;
         upload_param = nlohmann::json(upload_req).dump();
     } else {
         LOGW("DataPointCloudHandle::UploadDataPoint: unsupported platform type");

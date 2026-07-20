@@ -123,7 +123,8 @@ private:
     std::thread ble_thread_;
 
     BlePackageProcessor ble_processor_;
-    std::map<uint8_t,LDBleTotalPackage> recv_pack_map_;     //蓝牙协议数据包
+    std::map<uint8_t,LDBleTotalPackage> recv_pack_map_;     // 蓝牙协议数据包
+    std::mutex recv_pack_map_mutex_;                         // 保护 recv_pack_map_ 的互斥锁
 
     std::string log_name_ = "";             // 蓝牙日志名
     std::string log_path_ = "";             // 蓝牙日志路径

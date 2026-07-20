@@ -291,8 +291,9 @@ void TaskHandle::ReqAllPath()
         S3Protocol::UploadFileRequest upload_path_req; // 上传文件请求
         upload_path_req.category = "device";
         upload_path_req.sub_category = "path";
-        upload_path_req.file_name = "path_" + MachineInfo::dev_sn + ".txt";
+        upload_path_req.file_name = "path/path_" + MachineInfo::dev_sn + ".txt";
         upload_path_req.file_type = S3_FILE_TYPE_PATH;
+        upload_path_req.auth_mode = S3Protocol::AUTH_MODE_STS;
         upload_path_param = nlohmann::json(upload_path_req).dump();
     }
 
