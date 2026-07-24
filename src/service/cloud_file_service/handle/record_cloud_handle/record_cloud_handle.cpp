@@ -89,7 +89,7 @@ int RecordCloudHandle::UploadRecord(std::string file_path) {
         S3Protocol::UploadFileRequest upload_mow_record_req; // 上传文件请求
         upload_mow_record_req.category = "record";
         upload_mow_record_req.sub_category = "record";
-        upload_mow_record_req.file_name = "record/" + file_name;
+        upload_mow_record_req.file_name = file_name;
         upload_mow_record_req.file_type = S3_FILE_TYPE_RECORD;
         upload_mow_record_req.auth_mode = S3Protocol::AUTH_MODE_STS;
         upload_mow_record_param = nlohmann::json(upload_mow_record_req).dump();
