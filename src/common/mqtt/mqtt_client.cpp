@@ -229,7 +229,14 @@ namespace Net {
             if (subAck != nullptr) {
                 for (Mqtt5::SubAckReasonCode reasonCode : subAck->getReasonCodes()) {
                     if (reasonCode > Mqtt5::SubAckReasonCode::AWS_MQTT5_SARC_UNSPECIFIED_ERROR) {
-                        LOGE("MQTT5 Client Subscription failed with server error code: (%d) %s", reasonCode, subAck->getReasonString()->c_str());
+                        // Reason String 在 MQTT5 里是可选属性，服务端拒绝订阅时不一定带；
+                        // getReasonString() 返回 Optional<String>，为空时直接 ->c_str() 会空指针解引用。
+                        const auto &reasonStr = subAck->getReasonString();
+                        if (reasonStr.has_value()) {
+                            LOGE("MQTT5 Client Subscription failed with server error code: (%d) %s", reasonCode, reasonStr->c_str());
+                        } else {
+                            LOGE("MQTT5 Client Subscription failed with server error code: (%d) (no reason string)", reasonCode);
+                        }
                         is_subscribed_success_ = false;
                         return;
                     }

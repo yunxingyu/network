@@ -96,7 +96,7 @@ void AwsIotPlatFrom::PushData(const char *data, int len)
         {
             LOGE("aws mqtt client is null");
         }
-    }catch(nlohmann::json::parse_error& e){
+    }catch(nlohmann::json::exception& e){
         LOGE("parse service protocol error: %s", e.what());
     }
 }

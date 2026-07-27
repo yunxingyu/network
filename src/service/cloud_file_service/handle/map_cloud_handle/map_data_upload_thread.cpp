@@ -72,8 +72,9 @@ void MapDataUploadThread::UploadThread() {
         S3Protocol::UploadFileRequest map_data_upload_req; // 上传文件请求
         map_data_upload_req.category = "device";
         map_data_upload_req.sub_category = "map";
-        map_data_upload_req.file_name = "map_manager_" + MachineInfo::dev_sn + ".tar.gz";
+        map_data_upload_req.file_name = "map/map_manager_" + MachineInfo::dev_sn + ".tar.gz";
         map_data_upload_req.file_type = S3_FILE_TYPE_MAP;
+        map_data_upload_req.auth_mode = S3Protocol::AUTH_MODE_STS;
         map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
     }
     if (is_need_upload_backup_map && PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
@@ -92,8 +93,9 @@ void MapDataUploadThread::UploadThread() {
         S3Protocol::UploadFileRequest map_data_upload_req; // 上传文件请求
         map_data_upload_req.category = "device";
         map_data_upload_req.sub_category = "multi_maps";
-        map_data_upload_req.file_name = MapStatus::multi_maps_info_file_name;
+        map_data_upload_req.file_name = "multi_maps/" + MapStatus::multi_maps_info_file_name;
         map_data_upload_req.file_type = S3_FILE_TYPE_MULTI_MAPS;
+        map_data_upload_req.auth_mode = S3Protocol::AUTH_MODE_STS;
         map_data_upload_param = nlohmann::json(map_data_upload_req).dump();
     }
 

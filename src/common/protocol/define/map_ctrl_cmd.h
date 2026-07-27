@@ -72,6 +72,9 @@ struct AreaSetCtrl {
     std::vector<int> delete_dump_areas;
     std::vector<int> delete_ridable_areas;
     std::vector<int> delete_edge_cutting_areas;
+    std::vector<MapAreaJson::RestoreDefaultParam> restore_custom_areas;
+    std::vector<MapAreaJson::RestoreDefaultParam> restore_region_areas;
+    std::vector<MapAreaJson::RestoreDefaultParam> restore_ridable_areas;
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     AreaSetCtrl,
@@ -86,7 +89,10 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     delete_remote_forbid_areas,
     delete_dump_areas,
     delete_ridable_areas,
-    delete_edge_cutting_areas              
+    delete_edge_cutting_areas,
+    restore_custom_areas, 
+    restore_region_areas, 
+    restore_ridable_areas              
 )
 
 struct DeleteMap
