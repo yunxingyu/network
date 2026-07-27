@@ -104,7 +104,10 @@ struct UserUnbind
  * @brief 清除RTK状态
  */
 struct ClearRTKMove
-{};
+{
+    int is_move;//0:无移动，非0：移动
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ClearRTKMove, is_move)
 
 /**
  * @brief 清除错误码

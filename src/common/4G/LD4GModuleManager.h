@@ -74,6 +74,9 @@ namespace LDSpace {
         // 检测网络状态 .为true表示网络正常
         bool netStatusIsOk();
 
+        // 通过4G接口检测网络状态 .为true表示4G网络正常
+        bool net4GStatusIsOk();
+
         /**
          * @brief 读取4G模块状态
          * 读取+CEREG: 注册状态

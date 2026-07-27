@@ -63,7 +63,7 @@ bool gen_s3_param(const std::string& param, S3Data& s3_data)
         s3_data.param.signature   = json_param["data"]["fields"]["x-amz-signature"].get<std::string>();
         s3_data.url = url;
     }
-    catch(nlohmann::json::parse_error& e)
+    catch(nlohmann::json::exception& e)
     {
         std::cerr << e.what() << '\n';
         return false;

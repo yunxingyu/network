@@ -13,8 +13,12 @@ using namespace LDCtrlCmd;
         nlohmann::json root_json = nlohmann::json::parse(str_data); \
         protocol_data = root_json; \
     } \
-    catch (nlohmann::json::parse_error& e){ \
+    catch (nlohmann::json::exception& e){ \
         LOGE("parse service protocol error: %s", e.what()); \
+        return false; \
+    } \
+    catch (std::exception& e){ \
+        LOGE("parse service protocol std error: %s", e.what()); \
         return false; \
     } \
     return true; \
@@ -67,6 +71,57 @@ public:
                 }
                 if(root_json.contains("nest_switch")){
                     protocol_data.nest_switch = root_json["nest_switch"].get<int>();
+                }
+                if (root_json.contains("work_mode")) {
+                    protocol_data.work_mode = root_json["work_mode"].get<int>();
+                }
+                if (root_json.contains("mow_collect")) {
+                    protocol_data.mow_collect = MowPatternParam{};
+                    if (root_json["mow_collect"].contains("mow_count")) {
+                        protocol_data.mow_collect->mow_count = root_json["mow_collect"]["mow_count"].get<int>();
+                    }
+                    if (root_json["mow_collect"].contains("cutter_level")) {
+                        protocol_data.mow_collect->cutter_level = root_json["mow_collect"]["cutter_level"].get<int>();
+                    }
+                    if (root_json["mow_collect"].contains("mow_speed")) {
+                        protocol_data.mow_collect->mow_speed = root_json["mow_collect"]["mow_speed"].get<int>();
+                    }
+                    if (root_json["mow_collect"].contains("path_space")) {
+                        protocol_data.mow_collect->path_space = root_json["mow_collect"]["path_space"].get<int>();
+                    }
+                }
+                if (root_json.contains("mow_sweep")) {
+                    protocol_data.mow_sweep = MowPatternParam{};
+                    if (root_json["mow_sweep"].contains("mow_count")) {
+                        protocol_data.mow_sweep->mow_count = root_json["mow_sweep"]["mow_count"].get<int>();
+                    }
+                    if (root_json["mow_sweep"].contains("cutter_level")) {
+                        protocol_data.mow_sweep->cutter_level = root_json["mow_sweep"]["cutter_level"].get<int>();
+                    }
+                    if (root_json["mow_sweep"].contains("mow_speed")) {
+                        protocol_data.mow_sweep->mow_speed = root_json["mow_sweep"]["mow_speed"].get<int>();
+                    }
+                    if (root_json["mow_sweep"].contains("path_space")) {
+                        protocol_data.mow_sweep->path_space = root_json["mow_sweep"]["path_space"].get<int>();
+                    }
+                }
+                if (root_json.contains("mow_shred")) {
+                    protocol_data.mow_shred = MowPatternParam{};
+                    if (root_json["mow_shred"].contains("mow_count")) {
+                        protocol_data.mow_shred->mow_count = root_json["mow_shred"]["mow_count"].get<int>();
+                    }
+                    if (root_json["mow_shred"].contains("cutter_level")) {
+                        protocol_data.mow_shred->cutter_level = root_json["mow_shred"]["cutter_level"].get<int>();
+                    }
+                    if (root_json["mow_shred"].contains("mow_speed")) {
+                        protocol_data.mow_shred->mow_speed = root_json["mow_shred"]["mow_speed"].get<int>();
+                    }
+                    if (root_json["mow_shred"].contains("path_space")) {
+                        protocol_data.mow_shred->path_space = root_json["mow_shred"]["path_space"].get<int>();
+                    }
+                }
+                if (root_json.contains("restore_default")) {
+                    protocol_data.restore_default = root_json["restore_default"].get<int>();
                 }
             }
             else if(EU_IotCmd::IOT_CMD_CONFIG_RAIN_CONFIG == cmd)
@@ -125,7 +180,7 @@ public:
             }
             return true;
         }
-        catch (nlohmann::json::parse_error& e){
+        catch (nlohmann::json::exception& e){
             std::cout << "parse service param protocol error: " << e.what() << std::endl;
         }
         LOGE("covert_to_protocol error recv msg: [%s]", data);
@@ -149,9 +204,12 @@ public:
                 if (root_json.contains("pobctl_level")) {
                     protocol_data.pobctl_level = root_json["pobctl_level"].get<int>();
                 }
+                if (root_json.contains("cutter_level")) {
+                    protocol_data.cutter_level = root_json["cutter_level"].get<int>();
+                }
             }
             return true;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             std::cout << "parse service param protocol error: " << e.what() << std::endl;
         }
         LOGE("covert_to_protocol error recv msg: [%s]", data);
@@ -189,7 +247,7 @@ public:
                 nlohmann::json root_json = nlohmann::json::parse(data);
                 protocol_data.task_data.mow_area_ids = root_json.dump();
                 LOGD("mow_area_ids: %s", root_json.dump().c_str());
-            }catch (nlohmann::json::parse_error& e){
+            }catch (nlohmann::json::exception& e){
                 std::cout << "parse service task protocol error: " << e.what() << std::endl;
                 return false;
             }
@@ -214,7 +272,7 @@ public:
             try{
                 nlohmann::json root_json = nlohmann::json::parse(data);
                 protocol_data.task_data.mow_point = root_json;
-            }catch (nlohmann::json::parse_error& e){
+            }catch (nlohmann::json::exception& e){
                 std::cout << "parse service task protocol error: " << e.what() << std::endl;
                 return false;
             }
@@ -242,7 +300,7 @@ public:
             try{
                 nlohmann::json root_json = nlohmann::json::parse(data);
                 protocol_data.task_data.mow_area_ids = root_json.dump();
-            }catch (nlohmann::json::parse_error& e){
+            }catch (nlohmann::json::exception& e){
                 std::cout << "TaskCtrlCmd::START_REGION_MOW parse service task protocol error: " << e.what() << std::endl;
                 return false;
             }
@@ -255,7 +313,7 @@ public:
             try {
                 nlohmann::json root_json = nlohmann::json::parse(data);
                 protocol_data.task_data.delete_sub_map = root_json;
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 LOGE("parse service DeleteSubMap protocol error: %s", e.what());
                 return false;
             }
@@ -287,7 +345,7 @@ public:
                 if (root_json.contains("timestamp")) {
                     protocol_data.timestamp = root_json["timestamp"].get<int>();
                 }
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 LOGE("parse service MappingCtrl protocol error: %s", e.what());
                 return false;
             }
@@ -319,7 +377,7 @@ public:
                 if (root_json.contains("dump_grass_areas")) {
                     protocol_data.dump_grass_areas = root_json["dump_grass_areas"].get<std::vector<MapAreaJson::DumpArea>>();
                 }
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 LOGE("parse service DumpMappingCtrl protocol error: %s", e.what());
                 return false;
             }
@@ -348,7 +406,7 @@ public:
                 if (root_json.contains("timestamp")) {
                     protocol_data.timestamp = root_json["timestamp"].get<int>();
                 }
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 std::cout << "parse service ForbidMappingCtrl protocol error: " << e.what() << std::endl;
                 return false;
             }
@@ -405,7 +463,7 @@ public:
                 if (root_json.contains("id")) {
                     protocol_data.id = root_json["id"].get<std::vector<int>>();
                 }
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 LOGE("parse service BridgeMappingCtrl protocol error: %s", e.what());
                 return false;
             }
@@ -444,7 +502,7 @@ public:
                 if (root_json.contains("points")) {
                     protocol_data.points = root_json["points"].get<std::vector<std::array<int, 2>>>();
                 }
-            } catch (nlohmann::json::parse_error &e) {
+            } catch (nlohmann::json::exception &e) {
                 LOGE("parse service BorderMappingCtrl protocol error: %s", e.what());
                 return false;
             }
@@ -504,6 +562,7 @@ public:
         return true;
     }
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ClearRTKMove &protocol_data) {
+        JSON_TO_PROTOCOL(protocol_data, data)
         LOGD("ClearRTKMove recv msg: %s", data);
         return true;
     }
@@ -521,12 +580,17 @@ public:
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, AntiLossRadius &protocol_data) {
-        LOGD("AlgorithmFactoryTest recv msg: %s", data);
-        nlohmann::json root_json = nlohmann::json::parse(data);
-        if (root_json.contains("data")) {
-            protocol_data.radius = root_json["data"].get<int>();
+        LOGD("AntiLossRadius recv msg: %s", data);
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if (root_json.contains("data")) {
+                protocol_data.radius = root_json["data"].get<int>();
+            }
+            return true;
+        } catch (nlohmann::json::exception &e) {
+            LOGE("covert_to_protocol recv AntiLossRadius msg[%s], error[%s]", data, e.what());
         }
-        return true;
+        return false;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ExitRemote &protocol_data){
@@ -547,12 +611,17 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqAllMappingPath &protocol_data)
     {
         LOGD("ReqAllMappingPath recv msg: %s", data);
-        nlohmann::json root_json = nlohmann::json::parse(data);
-        if (root_json.contains("start_pos") && root_json["start_pos"].is_number_integer()) {
-            protocol_data.start_pos = root_json.value("start_pos", 0);
-            LOGD("protocol_data.start_pos: %d", protocol_data.start_pos);
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if (root_json.contains("start_pos") && root_json["start_pos"].is_number_integer()) {
+                protocol_data.start_pos = root_json.value("start_pos", 0);
+                LOGD("protocol_data.start_pos: %d", protocol_data.start_pos);
+            }
+            return true;
+        } catch (nlohmann::json::exception &e) {
+            LOGE("covert_to_protocol recv ReqAllMappingPath msg[%s], error[%s]", data, e.what());
         }
-        return true;
+        return false;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, CleanMode &protocol_data)
@@ -564,17 +633,22 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRemote &protocol_data)
     {
         LOGD("MowRemote recv msg: %s", data);
-        nlohmann::json root_json = nlohmann::json::parse(data);
-        bool bret = false;
-        if (root_json.contains("cutter_height")) {
-            protocol_data.cutter_height = root_json["cutter_height"].get<int>();
-            bret = true;
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            bool bret = false;
+            if (root_json.contains("cutter_height")) {
+                protocol_data.cutter_height = root_json["cutter_height"].get<int>();
+                bret = true;
+            }
+            if (root_json.contains("cutter_ctl")) {
+                protocol_data.cutter_ctl = root_json["cutter_ctl"].get<int>();
+                bret = true;
+            }
+            return bret;
+        } catch (nlohmann::json::exception &e) {
+            LOGE("covert_to_protocol recv MowRemote msg[%s], error[%s]", data, e.what());
         }
-        if (root_json.contains("cutter_ctl")) {
-            protocol_data.cutter_ctl = root_json["cutter_ctl"].get<int>();
-            bret = true;
-        }
-        return bret;
+        return false;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, DeviceConfig &protocol_data)
@@ -620,7 +694,7 @@ public:
                 protocol_data.child_lock_switch = root_json["child_lock_switch"].get<int>();
             }
             return true;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             LOGE("covert_to_protocol recv DeviceConfig msg[%s], error[%s]", data, e.what());
         }
         return false;
@@ -637,7 +711,7 @@ public:
                 protocol_data.fourg_switch = root_json["fourg_switch"].get<int>();
             }
             return true;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             LOGE("covert_to_protocol recv NetConfig msg[%s], error[%s]", data, e.what());
         }
         return false;
@@ -665,7 +739,7 @@ public:
             }
 
             return true;
-        } catch (nlohmann::json::parse_error &e) {
+        } catch (nlohmann::json::exception &e) {
             LOGE("covert_to_protocol recv CtlRtkBaseSet msg[%s], error[%s]", data, e.what());
         }
         return false;

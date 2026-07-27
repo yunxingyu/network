@@ -345,6 +345,7 @@ bool LogCloudHandle::GetUploadLogInfo(int file_type, const std::string &root_dir
 
     upload_request.category = "log";
     upload_request.file_name = name_;
+    upload_request.auth_mode = S3Protocol::AUTH_MODE_STS;
 
     return true;
 }

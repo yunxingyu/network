@@ -118,6 +118,14 @@ void BleClient::UpdateConnected(bool connect_flag) {
         ConnectedStatus::bt_state = 0;
         ble_processor_.ResetMode();   // 断连：清锁定的数据模式，下次连接重新探测
         recv_pack_map_.clear();       // 清跨连接残留的组包缓冲
+
+        {
+            std::lock_guard<std::mutex> lock(recv_pack_map_mutex_);
+            if (!recv_pack_map_.empty()) {
+                LOGD("bt disconnected, clear %zu pending recv packs", recv_pack_map_.size());
+                recv_pack_map_.clear();
+            }
+        }
     }
 
     if (connect_flag == true) {
@@ -274,15 +282,20 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
     SendAckData(PACKAGE_TYPE_ACK_CTL, sub_package.pack_header.pack_cmd, sub_package.pack_header.pack_id, sub_package.pack_header.pack_total);
 
     LDBleTotalPackage recv_total_package;
-    auto itor = recv_pack_map_.find(sub_package.pack_header.pack_cmd);
-    if (itor != recv_pack_map_.end()) {
-        recv_total_package = itor->second;
-    }
+    {
+        std::lock_guard<std::mutex> lock(recv_pack_map_mutex_);
+        auto itor = recv_pack_map_.find(sub_package.pack_header.pack_cmd);
+        if (itor != recv_pack_map_.end()) {
+            recv_total_package = itor->second;
+        }
 
-    if (ble_processor_.AllPacketsReceived(recv_total_package, sub_package) == false) {
-        recv_pack_map_[sub_package.pack_header.pack_cmd] = recv_total_package;
-        LOGD("not finish recv all data, pack_cmd:%02x", sub_package.pack_header.pack_cmd);
-        return;
+        if (ble_processor_.AllPacketsReceived(recv_total_package, sub_package) == false) {
+            recv_pack_map_[sub_package.pack_header.pack_cmd] = recv_total_package;
+            LOGD("not finish recv all data, pack_cmd:%02x", sub_package.pack_header.pack_cmd);
+            return;
+        }
+
+        recv_pack_map_.erase(sub_package.pack_header.pack_cmd);
     }
 
     // 提取数据

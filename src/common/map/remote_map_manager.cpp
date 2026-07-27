@@ -26,50 +26,65 @@ static std::string GetCurrTsStr() {
 
 void RemoteMapManager::OnInit()
 {
-    bool is_map_null = false;
-    uint64_t map_id = 0;
-    MapData map_data;
-    if(PathUtil::Instance()->GetMapData(map_data) == false){
-        LOGE("form shm get map data failed!");
-        cur_map_id_ = 0;
-        cur_map_path_id_ = 0;
-        is_map_null = true;
-    }else{
-        map_id = map_data.GetId();
-        uint64_t map_size = map_data.MapSize();
-        LOGD("RemoteMapManager::OnInit(): map id is %llu, path_size id is %llu", map_id, map_size);
-        if(map_id == 0){
-            LOGE("shm map id is 0!");
-            cur_map_id_ = 0;
-            cur_map_path_id_ = 0;
+    std::thread t([this]() {  
+        bool is_map_null = false;
+        uint64_t map_id = 0;
+        MapData map_data;
+
+        if (FileUtils::FileExist(REMOTE_MAP) == true){
+            int timeout = 0;
+            while (timeout < 300) { // 超时设置30秒
+                if(PathUtil::Instance()->GetMapData(map_data) == false) {
+                    LOGE("form shm get map data failed!");
+                    cur_map_id_ = 0;
+                    cur_map_path_id_ = 0;
+                    is_map_null = true;
+                } else {
+                    map_id = map_data.GetId();
+                    uint64_t map_size = map_data.MapSize();
+                    LOGD("RemoteMapManager::OnInit(): map id is %llu, path_size id is %llu", map_id, map_size);
+                    if(map_id == 0) {
+                        LOGE("shm map id is 0!");
+                        cur_map_id_ = 0;
+                        cur_map_path_id_ = 0;
+                        is_map_null = true;
+                    }
+                    break;
+                }
+                timeout ++;
+                LOGW("PathUtil::Instance()->GetMapData timeout[%d]",timeout);
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+        } else {
             is_map_null = true;
+            LOGE("REMOTE_MAP does not exit!!!");
         }
-    }
 
+        if(is_map_null == true){
+            DeleteMap();
+            FileParamInfo::cur_used_map_id = "";
+            FileParamInfo::has_uploaded_map_id = "";
+            FileParamInfo::cur_used_path_id = "";
+            FileParamInfo::has_uploaded_path_id = "";
+            FileParamInfo::cur_used_area_id = "";
+            FileParamInfo::has_uploaded_area_id = "";
+        }else{
+            std::string str_map_id = std::to_string(map_id);
+            FileParamInfo::cur_used_map_id = str_map_id;
+            LOGD("RemoteMapManager::OnInit() cur_map_id_ is %s", FileParamInfo::cur_used_map_id().c_str());
 
-    if(is_map_null == true){
-        DeleteMap();
-        FileParamInfo::cur_used_map_id = "";
-        FileParamInfo::has_uploaded_map_id = "";
-        FileParamInfo::cur_used_path_id = "";
-        FileParamInfo::has_uploaded_path_id = "";
-        FileParamInfo::cur_used_area_id = "";
-        FileParamInfo::has_uploaded_area_id = "";
-    }else{
-        std::string str_map_id = std::to_string(map_id);
-        FileParamInfo::cur_used_map_id = str_map_id;
-        LOGD("RemoteMapManager::OnInit() cur_map_id_ is %s", FileParamInfo::cur_used_map_id().c_str());
+            MapAreaJson::MapAreaInfo map_area_info;
+            GetMapAreaInfo(map_area_info);
+            LOGD("RemoteMapManager::OnInit() area_id:[%s]", map_area_info.area_id.c_str());
 
-        MapAreaJson::MapAreaInfo map_area_info;
-        GetMapAreaInfo(map_area_info);
-        LOGD("RemoteMapManager::OnInit() area_id:[%s]", map_area_info.area_id.c_str());
+            MapAreaJson::MapRidAreaInfo map_rid_area_info;
+            GetMapRidAreaInfo(map_rid_area_info);
+            LOGD("RemoteMapManager::OnInit() ridable_area_time:[%s]", map_rid_area_info.area_id.c_str());
+        }
 
-        MapAreaJson::MapRidAreaInfo map_rid_area_info;
-        GetMapRidAreaInfo(map_rid_area_info);
-        LOGD("RemoteMapManager::OnInit() ridable_area_time:[%s]", map_rid_area_info.area_id.c_str());
-    }
-
-    LOGD("RemoteMapManager::OnInit() end, cur_map_id_ is %s", FileParamInfo::cur_used_map_id().c_str());
+        LOGD("RemoteMapManager::OnInit() end, cur_map_id_ is %s", FileParamInfo::cur_used_map_id().c_str());
+    });
+    t.detach();
 }
 
 uint64_t RemoteMapManager::GetMapId()
@@ -106,13 +121,16 @@ void RemoteMapManager::DeleteMap()
     }
     FileUtils::CreateEmptyFile(AREA_SETTING);
     FileUtils::WriteBinaryFile(AREA_SETTING, area_info_json.c_str(), area_info_json.length());
-
+    
     LOGD("RemoteMapManager::DeleteMap(): DELETED REMOTE_FORBID_AREA");
     if (FileUtils::FileExist(REMOTE_FORBID_AREA) == false) {
         FileUtils::CreateEmptyFile(REMOTE_FORBID_AREA);
     }
     std::string forbid_area_info_json = "{\"forbid_areas\":[]}";
     FileUtils::WriteBinaryFile(REMOTE_FORBID_AREA, forbid_area_info_json.c_str(), forbid_area_info_json.size());
+    LOGD("RemoteMapManager::DeleteMap(): clear active_area and region_area");
+    DevModelStatus::active_area = "{\"id\":[]}";
+    DevModelStatus::region_area = "{\"points\":[]}";
 }
 
 bool RemoteMapManager::LoadShmMapDataToFile(std::string& str_map_id)
@@ -212,14 +230,278 @@ bool RemoteMapManager::LoadShmMapForbidToFile()
     return true;
 }
 
-void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
-    std::vector<MapAreaJson::DumpArea>& dump_grass_areas, std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, 
-    std::vector<int>& delete_remote_forbid_areas, std::vector<int>& delete_dump_areas,std::vector<MapAreaJson::RegionArea>& region_areas,
-    std::vector<MapAreaJson::RidArea>& ridable_areas, std::vector<int>& delete_ridable_areas) {
+// 比较两个 CustomArea 数组，返回是否完全相同（按 id 匹配，顺序无关）
+// 发现不同参数时直接打印日志
+inline bool IsCustomAreaVectorEqual(const std::vector<MapAreaJson::CustomArea>& a, const std::vector<MapAreaJson::CustomArea>& b) {
+    std::unordered_map<int, size_t> b_index_map;
+    for (size_t i = 0; i < b.size(); ++i) {
+        b_index_map[b[i].id] = i;
+    }
+    
+    bool is_equal = true;
+    
+    for (const auto& a_item : a) {
+        auto it = b_index_map.find(a_item.id);
+        if (it == b_index_map.end()) {
+            LOGI("CustomArea id[%d] not found in new vector", a_item.id);
+            continue;
+        }
+        
+        const auto& b_item = b[it->second];
+        
+        // 逐个字段比较，发现不同立即打印
+        if (a_item.name != b_item.name) {
+            LOGI("CustomArea id[%d] name changed: [%s] -> [%s]", a_item.id, a_item.name.c_str(), b_item.name.c_str());
+            is_equal = false;
+        }
+        if (a_item.cutter_height != b_item.cutter_height) {
+            LOGI("CustomArea id[%d] cutter_height changed: [%d] -> [%d]", a_item.id, a_item.cutter_height, b_item.cutter_height);
+            is_equal = false;
+        }
+        if (a_item.mow_count != b_item.mow_count) {
+            LOGI("CustomArea id[%d] mow_count changed: [%d] -> [%d]", a_item.id, a_item.mow_count, b_item.mow_count);
+            is_equal = false;
+        }
+        if (a_item.mow_mode != b_item.mow_mode) {
+            LOGI("CustomArea id[%d] mow_mode changed: [%d] -> [%d]", a_item.id, a_item.mow_mode, b_item.mow_mode);
+            is_equal = false;
+        }
+        if (a_item.mow_order != b_item.mow_order) {
+            LOGI("CustomArea id[%d] mow_order changed: [%d] -> [%d]", a_item.id, a_item.mow_order, b_item.mow_order);
+            is_equal = false;
+        }
+        if (a_item.mow_head != b_item.mow_head) {
+            LOGI("CustomArea id[%d] mow_head changed: [%d] -> [%d]", a_item.id, a_item.mow_head, b_item.mow_head);
+            is_equal = false;
+        }
+        if (a_item.enable_adaptive_head != b_item.enable_adaptive_head) {
+            LOGI("CustomArea id[%d] enable_adaptive_head changed: [%d] -> [%d]", a_item.id, a_item.enable_adaptive_head, b_item.enable_adaptive_head);
+            is_equal = false;
+        }
+        if (a_item.obstacle_avoid_level != b_item.obstacle_avoid_level) {
+            LOGI("CustomArea id[%d] obstacle_avoid_level changed: [%d] -> [%d]", a_item.id, a_item.obstacle_avoid_level, b_item.obstacle_avoid_level);
+            is_equal = false;
+        }
+        if (a_item.visual_ignore_obstacle_switch != b_item.visual_ignore_obstacle_switch) {
+            LOGI("CustomArea id[%d] visual_ignore_obstacle_switch changed: [%d] -> [%d]", a_item.id, a_item.visual_ignore_obstacle_switch, b_item.visual_ignore_obstacle_switch);
+            is_equal = false;
+        }
+        if (a_item.vertexs != b_item.vertexs) {
+            LOGI("CustomArea id[%d] vertexs changed", a_item.id);
+            is_equal = false;
+        }
+        if (a_item.mow_collect.mow_count != b_item.mow_collect.mow_count ||
+            a_item.mow_collect.cutter_level != b_item.mow_collect.cutter_level ||
+            a_item.mow_collect.mow_speed != b_item.mow_collect.mow_speed ||
+            a_item.mow_collect.path_space != b_item.mow_collect.path_space) {
+            LOGI("CustomArea id[%d] mow_collect changed: (%d,%d,%d,%d) -> (%d,%d,%d,%d)",
+                 a_item.id,
+                 a_item.mow_collect.mow_count, a_item.mow_collect.cutter_level, a_item.mow_collect.mow_speed, a_item.mow_collect.path_space,
+                 b_item.mow_collect.mow_count, b_item.mow_collect.cutter_level, b_item.mow_collect.mow_speed, b_item.mow_collect.path_space);
+            is_equal = false;
+        }
+        if (a_item.mow_sweep.mow_count != b_item.mow_sweep.mow_count ||
+            a_item.mow_sweep.cutter_level != b_item.mow_sweep.cutter_level ||
+            a_item.mow_sweep.mow_speed != b_item.mow_sweep.mow_speed ||
+            a_item.mow_sweep.path_space != b_item.mow_sweep.path_space) {
+            LOGI("CustomArea id[%d] mow_sweep changed: (%d,%d,%d,%d) -> (%d,%d,%d,%d)",
+                 a_item.id,
+                 a_item.mow_sweep.mow_count, a_item.mow_sweep.cutter_level, a_item.mow_sweep.mow_speed, a_item.mow_sweep.path_space,
+                 b_item.mow_sweep.mow_count, b_item.mow_sweep.cutter_level, b_item.mow_sweep.mow_speed, b_item.mow_sweep.path_space);
+            is_equal = false;
+        }
+        if (a_item.mow_shred.mow_count != b_item.mow_shred.mow_count ||
+            a_item.mow_shred.cutter_level != b_item.mow_shred.cutter_level ||
+            a_item.mow_shred.mow_speed != b_item.mow_shred.mow_speed ||
+            a_item.mow_shred.path_space != b_item.mow_shred.path_space) {
+            LOGI("CustomArea id[%d] mow_shred changed: (%d,%d,%d,%d) -> (%d,%d,%d,%d)",
+                 a_item.id,
+                 a_item.mow_shred.mow_count, a_item.mow_shred.cutter_level, a_item.mow_shred.mow_speed, a_item.mow_shred.path_space,
+                 b_item.mow_shred.mow_count, b_item.mow_shred.cutter_level, b_item.mow_shred.mow_speed, b_item.mow_shred.path_space);
+            is_equal = false;
+        }
+    }
+    
+    return is_equal;
+}
+
+inline bool IsRidAreaVectorEqual(const std::vector<MapAreaJson::RidArea>& a, const std::vector<MapAreaJson::RidArea>& b) {   
+    std::unordered_map<int, size_t> b_index_map;
+    for (size_t i = 0; i < b.size(); ++i) {
+        b_index_map[b[i].id] = i;
+    }
+    
+    bool is_equal = true;
+    
+    for (const auto& a_item : a) {
+        auto it = b_index_map.find(a_item.id);
+        if (it == b_index_map.end()) {
+            LOGI("RidArea id[%d] not found in new vector", a_item.id);
+            continue;
+        }
+        
+        const auto& b_item = b[it->second];
+        
+        // 逐个字段比较，发现不同立即打印
+        if (a_item.name != b_item.name) {
+            LOGI("RidArea id[%d] name changed: [%s] -> [%s]", a_item.id, a_item.name.c_str(), b_item.name.c_str());
+            is_equal = false;
+        }
+        if (a_item.cutter_height != b_item.cutter_height) {
+            LOGI("RidArea id[%d] cutter_height changed: [%d] -> [%d]", a_item.id, a_item.cutter_height, b_item.cutter_height);
+            is_equal = false;
+        }
+        if (a_item.mow_order != b_item.mow_order) {
+            LOGI("RidArea id[%d] mow_order changed: [%d] -> [%d]", a_item.id, a_item.mow_order, b_item.mow_order);
+            is_equal = false;
+        }
+        if (a_item.ride_distance != b_item.ride_distance) {
+            LOGI("RidArea id[%d] ride_distance changed: [%d] -> [%d]", a_item.id, a_item.ride_distance, b_item.ride_distance);
+            is_equal = false;
+        }
+        if (a_item.vertexs != b_item.vertexs) {
+            LOGI("RidArea id[%d] vertexs changed", a_item.id);
+            is_equal = false;
+        }
+        if (a_item.mow_collect.mow_count != b_item.mow_collect.mow_count ||
+            a_item.mow_collect.cutter_level != b_item.mow_collect.cutter_level) {
+            LOGI("RidArea id[%d] mow_collect changed: (%d,%d) -> (%d,%d)",
+                 a_item.id,
+                 a_item.mow_collect.mow_count, a_item.mow_collect.cutter_level,
+                 b_item.mow_collect.mow_count, b_item.mow_collect.cutter_level);
+            is_equal = false;
+        }
+        if (a_item.mow_sweep.mow_count != b_item.mow_sweep.mow_count ||
+            a_item.mow_sweep.cutter_level != b_item.mow_sweep.cutter_level) {
+            LOGI("RidArea id[%d] mow_sweep changed: (%d,%d) -> (%d,%d)",
+                 a_item.id,
+                 a_item.mow_sweep.mow_count, a_item.mow_sweep.cutter_level,
+                 b_item.mow_sweep.mow_count, b_item.mow_sweep.cutter_level);
+            is_equal = false;
+        }
+        if (a_item.mow_shred.mow_count != b_item.mow_shred.mow_count ||
+            a_item.mow_shred.cutter_level != b_item.mow_shred.cutter_level) {
+            LOGI("RidArea id[%d] mow_shred changed: (%d,%d) -> (%d,%d)",
+                 a_item.id,
+                 a_item.mow_shred.mow_count, a_item.mow_shred.cutter_level,
+                 b_item.mow_shred.mow_count, b_item.mow_shred.cutter_level);
+            is_equal = false;
+        }
+    }
+    
+    return is_equal;
+}
+
+inline bool IsRegionAreaVectorEqual(const std::vector<MapAreaJson::RegionArea>& a, const std::vector<MapAreaJson::RegionArea>& b) {
+    std::unordered_map<int, size_t> b_index_map;
+    for (size_t i = 0; i < b.size(); ++i) {
+        b_index_map[b[i].id] = i;
+    }
+    
+    bool is_equal = true;
+    
+    for (const auto& a_item : a) {
+        auto it = b_index_map.find(a_item.id);
+        if (it == b_index_map.end()) {
+            LOGI("RegionArea id[%d] not found in new vector", a_item.id);
+            continue;
+        }
+        
+        const auto& b_item = b[it->second];
+        
+        // 逐个字段比较，发现不同立即打印
+        if (a_item.name != b_item.name) {
+            LOGI("RegionArea id[%d] name changed: [%s] -> [%s]", a_item.id, a_item.name.c_str(), b_item.name.c_str());
+            is_equal = false;
+        }
+        if (a_item.cutter_height != b_item.cutter_height) {
+            LOGI("RegionArea id[%d] cutter_height changed: [%d] -> [%d]", a_item.id, a_item.cutter_height, b_item.cutter_height);
+            is_equal = false;
+        }
+        if (a_item.enable_adaptive_head != b_item.enable_adaptive_head) {
+            LOGI("RegionArea id[%d] enable_adaptive_head changed: [%d] -> [%d]", a_item.id, a_item.enable_adaptive_head, b_item.enable_adaptive_head);
+            is_equal = false;
+        }
+        if (a_item.mow_count != b_item.mow_count) {
+            LOGI("RegionArea id[%d] mow_count changed: [%d] -> [%d]", a_item.id, a_item.mow_count, b_item.mow_count);
+            is_equal = false;
+        }
+        if (a_item.mow_head != b_item.mow_head) {
+            LOGI("RegionArea id[%d] mow_head changed: [%d] -> [%d]", a_item.id, a_item.mow_head, b_item.mow_head);
+            is_equal = false;
+        }
+        if (a_item.obstacle_avoid_level != b_item.obstacle_avoid_level) {
+            LOGI("RegionArea id[%d] obstacle_avoid_level changed: [%d] -> [%d]", a_item.id, a_item.obstacle_avoid_level, b_item.obstacle_avoid_level);
+            is_equal = false;
+        }
+        if (a_item.visual_ignore_obstacle_switch != b_item.visual_ignore_obstacle_switch) {
+            LOGI("RegionArea id[%d] visual_ignore_obstacle_switch changed: [%d] -> [%d]", a_item.id, a_item.visual_ignore_obstacle_switch, b_item.visual_ignore_obstacle_switch);
+            is_equal = false;
+        }
+        if (a_item.x != b_item.x) {
+            LOGI("RegionArea id[%d] x changed: [%d] -> [%d]", a_item.id, a_item.x, b_item.x);
+            is_equal = false;
+        }
+        if (a_item.y != b_item.y) {
+            LOGI("RegionArea id[%d] y changed: [%d] -> [%d]", a_item.id, a_item.y, b_item.y);
+            is_equal = false;
+        }
+        if (a_item.mow_collect.mow_count != b_item.mow_collect.mow_count ||
+            a_item.mow_collect.cutter_level != b_item.mow_collect.cutter_level ||
+            a_item.mow_collect.mow_speed != b_item.mow_collect.mow_speed ||
+            a_item.mow_collect.path_space != b_item.mow_collect.path_space) {
+            LOGI("RegionArea id[%d] mow_collect changed: (%d,%d,%d,%d) -> (%d,%d,%d,%d)",
+                 a_item.id,
+                 a_item.mow_collect.mow_count, a_item.mow_collect.cutter_level, a_item.mow_collect.mow_speed, a_item.mow_collect.path_space,
+                 b_item.mow_collect.mow_count, b_item.mow_collect.cutter_level, b_item.mow_collect.mow_speed, b_item.mow_collect.path_space);
+            is_equal = false;
+        }
+        if (a_item.mow_sweep.mow_count != b_item.mow_sweep.mow_count ||
+            a_item.mow_sweep.cutter_level != b_item.mow_sweep.cutter_level ||
+            a_item.mow_sweep.mow_speed != b_item.mow_sweep.mow_speed ||
+            a_item.mow_sweep.path_space != b_item.mow_sweep.path_space) {
+            LOGI("RegionArea id[%d] mow_sweep changed: (%d,%d,%d,%d) -> (%d,%d,%d,%d)",
+                 a_item.id,
+                 a_item.mow_sweep.mow_count, a_item.mow_sweep.cutter_level, a_item.mow_sweep.mow_speed, a_item.mow_sweep.path_space,
+                 b_item.mow_sweep.mow_count, b_item.mow_sweep.cutter_level, b_item.mow_sweep.mow_speed, b_item.mow_sweep.path_space);
+            is_equal = false;
+        }
+        if (a_item.mow_shred.mow_count != b_item.mow_shred.mow_count ||
+            a_item.mow_shred.cutter_level != b_item.mow_shred.cutter_level ||
+            a_item.mow_shred.mow_speed != b_item.mow_shred.mow_speed ||
+            a_item.mow_shred.path_space != b_item.mow_shred.path_space) {
+            LOGI("RegionArea id[%d] mow_shred changed: (%d,%d,%d,%d) -> (%d,%d,%d,%d)",
+                 a_item.id,
+                 a_item.mow_shred.mow_count, a_item.mow_shred.cutter_level, a_item.mow_shred.mow_speed, a_item.mow_shred.path_space,
+                 b_item.mow_shred.mow_count, b_item.mow_shred.cutter_level, b_item.mow_shred.mow_speed, b_item.mow_shred.path_space);
+            is_equal = false;
+        }
+    }
+    
+    return is_equal;
+}
+
+void RemoteMapManager::LoadMapAreaToFile(
+    std::vector<MapAreaJson::ForbidArea>& forbid_areas,
+    std::vector<MapAreaJson::CustomArea>& custom_areas,
+    std::vector<MapAreaJson::DumpArea>& dump_grass_areas,
+    std::vector<int>& delete_custom_areas,
+    std::vector<int>& delete_forbid_areas,
+    std::vector<int>& delete_remote_forbid_areas,
+    std::vector<int>& delete_dump_areas,
+    std::vector<MapAreaJson::RegionArea>& region_areas,
+    std::vector<MapAreaJson::RidArea>& ridable_areas,
+    std::vector<int>& delete_ridable_areas,
+    const std::vector<MapAreaJson::EdgeCuttingArea>& edge_cutting_areas,
+    const std::vector<int>& delete_edge_cutting_areas,
+    std::vector<MapAreaJson::RestoreDefaultParam>& restore_custom_areas,
+    std::vector<MapAreaJson::RestoreDefaultParam>& restore_region_areas, 
+    std::vector<MapAreaJson::RestoreDefaultParam>& restore_ridable_areas) {
     std::lock_guard<std::mutex> lock(area_mutex_);
 
-    MapAreaJson::MapAreaInfo map_area_info;
+    MapAreaJson::MapAreaInfo map_area_info,old_map_area_info;
     GetMapAreaInfo(map_area_info);
+    old_map_area_info = map_area_info;
     bool dump_grass_areas_changed = false;  // 操作倒草区域时，需要发送事件给导航
     bool forbid_areas_changed = false;  // 操作禁区区域时，需要发送事件给导航
 
@@ -236,7 +518,7 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         }
     }
 
-    for(auto itor : delate_forbid_areas){
+    for(auto itor : delete_forbid_areas){
         int delete_id = itor;
         for(auto target_element = map_area_info.forbid_areas.begin(); target_element != map_area_info.forbid_areas.end();){
             auto target_id = target_element->id;
@@ -399,6 +681,63 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
             LOGI("region_areas id is exist, need update.  id = %d", id);
         }
     } 
+    
+    // 区域割草模式参数恢复成默认值
+    for (auto itor : restore_custom_areas) {
+        int restore_id = itor.id;
+        for (auto &target_element : map_area_info.custom_areas) {
+            if (target_element.id == restore_id) {
+                if (itor.restore_default == 1) {
+                    LOGI("restore_custom_areas id = %d, restore_default = 1", restore_id);
+                    target_element.mow_collect = MapAreaJson::MowPatternParam{1, 2, 400, 1,true};
+                } else if (itor.restore_default == 2) {
+                    LOGI("restore_custom_areas id = %d, restore_default = 2", restore_id);
+                    target_element.mow_sweep = MapAreaJson::MowPatternParam{2, 2, 300, 0, true};
+                } else if (itor.restore_default == 3) {
+                    LOGI("restore_custom_areas id = %d, restore_default = 3", restore_id);
+                    target_element.mow_shred = MapAreaJson::MowPatternParam{1, 1, 400, 1, true};
+                }
+                break;
+            }
+        }
+    }
+    for (auto itor : restore_region_areas) {
+        int restore_id = itor.id;
+        for (auto &target_element : map_area_info.region_areas) {
+            if (target_element.id == restore_id) {
+                if (itor.restore_default == 1) {
+                    LOGI("restore_region_areas id = %d, restore_default = 1", restore_id);
+                    target_element.mow_collect = MapAreaJson::MowPatternParam{1, 2, 400, 1, true};
+                } else if (itor.restore_default == 2) {
+                    LOGI("restore_region_areas id = %d, restore_default = 2", restore_id);
+                    target_element.mow_sweep = MapAreaJson::MowPatternParam{2, 2, 300, 0, true};
+                } else if (itor.restore_default == 3) {
+                    LOGI("restore_region_areas id = %d, restore_default = 3", restore_id);
+                    target_element.mow_shred = MapAreaJson::MowPatternParam{1, 1, 400, 1, true};
+                }
+                break;
+            }
+        }
+    }
+    for (auto itor : restore_ridable_areas) {
+        int restore_id = itor.id;
+        for (auto &target_element : map_area_info.ridable_areas) {
+            if (target_element.id == restore_id) {
+                if (itor.restore_default == 1) {
+                    LOGI("restore_ridable_areas id = %d, restore_default = 1", restore_id);
+                    target_element.mow_collect = MapAreaJson::RidMowPatternParam{1, 2, true};
+                } else if (itor.restore_default == 2) {
+                    LOGI("restore_ridable_areas id = %d, restore_default = 2", restore_id);
+                    target_element.mow_sweep = MapAreaJson::RidMowPatternParam{2, 2, true};
+                } else if (itor.restore_default == 3) {
+                    LOGI("restore_ridable_areas id = %d, restore_default = 3", restore_id);
+                    target_element.mow_shred = MapAreaJson::RidMowPatternParam{1, 1, true};
+                }
+                break;
+            }
+        }
+    }
+
     // 判断选中的划区数组是否存在  
     try {    
         std::string active_area = DevModelStatus::active_area();
@@ -428,7 +767,33 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
             DevModelStatus::active_area = new_active_area_array.dump();
         }
     } catch (const std::exception& e) { // 对 nlohmann::json::parse() 返回值进行验证,经实测，解析出错时不会对其它逻辑产生影响；
-        LOGE("active_area error[%s]",e.what());
+        LOGE("active_area error[%s] DevModelStatus::active_area[%s]",e.what(),DevModelStatus::active_area().c_str());
+    }
+
+    // ---- 处理打边区域 ----
+    // 1. 删除
+    for (int del_id : delete_edge_cutting_areas) {
+        auto it = std::remove_if(map_area_info.edge_cutting_areas.begin(),
+                                 map_area_info.edge_cutting_areas.end(),
+                                 [del_id](const MapAreaJson::EdgeCuttingArea& area) {
+                                     return area.id == del_id;
+                                 });
+        map_area_info.edge_cutting_areas.erase(it, map_area_info.edge_cutting_areas.end());
+    }
+
+    // 2. 添加或更新
+    for (const auto& new_area : edge_cutting_areas) {
+        bool found = false;
+        for (auto& area : map_area_info.edge_cutting_areas) {
+            if (area.id == new_area.id) {
+                area = new_area;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            map_area_info.edge_cutting_areas.push_back(new_area);
+        }
     }
     
     map_area_info.area_id = GetCurrTsStr();
@@ -437,6 +802,21 @@ void RemoteMapManager::LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& f
         std::string buffer = root_json.dump();
         LOGE("SaveMapAreaInfo [%s] failed!!!",buffer.c_str());
         return;
+    }
+
+    if (!IsCustomAreaVectorEqual(old_map_area_info.custom_areas, map_area_info.custom_areas)) {
+        LOGI("custom_areas changed, send event EV_CUSTOM_AREA_PARAM_CHANGE");
+        EventBusService::Instance()->SendEvent(EV_CUSTOM_AREA_PARAM_CHANGE);        
+    }
+
+    if (!IsRidAreaVectorEqual(old_map_area_info.ridable_areas, map_area_info.ridable_areas)) {
+        LOGI("ridable_areas changed, send event EV_BORDER_PARAM_CHANGE");
+        EventBusService::Instance()->SendEvent(EV_BORDER_PARAM_CHANGE);        
+    }
+
+    if (!IsRegionAreaVectorEqual(old_map_area_info.region_areas, map_area_info.region_areas)) {
+        LOGI("region_areas changed, send event EV_AUTO_AREA_PARAM_CHANGE");
+        EventBusService::Instance()->SendEvent(EV_AUTO_AREA_PARAM_CHANGE);        
     }
     
     if (dump_grass_areas_changed) {
@@ -534,7 +914,7 @@ void RemoteMapManager::GetMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
         std::ifstream area_file(AREA_SETTING);
         area_file >> root_json;
         area_file.close();
-    } catch (nlohmann::json::parse_error &e) {
+    } catch (nlohmann::json::exception &e) {
         LOGE("parse get remote forbid data error");
         root_json = {{"remote_forbid_areas", nlohmann::json::array()},
                      {"forbid_areas", nlohmann::json::array()}, 
@@ -557,7 +937,7 @@ int RemoteMapManager::SaveMapAreaInfo(MapAreaJson::MapAreaInfo& map_area_info)
         return -1;
     }
     // 写完之后回读，确保写入成功；
-    char read_buffer[512] = {0};
+    char read_buffer[4096] = {0};
     FileUtils::ReadBinaryFile(AREA_SETTING,read_buffer,sizeof(read_buffer));
     if (FileUtils::ReadBinaryFile(AREA_SETTING,read_buffer,sizeof(read_buffer)) < 0) {
         LOGE("ReadBinaryFile %s failed!!!",AREA_SETTING);
@@ -592,7 +972,7 @@ void RemoteMapManager::GetMapRidAreaInfo(MapAreaJson::MapRidAreaInfo& rid_area_i
         LOGD("RemoteMapManager::GetMapRidAreaInfo ridable_areas:%s",j.dump().c_str());
 
         area_file.close();
-    } catch (nlohmann::json::parse_error &e) {
+    } catch (nlohmann::json::exception &e) {
         LOGE("parse get rid_area data error");
         root_json["ridable_areas"] = nlohmann::json::array();
     }
@@ -831,67 +1211,55 @@ std::string RemoteMapManager::GetAreaId() {
     return map_area_info.area_id;
 }
 
-void RemoteMapManager::NaviUpdateParam(void){
+void RemoteMapManager::NaviUpdateParam(void) {
     MapAreaJson::MapAreaInfo map_area_info;
     RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
-    
-    // 更新分区id
-    auto region_areas = map_area_info.region_areas;
-    for(auto area : region_areas){
-        bool is_find_id = false;
-        int id = SHM_NAVIMAP->GetCurID(area.x,area.y);
-        LOGD("region_areas x:%d,y:%d,id:%d", area.x, area.y, id);
-        if (id >= 0 && id <= 99) {
-            area.id = id;
-            for(auto &target_element : map_area_info.region_areas){
-                if(target_element.id == id){
-                    is_find_id = true;
-                    target_element = area; // 这里进行更新。
-                    break;
-                }
-            }
-        }
-        if(!is_find_id){
-            map_area_info.region_areas.push_back(area);
-            LOGI("region_areas id need update.  id = %d", id);
-        }else{
-            LOGI("region_areas id is exist, need update.  id = %d", id);
-        }
-    } 
-    // 删除重复id
-    std::vector<MapAreaJson::RegionArea> tmp;
-    for (const auto &item : map_area_info.region_areas) {
-        int x = item.x;
-        int y = item.y;
-        int id = item.id;
-        LOGD("x:%d,y:%d,id:%d", x, y, id);
-        bool is_repeat = false;
-        for (const auto &item2 : tmp) {
-            int x2 = item2.x;
-            int y2 = item2.y;
-            int id2 = item2.id;     
-            LOGD("x2:%d,y2:%d,id2:%d", x2, y2, id2);
-            if (id == id2 && (x != x2 || y != y2)) {
-                is_repeat = true;
-                LOGD("has find id[%d] is repeat", id);
-                break;
-            }       
-        }
-        if (is_repeat == false) {
-            tmp.push_back(item);
+
+    // 1. 收集有效点（重新计算 id）
+    std::vector<MapAreaJson::RegionArea> valid_areas;
+    for (const auto& area : map_area_info.region_areas) {
+        int new_id = SHM_NAVIMAP->GetCurID(area.x, area.y);
+        LOGD("x:%d,y:%d,new_id:%d, old_id:%d", area.x, area.y, new_id, area.id);
+        if (new_id >= 0 && new_id <= 99) {
+            MapAreaJson::RegionArea new_area = area;
+            new_area.id = new_id;
+            valid_areas.push_back(new_area);
         }
     }
+
+    // 2. 去重（保留第一个出现的相同 id）
+    std::vector<MapAreaJson::RegionArea> unique_areas;
+    for (const auto& area : valid_areas) {
+        bool duplicate = false;
+        for (const auto& exist : unique_areas) {
+            if (exist.id == area.id && (exist.x != area.x || exist.y != area.y)) {
+                duplicate = true;
+                LOGD("duplicate id %d, discard (x=%d,y=%d)", area.id, area.x, area.y);
+                break;
+            }
+        }
+        if (!duplicate) {
+            unique_areas.push_back(area);
+        }
+    }
+
+    // 3. 更新时间戳
     char area_time_str[32] = {0};
     uint64_t now = GetSystemTick();
     tm *t = GetSystemLocalTime(now);
-    snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    snprintf(area_time_str, sizeof(area_time_str), "%02d%02d%02d%02d%02d%02d",
+             t->tm_year + 1900, t->tm_mon + 1, t->tm_mday,
+             t->tm_hour, t->tm_min, t->tm_sec);
+
+    map_area_info.region_areas = unique_areas;
     map_area_info.area_id = std::string(area_time_str);
-    map_area_info.region_areas = tmp;
+
+    // 4. 保存
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
-        LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
+        FileParamInfo::cur_used_area_id = map_area_info.area_id;
+        LOGD("FileParamInfo::cur_used_area_id = %s", FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     } else {
         LOGE("NaviUpdateRidableBorderParam build iot map tar gz failed");
@@ -935,7 +1303,7 @@ void RemoteMapManager::NaviUpdateRidableBorderParam(){
     RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
 
     if (RemoteMapManager::Instance()->BuildIotMapTarGz() == true) {
-        FileParamInfo::cur_used_area_id = TimeUUID::generateUUID();
+        FileParamInfo::cur_used_area_id = map_area_info.area_id; // 避免上报的area_id与文件里的不一致；
         LOGD("FileParamInfo::cur_used_area_id = %s",FileParamInfo::cur_used_area_id().c_str());
         FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
     } else {

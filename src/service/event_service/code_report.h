@@ -200,8 +200,17 @@ const EV_ID iot_events_list[] = {
     EV_UPDATE_SYSTEM_TIME_DONE,                // 更新系统时间完成
     EV_UI_BORAD_INFO_REQUEST,                  //ui面板信息获取请求
     EV_SHUTDOWN,                               // 关机
+    EV_WORK_MODE_CHANGE,                       // 工作模式改变，带一字节的模式
     EV_UPDATE_RTK_BASE_INFO,                   // carrier节点回复基站星图数据
     EV_NAVI_DUMP_GRASS_REMOVE_EID,             // 扩建地图时删除图内倒草区对应的电子桥
+    EV_LDSLAM_RELOC_PT_LACK,                   // 雷达埋点：雷达重定位失败（包括伪裝重定位），有效点数小于阈值
+    EV_LDSLAM_QUAL_INIT_FAIL,                  // 雷达埋点：雷达跟踪质量,雷达初始化失败
+    EV_LDSLAM_MAP_STATUS_ERR,                  // 雷达埋点：建图报错
+    EV_LDSLAM_SENSOR_LIDAR_LESS,               // 雷达埋点：雷达数据异常,雷达原始点云过少
+    EV_ERROR_LIDAR_FAILURE_TIMEOUT,            // lidar失效超时
+    EV_NAVI_ELECTRONIC_BRIDGE_LENGTH_EXCEED_LIMIT, // 建电子桥超过最大电子桥长度限制
+    EV_NAVI_DUMP_GRASS_DISABLE_REGION,         // 地图编辑时设置失效倒草区域
+    EV_NAVI_DUMP_GRASS_REMOVE_REGION,          // 地图编辑时删除倒草区
 };
 
 /**
@@ -238,9 +247,9 @@ const std::map<EV_ID, int> event_map {
     {EV_OTA_FIRMWARE_START,                     1026},      // 开始升级
     {EV_CAN_NOT_DO_SCHEDULE_ON_WORK,            1027},      // 割草中不能执行预约
     {EV_MOW_CANNOT_ARRIVE,                      1028},      // 割草区域无法到达
-    {EV_ERROR_RTK_BASE_HAS_MOVED_OR_TILT,       1029},      // RTK基站移动或倾斜
+    {EV_ERROR_RTK_BASE_HAS_MOVED_OR_TILT,       1070},      // RTK基站移动或倾斜
     {EV_ERROR_RTK_BASE_MOVE,                    1029},      // RTK基站异常移动
-    {EV_ERROR_RTK_BASE_SLOPE,                   1029},      // RTK基站异常倾斜
+    {EV_ERROR_RTK_BASE_SLOPE,                   1069},      // RTK基站异常倾斜
     {EV_NAVI_DOCK_SHELTERED,                    1031},      // 未检测到来自充电桩的红外信号，充电桩可能被遮挡
     {EV_FACTORY_RESET_SUCCESS,                  1032},      // 恢复出厂设置成功
     {EV_CAN_NOT_DO_TIME_WORK_IN_SLIENT_MODE,    1033},      // 勿扰模式不能执行预约
@@ -280,6 +289,14 @@ const std::map<EV_ID, int> event_map {
     {EV_MOW_START_WITH_GRASS_BAG,               1066},      // 带集草袋开始割草
     {EV_MOW_FINISH_WITH_GRASS_BAG,              1067},      // 带集草袋完成割草
     {EV_NAVI_DUMP_GRASS_FAIL,                   1068},      // 割草失败
+    {EV_RAIN_WHEN_BUILD_MAP,                    1069},      // 建图过程中下雨
+    {EV_NAVI_ELECTRONIC_BRIDGE_LENGTH_EXCEED_LIMIT,  1072}, // 建电子桥超过最大电子桥长度限制
+    {EV_WORK_MODE_CHANGE,                       1073},      // 工作模式改变
+    {EV_CPU_FREQUENCY_ABNORMAL,                 1075},      // CPU温度搞频率异常，机器会回充
+    {EV_CPU_TEMP_RECOVER_RESUME_MOW,            1076},      // CPU温度恢复继续工作
+    {EV_CPU_TEMP_HIGH_CAN_NOT_WORK,             1077},      // CPU温度过高不能工作
+    {EV_NAVI_SET_DUMP_AREA_STOP,                1081},      // 设置倒草区域停止
+    {EV_NAVI_CREATE_EBRIDGE_STOP,               1082},      // 创建电子桥停止
 };
 
 /**
@@ -400,7 +417,32 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_LMOTOR_OVERSPEED,                    2126},      // 左轮电机超速
     {EV_ERROR_RMOTOR_BASEVOLTAGE,                  2127},      // 右轮电机基准电压异常
     {EV_ERROR_RMOTOR_OVERSPEED,                    2128},      // 右轮电机超速
-
+    {EV_GRASS_SHIELD_PLUG_OUT_WHILE_WORKING,       2129},      // 工作中挡草板被取出
+    {EV_PERCEP_STEREO_CAMERA_NO_DATA,           2154},      // 未进入RTK模式，相机异常，由感知发出事件
+    {EV_PERCEP_STEREO_OCCU,                     2130},      // 未进入RTK模式，相机被遮挡，由感知发出事件
+    {EV_PERCEP_STEREO_LITTLE_OCCU,              2131},      // 相机被遮挡，且遮挡分割面积较小，由感知发出事件
+    {EV_PERCEP_STEREO_MIDDLE_OCCU,              2132},      // 相机被遮挡，且遮挡分割面积适中，由感知发出事件
+    {EV_PERCEP_STEREO_FULL_OCCU,                2133},      // 相机被遮挡，且遮挡分割面积较大，由感知发出事件
+    {EV_PERCEP_STEREO_DIRTY_CLOSE,              2134},      // 用户未启用RTK模式，由规控发出事件
+    {EV_PERCEP_STEREO_DIRTY_NO_RTKMAP,          2135},      // 进入rtk模式，没有历史rtk图层
+    {EV_PERCEP_STEREO_DIRTY_BAD_RTK,            2136},      // 进入RTK模式后，RTK信号不稳定
+    {EV_PERCEP_STEREO_DIRTY_AFTER_MOW,          2137},      // RTK模式切割完成后仍然处于遮挡状态，原地报错
+    {EV_RELOCATION_FAIL_LORA_DISCONNECT,        2138},      // RTK==1，lora断连
+    {EV_RELOCATION_FAIL_LOW_CONFIDENCE,         2139},      // RTK==4，置信度<4，置信度低
+    {EV_RELOCATION_FAIL_NO_FIX,                 2140},      // RTK>1 && RTK!=4，未固定
+    {EV_RELOCATION_FAIL_NO_ACTION,              2141},      // 是否有重定位动作
+    {EV_RELOCATION_FAIL_RTK_STATE,              2142},      // 报错时RTK状态，置信度，龄期
+    {EV_ERROR_RTK_COMM_LORA_DISCONNECT,         2143},      // 1、RTK==1，lora断连超15分钟
+    {EV_ERROR_RTK_COMM_LOW_CONFIDENCE,          2144},      // 2、RTK==4，置信度==0，置信度低超15分钟
+    {EV_ERROR_RTK_COMM_NO_FIX,                  2145},      // 3、RTK>1 && RTK!=4，未固定超15分钟
+    {EV_ERROR_RTK_COMM_RTKVIO_FAIL,             2146},      // 4、rtk和vio均失效达到5分钟，大概率是夜间
+    {EV_ERROR_RTK_COMM_RTK_STATE,               2147},      // 5、报错时RTK状态，置信度，龄期
+    {EV_RTK_INIT_FAIL_LORA_DISCONNECT,          2148},      // 1、RTK==1，lora断连
+    {EV_RTK_INIT_FAIL_LOW_CONFIDENCE,           2149},      // 2、RTK==4，置信度==0，置信度低
+    {EV_RTK_INIT_FAIL_NO_FIX,                   2150},      // 3、RTK>1 && RTK!=4，未固定
+    {EV_RTK_INIT_FAIL_NO_DONE,                  2151},      // 4、是否完成下桩
+    {EV_RTK_INIT_FAIL_NRTK,                     2152},      // 5、是否使用NRTK初始化
+    {EV_RTK_INIT_FAIL_RTK_STATE,                2153},      // 6、报错时RTK状态，置信度，龄期
 };
 
 // 相机异常事件码，仅用于后台统计，不提示用户

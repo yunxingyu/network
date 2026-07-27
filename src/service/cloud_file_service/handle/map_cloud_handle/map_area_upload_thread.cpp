@@ -50,8 +50,9 @@ void MapAreaUploadThread::UploadThread()
         S3Protocol::UploadFileRequest map_data_upload_req; // 上传文件请求
         map_data_upload_req.category = "device";
         map_data_upload_req.sub_category = "map";
-        map_data_upload_req.file_name = "map_manager_" + MachineInfo::dev_sn + ".tar.gz";
+        map_data_upload_req.file_name = "map/map_manager_" + MachineInfo::dev_sn + ".tar.gz";
         map_data_upload_req.file_type = S3_FILE_TYPE_MAP;
+        map_data_upload_req.auth_mode = S3Protocol::AUTH_MODE_STS;
         upload_param = nlohmann::json(map_data_upload_req).dump();
     }
 
@@ -103,7 +104,7 @@ bool MapAreaUploadThread::SaveDataToForbidFile()
         std::ifstream area_file(REMOTE_FORBID_AREA);
         area_file >> root_json;
         area_file.close();
-    }catch (nlohmann::json::parse_error& e){
+    }catch (nlohmann::json::exception& e){
         LOGE("parse get remote forbid data error");
         root_json = {{"forbid_areas", nlohmann::json::array()}};
     }

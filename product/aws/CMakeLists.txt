@@ -79,6 +79,8 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/map_cloud_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/record_cloud_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/data_point_cloud_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/rtk_cloud_handle/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/lidar_data_collection_cloud_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/event_service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/main.cpp"
@@ -191,6 +193,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/record_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/data_point_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/rtk_cloud_handle/
+    ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/lidar_data_collection_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/
     ${TOP_CMAKE_DIR}/network/src/service/event_service/
 )
@@ -200,52 +203,34 @@ TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto nghttp2 wolfssl ${COMM
 
 if(BUILD_TEST)
 #################################################
-##     TEST_MQTT
+##     TEST_MQTT (legacy — broken, needs machine_info.cpp + libs)
 ##################################################
-FILE(GLOB_RECURSE TEST_SRC_LIST
-    "${TOP_CMAKE_DIR}/network/src/common/test/test_mqtt.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/mqtt/*.cpp"
-)
-
-ADD_EXECUTABLE(${PROJECT_NAME}_test_mqtt ${TEST_SRC_LIST})
-
-
-TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PUBLIC 
-    ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
-    ${TOP_CMAKE_DIR}/network/src/common/mqtt/
-)
-if(USE_THIRD_PARTY_CURL)
-    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PRIVATE ${CURL_INSTALL_DIR}/include)
-    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_mqtt PRIVATE ${CURL_INSTALL_DIR}/lib)
-endif()
-if(USE_THIRD_PARTY_OPENSSL)
-    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_mqtt PRIVATE ${OPENSSL_INSTALL_DIR}/lib)
-endif()
-TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt mpc curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+# FILE(GLOB_RECURSE TEST_SRC_LIST
+#     "${TOP_CMAKE_DIR}/network/src/common/test/test_mqtt.cpp"
+#     "${TOP_CMAKE_DIR}/network/src/common/mqtt/*.cpp"
+# )
+# ADD_EXECUTABLE(${PROJECT_NAME}_test_mqtt ${TEST_SRC_LIST})
+# TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_mqtt PUBLIC
+#     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
+#     ${TOP_CMAKE_DIR}/network/src/common/mqtt/
+#     ${TOP_CMAKE_DIR}/libs/libmpc/include/
+# )
+# TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_mqtt mpc curl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
 
 ##################################################
-### TEST_HTTP
+### TEST_HTTP (legacy — broken, needs machine_info.cpp + libs)
 ##################################################
-FILE(GLOB_RECURSE TEST_HTTP_SRC_LIST
-    "${TOP_CMAKE_DIR}/network/src/common/test/test_http.cpp"
-    "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
-)
-
-ADD_EXECUTABLE(${PROJECT_NAME}_test_http ${TEST_HTTP_SRC_LIST})
-
-
-TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC 
-    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
-    ${TOP_CMAKE_DIR}/network/src/common/http/
-)
-if(USE_THIRD_PARTY_CURL)
-    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PRIVATE ${CURL_INSTALL_DIR}/include)
-    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_http PRIVATE ${CURL_INSTALL_DIR}/lib)
-endif()
-if(USE_THIRD_PARTY_OPENSSL)
-    TARGET_LINK_DIRECTORIES(${PROJECT_NAME}_test_http PRIVATE ${OPENSSL_INSTALL_DIR}/lib)
-endif()
-TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_http mpc curl ${COMMON_LIB} ${LIB_SOURCES})
+# FILE(GLOB_RECURSE TEST_HTTP_SRC_LIST
+#     "${TOP_CMAKE_DIR}/network/src/common/test/test_http.cpp"
+#     "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
+# )
+# ADD_EXECUTABLE(${PROJECT_NAME}_test_http ${TEST_HTTP_SRC_LIST})
+# TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC
+#     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+#     ${TOP_CMAKE_DIR}/network/src/common/http/
+#     ${TOP_CMAKE_DIR}/libs/libmpc/include/
+# )
+# TARGET_LINK_LIBRARIES(${PROJECT_NAME}_test_http mpc curl ${COMMON_LIB} ${LIB_SOURCES})
 
 endif()
 

@@ -99,17 +99,35 @@ public:
      * @param custom_areas  添加的自定义区域信息
      * @param dump_grass_areas  添加的倒草区域信息
      * @param ridable_areas  添加的骑线区域信息
+     * @param edge_cutting_areas  添加的打边区域信息
      * @param delete_custom_areas  删除的自定义区域信息
      * @param delate_forbid_areas   删除的禁区信息
      * @param delete_remote_forbid_areas  删除的远程禁区信息
      * @param delete_dump_areas  删除的倒草区域信息
      * @param delete_ridable_areas  删除的骑线区域信息
+     * @param delete_edge_cutting_areas  删除的打边区域信息
+     * @param restore_custom_areas  划区割草模式参数恢复默认值
+     * @param restore_region_areas  分区割草模式参数恢复默认值
+     * @param restore_ridable_areas  骑线割草模式参数恢复默认值
      */
-    void LoadMapAreaToFile(std::vector<MapAreaJson::ForbidArea>& forbid_areas, std::vector<MapAreaJson::CustomArea>& custom_areas,
-        std::vector<MapAreaJson::DumpArea>& dump_grass_areas, std::vector<int>& delete_custom_areas, std::vector<int>& delate_forbid_areas, 
-        std::vector<int>& delete_remote_forbid_areas, std::vector<int>& delete_dump_areas,std::vector<MapAreaJson::RegionArea>& region_areas,
-        std::vector<MapAreaJson::RidArea>& ridable_areas, std::vector<int>& delete_ridable_areas);
-    
+    void LoadMapAreaToFile(
+        std::vector<MapAreaJson::ForbidArea>& forbid_areas,
+        std::vector<MapAreaJson::CustomArea>& custom_areas,
+        std::vector<MapAreaJson::DumpArea>& dump_grass_areas,
+        std::vector<int>& delete_custom_areas,
+        std::vector<int>& delete_forbid_areas,
+        std::vector<int>& delete_remote_forbid_areas,
+        std::vector<int>& delete_dump_areas,
+        std::vector<MapAreaJson::RegionArea>& region_areas,
+        std::vector<MapAreaJson::RidArea>& ridable_areas,
+        std::vector<int>& delete_ridable_areas,
+        const std::vector<MapAreaJson::EdgeCuttingArea>& edge_cutting_areas,
+        const std::vector<int>& delete_edge_cutting_areas,
+        std::vector<MapAreaJson::RestoreDefaultParam>& restore_custom_areas,
+        std::vector<MapAreaJson::RestoreDefaultParam>& restore_region_areas, 
+        std::vector<MapAreaJson::RestoreDefaultParam>& restore_ridable_areas
+    );
+ 
     /**
      * @brief 修改骑线区域
      * 
