@@ -637,7 +637,7 @@ void init_config() {
     leaf_collect_path_space.reset(DevShmObj::dev_cfg_shm.GetInt("leaf_collect_zig_zag_gap", 0));
     fragment_collect_mow_count.reset(DevShmObj::dev_cfg_shm.GetInt("mow_count", 1));
     fragment_collect_cutter_level.reset(DevShmObj::dev_cfg_shm.GetInt("mow_cutter_level", 1));
-    fragment_collect_mow_speed.reset(DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_speed", 400));
+    fragment_collect_mow_speed.reset(DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_speed", 600));
     fragment_collect_path_space.reset(DevShmObj::dev_cfg_shm.GetInt("mow_zig_zag_gap", 1));
     light_switch.reset(DevShmObj::dev_cfg_shm.GetInt("light_switch_new", 1));
 }
