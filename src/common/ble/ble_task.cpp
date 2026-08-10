@@ -66,7 +66,12 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
                 LOGD("byte_cmd[%d]", byte_cmd);
                 return;
             }
-            ReportCommandResult(package_type, byte_cmd, ret);
+            // 遥控类命令不发送 Result（高频实时控制，无确认意义，节省1个BLE通知=100ms）
+            if (byte_cmd != LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE &&
+                byte_cmd != LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE_EXIT &&
+                byte_cmd != LdBleByteCmd::LD_BLE_CMD_MOW_REMOTE) {
+                ReportCommandResult(package_type, byte_cmd, ret);
+            }
         };
         std::visit(exec_func, protocol_data);
     }else{

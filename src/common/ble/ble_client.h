@@ -17,11 +17,16 @@
 #include "ble_package_processor.h"
 #include "ble_crypto_aes128.h"
 #include "ble_crypto_null.h"
+#include <atomic>
+#include <condition_variable>
 #include <functional>
+#include <mutex>
+#include <queue>
 #include <string>
 #include <thread>
 #include <map>
 #include <memory>
+#include <vector>
 
 #define DEVICE_BLE_LOG_FILE_PATH   "/mnt/UDISK/mp_data/ble_logs/"
 #define MAX_BLE_LOG_SIZE            (30 * 1024 * 1024)
@@ -110,10 +115,14 @@ private:
     void CreatNewFile();
     void CheckFileSize();
 
+    /**
+     * @brief 异步发送线程：从队列取包，调用 BtSendNotify，避免 rk_ble_send_notify 阻塞 SDK 回调线程
+     */
+    void SendThreadFunc();
+
 private:
     // EventBus  evb;
     std::shared_ptr<BleTask> ble_task_ptr_  {nullptr};
-    std::mutex ble_mutex_;
 
     bool broadcast_success_     = false;        // 广播成功标志位
     bool connect_flag_          = false;        // 连接蓝牙标志位
@@ -133,4 +142,12 @@ private:
 
     std::string log_name_ = "";             // 蓝牙日志名
     std::string log_path_ = "";             // 蓝牙日志路径
+
+    // 异步发送线程：将 rk_ble_send_notify() 从 SDK 回调线程剥离到独立线程
+    // 避免同步阻塞（每次 notify ~100ms）拖慢接收路径
+    std::queue<std::vector<char>> send_queue_;
+    std::mutex send_queue_mutex_;
+    std::condition_variable send_queue_cv_;
+    std::thread send_thread_;
+    std::atomic<bool> send_thread_running_{false};
 };
