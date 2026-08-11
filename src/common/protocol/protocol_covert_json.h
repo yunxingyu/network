@@ -8,9 +8,9 @@
 
 using namespace LDCtrlCmd;
 
-#define JSON_TO_PROTOCOL(protocol_data, str_data) \
+#define JSON_TO_PROTOCOL(protocol_data, str_data, str_len) \
     try{ \
-        nlohmann::json root_json = nlohmann::json::parse(str_data); \
+        nlohmann::json root_json = nlohmann::json::parse(str_data, str_data + str_len); \
         protocol_data = root_json; \
     } \
     catch (nlohmann::json::exception& e){ \
@@ -34,7 +34,7 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DistributionNet& protocol_data)
     {
         LOGD("DistributionNet. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
     }
 
     // 参数
@@ -42,7 +42,7 @@ public:
     {
         LOGD("ParamSet cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         try{
-            nlohmann::json root_json = nlohmann::json::parse(data);
+            nlohmann::json root_json = nlohmann::json::parse(data, data + len);
             if(EU_IotCmd::IOT_CMD_CONFIG_VOLUME_SET == cmd)
             {
                 if(root_json.contains("volume")){
@@ -190,7 +190,7 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, NestParamSet &protocol_data) {
         LOGD("NestParamSet cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         try {
-            nlohmann::json root_json = nlohmann::json::parse(data);
+            nlohmann::json root_json = nlohmann::json::parse(data, data + len);
             if (EU_IotCmd::IOT_CMD_CONFIG_NEST_MOW_CONFIG == cmd) {
                 if (root_json.contains("mow_count")) {
                     protocol_data.mow_count = root_json["mow_count"].get<int>();
@@ -221,7 +221,7 @@ public:
     {
         LOGD("VoiceSet. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
-            JSON_TO_PROTOCOL(protocol_data, data)
+            JSON_TO_PROTOCOL(protocol_data, data, len)
         } else {
             return true;
         }
@@ -244,7 +244,7 @@ public:
         case EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START:
             protocol_data.task_cmd = TaskCtrlCmd::START_AREA_MOW_TASK;
             try{
-                nlohmann::json root_json = nlohmann::json::parse(data);
+                nlohmann::json root_json = nlohmann::json::parse(data, data + len);
                 protocol_data.task_data.mow_area_ids = root_json.dump();
                 LOGD("mow_area_ids: %s", root_json.dump().c_str());
             }catch (nlohmann::json::exception& e){
@@ -270,7 +270,7 @@ public:
         case EU_IotCmd::IOT_CMD_TASK_MOW_POINT:
             protocol_data.task_cmd = TaskCtrlCmd::START_NAV_TASK;
             try{
-                nlohmann::json root_json = nlohmann::json::parse(data);
+                nlohmann::json root_json = nlohmann::json::parse(data, data + len);
                 protocol_data.task_data.mow_point = root_json;
             }catch (nlohmann::json::exception& e){
                 std::cout << "parse service task protocol error: " << e.what() << std::endl;
@@ -298,7 +298,7 @@ public:
         case EU_IotCmd::IOT_CMD_START_REGION_MOW:
             protocol_data.task_cmd = TaskCtrlCmd::START_REGION_MOW;
             try{
-                nlohmann::json root_json = nlohmann::json::parse(data);
+                nlohmann::json root_json = nlohmann::json::parse(data, data + len);
                 protocol_data.task_data.mow_area_ids = root_json.dump();
             }catch (nlohmann::json::exception& e){
                 std::cout << "TaskCtrlCmd::START_REGION_MOW parse service task protocol error: " << e.what() << std::endl;
@@ -311,7 +311,7 @@ public:
         case EU_IotCmd::IOT_CMD_MAP_DELETE_SUB_MAP:
             protocol_data.task_cmd = TaskCtrlCmd::DELETE_SUB_MAP;
             try {
-                nlohmann::json root_json = nlohmann::json::parse(data);
+                nlohmann::json root_json = nlohmann::json::parse(data, data + len);
                 protocol_data.task_data.delete_sub_map = root_json;
             } catch (nlohmann::json::exception &e) {
                 LOGE("parse service DeleteSubMap protocol error: %s", e.what());
@@ -331,7 +331,7 @@ public:
             try {
                 protocol_data.state = "";
                 protocol_data.speed_v = protocol_data.speed_w  = protocol_data.timestamp  = 0;
-                nlohmann::json root_json = nlohmann::json::parse(data);
+                nlohmann::json root_json = nlohmann::json::parse(data, data + len);
                 if (root_json.contains("state")) {
                     protocol_data.state = root_json["state"];
                     bret = true;
@@ -360,7 +360,7 @@ public:
             try {
                 protocol_data.state = "";
                 protocol_data.speed_v = protocol_data.speed_w  = protocol_data.timestamp  = 0;
-                nlohmann::json root_json = nlohmann::json::parse(data);
+                nlohmann::json root_json = nlohmann::json::parse(data, data + len);
                 if (root_json.contains("state")) {
                     protocol_data.state = root_json["state"];
                     bret = true;
@@ -392,7 +392,7 @@ public:
             try {
                 protocol_data.state = "";
                 protocol_data.speed_v = protocol_data.speed_w  = protocol_data.timestamp  = 0;
-                nlohmann::json root_json = nlohmann::json::parse(data);
+                nlohmann::json root_json = nlohmann::json::parse(data, data + len);
                 if (root_json.contains("state")) {
                     protocol_data.state = root_json["state"];
                     bret = true;
@@ -417,7 +417,7 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, AreaSetCtrl& protocol_data)
     {
         LOGD("protocol_data. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
     }
     
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, DeleteMap& protocol_data)
@@ -446,7 +446,7 @@ public:
             try {
                 protocol_data.state = "";
                 protocol_data.speed_v = protocol_data.speed_w  = protocol_data.timestamp  = 0;
-                nlohmann::json root_json = nlohmann::json::parse(data);
+                nlohmann::json root_json = nlohmann::json::parse(data, data + len);
                 if (root_json.contains("state")) {
                     protocol_data.state = root_json["state"];
                     bret = true;
@@ -479,7 +479,7 @@ public:
             try {
                 protocol_data.state = "";
                 protocol_data.speed_v = protocol_data.speed_w  = protocol_data.timestamp  = 0;
-                nlohmann::json root_json = nlohmann::json::parse(data);
+                nlohmann::json root_json = nlohmann::json::parse(data, data + len);
                 if (root_json.contains("state")) {
                     protocol_data.state = root_json["state"];
                     bret = true;
@@ -515,7 +515,7 @@ public:
     {
         LOGD("OtaStart. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         if (PlatformUtils::GetCurrentPlatformType() == PlatformType::AWS_IOT) {
-            JSON_TO_PROTOCOL(protocol_data, data)
+            JSON_TO_PROTOCOL(protocol_data, data, len)
         } else {
             return true;
         }
@@ -524,20 +524,20 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, PinInput& protocol_data)
     {
         LOGD("PinInput. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, PinCodeReset& protocol_data)
     {
         LOGD("PinCodeReset. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
         return true;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, LocalTime& protocol_data)
     {
         LOGD("LocalTime recv msg: %s", data);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, FactoryReset& protocol_data)
@@ -554,7 +554,7 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char* data, int len, RemoteControl& protocol_data)
     {
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, UserUnbind &protocol_data) {
@@ -562,7 +562,7 @@ public:
         return true;
     }
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ClearRTKMove &protocol_data) {
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
         LOGD("ClearRTKMove recv msg: %s", data);
         return true;
     }
@@ -582,7 +582,7 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, AntiLossRadius &protocol_data) {
         LOGD("AntiLossRadius recv msg: %s", data);
         try {
-            nlohmann::json root_json = nlohmann::json::parse(data);
+            nlohmann::json root_json = nlohmann::json::parse(data, data + len);
             if (root_json.contains("data")) {
                 protocol_data.radius = root_json["data"].get<int>();
             }
@@ -612,7 +612,7 @@ public:
     {
         LOGD("ReqAllMappingPath recv msg: %s", data);
         try {
-            nlohmann::json root_json = nlohmann::json::parse(data);
+            nlohmann::json root_json = nlohmann::json::parse(data, data + len);
             if (root_json.contains("start_pos") && root_json["start_pos"].is_number_integer()) {
                 protocol_data.start_pos = root_json.value("start_pos", 0);
                 LOGD("protocol_data.start_pos: %d", protocol_data.start_pos);
@@ -634,7 +634,7 @@ public:
     {
         LOGD("MowRemote recv msg: %s", data);
         try {
-            nlohmann::json root_json = nlohmann::json::parse(data);
+            nlohmann::json root_json = nlohmann::json::parse(data, data + len);
             bool bret = false;
             if (root_json.contains("cutter_height")) {
                 protocol_data.cutter_height = root_json["cutter_height"].get<int>();
@@ -655,7 +655,7 @@ public:
     {
         LOGD("DeviceConfig cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         try {
-            nlohmann::json root_json = nlohmann::json::parse(data);
+            nlohmann::json root_json = nlohmann::json::parse(data, data + len);
             if (root_json.contains("log_switch")) {
                 protocol_data.log_switch = root_json["log_switch"].get<int>();
             }
@@ -703,7 +703,7 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, NetConfig &protocol_data) {
         LOGD("NetConfig recv msg: %s", data);
         try {
-            nlohmann::json root_json = nlohmann::json::parse(data);
+            nlohmann::json root_json = nlohmann::json::parse(data, data + len);
             if (root_json.contains("wifi_switch")) {
                 protocol_data.wifi_switch = root_json["wifi_switch"].get<int>();
             }
@@ -719,18 +719,18 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MowRegularCtrl &protocol_data) {
         LOGD("MowRegularCtrl. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MultiMapCtl &protocol_data) {
         LOGD("MultiMapCtl. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, CtlRtkBaseSet &protocol_data) {
         LOGD("CtlRtkBaseSet cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
         try {
-            nlohmann::json root_json = nlohmann::json::parse(data);
+            nlohmann::json root_json = nlohmann::json::parse(data, data + len);
             if (root_json.contains("rtk_base_state")) {
                 protocol_data.rtk_base_state = root_json["rtk_base_state"].get<int>();
             }
@@ -752,12 +752,12 @@ public:
     
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, SyncPosition &protocol_data) {
         LOGD("SyncPosition. cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, SetOpenLightInfo &protocol_data) {
         LOGD("SetOpenLightInfo recv msg: %s", data);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
         return true;
     }
 };

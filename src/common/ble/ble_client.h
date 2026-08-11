@@ -120,6 +120,12 @@ private:
      */
     void SendThreadFunc();
 
+    /**
+     * @brief 异步接收处理线程：从接收队列取完整包，调用 RecvMessageProcessor，
+     *        避免业务处理（exec_handle）阻塞 BLE SDK 回调线程导致后续数据无法接收
+     */
+    void RecvThreadFunc();
+
 private:
     // EventBus  evb;
     std::shared_ptr<BleTask> ble_task_ptr_  {nullptr};
@@ -150,4 +156,22 @@ private:
     std::condition_variable send_queue_cv_;
     std::thread send_thread_;
     std::atomic<bool> send_thread_running_{false};
+
+    // 异步接收处理线程：将 RecvMessageProcessor() 从 SDK 回调线程剥离到独立线程
+    // 避免业务处理（exec_handle / JSON 解析 / 文件 I/O 等）阻塞 BLE 数据接收
+    struct RecvTask {
+        uint8_t package_type;
+        uint8_t package_cmd;
+        std::vector<uint8_t> data;
+    };
+    std::queue<RecvTask> recv_queue_;
+    std::mutex recv_queue_mutex_;
+    std::condition_variable recv_queue_cv_;
+    std::thread recv_thread_;
+    std::atomic<bool> recv_thread_running_{false};
+
+    // 发送队列容量上限：防止 rk_ble_send_notify 阻塞时队列无限增长导致 OOM
+    // 每个包最大 MAX_PACK_LEN=156 字节，256 个包 ≈ 40KB，可容忍约 25 秒的发送延迟（100ms/包）
+    static constexpr size_t MAX_SEND_QUEUE_SIZE = 256;
+    static constexpr size_t MAX_RECV_QUEUE_SIZE = 128;  // 接收队列容量上限，防止生产者快于消费者时内存膨胀
 };

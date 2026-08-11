@@ -90,12 +90,17 @@ void BleClient::OnInit() {
 void BleClient::Start() {
     if (thread_flag_ == false) {
         thread_flag_ = true;
-        ble_thread_ = std::thread(std::bind(&BleClient::WorkThread, this));
+        ble_thread_ = std::thread(std::bind(&BleClient::WorkThread, this)); 
     }
 
     if (!send_thread_running_) {
         send_thread_running_ = true;
         send_thread_ = std::thread(&BleClient::SendThreadFunc, this);
+    }
+
+    if (!recv_thread_running_) {
+        recv_thread_running_ = true;
+        recv_thread_ = std::thread(&BleClient::RecvThreadFunc, this);
     }
 }
 
@@ -106,6 +111,15 @@ void BleClient::Stop() {
         send_queue_cv_.notify_all();
         if (send_thread_.joinable()) {
             send_thread_.join();
+        }
+    }
+
+    // 停止接收处理线程
+    if (recv_thread_running_) {
+        recv_thread_running_ = false;
+        recv_queue_cv_.notify_all();
+        if (recv_thread_.joinable()) {
+            recv_thread_.join();
         }
     }
 
@@ -139,6 +153,17 @@ void BleClient::UpdateConnected(bool connect_flag) {
             if (!recv_pack_map_.empty()) {
                 LOGD("bt disconnected, clear %zu pending recv packs", recv_pack_map_.size());
                 recv_pack_map_.clear();
+            }
+        }
+
+        // 清空接收处理队列：断连后未处理的包已无意义，避免恢复连接后处理过期数据
+        {
+            std::lock_guard<std::mutex> lock(recv_queue_mutex_);
+            if (!recv_queue_.empty()) {
+                LOGD("bt disconnected, clear %zu pending recv tasks", recv_queue_.size());
+                while (!recv_queue_.empty()) {
+                    recv_queue_.pop();
+                }
             }
         }
     }
@@ -249,9 +274,20 @@ int32_t BleClient::SendData(uint8_t package_type, uint8_t package_cmd, const cha
     }
 
     // 异步发送：入队后立即返回，由 SendThreadFunc 在独立线程中调用 BtSendNotify
+    // 背压策略：队列满时阻塞等待（最长 5s），保证大数据（地图等）完整性，防止 OOM
     {
-        std::lock_guard<std::mutex> lock(send_queue_mutex_);
+        std::unique_lock<std::mutex> lock(send_queue_mutex_);
         for (auto& itor : data_vec) {
+            if (send_queue_.size() >= MAX_SEND_QUEUE_SIZE) {
+                bool has_space = send_queue_cv_.wait_for(lock, std::chrono::seconds(5), [this]() {
+                    return send_queue_.size() < MAX_SEND_QUEUE_SIZE || !send_thread_running_;
+                });
+                if (!has_space || send_queue_.size() >= MAX_SEND_QUEUE_SIZE) {
+                    LOGE("send queue backpressure timeout (size=%zu), drop remaining %zu packets",
+                         send_queue_.size(), data_vec.size() - (&itor - data_vec.data()));
+                    return -4; // 队列阻塞超时，发送失败
+                }
+            }
             send_queue_.emplace(itor.data, itor.data + itor.data_len);
         }
     }
@@ -271,8 +307,18 @@ void BleClient::SendAckData(uint8_t package_type, uint8_t package_cmd, uint8_t p
     ble_processor_.BuildPacket(pack_header, nullptr, 0, 0, pack_data);
 
     // 异步发送：入队后立即返回，由 SendThreadFunc 在独立线程中调用 BtSendNotify
+    // ACK 包为小包（仅 header），阻塞等待最长 2s，避免丢 ACK 导致对端重传
     {
-        std::lock_guard<std::mutex> lock(send_queue_mutex_);
+        std::unique_lock<std::mutex> lock(send_queue_mutex_);
+        if (send_queue_.size() >= MAX_SEND_QUEUE_SIZE) {
+            bool has_space = send_queue_cv_.wait_for(lock, std::chrono::seconds(2), [this]() {
+                return send_queue_.size() < MAX_SEND_QUEUE_SIZE || !send_thread_running_;
+            });
+            if (!has_space || send_queue_.size() >= MAX_SEND_QUEUE_SIZE) {
+                LOGE("send queue backpressure timeout on ACK (size=%zu), dropping ACK", send_queue_.size());
+                return;
+            }
+        }
         send_queue_.emplace(pack_data.data, pack_data.data + pack_data.data_len);
     }
     send_queue_cv_.notify_one();
@@ -295,6 +341,8 @@ void BleClient::SendThreadFunc() {
             }
             task = std::move(send_queue_.front());
             send_queue_.pop();
+            // 通知阻塞在背压等待的发送者：队列有空位了
+            send_queue_cv_.notify_all();
         }
         BLE_SERVICE->BtSendNotify(0x0010, task.data(), task.size());
     }
@@ -314,9 +362,50 @@ void BleClient::SendThreadFunc() {
     LOGI("BLE send thread stopped");
 }
 
+void BleClient::RecvThreadFunc() {
+    LOGI("BLE recv thread started");
+    while (recv_thread_running_) {
+        RecvTask task;
+        {
+            std::unique_lock<std::mutex> lock(recv_queue_mutex_);
+            recv_queue_cv_.wait_for(lock, std::chrono::milliseconds(100), [this]() {
+                return !recv_queue_.empty() || !recv_thread_running_;
+            });
+            if (!recv_thread_running_ && recv_queue_.empty()) {
+                break;
+            }
+            if (recv_queue_.empty()) {
+                continue;
+            }
+            task = std::move(recv_queue_.front());
+            recv_queue_.pop();
+        }
+
+        if (ble_task_ptr_ && !task.data.empty()) {
+            ble_task_ptr_->RecvMessageProcessor(task.package_type, task.package_cmd,
+                                                task.data.data(), task.data.size());
+        }
+    }
+    // 退出前清空残留接收队列（尽力处理，避免丢失已确认的数据）
+    while (true) {
+        RecvTask task;
+        {
+            std::lock_guard<std::mutex> lock(recv_queue_mutex_);
+            if (recv_queue_.empty()) break;
+            task = std::move(recv_queue_.front());
+            recv_queue_.pop();
+        }
+        if (ble_task_ptr_ && !task.data.empty()) {
+            ble_task_ptr_->RecvMessageProcessor(task.package_type, task.package_cmd,
+                                                task.data.data(), task.data.size());
+        }
+    }
+    LOGI("BLE recv thread stopped");
+}
+
 void BleClient::RecvData(char *p_data, int p_data_len) {
     using namespace std::chrono;
-    auto t_entry = steady_clock::now();  // T1: BLE SDK回调入口
+    // auto t_entry = steady_clock::now();  // T1: BLE SDK回调入口
 
     // return;
     LDBleSubPackage sub_package;
@@ -326,7 +415,7 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
         return;
     }
 
-    auto t_parse_done = steady_clock::now();  // T2: 解密+CRC校验完成
+    // auto t_parse_done = steady_clock::now();  // T2: 解密+CRC校验完成
 
     if (sub_package.pack_header.pack_type == PACKAGE_TYPE_ACK_CTL) {
         return;
@@ -340,7 +429,7 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
         SendAckData(PACKAGE_TYPE_ACK_CTL, sub_package.pack_header.pack_cmd, sub_package.pack_header.pack_id, sub_package.pack_header.pack_total);
     }
 
-    auto t_ack_done = steady_clock::now();  // T3: ACK发送完成
+    // auto t_ack_done = steady_clock::now();  // T3: ACK发送完成
 
     LDBleTotalPackage recv_total_package;
     {
@@ -385,25 +474,40 @@ void BleClient::RecvData(char *p_data, int p_data_len) {
     std::string str = std::string(recv_data.data(), buff_len);
     LOGD("recv_data:cmd[0x%x],len[%d],data:%s", recv_total_package.pack_cmd, buff_len, str.c_str());
 
-    ble_task_ptr_->RecvMessageProcessor(recv_total_package.pack_type, recv_total_package.pack_cmd, (uint8_t *)recv_data.data(), buff_len);
+    // 异步分发：将完整包入队，由 RecvThreadFunc 在独立线程中调用 RecvMessageProcessor，
+    // 避免业务处理（exec_handle / JSON 解析 / 文件 I/O 等）阻塞 BLE SDK 回调线程
+    {
+        std::lock_guard<std::mutex> lock(recv_queue_mutex_);
+        if (recv_queue_.size() >= MAX_RECV_QUEUE_SIZE) {
+            LOGW("recv queue full (%zu/%zu), dropping oldest task", recv_queue_.size(), MAX_RECV_QUEUE_SIZE);
+            recv_queue_.pop();
+        }
+        RecvTask task;
+        task.package_type = recv_total_package.pack_type;
+        task.package_cmd  = recv_total_package.pack_cmd;
+        task.data.assign((uint8_t *)recv_data.data(), (uint8_t *)recv_data.data() + buff_len);
+        recv_queue_.emplace(std::move(task));
+    }
+    recv_queue_cv_.notify_one();
 
-    auto t_dispatch_done = steady_clock::now();  // T4: 指令处理+Result回传完成
+    // auto t_dispatch_done = steady_clock::now();  // T4: 入队完成（业务处理已异步化）
 
     if (is_distribute_net_ == true) {
         LOGD("distribute_net done");
         is_distribute_net_ = false;
     }
 
-    // 蓝牙遥控RTT测量日志（已注释，需要时取消注释即可启用）
-    if (is_remote_ctrl) {
-        auto parse_us    = (uint64_t)duration_cast<microseconds>(t_parse_done  - t_entry).count();
-        auto ack_us      = (uint64_t)duration_cast<microseconds>(t_ack_done    - t_parse_done).count();
-        auto dispatch_us = (uint64_t)duration_cast<microseconds>(t_dispatch_done - t_ack_done).count();
-        auto total_us    = (uint64_t)duration_cast<microseconds>(t_dispatch_done - t_entry).count();
-        LOGD("[BLE-RTT] remote_ctrl parse=%lluus ack=%lluus dispatch=%lluus total=%lluus",
-             (unsigned long long)parse_us, (unsigned long long)ack_us,
-             (unsigned long long)dispatch_us, (unsigned long long)total_us);
-    }
+    // 蓝牙遥控RTT测量日志（需要时取消注释即可启用）
+    // 注意：dispatch_us 现为入队耗时（业务处理已移至 RecvThreadFunc 异步执行）
+    // if (is_remote_ctrl) {
+    //     auto parse_us    = (uint64_t)duration_cast<microseconds>(t_parse_done  - t_entry).count();
+    //     auto ack_us      = (uint64_t)duration_cast<microseconds>(t_ack_done    - t_parse_done).count();
+    //     auto dispatch_us = (uint64_t)duration_cast<microseconds>(t_dispatch_done - t_ack_done).count();
+    //     auto total_us    = (uint64_t)duration_cast<microseconds>(t_dispatch_done - t_entry).count();
+    //     LOGD("[BLE-RTT] remote_ctrl parse=%lluus ack=%lluus enqueue=%lluus total=%lluus",
+    //          (unsigned long long)parse_us, (unsigned long long)ack_us,
+    //          (unsigned long long)dispatch_us, (unsigned long long)total_us);
+    // }
 
     return;
 }
