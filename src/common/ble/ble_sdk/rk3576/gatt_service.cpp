@@ -1307,7 +1307,7 @@ bool GattServer::BroadCast() {
 int GattServer::BtSendNotify(int attr_handle, char *data, int len) {
     if (data == nullptr || len == 0) {
         return -1;
-    }
+    }	
 	// 按 RK demo (bt_test.c) 的约定：RK SDK 内 att_mtu 字段存的就是 notify 可用最大负载。
 	// 该值仅在 RK_BT_STATE_SCAN_CHG_REMOTE_DEV(change_name=="MTU") 路径中被上报；
 	// 实测发现部分连接场景下未上报（仍为 0），此时直发、由底层 BlueZ 处理。
@@ -1317,11 +1317,20 @@ int GattServer::BtSendNotify(int attr_handle, char *data, int len) {
 		LOGW("BtSendNotify: len[%d] > att_mtu[%u], may be dropped by stack. "
 			 "APP should requestMtu() to enlarge.", len, att_mtu);
 	}
-
+	// auto t0 = std::chrono::steady_clock::now();
 	int ret = rk_ble_send_notify(LD_NET_CFG_NOTIFY_CHARACTERISTIC, data, len);
+	// auto t1 = std::chrono::steady_clock::now();
+    // LOGI("rk_ble_send_notify cost: %lld us", 
+    //      std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count());
+	
+	// 	rk_ble_send_notify 为同步 D-Bus 调用，单次耗时约等于当前协商的连接间隔
+	// （本项目实测/经验值 ~100ms），144B/包时吞吐约 1.4KB/s ——
+	// 这是 BLE 连接间隔时序的固有代价，而非 125KB/s 理论值（PHY 原始速率）的"缩水"。
+
 	LOGD("rk_ble_send_notify ret:%d, len:%d, att_mtu:%u", ret, len, att_mtu);
     return ret;
 }
+
 
 uint16_t GattServer::GetAttMtu(void) {
 	return bt_content_.ble_content.att_mtu;
