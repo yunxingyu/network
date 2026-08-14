@@ -368,3 +368,10 @@ int BusinessService::exec_handle(LDCtrlCmd::SetOpenLightInfo data) {
     }
     return -1;
 }
+
+int BusinessService::exec_handle(LDCtrlCmd::EdgeCutCtrl data) {
+    if (ctrl_handle_ptr_) {
+        return ctrl_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}

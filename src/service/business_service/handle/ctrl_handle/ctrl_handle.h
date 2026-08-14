@@ -55,6 +55,8 @@ public:
     int exec_handle(LDCtrlCmd::NestMowStart data);
     int exec_handle(LDCtrlCmd::NestMowStop data);
 
+    int exec_handle(LDCtrlCmd::EdgeCutCtrl data);
+
     /**
      * @brief 停止静默升级下载（当地图上传或OTA任务开始时调用）
      */

@@ -49,6 +49,7 @@ ParamMonitor<int> nest_cutter_level     {2};
 ParamMonitor<int> ui_lock_key           {0};
 ParamMonitor<int> grass_bag_in_position         {0};
 ParamMonitor<int> grass_shield_in_position      {0};
+ParamMonitor<int> edge_cut_status               {0};
 ParamMonitor<int> grass_collect_mow_count       {1};
 ParamMonitor<int> grass_collect_cutter_level    {3};
 ParamMonitor<int> grass_collect_mow_speed       {400};
@@ -304,7 +305,15 @@ void get_all_status(nlohmann::json& root_json) {
         json_temp["time"] = GetSystemTickMs();
         root_json.merge_patch({ {"grass_state", json_temp} });
     }
-    
+
+    {
+        edge_cut_status = CarrierIo::GetEdgeCutterArmStatus();
+        nlohmann::json json_temp;
+        json_temp["value"] = edge_cut_status();
+        json_temp["time"] = GetSystemTickMs();
+        root_json.merge_patch({ {"edge_cut_status", json_temp} });
+    }
+
     {
         nlohmann::json json_temp;
         json_temp["rtk_base_state"] = rtk_base_state();
@@ -496,6 +505,17 @@ void get_changed_status(nlohmann::json& root_json) {
             json_temp["grass_shield_in_position"] = grass_shield_in_position();
             json_temp["time"] = GetSystemTickMs();
             root_json.merge_patch({ {"grass_state", json_temp} });
+        }
+    }
+
+    {
+        edge_cut_status = CarrierIo::GetEdgeCutterArmStatus();
+        if (edge_cut_status) {
+            edge_cut_status.reset();
+            nlohmann::json json_temp;
+            json_temp["value"] = edge_cut_status();
+            json_temp["time"] = GetSystemTickMs();
+            root_json.merge_patch({ {"edge_cut_status", json_temp} });
         }
     }
 

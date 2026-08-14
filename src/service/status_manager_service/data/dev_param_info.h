@@ -66,6 +66,7 @@ extern ParamMonitor<int> rtk_base_state;            // RTK基站选择
 extern ParamMonitor<int> nrtk_base_sdk;             // NRTK基站厂商选择
 extern ParamMonitor<int> grass_bag_in_position;     // 集草框在位标志位
 extern ParamMonitor<int> grass_shield_in_position;  // 挡草板在位标志位
+extern ParamMonitor<int> edge_cut_status;           // 打边摆臂状态 1:展开 2:收回 0:异常
 extern ParamMonitor<int> grass_collect_mow_count;       // 集草模式割草次数
 extern ParamMonitor<int> grass_collect_cutter_level;    // 集草模式刀盘转速
 extern ParamMonitor<int> grass_collect_mow_speed;       // 集草模式行走速度

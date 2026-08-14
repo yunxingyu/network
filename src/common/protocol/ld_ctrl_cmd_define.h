@@ -65,7 +65,8 @@ REGISTER_PROTOCOL (
     CtlRtkBaseSet,
     ReqRtkBaseInfo,
     SyncPosition,
-    SetOpenLightInfo
+    SetOpenLightInfo,
+    EdgeCutCtrl
 )
 
 } // namespace name

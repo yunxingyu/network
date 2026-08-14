@@ -160,6 +160,15 @@ struct NestMowStop
     int data;
 };
 
+/**
+ * @brief 打边结构伸缩控制
+ */
+struct EdgeCutCtrl
+{
+    int edge_switch; // 打边摆臂开关 1:展开 2:收回
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(EdgeCutCtrl, edge_switch)
+
 }
 
 #pragma pack(pop)
