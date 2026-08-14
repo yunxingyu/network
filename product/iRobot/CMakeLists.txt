@@ -69,7 +69,7 @@ TARGET_COMPILE_DEFINITIONS(${PROJECT_NAME} PRIVATE IOT_PLATFORM_NAME=${IOT_PLATF
 TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC 
     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
     ${TOP_CMAKE_DIR}/network/src/utils/
-    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+    ${TOP_CMAKE_DIR}/third_party/nlohmann_json/include/
     # ${TOP_CMAKE_DIR}/network/src/component/ble/ble_sdk/include/
     ${TOP_CMAKE_DIR}/network/src/interface/
     ${TOP_CMAKE_DIR}/network/src/common/http/
@@ -111,7 +111,7 @@ SET(BTMG_LIB_A libshared-mainloop.a bluetooth-internal.a)
 
 set(LIB_SOURCES ${BTMG_LIB} ${BTMG_LIB_A})
 
-TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS} )
+TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
 
 if(BUILD_TEST)
 #################################################
@@ -143,8 +143,8 @@ FILE(GLOB_RECURSE TEST_HTTP_SRC_LIST
 ADD_EXECUTABLE(${PROJECT_NAME}_test_http ${TEST_HTTP_SRC_LIST})
 
 
-TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC 
-    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC
+    ${TOP_CMAKE_DIR}/third_party/nlohmann_json/include/
     ${TOP_CMAKE_DIR}/network/src/common/http/
 )
 

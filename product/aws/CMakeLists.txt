@@ -158,7 +158,7 @@ endif()
 TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC 
     ${TOP_CMAKE_DIR}/third_party/aws-crt-cpp/include/
     ${TOP_CMAKE_DIR}/network/src/utils/
-    ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+    ${TOP_CMAKE_DIR}/third_party/nlohmann_json/include/
     ${TOP_CMAKE_DIR}/network/src/interface/
     ${TOP_CMAKE_DIR}/network/src/common/http/
     ${TOP_CMAKE_DIR}/network/src/common/mqtt/
@@ -199,7 +199,7 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
 )
 
 
-TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS} )
+TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
 
 if(BUILD_TEST)
 #################################################
@@ -226,7 +226,7 @@ if(BUILD_TEST)
 # )
 # ADD_EXECUTABLE(${PROJECT_NAME}_test_http ${TEST_HTTP_SRC_LIST})
 # TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME}_test_http PUBLIC
-#     ${TOP_CMAKE_DIR}/network/src/utils/nlohmann_json/include/
+#     ${TOP_CMAKE_DIR}/third_party/nlohmann_json/include/
 #     ${TOP_CMAKE_DIR}/network/src/common/http/
 #     ${TOP_CMAKE_DIR}/libs/libmpc/include/
 # )
