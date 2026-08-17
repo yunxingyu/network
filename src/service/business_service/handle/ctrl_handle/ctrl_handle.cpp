@@ -662,7 +662,6 @@ int CtrlHandle::exec_handle(LDCtrlCmd::EdgeCutCtrl data) {
         LOGE("invalid edge_switch:%d", data.edge_switch);
         return -1;
     }
-    int value = data.edge_switch;
-    EventBusService::Instance()->SendEvent(EV_APP_SET_EDGE_CUT, &value, sizeof(value));
+    CarrierIo::SetEdgeCutterArm(data.edge_switch);
     return 1;
 }
