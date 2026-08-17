@@ -109,7 +109,8 @@ public:
     int exec_handle(LDCtrlCmd::ReqRtkBaseInfo data);
     int exec_handle(LDCtrlCmd::SyncPosition data);
     int exec_handle(LDCtrlCmd::SetOpenLightInfo data);
-    
+    int exec_handle(LDCtrlCmd::EdgeCutCtrl data);
+
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};
     std::shared_ptr<CtrlHandle> ctrl_handle_ptr_   {nullptr};

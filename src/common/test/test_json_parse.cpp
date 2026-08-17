@@ -865,6 +865,23 @@ TEST_F(ProtocolCovertJsonTest, SetOpenLightInfo_Normal) {
     EXPECT_EQ(result.light_switch, 1);
 }
 
+TEST_F(ProtocolCovertJsonTest, EdgeCutCtrl_Normal) {
+    EdgeCutCtrl result;
+    const char* json = R"({"edge_switch": 1})";
+    bool ok = converter.covert_to_protocol(
+        EU_IotCmd::IOT_CMD_CTRL_EDGE_CUT, json, std::strlen(json), result);
+    EXPECT_TRUE(ok);
+    EXPECT_EQ(result.edge_switch, 1);
+}
+
+TEST_F(ProtocolCovertJsonTest, EdgeCutCtrl_InvalidJson) {
+    EdgeCutCtrl result;
+    const char* json = "garbage";
+    bool ok = converter.covert_to_protocol(
+        EU_IotCmd::IOT_CMD_CTRL_EDGE_CUT, json, std::strlen(json), result);
+    EXPECT_FALSE(ok);
+}
+
 // ── DeviceConfig & NetConfig ────────────────────────────────────
 
 TEST_F(ProtocolCovertJsonTest, DeviceConfig_Normal) {

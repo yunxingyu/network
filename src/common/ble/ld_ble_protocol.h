@@ -79,6 +79,7 @@ typedef enum {
     LD_BLE_CMD_REQ_RTK_BASE_INFO            = 0x1F,     // 请求RTK基站信息
     LD_BLE_CMD_CTL_RTK_BASE_SET             = 0x20,     // RTK基站设置
     LD_BLE_CMD_CTL_OPEN_LIGHT_SET           = 0x21,     // 补光灯开关设置
+    LD_BLE_CMD_CTL_EDGE_CUT                 = 0x22,     // 打边摆臂伸缩控制
 
     LD_BLE_CMD_BUILD_MAPPING                = 0x30,     // 建图指令
     LD_BLE_CMD_BUILD_FORBID                 = 0x31,     // 禁区指令
@@ -187,6 +188,7 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_CTL_RTK_BASE_SET,         Protocol::EU_IotCmd::IOT_CMD_CTL_RTK_BASE_SET},
     {LdBleByteCmd::LD_BLE_CMD_REQ_RTK_BASE_INFO,        Protocol::EU_IotCmd::IOT_CMD_REQ_RTK_BASE_INFO},
     {LdBleByteCmd::LD_BLE_CMD_CTL_OPEN_LIGHT_SET,       Protocol::EU_IotCmd::IOT_CMD_SET_OPEN_LIGHT_INFO},
+    {LdBleByteCmd::LD_BLE_CMD_CTL_EDGE_CUT,             Protocol::EU_IotCmd::IOT_CMD_CTRL_EDGE_CUT},
 };
 
 struct LDBleData {

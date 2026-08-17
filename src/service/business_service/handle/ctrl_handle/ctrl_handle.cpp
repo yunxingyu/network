@@ -651,7 +651,17 @@ int CtrlHandle::exec_handle(LDCtrlCmd::MowRemote data) {
     if (bret) {
         LOGD("------------CtrlHandle MowRemote SendEvent EV_REMOTE_CTRL_CMD---------------");
         EventBusService::Instance()->SendEvent(EV_REMOTE_CTRL_CMD);//发送事件让机器进入遥控状态；
-        DevModelStatus::mow_remote_flag = true;   
+        DevModelStatus::mow_remote_flag = true;
     }
+    return 1;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::EdgeCutCtrl data) {
+    LOGD("CtrlHandle EdgeCutCtrl ... edge_switch:%d", data.edge_switch);
+    if (data.edge_switch != 1 && data.edge_switch != 2) {
+        LOGE("invalid edge_switch:%d", data.edge_switch);
+        return -1;
+    }
+    CarrierIo::SetEdgeCutterArm(data.edge_switch);
     return 1;
 }
