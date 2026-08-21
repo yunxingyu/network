@@ -336,24 +336,33 @@ int ParamHandle::exec_handle(LDCtrlCmd::VoiceSet &data) {
         }
 
         if (VoiceVerCompare(data)) {
-            voice_file_config(data.english_name + '_' + data.sex); // 更新语音包
-            if (SwitchVoice(data))                                 // 版本相同则直接切换，
-            {
+            // 版本相同，本地包已就绪，直接用 MUSIC_PATH 里的包切换。
+            // 不能调 voice_file_config：它会先删本地包、再从 /tmp/mowpack_tmp/voice_pack.bin 恢复，导致切换失败或播错语音
+            if (SwitchVoice(data)) {
                 DevParamInfo::music_cfg_change = true;
                 return 1;
             }
-            // 切失败则继续下载
+            LOGE("switch local voice pack failed, fallback to download");
+            // 本地包缺失/损坏则继续下载重建
         }
         ret = aws_s3_download_voice(data); // 可能会阻塞
     }
     if (ret == 0) {
-        voice_file_config(data.english_name + '_' + data.sex); // 更新语音包
-        EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS); // 发送UI “下载完成”屏显
-        if (SwitchVoice(data))  // 修改配置文件                                                    // 下载成功则切换
+        if (voice_file_config(data.english_name + '_' + data.sex) != 1) { // 安装新下载的语音包
+            LOGE("voice file config failed");
+            DevParamInfo::voice_status = "failed";
+            DevParamInfo::voice_progress = 0;
+            return -1;
+        }
+        if (SwitchVoice(data)) // 修改配置文件 // 安装成功则切换
         {
+            EventBusService::Instance()->SendEvent(EV_FIRMWARE_UPGRADE_DOWNLOAD_SUCCESS); // 发送UI “下载完成”屏显
             DevParamInfo::music_cfg_change = true;
             return 1;
         }
+        LOGE("download ok but switch voice failed");
+        DevParamInfo::voice_status = "failed";
+        DevParamInfo::voice_progress = 0;
     }
     return -1;
 }
@@ -406,11 +415,19 @@ bool ParamHandle::SwitchVoice(LDCtrlCmd::VoiceSet &newdata) {
                 LOGD("set_music_name:%s, file_path:%s", entry->d_name, file_path);
 
                 FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
+                fs::create_directories(TMP_MUSIC_PATH); // /tmp 为 tmpfs，开机后可能无此目录，tar 前先创建
 
                 char command[1024] = {0};
                 snprintf(command, sizeof(command), "tar -zxf %s -C %s", file_path, TMP_MUSIC_PATH);
                 LOGD("%s", command);
-                system(command);
+                int rett = system(command);
+                LOGD("SwitchVoice. cmd:[%s] ret:[%d]", command, rett);
+                if (rett != 0) {
+                    // 解压失败（本地包损坏），清理残留，返回失败让上层走下载重建
+                    LOGE("tar extract voice pack failed, ret:[%d]", rett);
+                    FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
+                    break;
+                }
                 bret = true;
                 break;
             }
@@ -488,6 +505,12 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
     // MD5校验
     MD5 md5_t;
     char *md5out = md5_t.digestFile(str_voice_down_file.c_str());
+    if (md5out == nullptr || data.music_md5.empty()) {
+        LOGE("md5 check failed, md5out:%p, music_md5:[%s]", (void *)md5out, data.music_md5.c_str());
+        DevParamInfo::voice_status = "md5_error";
+        DevParamInfo::voice_progress = 0;
+        return -1;
+    }
 
     if(strcmp(md5out, data.music_md5.c_str()) != 0){
         LOGE("voice download md5 check failed");
@@ -500,42 +523,32 @@ int ParamHandle::aws_s3_download_voice(LDCtrlCmd::VoiceSet& data)
 
 int ParamHandle::voice_file_config(const std::string& download_music_name)
 {
-    try{ 
-        // std::string strTTT = MUSIC_PATH + std::string("/") + download_music_name;
-        // if(fs::exists(strTTT)){
-        //     fs::remove_all(strTTT);  // 移除老的语音包
-        // }
-        // FileUtils::RemoveAllFile(TMP_MUSIC_PATH);
-
+    const std::string download_file_path  = "/tmp/mowpack_tmp/voice_pack.bin";
+    if (!fs::exists(download_file_path)) {
+        LOGE("voice pack not exist:[%s]", download_file_path.c_str());
+        DevParamInfo::voice_status = "failed";
+        DevParamInfo::voice_progress = 0;
+        return -1;
+    }
+    try{
         std::string fileToRemove = MUSIC_PATH + std::string("/") + download_music_name;
         if (fs::exists(fileToRemove)) {
             if (!fs::remove(fileToRemove)) {
                 LOGE("fs::remove:[%s] error ... ", fileToRemove.c_str());
             }
         }
-        fs::remove_all(TMP_MUSIC_PATH);
 
-        const std::string download_file_path  = "/tmp/mowpack_tmp/voice_pack.bin";
-        // 2. 更新语音包
+        // 用新下载的包替换 MUSIC_PATH 里的旧包（解压到 /tmp/music 由 SwitchVoice 统一做，这里不重复解）
         char command[512] = {0};
-        snprintf(command, sizeof(command), "chmod -R 777 %s", download_file_path.c_str());
-        //LOGD("voice_file_config. cmd:[%s]", command);
+        snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_PATH, download_music_name.c_str());
         int rett = system(command);
         LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
-        memset(command, 0, sizeof(command));
-        snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_PATH, download_music_name.c_str());
-        LOGD("%s", command);
-        rett = system(command);
-        LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
-        // memset(command, 0, sizeof(command));
-        // snprintf(command, sizeof(command), "cp %s %s/%s", download_file_path.c_str(), MUSIC_DEFAULT_PATH, music_name[music_package].c_str());
-        // LOGD("%s", command);
-        // system(command);
-        memset(command, 0, sizeof(command));
-        snprintf(command, sizeof(command), "tar -zxf %s -C %s", download_file_path.c_str(), TMP_MUSIC_PATH);
-        //LOGD("%s", command);
-        rett = system(command);
-        LOGD("voice_file_config. cmd:[%s] ret:[%d]", command, rett);
+        if (rett != 0) {
+            LOGE("copy voice pack failed");
+            DevParamInfo::voice_status = "failed";
+            DevParamInfo::voice_progress = 0;
+            return -1;
+        }
     }
     catch (const fs::filesystem_error& e)
     {
