@@ -1,0 +1,176 @@
+# =============================================================================
+# remote_stream 推流节点配置
+# 设备路径: /userdata/mp_data/remote_stream.yaml
+#
+# 该文件是推流节点配置的唯一真源（与割草机业务配置 mowpack_config.json 解耦，
+# 不受 ShmCfg 128 字节 string 槽截断、task_manager 周期性 dump 覆盖影响）。
+#
+# 用法: 把本模板拷到设备 /userdata/mp_data/remote_stream.yaml 并填入实际值。
+#       文件不存在 / 损坏 → remote_stream 启动报错退出（不迁移、不兜底默认值）。
+#       改动后下一秒自动热加载（运行时可变字段：remote_transport_type / enable /
+#       agora_token / agora_license / agora_rtm_token / audio_enable / audio_volume / kvs_session_token）。
+#       视频分辨率 / fps 等需后端重建生效（改 enable 或 transport_type 触发重启）。
+# =============================================================================
+
+# ---- 顶层 ----
+# 传输后端: agora | kvs | p2p | self_webrtc | zego
+remote_transport_type: agora
+# 设备 SN：KVS STS / Agora token 拉取时的鉴权标识（verification_token = md5(sn+ts)+ts）。
+# 宿主注入（MachineInfo::dev_sn）优先；未注入时读此值（CBB 独立部署用）。
+sn: ""
+# 推流总开关
+enable: false
+# 日志级别 0=DEBUG 1=INFO 2=WARN 3=ERROR
+log_level: 1
+# 无客户端超时自动停推（秒）：0=禁用，>0=连续无观看者的时长超过此值后自动写 enable=false 并停推。
+# 避免客户端断开后设备长连云网浪费在线费用。后端重建（切换 transport 或 App 重新 start）时清除计时。
+no_client_timeout_sec: 10
+
+# ---- 视频（厂商无关）----
+video_width: 544
+video_height: 640
+video_fps: 25
+# 约 1 Mbps，适用于 544x640
+video_bitrate_bps: 1000000
+# 25fps 下约 2 秒一个关键帧
+video_gop: 50
+# 双摄合并（rk3576 / mr527）：取左+右两路合成单帧。rk3576=bit1(左)+bit0(右)、RGA 旋转；
+# mr527=bit1(左中)+bit2(右中)、carrier G2D 已旋转。开启后实际编码分辨率以源为准（覆盖上方 width/height）。
+# 属"后端重建生效"字段：改值后需触发重建（切换 enable 或 remote_transport_type）。
+# 画布 ~2× 像素，建议同时把 video_bitrate_bps 翻倍（1M→2M）。条件不满足会回落单路。
+video_merge_enable: false
+# L1 重叠交叉淡入（rk3576/mr527，merge_enable=true 时生效）：两路重叠区按列 alpha 从 1→0
+# 渐变叠加，合成一张无缝 panorama（视角居中、去掉重影硬缝）。重叠宽 O 单位像素（旋转后坐标系），
+# 代码会向上取整到 16 的倍数（保编码器 stride 对齐），故建议直接填 16 的倍数（如 192/256/320）。
+# 0=不融合（硬拼接 1280×544）；>0 输出宽 = 1280-O（更窄、更省带宽）。需设备实测标定：
+# 抓两路静态帧看同一物体横向错位量即 O；视差大时重叠带会重影，必要时升级 L2 特征对齐。
+video_merge_overlap_px: 0
+# 右路相对左路的垂直偏移（+向下，补偿两路俯仰/上下错位），单位像素。0=不补偿。
+video_merge_vshift_px: 0
+# L2 差分门控融合（rk3576/mr527，merge_enable=true 时生效；开启后忽略 overlap_px）：
+# 启动时用 OpenCV ORB+RANSAC 自动标定两路 homography（缓存到进程退出），每帧把右路 warp 对齐
+# 到左路坐标系，逐像素比 |左-warp右|：吻合处（地面/远景）按 0.5 均值融合去噪，偏移大处（近景）
+# 自动退回纯左路 → 消除近景重影/分裂。输出单幅居中 640×544。
+# 标定失败（低纹理草地）自动回落单路。需设备部署 libopencv_*.so（见部署文档）。
+# mr527 注意：cedar 暂不可用时走 x264 软编，L2 的 warp 叠加软编 CPU 偏高，必要时只用 L1。
+video_merge_align: false
+# L2 差分门限（亮度差，≥此值的像素退回纯左路）。越小→越激进退左路（更稳、去噪少）；越大→越融合
+# （去噪强，但近景可能轻微重影）。建议 20~40，设备实测定。
+video_merge_align_thresh: 30
+
+# ---- 音频 / 单向语音播放（厂商无关）----
+audio_enable: true
+audio_sample_rate: 48000
+audio_channels: 1
+# 软件音量 0-100，运行时可调
+audio_volume: 80
+# ALSA 设备名（可填 hw:X,Y / dmix / default）
+audio_device: "default"
+
+# ---- Agora 后端（remote_transport_type=agora）----
+# App ID（须后台已开通 P2P 能力才能用 lan_accelerate；
+# 注：换 appid 须配套重签 agora_token / 重绑 agora_license，三者必须一套；appid 不支持热加载，改后须重启推流进程。
+agora_app_id: ""
+agora_channel: "mga_remote_view"
+agora_uid: 0
+# ── Token 鉴权（二选一）──
+# 融合模式（推荐）：agora_token 同时用于 RTC joinChannel 和 RTM login
+# 拆分模式（兼容旧版）：agora_rtc_token（RTC）+ agora_rtm_token（RTM）各自独立
+# 优先级：拆分字段 > 融合字段。agora_rtc_token 非空则 RTC 用它，否则 fallback 到 agora_token
+agora_token: ""
+agora_rtc_token: ""
+# Pull 模式：token 服务地址（POST 获取 AccessToken2，如 http://host:port/api/dev/device/rtm/token）。
+# 配置后启动即拉取新 token（覆盖 yaml 旧值）；留空则 Push 模式（token 由 IoT 下发到 agora_token）。
+# ⚠️ 与 kvs_credential_url 同理：本字段只在启动 Load 时读取，修改后须重启进程。
+agora_token_server_url: ""
+# RTSA 商用授权码（32 字符），试用期为空
+agora_license: ""
+# SDK 日志目录
+agora_sdk_log_dir: "io.agora.rtc_sdk"
+# 区域码位掩码，4294967295 = 0xFFFFFFFF = 全球
+agora_area_code: 4294967295
+# BWE 码率范围（bps），声网按网络自动调整
+agora_bwe_min_bps: 100000
+agora_bwe_max_bps: 3000000
+agora_bwe_start_bps: 1000000
+# SDK 抖动缓冲 + PLC，弱网改善断音
+agora_audio_jitter_buffer: true
+# SDK 是否解码下行音频为 PCM（诊断开关）
+agora_audio_decode: true
+# P2P/局域网直连开关(per-connection)。true + 对端(App 私参 rtc.lan_accelerate_enable=true)也开 + 同 LAN + 频道仅 2 人 → P2P 直连；
+# 否则回落 VOS(声网云通道)。需 appid 后台开通 P2P。当前连接类型看设备 on_rtc_stats 日志 lan_accelerate_state(true=P2P)。
+agora_lan_accelerate: true
+# RTM 遥控通道（Web→设备跨网遥控）。Web SDK 4.x 不支持 RTC data stream 发送，
+# 跨网遥控改走 RTM：Web agora-rtm-sdk 发 → 设备 RTSA on_rtm_data 收 → OnControlMessage。
+# rtm_uid ≤64B（如设备 SN），空则不启 RTM 遥控（仅视频）。
+# Token 优先级：agora_rtm_token > agora_token(融合fallback)。RTM 鉴权未开则留空。
+agora_rtm_uid: ""
+agora_rtm_token: ""
+
+# ---- KVS 后端（remote_transport_type=kvs）----
+# KVS STS 临时凭证接口地址（测试环境）
+kvs_credential_url: "http://61.144.189.143:21489/api/dev/device/kvs/webrtc/credentials"
+kvs_access_key: ""
+kvs_secret_key: ""
+# AWS 临时会话 token（短期凭证才需，可空）
+kvs_session_token: ""
+kvs_region: "us-east-1"
+kvs_channel_name: ""
+kvs_cognito_pool_id: ""
+kvs_iot_endpoint: ""
+kvs_iot_role_alias: ""
+kvs_iot_cert_path: ""
+kvs_iot_private_key_path: ""
+kvs_iot_ca_cert_path: ""
+kvs_enable_turn: true
+kvs_enable_twcc: true
+kvs_max_bitrate_bps: 2000000
+kvs_min_bitrate_bps: 100000
+kvs_start_bitrate_bps: 1000000
+
+# ---- 自研 WebRTC 后端（remote_transport_type=p2p / self_webrtc）----
+# p2p（局域网）：设备内嵌 HTTP 信令端口，App 直连设备 IP
+webrtc_listen_port: 8080
+# mDNS 广播发现（预留，依赖 avahi，默认关）
+webrtc_enable_mdns: false
+# 以下主要跨网 self_webrtc 才需；局域网 p2p 留空（仅 host candidate 直连）
+# 信令服务器（已部署：signal.makerzoon.com，nginx WSS 反代）
+webrtc_signaling_url: "wss://signal.makerzoon.com/ws"
+# 设备标识=信令房间号；必填，且 viewer 端必须填同一个值
+webrtc_device_id: ""
+# 静态 STUN（跨网 srflx 打洞）；TURN relay 动态凭证(/ice-servers)待下一轮接入
+webrtc_stun_url: "stun:turn.makerzoon.com:3478"
+webrtc_turn_url: ""
+webrtc_turn_username: ""
+webrtc_turn_credential: ""
+# 遥控界面 web 资源根目录，空 = 用 <可执行目录>/web（设备托管 remote_control.html）
+webrtc_web_root: ""
+
+# ---- Zego 后端（remote_transport_type=zego）----
+# 鉴权（基础音视频不需要 License 文件）：
+#   - AppSign 鉴权：zego_app_sign 非空
+#   - Token 鉴权：zego_token 非空（2.17.3+ 官方推荐，服务端签发）
+#   - License 鉴权：zego_license 非空（仅 License 鉴权收费功能需要，在线鉴权获取）
+# ⚠️ app_sign 与 token 二选一，绝不同时配置：Zego 官方明确两种鉴权互斥，混用实测导致
+#   SDK 登录静默挂起（不回调不报错）并污染其状态缓存，后续所有引擎启动都登录失败。
+#   两者都配时代码按 Token 鉴权处理（忽略 app_sign）。两者均为空则 Init 报错。
+zego_app_id: ""
+zego_app_sign: ""
+# 临时 token（ZegoRoomConfig.token）；空=AppSign 鉴权
+zego_token: ""
+# License 鉴权串：仅计费功能需要；setLicense 仅 createEngine 前生效，变更需引擎重建
+zego_license: ""
+# 房间 ID：App 与设备登录同一房间。
+# 量产约定：复用设备 SN（观看端 / Token 服务同约定，天然按设备隔离）；
+# 留空 = 自动用 sn（代码回落）。仅 [0-9A-Za-z_-]，≤128B（与 Web 互通禁用 %）。
+zego_room_id: ""
+# 推流 streamID（仅 [0-9A-Za-z-_]，<256B）；空则自动生成 "mower_" + sn（每设备唯一）
+zego_stream_id: ""
+# SDK 日志/状态目录（SDK 状态缓存也在此，会跨进程共享）。必须指向持久且空间充足的分区：
+# 根文件系统 overlay 仅 60MB，SDK 日志轮转（默认 5MB×3）会打爆；且留空时 SDK 落
+# /root/zegolog，与其他使用 Zego 的进程（如官方示例）共享状态缓存会互相污染。
+zego_sdk_log_dir: "/userdata/mp_data/zegolog"
+# Pull 模式：token 服务地址（POST {"sn","verification_token"}，约定同 agora_token_server_url）。
+# 配置后启动即拉取；留空则 Push 模式（token 由 IoT 下发到 zego_token）。
+# 热加载：非空值修改后 Reload 生效（同 agora_token_server_url）。
+zego_token_server_url: ""
