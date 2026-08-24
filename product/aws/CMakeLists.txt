@@ -46,6 +46,11 @@ if(PLATFORM_NAME STREQUAL "mr527")
     endif()
 endif()
 
+# ── remote_stream CBB 静态库（源码拷贝方式集成，仅编 rs_core，不编独立可执行）──
+set(RS_BUILD_EXECUTABLE OFF CACHE BOOL "Disable standalone executable" FORCE)
+add_subdirectory(${TOP_CMAKE_DIR}/network/src/common/remote_stream
+    ${CMAKE_CURRENT_BINARY_DIR}/remote_stream)
+
 FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/interface/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/common/http/*.cpp"
@@ -83,8 +88,11 @@ FILE(GLOB_RECURSE SRC_LIST
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/lidar_data_collection_cloud_handle/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/service/event_service/*.cpp"
+    "${TOP_CMAKE_DIR}/network/src/service/remote_stream_service/*.cpp"
     "${TOP_CMAKE_DIR}/network/src/main.cpp"
 )
+
+# ── remote_stream 已编译为 rs_core 静态库，链接时 --whole-archive 强制拉入后端自注册代码 ──
 
 #对蓝牙平台进行判断
 IF(NOT DEFINED PLATFORM_rk3576)
@@ -115,6 +123,10 @@ elseif(PLATFORM_mr527)
 endif()
 
 ADD_EXECUTABLE(${PROJECT_NAME} ${SRC_LIST} ${BLE_SRC_LIST})
+
+# ★ rs_core 静态库（--whole-archive 强制拉入后端自注册代码）
+target_link_libraries(${PROJECT_NAME} PRIVATE
+    -Wl,--whole-archive rs_core -Wl,--no-whole-archive)
 
 if(PLATFORM_rk3576)
     TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
@@ -195,11 +207,48 @@ TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/rtk_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/handle/lidar_data_collection_cloud_handle/
     ${TOP_CMAKE_DIR}/network/src/service/cloud_file_service/interface/
+    ${TOP_CMAKE_DIR}/network/src/service/remote_stream_service/
     ${TOP_CMAKE_DIR}/network/src/service/event_service/
 )
 
+# OpenCV 路径（rs_core 为静态库，其链接目录不传播 → iot 需显式设置）
+if(NOT OPENCV_DIR)
+    set(OPENCV_DIR ${CMAKE_SOURCE_DIR}/third_party/opencv-4.8.0)
+endif()
 
-TARGET_LINK_LIBRARIES(${PROJECT_NAME} mpc curl ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS})
+# ★ rs_core PUBLIC include/ 自动传播；PRIVATE src/ + 平台头需显式添加（旧 service → RsDaemon 后删除）
+TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PRIVATE
+    ${TOP_CMAKE_DIR}/network/src/common/remote_stream/include
+    ${TOP_CMAKE_DIR}/network/src/common/remote_stream/src)
+if(PLATFORM_rk3576)
+    TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PRIVATE
+        ${CMAKE_SYSROOT}/usr/include/rockchip ${CMAKE_SYSROOT}/usr/include/rga)
+endif()
+# remote_stream 需要的库搜索路径（rs_core 为静态库，link 依赖需显式传播到 iot）
+foreach(_rs_ldir ${RS_TRANSPORT_LINKDIRS})
+    target_link_directories(${PROJECT_NAME} PRIVATE ${_rs_ldir})
+endforeach()
+if(NOT PLATFORM_NAME STREQUAL "host")
+    target_link_directories(${PROJECT_NAME} PRIVATE ${YAML_CPP_DIR}/lib/${PLATFORM_NAME})
+endif()
+if(RS_OPENCV_NEEDED)
+    target_link_directories(${PROJECT_NAME} PRIVATE ${OPENCV_DIR}/lib/${PLATFORM_NAME})
+endif()
+if(PLATFORM_mr527 AND MR527_USE_CEDAR_ENCODER)
+    target_link_directories(${PROJECT_NAME} PRIVATE ${CEDAR_DIR}/lib)
+elseif(PLATFORM_mr527 AND NOT MR527_USE_CEDAR_ENCODER)
+    target_link_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/remote_stream/src/video/mr527/x264/lib)
+endif()
+
+TARGET_LINK_LIBRARIES(${PROJECT_NAME} PRIVATE
+    mpc curl ssl crypto nghttp2 wolfssl ${COMMON_LIB} ${LIB_SOURCES} ${DEP_AWS_LIBS}
+    # remote_stream 依赖
+    ${RS_ENCODER_LIBS}
+    ${RS_AUDIO_LIBS}
+    ${RS_OPENCV_LIBS}
+    ${RS_TRANSPORT_LIBS}
+    ${YAML_LIB}
+)
 
 if(BUILD_TEST)
 #################################################
@@ -267,3 +316,89 @@ IF (UNIX)
         )
     endif(BUILD_DEBUG)
 ENDIF (UNIX)
+
+# =====================================================================
+# remote_stream POST_BUILD: 部署 .so 和配置文件到输出目录
+# =====================================================================
+# MR527 cedar 硬编码 .so 部署
+if(PLATFORM_mr527 AND MR527_USE_CEDAR_ENCODER)
+    add_custom_command(TARGET ${PROJECTNAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CEDAR_DIR}/lib/libvencoder.so ${LIBRARY_OUTPUT_PATH}
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CEDAR_DIR}/lib/libcdc_base.so ${LIBRARY_OUTPUT_PATH}
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CEDAR_DIR}/lib/libMemAdapter.so ${LIBRARY_OUTPUT_PATH}
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CEDAR_DIR}/lib/libvenc_base.so ${LIBRARY_OUTPUT_PATH}
+    )
+endif()
+
+# OpenCV .so 部署（rk3576 / mr527 L2 双摄融合）
+if(RS_OPENCV_NEEDED)
+    foreach(_so ${RS_OPENCV_SO_NAMES})
+        add_custom_command(TARGET ${PROJECTNAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${OPENCV_DIR}/lib/${PLATFORM_NAME}/${_so} ${LIBRARY_OUTPUT_PATH}/
+        )
+    endforeach()
+endif()
+
+# Agora SDK .so 部署
+if(ENABLE_TRANSPORT_AGORA)
+    set(AGORA_SO_PATH ${AGORA_DIR}/lib/${AGORA_ARCH}/libagora-rtc-sdk.so)
+    if(EXISTS ${AGORA_SO_PATH})
+        add_custom_command(TARGET ${PROJECTNAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${AGORA_SO_PATH} ${LIBRARY_OUTPUT_PATH}/
+        )
+    endif()
+endif()
+
+# Zego SDK .so 部署（remote_stream/src/transport/zego/lib/<arch>，与 KVS 同模式随模块管理）。
+# 注意：路径在此自包含计算（不依赖 remote_stream 子目录作用域变量——
+# 子目录普通变量不会向父级传播，AGORA_DIR/AGORA_ARCH 同理，Agora 块待修）。
+if(ENABLE_TRANSPORT_ZEGO)
+    if(PLATFORM_NAME STREQUAL "host")
+        set(ZEGO_ARCH x86_64)
+    else()
+        set(ZEGO_ARCH aarch64)
+    endif()
+    set(ZEGO_SO_PATH ${TOP_CMAKE_DIR}/network/src/common/remote_stream/src/transport/zego/lib/${ZEGO_ARCH}/libZegoExpressEngine.so)
+    if(EXISTS ${ZEGO_SO_PATH})
+        add_custom_command(TARGET ${PROJECTNAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${ZEGO_SO_PATH} ${LIBRARY_OUTPUT_PATH}/
+        )
+    endif()
+endif()
+
+# libdatachannel .so + OpenSSL 3 部署（WebRTC）
+if(ENABLE_TRANSPORT_WEBRTC)
+    set(WEBRTC_REAL_SO ${WEBRTC_DIR}/lib/${WEBRTC_ARCH}/libdatachannel.so.0.24.5)
+    if(EXISTS ${WEBRTC_REAL_SO})
+        add_custom_command(TARGET ${PROJECTNAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${WEBRTC_REAL_SO} ${LIBRARY_OUTPUT_PATH}/libdatachannel.so.0.24
+            COMMAND ${CMAKE_COMMAND} -E rm -f ${LIBRARY_OUTPUT_PATH}/libdatachannel.so
+        )
+    endif()
+    if(PLATFORM_mr527)
+        set(OPENSSL3_DIR ${TOP_CMAKE_DIR}/third_party/openssl/lib/mr527)
+        foreach(_ssl_lib libssl.so.3 libcrypto.so.3)
+            if(EXISTS ${OPENSSL3_DIR}/${_ssl_lib})
+                add_custom_command(TARGET ${PROJECTNAME} POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        ${OPENSSL3_DIR}/${_ssl_lib} ${LIBRARY_OUTPUT_PATH}/
+                )
+            endif()
+        endforeach()
+    endif()
+endif()
+
+# remote_stream.yaml 配置模板
+add_custom_command(TARGET ${PROJECTNAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${TOP_CMAKE_DIR}/network/src/common/remote_stream/config/remote_stream.yaml
+        ${EXECUTABLE_OUTPUT_PATH}/remote_stream.yaml
+)

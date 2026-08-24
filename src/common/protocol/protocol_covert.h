@@ -102,7 +102,8 @@ public:
             {EU_IotCmd::IOT_CMD_CONFIG_NET_CONFIG, COVERT_FUN(NetConfig)},
 
             {EU_IotCmd::IOT_CMD_NEST_MOW_START, COVERT_FUN(NestMowStart)},
-            {EU_IotCmd::IOT_CMD_NEST_MOW_STOP, COVERT_FUN(NestMowStop)}            
+            {EU_IotCmd::IOT_CMD_NEST_MOW_STOP, COVERT_FUN(NestMowStop)},
+            {EU_IotCmd::IOT_CMD_CTRL_REMOTE_STREAM, COVERT_FUN(RemoteStream)}
         };
     }
 

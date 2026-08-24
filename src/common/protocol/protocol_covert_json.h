@@ -766,6 +766,11 @@ public:
         JSON_TO_PROTOCOL(protocol_data, data, len)
         return true;
     }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, RemoteStream &protocol_data) {
+        LOGD("RemoteStream cmd:%d[0x%x] recv msg: [%s] len:%d ...", static_cast<int>(cmd), static_cast<int>(cmd), data, len);
+        JSON_TO_PROTOCOL(protocol_data, data, len)
+    }
 };
 
 }

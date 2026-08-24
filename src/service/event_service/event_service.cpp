@@ -18,6 +18,7 @@
 #include "time_uuid.h"
 #include "ld_ble_protocol.h"
 #include "model_manager.h"
+#include "app/app_config.h"
 #include "network_config.h"
 #include "map_status.h"
 #include "ble_file_transfer.h"
@@ -41,6 +42,31 @@
 #include "lidar_data_collection_cloud_handle.h"
 #include <future>
 namespace fs = std::filesystem;
+
+// remote_stream 配置文件路径（与 app_config.cpp 内 kRemoteStreamConfigFile 一致）
+static constexpr const char* kRemoteStreamConfigFile = "/userdata/mp_data/remote_stream.yaml";
+
+/// 根据 IoT 下发的 JSON 构建仅改 transport/enable 的 AppConfig，其余字段从 yaml 现状读回
+static remote_stream::AppConfig BuildCfgFromCmd(const nlohmann::json& j) {
+  remote_stream::AppConfig cfg;
+  cfg.Load();  // 先加载当前完整配置，保留 token/license 等非控制字段
+
+  std::string action = j.value("action", "");
+  if (action == "switch") {
+    std::string transport = j.value("transport", "");
+    if (!transport.empty()) cfg.transport_type = transport;
+    cfg.enable = true;
+  } else if (action == "start") {
+    cfg.enable = true;
+  } else if (action == "stop") {
+    cfg.enable = false;
+  }
+  // 指令 req_id 回显（瞬态）：新后端 Init 完成后随 remote_stream_state 上报，
+  // 前端一键连接据此精确确认「哪一条指令」切换完成（见 stream_pipeline.cpp ReportState）
+  cfg.ctl_req_id = j.value("req_id", "");
+  // query 不改 yaml，仅触发状态上报
+  return cfg;
+}
 
 EventBusService::EventBusService() {
     // 初始化事件列表
@@ -128,14 +154,16 @@ EventBusService::EventBusService() {
         {EV_UPDATE_TRACK_POINT, std::bind(&EventBusService::ev_update_track_point_handle, this, std::placeholders::_1)},
         {EV_WORK_MODE_CHANGE, std::bind(&EventBusService::ev_work_mode_change_handle, this, std::placeholders::_1)},
         {EV_UPDATE_RTK_BASE_INFO, std::bind(&EventBusService::ev_update_rtk_base_info_handle, this, std::placeholders::_1)},
-        {EV_NAVI_DUMP_GRASS_REMOVE_EID, std::bind(&EventBusService::ev_navi_dump_grass_remove_eid_handle, this, std::placeholders::_1)},   
-        {EV_LDSLAM_RELOC_PT_LACK, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
-        {EV_LDSLAM_QUAL_INIT_FAIL, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
-        {EV_LDSLAM_MAP_STATUS_ERR, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
-        {EV_LDSLAM_SENSOR_LIDAR_LESS, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)}, 
-        {EV_ERROR_LIDAR_FAILURE_TIMEOUT, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)}, 
+        {EV_NAVI_DUMP_GRASS_REMOVE_EID, std::bind(&EventBusService::ev_navi_dump_grass_remove_eid_handle, this, std::placeholders::_1)},
+        {EV_LDSLAM_RELOC_PT_LACK, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
+        {EV_LDSLAM_QUAL_INIT_FAIL, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
+        {EV_LDSLAM_MAP_STATUS_ERR, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
+        {EV_LDSLAM_SENSOR_LIDAR_LESS, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
+        {EV_ERROR_LIDAR_FAILURE_TIMEOUT, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
         {EV_NAVI_DUMP_GRASS_DISABLE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_disable_region_handle, this, std::placeholders::_1)},
-        {EV_NAVI_DUMP_GRASS_REMOVE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_remove_region_handle, this, std::placeholders::_1)}
+        {EV_NAVI_DUMP_GRASS_REMOVE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_remove_region_handle, this, std::placeholders::_1)},
+        {EV_REMOTE_STREAM_STATE, std::bind(&EventBusService::ev_remote_stream_state_handle, this, std::placeholders::_1)},
+        {EV_REMOTE_STREAM_CTL, std::bind(&EventBusService::ev_remote_stream_ctl_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -1177,9 +1205,53 @@ void EventBusService::ev_navi_dump_grass_remove_eid_handle(EvMsg& msg) {
                 ++target_element;
             }
         }
-        j = map_area_info; 
+        j = map_area_info;
         LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
-        RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
+        RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
+    }
+}
+
+void EventBusService::ev_remote_stream_state_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_remote_stream_state_handle");
+    if (msg.data_len > 0) {
+        std::string str(reinterpret_cast<const char*>(msg.data), msg.data_len);
+        try {
+            nlohmann::json j = nlohmann::json::parse(str);
+            LOGD("remote_stream_state: %s", j.dump().c_str());
+            DevModelStatus::remote_stream_state = j;
+        } catch (const nlohmann::json::parse_error& e) {
+            LOGE("ev_remote_stream_state_handle JSON parse error: %s", e.what());
+        }
+    }
+}
+
+void EventBusService::ev_remote_stream_ctl_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_remote_stream_ctl_handle");
+    if (msg.data_len <= 0) return;
+
+    std::string str(reinterpret_cast<const char*>(msg.data), msg.data_len);
+    try {
+        auto j = nlohmann::json::parse(str);
+        std::string action = j.value("action", "");
+        LOGI("收到 IoT 推流指令: action=%s transport=%s req_id=%s",
+             action.c_str(), j.value("transport", "").c_str(), j.value("req_id", "").c_str());
+
+        if (action == "query") {
+            // query 不改 yaml，仅触发状态上报（pipeline 已有 OnConnected 等上报）
+            LOGI("query 指令：仅触发状态上报，不修改配置");
+            return;
+        }
+
+        // switch / start / stop：落 yaml 持久化，RemoteStreamService::PollingLoop 下轮 Reload 自然执行
+        remote_stream::AppConfig new_cfg = BuildCfgFromCmd(j);
+        if (remote_stream::WriteConfig(kRemoteStreamConfigFile, new_cfg)) {
+            LOGI("remote_stream.yaml 已更新: enable=%d transport=%s",
+                 new_cfg.enable ? 1 : 0, new_cfg.transport_type.c_str());
+        } else {
+            LOGE("WriteConfig 失败: %s", kRemoteStreamConfigFile);
+        }
+    } catch (const nlohmann::json::parse_error& e) {
+        LOGE("ev_remote_stream_ctl_handle JSON parse error: %s", e.what());
     }
 }
 

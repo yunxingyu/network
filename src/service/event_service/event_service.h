@@ -184,6 +184,8 @@ private:
     inline void ev_update_rtk_base_info_handle(EvMsg& msg);
     inline void ev_navi_dump_grass_remove_eid_handle(EvMsg& msg);
 
+    inline void ev_remote_stream_state_handle(EvMsg& msg);
+    inline void ev_remote_stream_ctl_handle(EvMsg& msg);
     inline void ev_work_mode_change_handle(EvMsg& msg);
     inline void ev_lidar_data_collection_handle(EvMsg& msg);
     inline void ev_navi_dump_grass_disable_region_handle(EvMsg& msg);
@@ -191,6 +193,7 @@ private:
     void upload_all_pending_files(const std::string& dir_path, const std::string& system_version);
     bool try_upload_lidar_file(const std::string& local_path, const std::string& remote_name,
                                 const std::string& system_version, struct tm* t);
+    std::mutex lidar_upload_mutex_;
 
     /**
      * @brief 检查错误码是否在队列中
@@ -220,6 +223,4 @@ private:
     std::queue<int> error_list_;
     std::mutex event_list_mtx_;
     std::mutex error_list_mtx_;
-    std::mutex lidar_upload_mutex_;
-
 };

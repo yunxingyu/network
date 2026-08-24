@@ -161,6 +161,17 @@ struct NestMowStop
 };
 
 /**
+ * @brief 远程推流控制：APP 通过 IoT 切换后端 / 启停推流
+ */
+struct RemoteStream
+{
+    std::string action;      // switch | start | stop | query
+    std::string transport;   // p2p | kvs | self_webrtc | agora | zego（switch 时必填）
+    std::string req_id;      // 可选：回执匹配用
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RemoteStream, action, transport, req_id)
+
+/**
  * @brief 打边结构伸缩控制
  */
 struct EdgeCutCtrl

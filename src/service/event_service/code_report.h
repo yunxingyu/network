@@ -211,6 +211,8 @@ const EV_ID iot_events_list[] = {
     EV_NAVI_ELECTRONIC_BRIDGE_LENGTH_EXCEED_LIMIT, // 建电子桥超过最大电子桥长度限制
     EV_NAVI_DUMP_GRASS_DISABLE_REGION,         // 地图编辑时设置失效倒草区域
     EV_NAVI_DUMP_GRASS_REMOVE_REGION,          // 地图编辑时删除倒草区
+    EV_REMOTE_STREAM_STATE,                    // remote_stream 推流状态上报
+    EV_REMOTE_STREAM_CTL,                      // IoT→remote_stream 推流控制指令（switch/start/stop/query）
 };
 
 /**
@@ -418,7 +420,6 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_RMOTOR_BASEVOLTAGE,                  2127},      // 右轮电机基准电压异常
     {EV_ERROR_RMOTOR_OVERSPEED,                    2128},      // 右轮电机超速
     {EV_GRASS_SHIELD_PLUG_OUT_WHILE_WORKING,       2129},      // 工作中挡草板被取出
-    {EV_PERCEP_STEREO_CAMERA_NO_DATA,           2154},      // 未进入RTK模式，相机异常，由感知发出事件
     {EV_PERCEP_STEREO_OCCU,                     2130},      // 未进入RTK模式，相机被遮挡，由感知发出事件
     {EV_PERCEP_STEREO_LITTLE_OCCU,              2131},      // 相机被遮挡，且遮挡分割面积较小，由感知发出事件
     {EV_PERCEP_STEREO_MIDDLE_OCCU,              2132},      // 相机被遮挡，且遮挡分割面积适中，由感知发出事件
@@ -443,6 +444,8 @@ const std::map<EV_ID, int> error_map {
     {EV_RTK_INIT_FAIL_NO_DONE,                  2151},      // 4、是否完成下桩
     {EV_RTK_INIT_FAIL_NRTK,                     2152},      // 5、是否使用NRTK初始化
     {EV_RTK_INIT_FAIL_RTK_STATE,                2153},      // 6、报错时RTK状态，置信度，龄期
+    {EV_PERCEP_STEREO_CAMERA_NO_DATA,           2154},      // 未进入RTK模式，相机异常，由感知发出事件
+
 };
 
 // 相机异常事件码，仅用于后台统计，不提示用户

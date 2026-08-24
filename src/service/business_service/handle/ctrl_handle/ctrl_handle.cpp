@@ -17,6 +17,7 @@
 #include "remote_map_manager.h"
 #include "status_manager_service.h"
 #include <nlohmann/json.hpp>
+#include <set>
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
 
@@ -661,7 +662,33 @@ int CtrlHandle::exec_handle(LDCtrlCmd::EdgeCutCtrl data) {
     if (data.edge_switch != 1 && data.edge_switch != 2) {
         LOGE("invalid edge_switch:%d", data.edge_switch);
         return -1;
+
     }
     CarrierIo::SetEdgeCutterArm(data.edge_switch);
     return 1;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::RemoteStream data) {
+    static const std::set<std::string> kValidActions = {"switch", "start", "stop", "query"};
+    if (!kValidActions.count(data.action)) {
+        LOGE("RemoteStream illegal action: %s", data.action.c_str());
+        return -1;
+    }
+
+    // switch 时校验 transport 合法性
+    static const std::set<std::string> kValidTransports = {"p2p", "kvs", "self_webrtc", "agora", "zego"};
+    if (data.action == "switch" && !kValidTransports.count(data.transport)) {
+        LOGE("RemoteStream illegal transport: %s", data.transport.c_str());
+        return -1;
+    }
+
+    // 构造 JSON 并通过 EventBus 跨进程投递给 remote_stream
+    nlohmann::json j;
+    j["action"]    = data.action;
+    j["transport"] = data.transport;
+    j["req_id"]    = data.req_id;
+    std::string s = j.dump();
+    EventBusService::Instance()->SendEvent(EV_REMOTE_STREAM_CTL, s.data(), static_cast<int32_t>(s.size()));
+    LOGI("RemoteStream SendEvent EV_REMOTE_STREAM_CTL: %s", s.c_str());
+    return 0;
 }

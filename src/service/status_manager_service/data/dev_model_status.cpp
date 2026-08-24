@@ -18,7 +18,9 @@ namespace DevModelStatus {
     ParamMonitor<bool> mow_remote_flag(false); 
     int mow_remote_cutter_height = 50;
     int mow_remote_cutter_ctl = 0;
-    int mow_remote_state = 0; 
+    int mow_remote_state = 0;
+
+    ParamMonitor<nlohmann::json> remote_stream_state{nlohmann::json::object()};
 
     ParamMonitor<bool> ota_status_changed{false};
     int ota_upgrade_type{0};
@@ -303,6 +305,12 @@ namespace DevModelStatus {
             root_json.merge_patch({ {"error", json_temp} });
         }
     
+        {
+            nlohmann::json s = remote_stream_state();
+            s["time"] = GetSystemTickMs();
+            root_json.merge_patch({{"remote_stream_state", s}});
+        }
+
         get_anti_loss_pose(root_json);
 
         root_json.merge_patch({{"url_prefix_current", url_prefix_current()}});
@@ -420,6 +428,12 @@ namespace DevModelStatus {
             json_temp["value"] = err_code();
             json_temp["time"] = GetSystemTickMs();
             root_json.merge_patch({ {"error", json_temp} });
+        }
+        if (remote_stream_state) {
+            remote_stream_state.reset();
+            nlohmann::json s = remote_stream_state();
+            s["time"] = GetSystemTickMs();
+            root_json.merge_patch({{"remote_stream_state", s}});
         }
         update_battery(root_json);
         get_anti_loss_pose(root_json);
