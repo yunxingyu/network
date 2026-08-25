@@ -7,9 +7,9 @@
 #
 # 用法: 把本模板拷到设备 /userdata/mp_data/remote_stream.yaml 并填入实际值。
 #       文件不存在 / 损坏 → remote_stream 启动报错退出（不迁移、不兜底默认值）。
-#       改动后下一秒自动热加载（运行时可变字段：remote_transport_type / enable /
+#       改动后下一秒自动热加载（运行时可变字段：remote_transport_type / auto_join /
 #       agora_token / agora_license / agora_rtm_token / audio_enable / audio_volume / kvs_session_token）。
-#       视频分辨率 / fps 等需后端重建生效（改 enable 或 transport_type 触发重启）。
+#       视频分辨率 / fps 等需后端重建生效（改 auto_join 或 transport_type 触发重启）。
 # =============================================================================
 
 # ---- 顶层 ----
@@ -18,11 +18,12 @@ remote_transport_type: agora
 # 设备 SN：KVS STS / Agora token 拉取时的鉴权标识（verification_token = md5(sn+ts)+ts）。
 # 宿主注入（MachineInfo::dev_sn）优先；未注入时读此值（CBB 独立部署用）。
 sn: ""
-# 推流总开关
-enable: false
+# 调试用自动拉起（只读，程序不写；量产常驻 false）：
+# false→true 边沿触发一次启动推流（含 KVS 待命场景）；运行/下线由 IoT 指令（switch/start/stop）驱动。
+auto_join: false
 # 日志级别 0=DEBUG 1=INFO 2=WARN 3=ERROR
 log_level: 1
-# 无客户端超时自动停推（秒）：0=禁用，>0=连续无观看者的时长超过此值后自动写 enable=false 并停推。
+# 无客户端超时自动停推（秒）：0=禁用，>0=连续无观看者的时长超过此值后自动停推下线（仅内存，不写盘）。
 # 避免客户端断开后设备长连云网浪费在线费用。后端重建（切换 transport 或 App 重新 start）时清除计时。
 no_client_timeout_sec: 10
 

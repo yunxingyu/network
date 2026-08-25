@@ -46,7 +46,7 @@ namespace fs = std::filesystem;
 // remote_stream 配置文件路径（与 app_config.cpp 内 kRemoteStreamConfigFile 一致）
 static constexpr const char* kRemoteStreamConfigFile = "/userdata/mp_data/remote_stream.yaml";
 
-/// 根据 IoT 下发的 JSON 构建仅改 transport/enable 的 AppConfig，其余字段从 yaml 现状读回
+/// 根据 IoT 下发的 JSON 构建仅改 transport/ctl_* 瞬态字段的 AppConfig，其余字段从 yaml 现状读回
 static remote_stream::AppConfig BuildCfgFromCmd(const nlohmann::json& j) {
   remote_stream::AppConfig cfg;
   cfg.Load();  // 先加载当前完整配置，保留 token/license 等非控制字段
@@ -55,12 +55,10 @@ static remote_stream::AppConfig BuildCfgFromCmd(const nlohmann::json& j) {
   if (action == "switch") {
     std::string transport = j.value("transport", "");
     if (!transport.empty()) cfg.transport_type = transport;
-    cfg.enable = true;
-  } else if (action == "start") {
-    cfg.enable = true;
-  } else if (action == "stop") {
-    cfg.enable = false;
   }
+  // auto_join 只读（人工调试入口），程序不写：拉起/下线意图经瞬态 ctl_action 传达，
+  // AppController 按 req_id 边沿消费（switch/start → run_intent_，stop → 下线）。
+  cfg.ctl_action = action;
   // 指令 req_id 回显（瞬态）：新后端 Init 完成后随 remote_stream_state 上报，
   // 前端一键连接据此精确确认「哪一条指令」切换完成（见 stream_pipeline.cpp ReportState）
   cfg.ctl_req_id = j.value("req_id", "");
@@ -1242,11 +1240,42 @@ void EventBusService::ev_remote_stream_ctl_handle(EvMsg& msg) {
             return;
         }
 
+        // 回环守卫：下方 WriteConfig 成功后会发同 ID 副本事件唤醒 remote_stream，
+        // 本 handle 会再次收到它 —— req_id 与刚处理过的相同 → 是自己的回声，跳过
+        //（否则 WriteConfig → 发事件 → 再处理 → 再发事件 → 事件风暴死循环）。
+        static std::string s_last_acked_req_id;
+        std::string ev_req_id = j.value("req_id", "");
+        if (!ev_req_id.empty() && ev_req_id == s_last_acked_req_id) {
+            return;
+        }
+
         // switch / start / stop：落 yaml 持久化，RemoteStreamService::PollingLoop 下轮 Reload 自然执行
         remote_stream::AppConfig new_cfg = BuildCfgFromCmd(j);
         if (remote_stream::WriteConfig(kRemoteStreamConfigFile, new_cfg)) {
-            LOGI("remote_stream.yaml 已更新: enable=%d transport=%s",
-                 new_cfg.enable ? 1 : 0, new_cfg.transport_type.c_str());
+            LOGI("remote_stream.yaml 已更新: transport=%s ctl_action=%s",
+                 new_cfg.transport_type.c_str(), new_cfg.ctl_action.c_str());
+
+            // 立即回执（带 req_id）：同方案再切（transport 不变）时 remote_stream
+            // 不重启、无 Init 上报，前端 waitSwitchAck 收不到回执 → 10s 超时中止
+            // （实测 BUG）。指令源（本进程）直接回执：transport 用指令目标、req_id
+            // 原样回显，streaming 沿用已知值（webapp 端只校验 transport + req_id）。
+            // remote_stream Reload/重启后仍会以真实状态覆盖上报，二者并存不冲突。
+            nlohmann::json ack = {
+                {"transport", j.value("transport", new_cfg.transport_type)},
+                {"streaming", DevModelStatus::remote_stream_state().value("streaming", 0)},
+                {"req_id", j.value("req_id", "")},
+            };
+            DevModelStatus::remote_stream_state = ack;
+            LOGI("立即回执 remote_stream_state: %s", ack.dump().c_str());
+
+            // 发副本事件唤醒 remote_stream 主循环：把 yaml 轮询 1s 粒度缩短到毫秒级
+            // （AppController 订阅 EV_REMOTE_STREAM_CTL 后打断 1s 等待，立即 Reload）。
+            // 同 ID 副本会被本 handle 再收到 → 上方 req_id 回环守卫跳过。
+            if (event_bus_ptr_) {
+                s_last_acked_req_id = ev_req_id;   // 登记回声 req_id（守卫比对）
+                event_bus_ptr_->SendEvent(EV_REMOTE_STREAM_CTL,
+                                          str.data(), static_cast<int32_t>(str.size()));
+            }
         } else {
             LOGE("WriteConfig 失败: %s", kRemoteStreamConfigFile);
         }
