@@ -15,6 +15,7 @@
 #include "app/app_controller.h"
 #include "control_sink.h"
 #include "log_sink.h"
+#include "state_sink.h"
 #include "token_provider.h"
 #include "video_source.h"
 
@@ -43,6 +44,8 @@ namespace remote_stream {
         log_sink_ = std::make_shared<StdioLogSink>();
         // 默认控制下沉：丢弃（独立进程无 EventBus 时安全）
         control_sink_ = std::make_shared<NullControlSink>();
+        // 默认状态下沉：丢弃（独立进程无物模型时安全）
+        state_sink_ = std::make_shared<NullStateSink>();
     }
 
     RsDaemon::~RsDaemon() {
@@ -68,6 +71,10 @@ namespace remote_stream {
 
     void RsDaemon::SetLogSink(std::shared_ptr<ILogSink> sink) {
         log_sink_ = std::move(sink);
+    }
+
+    void RsDaemon::SetStateSink(std::shared_ptr<IStateSink> sink) {
+        state_sink_ = std::move(sink);
     }
 
     // =========================================================================
@@ -96,7 +103,7 @@ namespace remote_stream {
         }
 
         // ── 委托 AppController 进入主循环 ──
-        AppController controller(*cfg_, std::move(token_provider_), force_enable_);
+        AppController controller(*cfg_, std::move(token_provider_), force_enable_, state_sink_);
         controller_ = &controller;
         controller.Run();
         controller_ = nullptr;

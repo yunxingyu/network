@@ -44,10 +44,12 @@ namespace remote_stream {
          * @param cfg            已 Load 的配置（引用持有，Run 期间会 Reload）
          * @param token_provider 初始 Token 提供者（由 transport_type 决定）
          * @param force_enable   强制启用推流（CLI -e），忽略 yaml 的 auto_join 字段
+         * @param state_sink     状态上报下沉（宿主注入直写物模型）；缺省不注入（仅打日志）
          */
         AppController(AppConfig &cfg,
                       std::unique_ptr<ITokenProvider> token_provider,
-                      bool force_enable);
+                      bool force_enable,
+                      std::shared_ptr<IStateSink> state_sink = nullptr);
 
         ~AppController();
 
@@ -90,6 +92,7 @@ namespace remote_stream {
         // ── 外部依赖 ──
         AppConfig &cfg_;
         std::unique_ptr<ITokenProvider> token_provider_;
+        std::shared_ptr<IStateSink> state_sink_; // 状态上报下沉（宿主注入；保生命周期，比 pipeline 活得长）
         StreamPipeline pipeline_;
 
         // ── 配置 ──

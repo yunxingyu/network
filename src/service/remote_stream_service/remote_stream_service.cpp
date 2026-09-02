@@ -8,6 +8,7 @@
 #include "adapters/event_bus_control_sink.h"
 #include "adapters/ld_log_sink.h"
 #include "adapters/shm_video_source_adapter.h"
+#include "dev_model_state_sink.h"
 #include "ld_log.h"
 #include "machine_info.h"
 #include "rs_daemon.h"
@@ -24,13 +25,11 @@ void RemoteStreamService::OnInit() {
     daemon_->SetSn(MachineInfo::dev_sn);
     LOGI("RemoteStreamService 初始化：SN=%s", MachineInfo::dev_sn.c_str());
 
-    // 注入适配器（network 提供宿主能力：共享内存 / EventBus / ld_log）
-    daemon_->SetVideoSource(
-        std::make_shared<remote_stream::ShmVideoSourceAdapter>());
-    daemon_->SetControlSink(
-        std::make_shared<remote_stream::EventBusControlSink>());
-    daemon_->SetLogSink(
-        std::make_shared<remote_stream::LdLogSink>());
+    // 注入适配器（network 提供宿主能力：共享内存 / EventBus / 物模型直写 / ld_log）
+    daemon_->SetVideoSource(std::make_shared<remote_stream::ShmVideoSourceAdapter>());
+    daemon_->SetControlSink(std::make_shared<remote_stream::EventBusControlSink>());
+    daemon_->SetStateSink(std::make_shared<remote_stream::DevModelStateSink>());
+    daemon_->SetLogSink(std::make_shared<remote_stream::LdLogSink>());
 
     LOGI("RemoteStreamService 初始化完成（RsDaemon 就绪）");
 }

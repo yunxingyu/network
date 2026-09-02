@@ -18,6 +18,7 @@ namespace remote_stream {
     class IVideoSource;
     class IControlSink;
     class ILogSink;
+    class IStateSink;
     struct AppConfig;
     class ITokenProvider;
     class AppController;
@@ -56,6 +57,10 @@ namespace remote_stream {
         /// 注入日志下沉（可选；未注入则使用默认 stderr 输出）
         void SetLogSink(std::shared_ptr<ILogSink> sink);
 
+        /// 注入状态上报下沉（可选；未注入则使用默认 NullStateSink 丢弃）。
+        /// network 宿主注入 DevModelStateSink，推流状态直写物模型（不经 EventBus）。
+        void SetStateSink(std::shared_ptr<IStateSink> sink);
+
         /// 强制启用推流（对应 CLI -e，调试用）
         void SetForceEnable(bool v) { force_enable_ = v; }
 
@@ -83,6 +88,7 @@ namespace remote_stream {
         std::shared_ptr<IVideoSource> video_source_;
         std::shared_ptr<IControlSink> control_sink_;
         std::shared_ptr<ILogSink> log_sink_;
+        std::shared_ptr<IStateSink> state_sink_; // 状态上报下沉（默认 NullStateSink 丢弃）
         bool force_enable_{false};
         std::string sn_;
 

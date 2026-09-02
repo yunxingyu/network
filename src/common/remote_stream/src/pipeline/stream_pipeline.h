@@ -22,6 +22,7 @@
 #include "pipeline_metrics.h"
 #include "registry/audio_registry.h"
 #include "registry/codec_registry.h"
+#include "state_sink.h"
 #include "stream_transport.h"
 #include "transport_config.h"
 #include "video_encoder.h"
@@ -86,6 +87,11 @@ namespace remote_stream {
         /// 控制消息（OnControlMessage）直接转发给 IControlChannel，pipeline 不再解析业务语义。
         void BindControlChannel(IControlChannel *channel) { control_channel_ = channel; }
 
+        /// 绑定状态上报下沉（由 StreamPipeline::Init 注入）。
+        /// ReportState() 产出的 {transport, streaming, viewers, req_id?} JSON 直接交给
+        /// 宿主侧 sink 直写物模型，不再经 EventBus 回环（同进程直连）。
+        void BindStateSink(IStateSink *sink) { state_sink_ = sink; }
+
         /// 运行时指标（编码/传输/Token/连接），各回调增量更新
         PipelineMetrics &metrics() { return metrics_; }
         const PipelineMetrics &metrics() const { return metrics_; }
@@ -99,7 +105,7 @@ namespace remote_stream {
         /// 上层 Pull 新 token 并重建 pipeline 后，随 Init() 清空。
         bool TokenExpired() const { return token_expired_.load(); }
         void SetTokenExpired(bool v) { token_expired_.store(v); }
-        /// transport 请求"观众已离开，请完全下线"（省费方案 B：不留房间/频道）。
+        /// transport 请求"观众已离开，请完全下线"（省费方案：不留房间/频道）。
         bool ViewerGone() const { return viewer_gone_.load(); }
         void SetViewerGone(bool v) { viewer_gone_.store(v); }
 
@@ -121,9 +127,11 @@ namespace remote_stream {
         std::atomic<bool> token_expired_{false};    // on_error(109) 置 true; Init() 成功后清空
         std::atomic<bool> viewer_gone_{false};      // transport 报"观众全离开"（方案 B 下线请求）
         IControlChannel *control_channel_{nullptr}; // 控制通道（后端注入）；控制消息转发至此
+        IStateSink *state_sink_{nullptr};           // 状态上报下沉（宿主注入）；nullptr 则仅打日志
         PipelineMetrics metrics_;                   // 运行时指标采集
 #ifndef PLATFORM_host
-        std::unique_ptr<EventBus> state_bus_; // 状态上报 EventBus（仅设备平台）
+        // 遥控联动 EventBus（仅设备平台）：连接/断开时通知 tasks 节点进/退遥控模式（跨进程）。
+        std::unique_ptr<EventBus> state_bus_;
 #endif
     };
 
@@ -164,10 +172,13 @@ namespace remote_stream {
         /// 同方案再切指令（transport 不变、仅 req_id 变化）时由 AppController 调用，回执给前端。
         void ReportState() { transport_listener_.ReportState(); }
 
+        /// 注入状态上报下沉（AppController 构造时调用，须在 Init 之前）。
+        void SetStateSink(IStateSink *sink) { transport_listener_.BindStateSink(sink); }
+
         /// token 是否即将过期（供轮询循环判断是否需要静默续期而非重启 pipeline）
         bool TokenExpiring() const { return transport_listener_.TokenExpiring(); }
 
-        /// transport 请求"观众全离开，完全下线"（省费方案 B）；Init 成功后清除
+        /// transport 请求"观众全离开，完全下线"（省费方案）；Init 成功后清除
         bool ViewerGone() const { return transport_listener_.ViewerGone(); }
         /// AppController 丢弃陈旧 9001 时清标记（见 HandleIdleTimeout）
         void SetViewerGone(bool v) { transport_listener_.SetViewerGone(v); }

@@ -204,9 +204,8 @@ namespace remote_stream {
     }
 
     void PipelineTransportListener::ReportState() {
-#ifndef PLATFORM_host
-        if (!state_bus_) state_bus_ = std::make_unique<EventBus>();
-        // 手拼 JSON，避免引入 nlohmann/json 依赖（remote_stream 编译单元无此 include path）
+        // 手拼 JSON，避免引入 nlohmann/json 依赖
+        // 直写 DevModelStatus::remote_stream_state（旧路径经总线 → event_service 中转，已删）。
         std::string str = "{\"transport\":\"" + transport_name_ + "\""
                                                                   ",\"streaming\":" +
                           std::to_string(connected_.load() ? 1 : 0) +
@@ -216,10 +215,10 @@ namespace remote_stream {
             str += ",\"req_id\":\"" + ctl_req_id_ + "\"";
         }
         str += "}";
-        state_bus_->SendEvent(EV_REMOTE_STREAM_STATE, str.data(),
-                              static_cast<int32_t>(str.size()));
+        if (state_sink_) {
+            state_sink_->OnStateReport(str);
+        }
         LOGI("[Pipeline] ReportState: %s", str.c_str());
-#endif
     }
 
     bool PipelineTransportListener::IsConnected() const {

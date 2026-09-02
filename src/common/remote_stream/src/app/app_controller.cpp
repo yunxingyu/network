@@ -23,10 +23,15 @@ namespace remote_stream {
 
     AppController::AppController(AppConfig &cfg,
                                  std::unique_ptr<ITokenProvider> token_provider,
-                                 bool force_enable)
+                                 bool force_enable,
+                                 std::shared_ptr<IStateSink> state_sink)
         : cfg_(cfg),
           token_provider_(std::move(token_provider)),
-          force_enable_(force_enable) {}
+          state_sink_(std::move(state_sink)),
+          force_enable_(force_enable) {
+        // 状态上报下沉绑定到 pipeline（Init 之前完成；未注入则 pipeline 仅打日志）
+        pipeline_.SetStateSink(state_sink_.get());
+    }
 
     AppController::~AppController() = default;
 

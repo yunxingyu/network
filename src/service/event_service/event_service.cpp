@@ -160,7 +160,6 @@ EventBusService::EventBusService() {
         {EV_ERROR_LIDAR_FAILURE_TIMEOUT, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
         {EV_NAVI_DUMP_GRASS_DISABLE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_disable_region_handle, this, std::placeholders::_1)},
         {EV_NAVI_DUMP_GRASS_REMOVE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_remove_region_handle, this, std::placeholders::_1)},
-        {EV_REMOTE_STREAM_STATE, std::bind(&EventBusService::ev_remote_stream_state_handle, this, std::placeholders::_1)},
         {EV_REMOTE_STREAM_CTL, std::bind(&EventBusService::ev_remote_stream_ctl_handle, this, std::placeholders::_1)},
     };
 
@@ -1206,20 +1205,6 @@ void EventBusService::ev_navi_dump_grass_remove_eid_handle(EvMsg& msg) {
         j = map_area_info;
         LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
         RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
-    }
-}
-
-void EventBusService::ev_remote_stream_state_handle(EvMsg& msg) {
-    LOGD("EventBusService::ev_remote_stream_state_handle");
-    if (msg.data_len > 0) {
-        std::string str(reinterpret_cast<const char*>(msg.data), msg.data_len);
-        try {
-            nlohmann::json j = nlohmann::json::parse(str);
-            LOGD("remote_stream_state: %s", j.dump().c_str());
-            DevModelStatus::remote_stream_state = j;
-        } catch (const nlohmann::json::parse_error& e) {
-            LOGE("ev_remote_stream_state_handle JSON parse error: %s", e.what());
-        }
     }
 }
 
