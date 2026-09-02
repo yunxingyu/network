@@ -839,11 +839,11 @@ namespace remote_stream {
                     slot.engine->stopPublishingStream(zx::ZEGO_PUBLISH_CHANNEL_MAIN);
                     LOGI("[zego] 无观众，已停推（省 ZEGO 计费时长）");
                     // 省费方案 B：产品红线 = 在线也计费，不留房间。停推去抖到期即请求
-                    // 上层完全下线（logoutRoom 由 Fini 执行）：经 OnError(9001) → pipeline
+                    // 上层完全下线（logoutRoom 由 Fini 执行）：经 OnAllViewersLeft → pipeline
                     // viewer_gone → AppController 走原生停推路径（写 enable=false + Stop/Fini）。
                     // 期间观众回归：AWS switch 会立即重建（毫秒级唤醒），不再依赖房间保活。
                     if (listener_) {
-                        listener_->OnError(9001, "[zego] 观众全离开，请求完全下线（方案 B）");
+                        listener_->OnAllViewersLeft();
                     }
                     continue;
                 }

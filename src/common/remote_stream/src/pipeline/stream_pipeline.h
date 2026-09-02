@@ -62,6 +62,8 @@ namespace remote_stream {
         void OnReconnecting() override;
         void OnDisconnected() override;
         void OnError(int code, const std::string &msg) override;
+        void OnTokenExpired() override;
+        void OnAllViewersLeft() override;
         void OnTargetBitrateChanged(int bps) override;
         void OnRequestKeyFrame() override;
         void OnDownstreamAudio(const AudioFrame &frame) override;

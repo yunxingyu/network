@@ -113,22 +113,23 @@ namespace remote_stream {
         ReportState(); // 上报 streaming=0
     }
 
+    // 语义错误由 transport 层归一为专用回调（OnTokenExpired / OnAllViewersLeft），
+    // 本层不再识别厂商 SDK 错误码；OnError 仅兜底记录未知错误供排障。
     void PipelineTransportListener::OnError(int code, const std::string &msg) {
-        // ERR_INVALID_APP_ID = 101, ERR_TOKEN_EXPIRED = 109, ERR_INVALID_TOKEN = 110
-        // 三者均需 Pull 新 token 并重建 pipeline（Agora RTSA SDK agora_rtc_api.h）
-        if (code == 101 || code == 109 || code == 110) {
-            token_expired_.store(true);
-            metrics_.OnTokenExpired();
-            LOGW("[Pipeline] token 失效 (code=%d)，需 Pull 新 token 并重建连接", code);
-        }
-        // 约定码 9001：transport 报"观众全离开，请求完全下线"（省费方案 B：
-        // 不留房间/频道在线）。与 token 失效复用 OnError 通道（加新回调会动
-        // 中立接口红线），AppController 检测后主动 Stop/Fini。
-        if (code == 9001) {
-            viewer_gone_.store(true);
-            LOGI("[Pipeline] transport 请求完全下线（观众全离开，不留云网在线）");
-        }
-        (void)msg;
+        LOGW("[Pipeline] transport 错误 code=%d: %s", code, msg.c_str());
+    }
+
+    void PipelineTransportListener::OnTokenExpired() {
+        // token 已失效 → 标记后由 AppController Pull 新 token 并重建连接
+        token_expired_.store(true);
+        metrics_.OnTokenExpired();
+        LOGW("[Pipeline] token 失效，需 Pull 新 token 并重建连接");
+    }
+
+    void PipelineTransportListener::OnAllViewersLeft() {
+        // transport 请求完全下线（观众全离开，省费不留云网在线）→ AppController 主动 Stop/Fini
+        viewer_gone_.store(true);
+        LOGI("[Pipeline] transport 请求完全下线（观众全离开，不留云网在线）");
     }
 
     void PipelineTransportListener::OnTargetBitrateChanged(int bps) {

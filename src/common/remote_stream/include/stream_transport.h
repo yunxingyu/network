@@ -55,7 +55,17 @@ namespace remote_stream {
         virtual void OnConnected() {}
         virtual void OnReconnecting() {}
         virtual void OnDisconnected() {}
+        /// 错误兜底：厂商 SDK 原始错误码透传（仅日志/排障），不承载业务语义。
+        /// 可识别的语义错误（token 失效、观众离开等）由 transport 层归一为下方专用回调。
         virtual void OnError(int code, const std::string &msg) {}
+
+        /// token 已失效（transport 将 SDK 错误码归一后触发）：上层应 Pull 新 token
+        /// 并重建连接（区别于 OnTokenPrivilegeWillExpire 的提前静默续期）。
+        virtual void OnTokenExpired() {}
+
+        /// 观众全离开，请求完全下线（省费方案：不留房间/频道在线）。
+        /// transport 层完成去抖判定（含观众回归取消）后触发；上层应主动 Stop/Fini。
+        virtual void OnAllViewersLeft() {}
 
         /// 网络自适应反馈 → 编码器 SetBitrate
         virtual void OnTargetBitrateChanged(int bps) {}

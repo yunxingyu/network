@@ -393,11 +393,11 @@ namespace remote_stream {
         joined_ = false;
         agora_rtc_leave_channel(conn_id_);
         // 省费方案 B：产品红线 = 在线也计费（含 RTM 会话）。离频道后 RTM 也不再保活，
-        // 请求上层完全下线（Fini 内 agora_rtc_logout_rtm）：经 OnError(9001) → pipeline
+        // 请求上层完全下线（Fini 内 agora_rtc_logout_rtm）：经 OnAllViewersLeft → pipeline
         // viewer_gone → AppController 原生停推路径（写 enable=false + Stop/Fini）。
         // 二次连接靠 AWS switch 毫秒级唤醒重建（viewer_join 信令随 Init 恢复）。
         if (listener_) {
-            listener_->OnError(9001, "[agora] 观众全离开，请求完全下线（方案 B）");
+            listener_->OnAllViewersLeft();
         }
         UpdateNotify();
     }
@@ -453,11 +453,12 @@ namespace remote_stream {
 
     void AgoraTransport::OnError(connection_id_t conn_id, int code, const char *msg) {
         LOGE("[conn-%u] 声网错误 %d: %s", conn_id, code, msg ? msg : "");
-        // if (listener_) listener_->OnError(code, msg ? msg : "");
-        // if (code == ERR_INVALID_APP_ID || code == ERR_INVALID_TOKEN || code == ERR_TOKEN_EXPIRED) {
-        //   joined_ = false; viewer_count_ = 0;
-        //   UpdateNotify();  // → OnDisconnected
-        // }
+        // 厂商码归一（守 CBB 中立红线）：token 类错误映射为语义回调，由上层 Pull 新 token
+        // 并重建连接。SDK 断线复位（joined_/viewer_count_）不在此恢复——维持现状行为。
+        if (code == 101 /* ERR_INVALID_APP_ID */ || code == 109 /* ERR_TOKEN_EXPIRED */ ||
+            code == 110 /* ERR_INVALID_TOKEN */) {
+            if (listener_) listener_->OnTokenExpired();
+        }
     }
 
     void AgoraTransport::OnTargetBitrateChanged(connection_id_t conn_id, uint32_t target_bps) {
