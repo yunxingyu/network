@@ -690,5 +690,5 @@ int CtrlHandle::exec_handle(LDCtrlCmd::RemoteStream data) {
     std::string s = j.dump();
     EventBusService::Instance()->SendEvent(EV_REMOTE_STREAM_CTL, s.data(), static_cast<int32_t>(s.size()));
     LOGI("RemoteStream SendEvent EV_REMOTE_STREAM_CTL: %s", s.c_str());
-    return 0;
+    return 1; // 成功=1：ret 原样作 state 上报云端（见 task_execute.cpp ParseReplyStateMessage）
 }
