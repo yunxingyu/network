@@ -53,3 +53,7 @@ bool RemoteStreamService::IsStreaming() const {
 void RemoteStreamService::SetForceEnable(bool on) {
     if (daemon_) daemon_->SetForceEnable(on);
 }
+
+void RemoteStreamService::NotifyConfigChanged() {
+    if (daemon_) daemon_->NotifyConfigChanged();
+}

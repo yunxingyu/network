@@ -62,6 +62,12 @@ namespace remote_stream {
         /// 释放 pipeline 等资源（Run 返回后调用）。
         void Fini();
 
+        /// 配置变更即时唤醒（宿主侧调用入口）：event_service 写盘后经
+        /// RemoteStreamService → RsDaemon 直调本方法（同进程直连，不再经
+        /// EventBus 副本事件回环）。仅 notify，任何线程可安全调用；
+        /// Run 循环未运行/已退出时调用无害（自然回落到 1s 轮询）。
+        void NotifyConfigChanged() { WakeMainLoop(); }
+
     private:
         // ── 子步骤（每个方法对应原 main 循环中的一段注释块）──
 
@@ -130,17 +136,14 @@ namespace remote_stream {
         /// 统一下线：Stop/Fini + 清运行意图（不写盘）。reason 用于日志。
         void ShutdownPipeline(const char *reason);
 
-        // ── 切换指令即时唤醒（毫秒级响应，替代纯 1s 轮询）──
-        // event_service 写盘后发 EV_REMOTE_STREAM_CTL 副本事件；本类订阅线程收到后
-        // notify 条件变量，Run 循环的 1s sleep 被打断 → 立即 Reload 生效。
+        // ── 配置变更即时唤醒（毫秒级响应，替代纯 1s 轮询）──
+        // event_service 写盘后经 RemoteStreamService → RsDaemon 直调 NotifyConfigChanged()
+        // → 本方法 notify 条件变量，Run 循环的 1s 等待被打断 → 立即 Reload 生效。
         // （yaml 轮询仍是事实源；唤醒只是加速器，丢失/重复均无害。）
-        void StartCtlWakeSub();       // 启动订阅线程（Run 开头调用；host 平台空操作）
-        void StopCtlWakeSub();        // 停止订阅线程（Run 退出时调用）
-        void WakeMainLoop();          // notify 条件变量（订阅线程 / Stop 调用）
-        std::thread wake_sub_thread_; // EV_REMOTE_STREAM_CTL 订阅线程
+        void WakeMainLoop();          // notify 条件变量（NotifyConfigChanged / Stop 调用）
         std::mutex wake_mtx_;         // 条件变量配套锁
         std::condition_variable wake_cv_;
-        std::atomic<bool> wake_stopped_{false}; // 订阅线程退出标志（跨线程读写须原子）
+        std::atomic<bool> wake_stopped_{false}; // 退出标志：Stop() 置位，作主循环 wait 谓词
 
         /// 凭证到期前主动刷新的提前量（秒）
         static constexpr int64_t kCredentialRefreshLeadSec = 120;

@@ -75,6 +75,10 @@ namespace remote_stream {
         /// 启动后台线程，立即返回
         void RunAsync();
 
+        /// 配置变更即时唤醒（宿主侧调用）：透传给 AppController 打断 yaml 轮询等待。
+        /// 仅 notify，任何线程可安全调用；Run 未运行/已退出时判空跳过（回落 1s 轮询）。
+        void NotifyConfigChanged();
+
         /// 通知退出并等待线程结束
         void Stop();
 

@@ -14,6 +14,7 @@
 #include "network_config.h"
 #include "path_util.h"
 #include "remote_map_manager.h"
+#include "remote_stream_service.h"
 #include "status_manager_service.h"
 #include "time_uuid.h"
 #include "ld_ble_protocol.h"
@@ -1225,16 +1226,8 @@ void EventBusService::ev_remote_stream_ctl_handle(EvMsg& msg) {
             return;
         }
 
-        // 回环守卫：下方 WriteConfig 成功后会发同 ID 副本事件唤醒 remote_stream，
-        // 本 handle 会再次收到它 —— req_id 与刚处理过的相同 → 是自己的回声，跳过
-        //（否则 WriteConfig → 发事件 → 再处理 → 再发事件 → 事件风暴死循环）。
-        static std::string s_last_acked_req_id;
-        std::string ev_req_id = j.value("req_id", "");
-        if (!ev_req_id.empty() && ev_req_id == s_last_acked_req_id) {
-            return;
-        }
-
-        // switch / start / stop：落 yaml 持久化，RemoteStreamService::PollingLoop 下轮 Reload 自然执行
+        // switch / start / stop：落 yaml 持久化，RemoteStreamService 唤醒 
+        // AppController 立即 Reload。
         remote_stream::AppConfig new_cfg = BuildCfgFromCmd(j);
         if (remote_stream::WriteConfig(kRemoteStreamConfigFile, new_cfg)) {
             LOGI("remote_stream.yaml 已更新: transport=%s ctl_action=%s",
@@ -1253,13 +1246,10 @@ void EventBusService::ev_remote_stream_ctl_handle(EvMsg& msg) {
             DevModelStatus::remote_stream_state = ack;
             LOGI("立即回执 remote_stream_state: %s", ack.dump().c_str());
 
-            // 发副本事件唤醒 remote_stream 主循环：把 yaml 轮询 1s 粒度缩短到毫秒级
-            // （AppController 订阅 EV_REMOTE_STREAM_CTL 后打断 1s 等待，立即 Reload）。
-            // 同 ID 副本会被本 handle 再收到 → 上方 req_id 回环守卫跳过。
-            if (event_bus_ptr_) {
-                s_last_acked_req_id = ev_req_id;   // 登记回声 req_id（守卫比对）
-                event_bus_ptr_->SendEvent(EV_REMOTE_STREAM_CTL,
-                                          str.data(), static_cast<int32_t>(str.size()));
+            // 同进程直调唤醒（毫秒级 Reload）：daemon 未启动时 Instance()/controller 判空
+            // 跳过 → AppController 自然回落到 1s 轮询，yaml 仍会被读到，无功能损失。
+            if (RemoteStreamService *svc = RemoteStreamService::Instance()) {
+                svc->NotifyConfigChanged();
             }
         } else {
             LOGE("WriteConfig 失败: %s", kRemoteStreamConfigFile);

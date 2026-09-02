@@ -15,10 +15,6 @@
 
 #include "ld_log.h"
 
-#ifndef PLATFORM_host
-#include "event_bus.h"
-#endif
-
 namespace remote_stream {
 
     AppController::AppController(AppConfig &cfg,
@@ -40,9 +36,7 @@ namespace remote_stream {
     // =========================================================================
 
     void AppController::Run() {
-        LOGI("进入常驻循环，轮询 remote_stream.yaml 控制推流启停 (间隔 1 秒，EV_REMOTE_STREAM_CTL 唤醒即时生效)");
-
-        StartCtlWakeSub();
+        LOGI("进入常驻循环，轮询 remote_stream.yaml 控制推流启停 (间隔 1 秒，写盘直调唤醒即时生效)");
 
         while (!stop_flag_.load()) {
             // Reload 前保存主凭证旧值（用于静默续期 vs 重启的判断）
@@ -133,8 +127,8 @@ namespace remote_stream {
             // ── 无客户端超时自动停推 ──
             HandleIdleTimeout();
 
-            // sleep(1) 改为条件变量等待：订阅线程收到切换指令事件（EV_REMOTE_STREAM_CTL）
-            // 时 notify 打断等待 → 立即进入下一轮 Reload（毫秒级生效，代替最长 1s 轮询延迟）。
+            // 条件变量等待 1s：event_service 写盘后直调 NotifyConfigChanged() 打断等待
+            // → 立即进入下一轮 Reload（毫秒级生效，代替最长 1s 轮询延迟）。
             // 停推写盘（HandleIdleTimeout 内 Load→Write 快照窗口）也被同轮 req_id 豁免拦下。
             {
                 std::unique_lock<std::mutex> lk(wake_mtx_);
@@ -142,54 +136,13 @@ namespace remote_stream {
                                   [this] { return wake_stopped_.load(); });
             }
         }
-
-        StopCtlWakeSub();
     }
 
-    // ── 切换指令即时唤醒 ─────────────────────────────────────────────────────
-
-    void AppController::StartCtlWakeSub() {
-#ifndef PLATFORM_host
-        // 订阅 EV_REMOTE_STREAM_CTL（与 event_service 写盘后的副本事件同 ID）。
-        // WaitEvent 只能在唯一线程调用 → 独立订阅线程，notify 主循环。
-        static const EV_ID kSubEvents[] = {EV_REMOTE_STREAM_CTL};
-        try {
-            wake_sub_thread_ = std::thread([this] {
-                EventBus bus(kSubEvents, 1);
-                uint8_t buf[512];
-                while (!wake_stopped_.load()) {
-                    // 500ms 超时轮询退出标志，避免线程 detach 卡死析构
-                    int32_t n = bus.WaitEvent(buf, sizeof(buf), 500);
-                    if (n > 0) {
-                        WakeMainLoop();
-                    }
-                }
-            });
-            LOGI("EV_REMOTE_STREAM_CTL 订阅线程已启动（切换指令毫秒级唤醒主循环）");
-        } catch (const std::exception &e) {
-            LOGW("订阅线程启动失败（退回 1s 轮询）: %s", e.what());
-        }
-#endif
-    }
-
-    void AppController::StopCtlWakeSub() {
-#ifndef PLATFORM_host
-        if (wake_sub_thread_.joinable()) {
-            wake_stopped_.store(true);
-            // 先唤醒主循环使其退出（Stop() 也走这里）
-            {
-                std::lock_guard<std::mutex> lk(wake_mtx_);
-                wake_stopped_ = true;
-            }
-            wake_cv_.notify_all();
-            wake_sub_thread_.join();
-        }
-#endif
-    }
+    // ── 配置变更即时唤醒 ─────────────────────────────────────────────────────
 
     void AppController::WakeMainLoop() {
-        // 仅唤醒，不动 wake_stopped_（它只由 Start/StopCtlWakeSub 管理，作为
-        // 主循环 wait 谓词的退出标志；事件唤醒走 notify 本身，无需谓词）。
+        // 仅唤醒，不动 wake_stopped_（它只由 Stop() 置位，作为主循环 wait 谓词的
+        // 退出标志；配置变更唤醒走 notify 本身，无需谓词）。
         wake_cv_.notify_all();
     }
 
@@ -556,7 +509,7 @@ namespace remote_stream {
         // Zego/Agora 停推去抖到期后经 OnError(9001) 请求：不留房间/频道在线（产品红线：
         // 在线也计费）。去抖在 transport 层已完成，直接下线（比 no_client_timeout_sec 快且准）。
         // 不依赖计时器：比 no_client_timeout_sec 快且准（观众离开即触发）。
-        // 二次连接：AWS switch（EV_REMOTE_STREAM_CTL 毫秒级唤醒）→ 新 req_id → 重新拉起。
+        // 二次连接：AWS switch（写盘直调毫秒级唤醒）→ 新 req_id → 重新拉起。
         bool viewer_gone = pipeline_.ViewerGone();
 
         auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -573,14 +526,15 @@ namespace remote_stream {
             // 拉起（req_id 边沿 → run_intent_）。若 viewer_join 尚未到达（Init 进行中，
             // IsConnected=false），此刻下线会杀死刚拉起的意图 → 二次连接死锁。
             // 规则：viewer_gone 只对"上一代会话"有效——拉起后（req_id 消费时刻起）
-            // 在豁免窗口内（idle_skip_until_connect_=true，即 viewer 尚未连上）不消费 9001；
-            // 等 viewer 真正连上（IsConnected → 豁免清除）后，新一代观众离开会再产生新 9001。
-            // 豁免窗口内的 9001 属上一代残留，直接丢弃并清标记。
+            // 在豁免窗口内（idle_skip_until_connect_=true，即 viewer 尚未连上）不消费
+            // OnAllViewersLeft；等 viewer 真正连上（IsConnected → 豁免清除）后，新一代
+            // 观众离开会再产生新信号。
+            // 豁免窗口内的信号属上一代残留，直接丢弃并清标记。
             if (idle_skip_until_connect_) {
-                LOGW("viewer_gone 在拉起豁免窗口内到达（陈旧 9001，丢弃），等 viewer 连上");
+                LOGW("viewer_gone 在拉起豁免窗口内到达（上一代残留，丢弃），等 viewer 连上");
                 pipeline_.SetViewerGone(false); // 丢弃：防下轮重复触发
             } else {
-                ShutdownPipeline("transport 请求（观众全离开，方案 B）");
+                ShutdownPipeline("transport 请求（观众全离开）");
             }
             return;
         } else {

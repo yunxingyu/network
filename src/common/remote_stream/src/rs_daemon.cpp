@@ -118,6 +118,12 @@ namespace remote_stream {
         worker_ = std::thread(&RsDaemon::MainLoop, this);
     }
 
+    void RsDaemon::NotifyConfigChanged() {
+        // 与 Stop() 同款无锁访问模式：controller_ 只在 Run() 栈内有效（Run 返回即清空），
+        // Run 未启动/已退出时判空跳过 → AppController 自然回落到 1s 轮询兜底。
+        if (controller_) controller_->NotifyConfigChanged();
+    }
+
     void RsDaemon::Stop() {
         stop_flag_.store(true);
         // 唤醒 AppController 主循环 + pipeline worker 线程（sleep + RunLoop 阻塞）

@@ -34,6 +34,10 @@ public:
     bool IsStreaming() const;
     void SetForceEnable(bool on);
 
+    /// 配置变更即时唤醒：EventBusService 写盘后直调（同进程，替代 EV_REMOTE_STREAM_CTL
+    /// 副本事件回环）；daemon 未启动时判空跳过（AppController 回落 1s 轮询）。
+    void NotifyConfigChanged();
+
 private:
     std::unique_ptr<remote_stream::RsDaemon> daemon_;
     std::atomic<bool> running_{false};
