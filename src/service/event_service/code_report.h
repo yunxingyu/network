@@ -211,8 +211,6 @@ const EV_ID iot_events_list[] = {
     EV_NAVI_ELECTRONIC_BRIDGE_LENGTH_EXCEED_LIMIT, // 建电子桥超过最大电子桥长度限制
     EV_NAVI_DUMP_GRASS_DISABLE_REGION,         // 地图编辑时设置失效倒草区域
     EV_NAVI_DUMP_GRASS_REMOVE_REGION,          // 地图编辑时删除倒草区
-    EV_REMOTE_STREAM_STATE,                    // remote_stream 推流状态上报【已废弃】：状态由 rs_core → IStateSink 同进程直写物模型，不再经总线（枚举号保留防漂移）
-    EV_REMOTE_STREAM_CTL,                      // IoT→remote_stream 推流控制指令（switch/start/stop/query）
 };
 
 /**

@@ -184,7 +184,6 @@ private:
     inline void ev_update_rtk_base_info_handle(EvMsg& msg);
     inline void ev_navi_dump_grass_remove_eid_handle(EvMsg& msg);
 
-    inline void ev_remote_stream_ctl_handle(EvMsg& msg);
     inline void ev_work_mode_change_handle(EvMsg& msg);
     inline void ev_lidar_data_collection_handle(EvMsg& msg);
     inline void ev_navi_dump_grass_disable_region_handle(EvMsg& msg);

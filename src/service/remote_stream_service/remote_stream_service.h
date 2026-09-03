@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <memory>
+#include <nlohmann/json.hpp>
 
 #include "model_manager.h"
 #include "model_remote_stream.h"
@@ -34,9 +35,14 @@ public:
     bool IsStreaming() const;
     void SetForceEnable(bool on);
 
-    /// 配置变更即时唤醒：EventBusService 写盘后直调（同进程，替代 EV_REMOTE_STREAM_CTL
-    /// 副本事件回环）；daemon 未启动时判空跳过（AppController 回落 1s 轮询）。
+    /// 配置变更即时唤醒：HandleCtl 写盘后调用（同进程）；daemon 未启动时判空
+    /// 跳过（AppController 回落 1s 轮询）。
     void NotifyConfigChanged();
+
+    /// IoT 推流控制指令入口（action=switch/start/stop/query）：ctrl_handle 同进程
+    /// 直调（替代原 EV_REMOTE_STREAM_CTL 经 zhub 的事件回环）。内部完成 yaml 落盘
+    /// + 物模型回执 + NotifyConfigChanged 唤醒 AppController 毫秒级 Reload。
+    void HandleCtl(const nlohmann::json& j);
 
 private:
     std::unique_ptr<remote_stream::RsDaemon> daemon_;

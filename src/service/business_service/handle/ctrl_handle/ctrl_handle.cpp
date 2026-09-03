@@ -15,6 +15,7 @@
 #include "localtime_zone.h"
 #include "network_config.h"
 #include "remote_map_manager.h"
+#include "remote_stream_service.h"
 #include "status_manager_service.h"
 #include <nlohmann/json.hpp>
 #include <set>
@@ -669,6 +670,7 @@ int CtrlHandle::exec_handle(LDCtrlCmd::EdgeCutCtrl data) {
 }
 
 int CtrlHandle::exec_handle(LDCtrlCmd::RemoteStream data) {
+    LOGD("CtrlHandle RemoteStream ... action:%s", data.action.c_str());
     static const std::set<std::string> kValidActions = {"switch", "start", "stop", "query"};
     if (!kValidActions.count(data.action)) {
         LOGE("RemoteStream illegal action: %s", data.action.c_str());
@@ -682,13 +684,16 @@ int CtrlHandle::exec_handle(LDCtrlCmd::RemoteStream data) {
         return -1;
     }
 
-    // 构造 JSON 并通过 EventBus 跨进程投递给 remote_stream
+    // 同进程直调 remote_stream 业务（替代原经 zhub 回环的 EV_REMOTE_STREAM_CTL 事件）
     nlohmann::json j;
     j["action"]    = data.action;
     j["transport"] = data.transport;
     j["req_id"]    = data.req_id;
-    std::string s = j.dump();
-    EventBusService::Instance()->SendEvent(EV_REMOTE_STREAM_CTL, s.data(), static_cast<int32_t>(s.size()));
-    LOGI("RemoteStream SendEvent EV_REMOTE_STREAM_CTL: %s", s.c_str());
+    RemoteStreamService *svc = RemoteStreamService::Instance();
+    if (svc == nullptr) {
+        LOGE("RemoteStreamService instance is null");
+        return -1;
+    }
+    svc->HandleCtl(j);
     return 1; // 成功=1：ret 原样作 state 上报云端（见 task_execute.cpp ParseReplyStateMessage）
 }
