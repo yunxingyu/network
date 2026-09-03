@@ -82,13 +82,11 @@ namespace remote_stream {
         metrics_.OnConnected(std::chrono::duration_cast<std::chrono::microseconds>(
                                  std::chrono::steady_clock::now().time_since_epoch())
                                  .count());
-#ifndef PLATFORM_host
         // 视频连接成功 → 通知 tasks 退出充电/割草模式，进入遥控状态，确保 carrier 产帧。
         // EV_REMOTE_CTRL_CMD 是 task_manager EventDealIdle 的触发器，会调用
         // REMOTE_CTRL_TASK->Start() → 离桩 → 开摄像头 → 帧到共享内存。
         if (!state_bus_) state_bus_ = std::make_unique<EventBus>();
         state_bus_->SendEvent(EV_REMOTE_CTRL_CMD);
-#endif
         ReportState(); // 上报 streaming=1
     }
     void PipelineTransportListener::OnReconnecting() {
@@ -104,12 +102,10 @@ namespace remote_stream {
         metrics_.OnDisconnected(std::chrono::duration_cast<std::chrono::microseconds>(
                                     std::chrono::steady_clock::now().time_since_epoch())
                                     .count());
-#ifndef PLATFORM_host
         // 视频断开 → 通知 tasks 退出遥控状态，允许恢复充电/割草等正常任务
         if (state_bus_) {
             state_bus_->SendEvent(EV_STOP_REMOTE_CTRL_CMD);
         }
-#endif
         ReportState(); // 上报 streaming=0
     }
 
@@ -159,7 +155,6 @@ namespace remote_stream {
         if (control_channel_) {
             control_channel_->OnRemoteCommand(msg);
         }
-#ifndef PLATFORM_host
         // 兼容旧路径：IControlChannel 未注入时仍走 EventBus 直发。
         // TODO(Phase2): 待 RsDaemon 统一注入 IControlChannel 后移除本块。
         else {
@@ -189,12 +184,6 @@ namespace remote_stream {
             }
             LOGD("[Pipeline] ctrl %s", msg.c_str());
         }
-#endif
-#if defined(PLATFORM_host)
-        if (!control_channel_) {
-            LOGI("[Pipeline] control(host): %s", msg.c_str());
-        }
-#endif
     }
 
     void PipelineTransportListener::OnTokenPrivilegeWillExpire() {

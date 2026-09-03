@@ -46,19 +46,15 @@ file(GLOB RS_CORE_SRC
     "${RS_ROOT}/src/adapters/shm_video_source_adapter.cpp"
     "${RS_ROOT}/src/adapters/ld_log_sink.cpp"
 )
-# EventBus 控制下沉仅设备平台（需链 libmpc）
-if(NOT PLATFORM_NAME STREQUAL "host")
-    list(APPEND RS_CORE_SRC
-        "${RS_ROOT}/src/adapters/event_bus_control_sink.cpp")
-endif()
+# EventBus 控制下沉（需链 libmpc）
+list(APPEND RS_CORE_SRC
+    "${RS_ROOT}/src/adapters/event_bus_control_sink.cpp")
 
 # ★ 平台源文件追加（必须在 add_library 之前，让平台 .cpp 编进 rs_core）
 if(PLATFORM_rk3576)
     include(cmake/platform_rk3576.cmake)
-elseif(PLATFORM_mr527)
-    include(cmake/platform_mr527.cmake)
 else()
-    include(cmake/platform_host.cmake)
+    include(cmake/platform_mr527.cmake)
 endif()
 
 # 传输后端源文件 + 厂商 SDK（按开关）。
@@ -74,11 +70,7 @@ if(ENABLE_TRANSPORT_AGORA)
         ${RS_ROOT}/src/transport/agora/agora_token_provider.cpp
         ${RS_ROOT}/src/transport/agora/token_fetcher.cpp)
     set(AGORA_DIR ${RS_ROOT}/src/transport/agora)
-    if(PLATFORM_NAME STREQUAL "host")
-        set(AGORA_ARCH x86_64)
-    else()
-        set(AGORA_ARCH aarch64)
-    endif()
+    set(AGORA_ARCH aarch64)
     list(APPEND TRANSPORT_LIBS agora-rtc-sdk)
     list(APPEND TRANSPORT_INCLUDE_DIRS ${AGORA_DIR}/include)
     LINK_DIRECTORIES(${AGORA_DIR}/lib/${AGORA_ARCH})
@@ -94,8 +86,6 @@ if(ENABLE_TRANSPORT_KVS)
     # 与 mr527 GCC12.3 ABI 不兼容，各编一份）。
     if(PLATFORM_mr527)
         set(KVS_ARCH aarch64/mr527)
-    elseif(PLATFORM_NAME STREQUAL "host")
-        set(KVS_ARCH x86_64)
     else()
         set(KVS_ARCH aarch64/rk3576)
     endif()
@@ -105,7 +95,7 @@ if(ENABLE_TRANSPORT_KVS)
         kvspicUtils kvspicState websockets srtp2 usrsctp
         pthread dl)
     # OpenSSL：mr527 sysroot 仅有 1.1，已把静态 libssl.a/libcrypto.a 编进 KVS 同目录。
-    # rk3576/host 用 sysroot 动态 ssl/crypto。
+    # rk3576 用 sysroot 动态 ssl/crypto。
     #
     # 关键：libdatachannel.so 同时依赖 OpenSSL 3（third_party/openssl/lib/mr527/）。如果 KVS 的静态
     # OpenSSL 符号全局导出，会预占 libdatachannel 的动态 OpenSSL 引用，导致同一进程内两套
@@ -150,11 +140,7 @@ if(ENABLE_TRANSPORT_ZEGO)
     # aarch64 .so 已实测无 GLIBCXX 符号依赖（GLIBC 上限 2.17），同一份同时适配
     # mr527(GCC12.3/glibc2.33) 与 rk3576(buildroot GCC13)。
     set(ZEGO_DIR ${RS_ROOT}/src/transport/zego)
-    if(PLATFORM_NAME STREQUAL "host")
-        set(ZEGO_ARCH x86_64)
-    else()
-        set(ZEGO_ARCH aarch64)
-    endif()
+    set(ZEGO_ARCH aarch64)
     list(APPEND TRANSPORT_LIBS ZegoExpressEngine)
     list(APPEND TRANSPORT_INCLUDE_DIRS ${ZEGO_DIR}/include)
     LINK_DIRECTORIES(${ZEGO_DIR}/lib/${ZEGO_ARCH})
@@ -176,13 +162,10 @@ if(ENABLE_TRANSPORT_WEBRTC)
     # 故 .so 按平台分库存放：lib/aarch64/rk3576 与 lib/aarch64/mr527（与 KVS 同构）。
     if(PLATFORM_mr527)
         set(WEBRTC_ARCH aarch64/mr527)
-    elseif(PLATFORM_NAME STREQUAL "host")
-        set(WEBRTC_ARCH x86_64)
     else()
         set(WEBRTC_ARCH aarch64/rk3576)
     endif()
-    # libdatachannel.so 动态链接。host 平台依赖 libssl/libcrypto/libjuice/libusrsctp
-    # 由 .so NEEDED 自动带入。mr527 sysroot 仅有 OpenSSL 1.1，而 libdatachannel
+    # libdatachannel.so 动态链接。mr527 sysroot 仅有 OpenSSL 1.1，而 libdatachannel
     # 依赖 OpenSSL 3（libssl.so.3 / libcrypto.so.3），需显式引入 third_party/ 预编译库。
     list(APPEND TRANSPORT_LIBS datachannel)
     list(APPEND TRANSPORT_INCLUDE_DIRS ${WEBRTC_DIR}/include)
@@ -196,13 +179,9 @@ if(ENABLE_TRANSPORT_WEBRTC)
     endif()
 endif()
 
-# yaml-cpp 库选择（设备静态链 / host 动态链）
-if(NOT PLATFORM_NAME STREQUAL "host")
-    link_directories(${RS_ROOT}/src/yaml-cpp/lib)
-    set(YAML_LIB libyaml-cpp.a)
-else()
-    set(YAML_LIB yaml-cpp)
-endif()
+# yaml-cpp 库选择（设备静态链）
+link_directories(${RS_ROOT}/src/yaml-cpp/lib)
+set(YAML_LIB libyaml-cpp.a)
 
 # ★ CBB 架构：rs_core 静态库（可被独立进程或 network 宿主链接）
 add_library(rs_core STATIC ${RS_CORE_SRC} ${TRANSPORT_SRC})
@@ -242,18 +221,13 @@ set(YAML_CPP_DIR ${RS_ROOT}/src/yaml-cpp PARENT_SCOPE)
 if(PLATFORM_mr527)
     set(CEDAR_DIR ${CEDAR_DIR} PARENT_SCOPE)
 endif()
-if(NOT PLATFORM_NAME STREQUAL "host")
-    target_link_libraries(rs_core mpc)
-endif()
+target_link_libraries(rs_core mpc)
 
 # 平台预处理器宏（shm_video_source.h 等头文件的 #if defined(PLATFORM_*) 依赖）
 if(PLATFORM_rk3576)
     target_compile_definitions(rs_core PRIVATE PLATFORM_rk3576)
-elseif(PLATFORM_mr527)
-    target_compile_definitions(rs_core PRIVATE PLATFORM_mr527)
 else()
-    target_compile_definitions(rs_core PRIVATE PLATFORM_host)
-    target_compile_definitions(rs_core PRIVATE MOWPACK_VERSION_COMMIT="dev-host")
+    target_compile_definitions(rs_core PRIVATE PLATFORM_mr527)
 endif()
 # 后端开关宏：共享代码（app_config / token_provider_factory）按开关裁剪对后端符号的引用，
 # 关闭某后端时不引用其 .cpp 符号（否则 undefined reference：后端 .cpp 未编进 rs_core）。

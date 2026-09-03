@@ -15,10 +15,8 @@
 
 #if defined(PLATFORM_rk3576)
 #include "audio/rk3576/alsa_audio_player.h"
-#elif defined(PLATFORM_mr527)
-#include "audio/mr527/mr527_audio_player.h"
 #else
-#include "audio/host/stub_audio_player.h"
+#include "audio/mr527/mr527_audio_player.h"
 #endif
 
 namespace remote_stream {
@@ -26,10 +24,8 @@ namespace remote_stream {
     inline std::unique_ptr<AudioPlayer> CreateAudioPlayer() {
 #if defined(PLATFORM_rk3576)
         return std::make_unique<AlsaAudioPlayer>();
-#elif defined(PLATFORM_mr527)
-        return std::make_unique<Mr527AudioPlayer>();
 #else
-        return std::make_unique<StubAudioPlayer>();
+        return std::make_unique<Mr527AudioPlayer>();
 #endif
     }
 

@@ -27,9 +27,7 @@
 #include "transport_config.h"
 #include "video_encoder.h"
 
-#ifndef PLATFORM_host
-#include "event_bus.h" // EventBus：状态上报（仅设备平台；host 不链 mpc）
-#endif
+#include "event_bus.h" // EventBus：遥控联动（连接/断开通知 tasks 进/退遥控模式）
 
 namespace remote_stream {
 
@@ -131,10 +129,8 @@ namespace remote_stream {
         IControlChannel *control_channel_{nullptr}; // 控制通道（后端注入）；控制消息转发至此
         IStateSink *state_sink_{nullptr};           // 状态上报下沉（宿主注入）；nullptr 则仅打日志
         PipelineMetrics metrics_;                   // 运行时指标采集
-#ifndef PLATFORM_host
-        // 遥控联动 EventBus（仅设备平台）：连接/断开时通知 tasks 节点进/退遥控模式（跨进程）。
+        // 遥控联动 EventBus：连接/断开时通知 tasks 节点进/退遥控模式（跨进程）。
         std::unique_ptr<EventBus> state_bus_;
-#endif
     };
 
     class StreamPipeline {

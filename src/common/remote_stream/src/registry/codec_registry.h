@@ -15,10 +15,8 @@
 
 #if defined(PLATFORM_rk3576)
 #include "video/rk3576/mpp_video_encoder.h"
-#elif defined(PLATFORM_mr527)
-#include "video/mr527/mr527_video_encoder.h"
 #else
-#include "video/host/stub_video_encoder.h"
+#include "video/mr527/mr527_video_encoder.h"
 #endif
 
 namespace remote_stream {
@@ -26,10 +24,8 @@ namespace remote_stream {
     inline std::unique_ptr<VideoEncoder> CreateVideoEncoder() {
 #if defined(PLATFORM_rk3576)
         return std::make_unique<MppVideoEncoder>();
-#elif defined(PLATFORM_mr527)
-        return std::make_unique<Mr527VideoEncoder>();
 #else
-        return std::make_unique<StubVideoEncoder>();
+        return std::make_unique<Mr527VideoEncoder>();
 #endif
     }
 
