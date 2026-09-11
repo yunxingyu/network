@@ -8,7 +8,7 @@
 
 ## 功能
 
-- **视频采集**：共享内存读取 HALF 队列（544×640 NV21），Rockchip MPP 硬件 H.264 编码（RK3576）/ Cedar 硬件 H.264 编码（MR527，可切 x264 软编兜底）
+- **视频采集**：共享内存读取 HALF 队列（carrier 已 90° 旋转的 640×544 NV21，rk3576 RGA / mr527 G2D；未旋转的旧帧由 rs 兜底 RGA 旋转），Rockchip MPP 硬件 H.264 编码（RK3576）/ Cedar 硬件 H.264 编码（MR527，可切 x264 软编兜底）
 - **下行音频**：App→设备单向语音播放（ALSA，PCM S16LE）
 - **遥控界面**：`p2p` / `self_webrtc` 内嵌 HTTP server 托管 web 资源（`POST /webrtc/offer` 信令 + 静态页），手机浏览器即开即用
 - **双摄融合**（rk3576 / mr527）：L1 重叠交叉淡入 + L2 差分门控融合（OpenCV ORB 自动标定 homography）
@@ -230,7 +230,7 @@ stateDiagram-v2
 ```bash
 mkdir build && cd build
 
-# RK3576 平台（MPP 硬编 + RGA 旋转）
+# RK3576 平台（MPP 硬编）
 cmake .. -DPLATFORM_rk3576=ON
 make remote_stream -j
 
@@ -584,7 +584,7 @@ remote_stream/
 │   ├── remote_stream.yaml       # 配置模板（POST_BUILD 自动拷到输出目录）
 │   └── certs/                   # CA 证书（Amazon_Root_CA_1.pem，设备端部署到 /etc/ssl/certs/）
 ├── cmake/
-│   ├── platform_rk3576.cmake    # MPP 硬编 + RGA + OpenCV
+│   ├── platform_rk3576.cmake    # MPP 硬编 + RGA 兜底旋转 + OpenCV
 │   ├── platform_mr527.cmake     # cedar/x264 编码 + OpenCV
 │   ├── platform_host.cmake      # host stub
 │   └── post_build.cmake         # SDK .so + yaml 模板部署
@@ -621,7 +621,7 @@ remote_stream/
 
 | 平台                             | 编码器                                  | 音频                  | 双摄融合                                              | 状态     |
 | -------------------------------- | --------------------------------------- | --------------------- | ----------------------------------------------------- | -------- |
-| **rk3576** (Rockchip)      | MPP 硬件 H.264（+ RGA 旋转）            | ALSA (asound)         | L1 + L2（OpenCV ORB+RANSAC）                          | 生产就绪 |
+| **rk3576** (Rockchip)      | MPP 硬件 H.264                          | ALSA (asound)         | L1 + L2（carrier RGA 已旋转，rs 端直接解释 640×544）  | 生产就绪 |
 | **mr527** (Allwinner T527) | Cedar 硬件 H.264（默认）/ x264 软件兜底 | ALSA (asound)         | L1 + L2（carrier G2D 已旋转，rs 端直接解释 640×544） | 生产就绪 |
 | **host** (x86_64 Linux)    | Stub（返回空编码帧）                    | Stub（打印到 stdout） | 无                                                    | 本地调试 |
 

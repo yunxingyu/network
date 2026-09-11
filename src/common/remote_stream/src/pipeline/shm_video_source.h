@@ -60,7 +60,8 @@ namespace remote_stream {
         /**
          * @brief 获取视频源实际分辨率（用于编码器初始化前确认尺寸）。
          *        内部会非阻塞取一帧，若共享内存暂无数据会短暂重试。
-         *        mr527 的左中/右中路经过 G2D 90° 旋转，这里会交换宽高。
+         *        目标路若已由 carrier 90° 旋转（rk3576 RGA / mr527 G2D，rotate_flag 置位），
+         *        这里会交换宽高还原真实分辨率。
          * @param width  输出宽
          * @param height 输出高
          * @return 0 成功，负数失败
@@ -92,19 +93,21 @@ namespace remote_stream {
 
 #if defined(PLATFORM_mr527)
         // mr527 4 路：bit0 左 / bit1 左中 / bit2 右中 / bit3 右。左中+右中 rotate_enable=true，
-        // carrier G2D 已把 544×640 旋转成 640×544，rs 直接按 640×544 解释、无需再旋转。
+        // carrier G2D 已把 544×640 旋转成 640×544（置 rotate_flag 对应 bit），rs 直接按 640×544 解释。
         static constexpr uint8_t kCameraBit_ = 0x02; // 单路选 bit1(左中)
         static constexpr size_t kCameraIndex_ = 1;
         static constexpr uint8_t kMergeBit_ = 0x06; // 合并 bit1(左中) | bit2(右中)
         static constexpr size_t kLeftIndex_ = 1;    // 物理左（左中）在 packed payload 路序
         static constexpr size_t kRightIndex_ = 2;   // 物理右（右中）—— 物理顺序以设备实拍为准
 #else
-        // rk3576 2 路：实测 bit0 在物理右、bit1 在物理左（命名与物理相反）。carrier 不旋转，rs 用 RGA 真旋转 90°。
-        static constexpr uint8_t kCameraBit_ = 0x01; // 单路选 bit0
+        // rk3576 2 路：bit0=左中(/dev/video31) / bit1=右中(/dev/video22)，左右定义见 carrier
+        // 2026-09 修正（含摄像头左右互换）。两路 rotate_enable=true，carrier RGA 已把 544×640
+        // 旋转成 640×544（置 rotate_flag 对应 bit），rs 无需再旋转。
+        static constexpr uint8_t kCameraBit_ = 0x01; // 单路选 bit0(左中)
         static constexpr size_t kCameraIndex_ = 0;
-        static constexpr uint8_t kMergeBit_ = 0x03; // bit0 | bit1
-        static constexpr size_t kLeftIndex_ = 1;    // 物理左 = bit1
-        static constexpr size_t kRightIndex_ = 0;   // 物理右 = bit0
+        static constexpr uint8_t kMergeBit_ = 0x03; // bit0(左) | bit1(右)
+        static constexpr size_t kLeftIndex_ = 0;    // 物理左 = bit0(左中)
+        static constexpr size_t kRightIndex_ = 1;   // 物理右 = bit1(右中)
 #endif
     };
 

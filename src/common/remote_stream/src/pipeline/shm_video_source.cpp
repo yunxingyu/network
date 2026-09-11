@@ -110,11 +110,12 @@ namespace remote_stream {
 
         // capture_flag 的 bit i 对应生产端 camera_nodes_ 第 i 路（见 carrier/src/camera/camera.cpp
         // 的构造初始化与 SET_BIT(capture_flag, camera_i)）。HALF 队列下 read_index = camera_i*2：
-        //   camera_i=0(bit0/偏移0): 左 LEFT          (mr527 rotate_enable=false)
-        //   camera_i=1(bit1/偏移1): 左中 LEFT_MIDDLE  (mr527 rotate_enable=true)
-        //   camera_i=2(bit2/偏移2): 右中 RIGHT_MIDDLE (mr527 rotate_enable=true)
-        //   camera_i=3(bit3/偏移3): 右 RIGHT         (mr527 rotate_enable=false)
+        //   mr527 4 路：bit0 左 / bit1 左中(rotate_enable=true) / bit2 右中(rotate_enable=true) / bit3 右
+        //   rk3576 2 路（2026-09 carrier 修正左右定义后）：
+        //     camera_i=0(bit0/偏移0): 左中 LEFT_MIDDLE  /dev/video31 (rotate_enable=true → RGA 旋转)
+        //     camera_i=1(bit1/偏移1): 右中 RIGHT_MIDDLE /dev/video22 (rotate_enable=true → RGA 旋转)
         // 目标路由编译期常量 kCameraBit_/kCameraIndex_ 决定（定义在头文件）。
+        // 该路是否已被 carrier 旋转看 head.rotate_flag 的同 bit（旋转后数据物理为 640×544）。
         uint8_t capture_flag = frame_.head.capture_flag;
         if ((capture_flag & kCameraBit_) == 0) {
             LOGW("目标摄像头(bit=%02x)未采集, capture_flag=%u", kCameraBit_, capture_flag);
@@ -146,8 +147,10 @@ namespace remote_stream {
 
         // 双摄合并路径（merge_enable_）：取 kLeftIndex_ + kRightIndex_ 两路 → 产出两路 640×544 NV21
         // → L2 差分门控融合(align) 或 L1 重叠淡入。前置条件不满足 → LOGW 并继续下方单路逻辑（回落）。
-        // rk3576：bit0=右/bit1=左，原始 544×640 → RGA 旋转 640×544。
-        // mr527 ：bit1=左中/bit2=右中，carrier G2D 已旋转成 640×544，直接 memcpy。
+        // rk3576：bit0=左中(/dev/video31)、bit1=右中(/dev/video22)。
+        // mr527 ：bit1=左中、bit2=右中。
+        // 两平台的两路 rotate_enable 均为 true，carrier 已旋转成 640×544，rs 直接 memcpy
+        // （rotate_flag 未置位的旧帧才由 rs 兜底做 RGA 旋转）。
         if (merge_enable_) {
             const uint8_t *merge_payload = frame_.buf + sizeof(CameraFrameHead);
             const bool both_captured = (capture_flag & kMergeBit_) == kMergeBit_;
@@ -158,28 +161,32 @@ namespace remote_stream {
                 const int sh = frame_.head.height; // 640
                 const uint8_t *cam_left = merge_payload + kLeftIndex_ * single_yuv;
                 const uint8_t *cam_right = merge_payload + kRightIndex_ * single_yuv;
+                // carrier 旋转成功才置位；未置位（旧帧/RGA 失败）时 rk3576 由 rs 兜底旋转。
+                const bool merge_rotated =
+                    (frame_.head.rotate_flag & kMergeBit_) == kMergeBit_;
 
                 // 产出一路"640×544 NV21"写入 dst：
-                //   rk3576：原始 sw×sh(544×640) 用 RGA 90° 旋转到 sh×sw(640×544)。
-                //   mr527 ：carrier 已旋转，数据物理即 640×544，直接 memcpy（按 640×544 解释）。
-                auto prepare_one = [](const uint8_t *src, int sw, int sh,
-                                      std::vector<uint8_t> &dst) -> bool {
+                //   已旋转：数据物理即 640×544，直接 memcpy（按 640×544 解释）。
+                //   rk3576 未旋转：原始 sw×sh(544×640) 用 RGA 90° 旋转到 sh×sw(640×544)。
+                auto prepare_one = [merge_rotated](const uint8_t *src, int sw, int sh,
+                                                   std::vector<uint8_t> &dst) -> bool {
                     const size_t nv21 = static_cast<size_t>(sw) * sh * 3 / 2; // = 640×544×1.5
                     if (dst.size() < nv21) dst.resize(nv21);
 #if defined(PLATFORM_rk3576)
-                    rga_buffer_t rsrc = wrapbuffer_virtualaddr(
-                        const_cast<uint8_t *>(src), sw, sh, RK_FORMAT_YCrCb_420_SP);
-                    rga_buffer_t rdst = wrapbuffer_virtualaddr(
-                        dst.data(), sh, sw, RK_FORMAT_YCrCb_420_SP);
-                    im_rect sr{}, dr{};
-                    return imcheck(rsrc, rdst, sr, dr, IM_HAL_TRANSFORM_ROT_90) ==
-                               IM_STATUS_NOERROR &&
-                           imrotate(rsrc, rdst, IM_HAL_TRANSFORM_ROT_90) ==
-                               IM_STATUS_SUCCESS;
-#else
+                    if (!merge_rotated) {
+                        rga_buffer_t rsrc = wrapbuffer_virtualaddr(
+                            const_cast<uint8_t *>(src), sw, sh, RK_FORMAT_YCrCb_420_SP);
+                        rga_buffer_t rdst = wrapbuffer_virtualaddr(
+                            dst.data(), sh, sw, RK_FORMAT_YCrCb_420_SP);
+                        im_rect sr{}, dr{};
+                        return imcheck(rsrc, rdst, sr, dr, IM_HAL_TRANSFORM_ROT_90) ==
+                                   IM_STATUS_NOERROR &&
+                               imrotate(rsrc, rdst, IM_HAL_TRANSFORM_ROT_90) ==
+                                   IM_STATUS_SUCCESS;
+                    }
+#endif
                     std::memcpy(dst.data(), src, nv21);
                     return true;
-#endif
                 };
 
                 if (prepare_one(cam_left, sw, sh, rotate_buf_) &&
@@ -294,7 +301,8 @@ namespace remote_stream {
                     out.timestamp_us = frame_.head.time_stamp;
                     return 0;
                 }
-                LOGW("双摄合并 准备两路失败(rk3576=RGA旋转/mr527=拷贝)，回落单路 %dx%d", sw, sh);
+                LOGW("双摄合并 准备两路失败(carrier 已旋转则拷贝/rk3576 兜底 RGA 旋转)，回落单路 %dx%d",
+                     sw, sh);
             } else {
                 LOGW("双摄合并条件不满足(both=%d enough=%d capture_flag=%u payload=%zu)，回落单路",
                      both_captured ? 1 : 0, enough_payload ? 1 : 0, capture_flag, per_camera_len);
@@ -307,38 +315,40 @@ namespace remote_stream {
         out.width = frame_.head.width;
         out.height = frame_.head.height;
 
-#if defined(PLATFORM_mr527)
-        // mr527 的左中/右中路 rotate_enable=true，carrier 用 G2D 做 90° 旋转，
-        // 输出数据实际为 640×544，但 CameraFrameHead 仍记录 544×640。
-        // 这里交换宽高，让下游编码器拿到真实的分辨率。
-        if (kCameraIndex_ == 1 || kCameraIndex_ == 2) {
-            std::swap(out.width, out.height);
-        }
-#elif defined(PLATFORM_rk3576)
-        // rk3576：carrier 的 rotate_enable 从未赋值（共享内存里是原始 544×640 NV21，
-        // 没有旋转）。若只交换宽高，编码器会把 544×640 的数据按 640×544 编码 → 花屏。
-        // 这里用 RGA 硬件把帧真·旋转 90° 到 rotate_buf_，再交换宽高喂给编码器；
-        // 不改 carrier，避免影响感知/算法等其他共享内存消费方。
-        const size_t rot_bytes =
-            static_cast<size_t>(out.width) * out.height * 3 / 2;
-        if (rotate_buf_.size() < rot_bytes) {
-            rotate_buf_.resize(rot_bytes);
-        }
-        rga_buffer_t src = wrapbuffer_virtualaddr(
-            const_cast<uint8_t *>(out.data), out.width, out.height,
-            RK_FORMAT_YCrCb_420_SP);
-        rga_buffer_t dst = wrapbuffer_virtualaddr(
-            rotate_buf_.data(), out.height, out.width,
-            RK_FORMAT_YCrCb_420_SP);
-        im_rect src_rect{};
-        im_rect dst_rect{};
-        if (imcheck(src, dst, src_rect, dst_rect, IM_HAL_TRANSFORM_ROT_90) ==
-                IM_STATUS_NOERROR &&
-            imrotate(src, dst, IM_HAL_TRANSFORM_ROT_90) == IM_STATUS_SUCCESS) {
-            out.data = rotate_buf_.data();
+        // 目标路是否已被 carrier 旋转（rk3576 RGA / mr527 G2D）：旋转后数据物理为 640×544，
+        // 但 CameraFrameHead 仍记录旋转前的 544×640，交换宽高让编码器拿到真实分辨率、
+        // 且不能对已旋转数据再转一次（会转成 180°/竖屏）。
+#if defined(PLATFORM_rk3576)
+        if (frame_.head.rotate_flag & kCameraBit_) {
             std::swap(out.width, out.height);
         } else {
-            LOGW("RGA 90° 旋转失败，回退未旋转帧 %dx%d", out.width, out.height);
+            // 兜底：rotate_flag 未置位（旧固件 carrier 不旋转），用 RGA 硬件把 544×640 真·转 90°
+            // 到 rotate_buf_ 再交换宽高；不改 carrier，避免影响感知/算法等其他共享内存消费方。
+            const size_t rot_bytes =
+                static_cast<size_t>(out.width) * out.height * 3 / 2;
+            if (rotate_buf_.size() < rot_bytes) {
+                rotate_buf_.resize(rot_bytes);
+            }
+            rga_buffer_t src = wrapbuffer_virtualaddr(
+                const_cast<uint8_t *>(out.data), out.width, out.height,
+                RK_FORMAT_YCrCb_420_SP);
+            rga_buffer_t dst = wrapbuffer_virtualaddr(
+                rotate_buf_.data(), out.height, out.width,
+                RK_FORMAT_YCrCb_420_SP);
+            im_rect src_rect{};
+            im_rect dst_rect{};
+            if (imcheck(src, dst, src_rect, dst_rect, IM_HAL_TRANSFORM_ROT_90) ==
+                    IM_STATUS_NOERROR &&
+                imrotate(src, dst, IM_HAL_TRANSFORM_ROT_90) == IM_STATUS_SUCCESS) {
+                out.data = rotate_buf_.data();
+                std::swap(out.width, out.height);
+            } else {
+                LOGW("RGA 90° 旋转失败，回退未旋转帧 %dx%d", out.width, out.height);
+            }
+        }
+#elif defined(PLATFORM_mr527)
+        if (frame_.head.rotate_flag & kCameraBit_) {
+            std::swap(out.width, out.height);
         }
 #endif
         return 0;

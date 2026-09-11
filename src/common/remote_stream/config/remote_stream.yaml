@@ -35,8 +35,9 @@ video_fps: 25
 video_bitrate_bps: 1000000
 # 25fps 下约 2 秒一个关键帧
 video_gop: 50
-# 双摄合并（rk3576 / mr527）：取左+右两路合成单帧。rk3576=bit1(左)+bit0(右)、RGA 旋转；
-# mr527=bit1(左中)+bit2(右中)、carrier G2D 已旋转。开启后实际编码分辨率以源为准（覆盖上方 width/height）。
+# 双摄合并（rk3576 / mr527）：取左+右两路合成单帧。两平台的这两路 carrier 均已 90° 旋转
+# （rk3576 RGA / mr527 G2D），rs 直接按 640×544 解释；路序 rk3576=bit0(左中/video31)+bit1(右中/video22)、
+# mr527=bit1(左中)+bit2(右中)。开启后实际编码分辨率以源为准（覆盖上方 width/height）。
 # 属"后端重建生效"字段：改值后需触发重建（切换 enable 或 remote_transport_type）。
 # 画布 ~2× 像素，建议同时把 video_bitrate_bps 翻倍（1M→2M）。条件不满足会回落单路。
 video_merge_enable: false
