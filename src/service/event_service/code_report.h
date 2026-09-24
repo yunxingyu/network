@@ -443,7 +443,6 @@ const std::map<EV_ID, int> error_map {
     {EV_RTK_INIT_FAIL_NO_DONE,                  2151},      // 4、是否完成下桩
     {EV_RTK_INIT_FAIL_NRTK,                     2152},      // 5、是否使用NRTK初始化
     {EV_RTK_INIT_FAIL_RTK_STATE,                2153},      // 6、报错时RTK状态，置信度，龄期
-    // 打边刀盘/伸缩电机（打边板 0x114 状态帧 fb_error_state 上报，事件码定义见 event_def.h）
     {EV_ERROR_EDGE_CUT_MOTOR_OVERVOLTAGE,       2155},      // 打边刀盘电机过压
     {EV_ERROR_EDGE_CUT_MOTOR_LACKVOLTAGE,       2156},      // 打边刀盘电机欠压
     {EV_ERROR_EDGE_CUT_MOTOR_OVERCURRENT,       2157},      // 打边刀盘电机过流
@@ -508,6 +507,60 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_FRSTEER_HALL,                     2216},      // 右前舵机霍尔异常
     {EV_ERROR_FRSTEER_TEMP,                     2217},      // 右前舵机温度异常
     {EV_ERROR_FRSTEER_OVERSPEED,                2218},      // 右前舵机超速
+    {EV_ERROR_CUT_MOTOR_B_OVERVOLTAGE,          2219},      // 刀盘B电机过压
+    {EV_ERROR_CUT_MOTOR_B_UNDERVOLTAGE,         2220},      // 刀盘B电机欠压
+    {EV_ERROR_CUT_MOTOR_B_OVERCURRENT,          2221},      // 刀盘B电机过流
+    {EV_ERROR_CUT_MOTOR_B_STALL,                2222},      // 刀盘B电机堵转
+    {EV_ERROR_CUT_MOTOR_B_PHASEOUT,             2223},      // 刀盘B电机断相
+    {EV_ERROR_CUT_MOTOR_B_OVERVLOAD,            2224},      // 刀盘B电机过载
+    {EV_ERROR_CUT_MOTOR_B_BASEVOLTAGE,          2225},      // 刀盘B电机基准电压异常
+    {EV_ERROR_CUT_MOTOR_B_HALL,                 2226},      // 刀盘B电机霍尔异常
+    {EV_ERROR_CUT_MOTOR_B_TEMP,                 2227},      // 刀盘B电机温度异常
+    {EV_ERROR_CUT_MOTOR_B_OVERSPEED,            2228},      // 刀盘B电机超速
+    {EV_ERROR_FLMOTOR_OVERVOLTAGE,              2229},      // 左前轮电机过压
+    {EV_ERROR_FLMOTOR_LACKVOLTAGE,              2230},      // 左前轮电机欠压
+    {EV_ERROR_FLMOTOR_OVERCURRENT,              2231},      // 左前轮电机过流
+    {EV_ERROR_FLMOTOR_STALL,                    2232},      // 左前轮电机堵转
+    {EV_ERROR_FLMOTOR_PHASEOUT,                 2233},      // 左前轮电机断相
+    {EV_ERROR_FLMOTOR_SHORTPHASE,               2234},      // 左前轮电机短相
+    {EV_ERROR_FLMOTOR_OVERVLOAD,                2235},      // 左前轮电机过载
+    {EV_ERROR_FLMOTOR_BASEVOLTAGE,              2236},      // 左前轮电机基准电压异常
+    {EV_ERROR_FLMOTOR_HALL,                     2237},      // 左前轮电机霍尔异常
+    {EV_ERROR_FLMOTOR_TEMP,                     2238},      // 左前轮电机温度异常
+    {EV_ERROR_FLMOTOR_OVERSPEED,                2239},      // 左前轮电机超速
+    {EV_ERROR_FRMOTOR_OVERVOLTAGE,              2240},      // 右前轮电机过压
+    {EV_ERROR_FRMOTOR_LACKVOLTAGE,              2241},      // 右前轮电机欠压
+    {EV_ERROR_FRMOTOR_OVERCURRENT,              2242},      // 右前轮电机过流
+    {EV_ERROR_FRMOTOR_STALL,                    2243},      // 右前轮电机堵转
+    {EV_ERROR_FRMOTOR_PHASEOUT,                 2244},      // 右前轮电机断相
+    {EV_ERROR_FRMOTOR_SHORTPHASE,               2245},      // 右前轮电机短相
+    {EV_ERROR_FRMOTOR_OVERVLOAD,                2246},      // 右前轮电机过载
+    {EV_ERROR_FRMOTOR_BASEVOLTAGE,              2247},      // 右前轮电机基准电压异常
+    {EV_ERROR_FRMOTOR_HALL,                     2248},      // 右前轮电机霍尔异常
+    {EV_ERROR_FRMOTOR_TEMP,                     2249},      // 右前轮电机温度异常
+    {EV_ERROR_FRMOTOR_OVERSPEED,                2250},      // 右前轮电机超速
+    {EV_ERROR_FLSTEER_OVERVOLTAGE,              2251},      // 左前舵机过压
+    {EV_ERROR_FLSTEER_LACKVOLTAGE,              2252},      // 左前舵机欠压
+    {EV_ERROR_FLSTEER_OVERCURRENT,              2253},      // 左前舵机过流
+    {EV_ERROR_FLSTEER_STALL,                    2254},      // 左前舵机堵转
+    {EV_ERROR_FLSTEER_PHASEOUT,                 2255},      // 左前舵机断相
+    {EV_ERROR_FLSTEER_SHORTPHASE,               2256},      // 左前舵机短相
+    {EV_ERROR_FLSTEER_OVERVLOAD,                2257},      // 左前舵机过载
+    {EV_ERROR_FLSTEER_BASEVOLTAGE,              2258},      // 左前舵机基准电压异常
+    {EV_ERROR_FLSTEER_HALL,                     2259},      // 左前舵机霍尔异常
+    {EV_ERROR_FLSTEER_TEMP,                     2260},      // 左前舵机温度异常
+    {EV_ERROR_FLSTEER_OVERSPEED,                2261},      // 左前舵机超速
+    {EV_ERROR_FRSTEER_OVERVOLTAGE,              2262},      // 右前舵机过压
+    {EV_ERROR_FRSTEER_LACKVOLTAGE,              2263},      // 右前舵机欠压
+    {EV_ERROR_FRSTEER_OVERCURRENT,              2264},      // 右前舵机过流
+    {EV_ERROR_FRSTEER_STALL,                    2265},      // 右前舵机堵转
+    {EV_ERROR_FRSTEER_PHASEOUT,                 2266},      // 右前舵机断相
+    {EV_ERROR_FRSTEER_SHORTPHASE,               2267},      // 右前舵机短相
+    {EV_ERROR_FRSTEER_OVERVLOAD,                2268},      // 右前舵机过载
+    {EV_ERROR_FRSTEER_BASEVOLTAGE,              2269},      // 右前舵机基准电压异常
+    {EV_ERROR_FRSTEER_HALL,                     2270},      // 右前舵机霍尔异常
+    {EV_ERROR_FRSTEER_TEMP,                     2271},      // 右前舵机温度异常
+    {EV_ERROR_FRSTEER_OVERSPEED,                2272},      // 右前舵机超速
 };
 
 // 相机异常事件码，仅用于后台统计，不提示用户
