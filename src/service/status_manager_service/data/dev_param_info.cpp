@@ -285,11 +285,11 @@ void get_all_status(nlohmann::json& root_json) {
     }
 
     {
-        ModUIKeyFb ui_key_mod;
-        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_KEY_FB, &ui_key_mod);
-        ModKeyPinFb key_pin_mod;
+        // 钥匙开关: CAN 中包下发的 ModCanLockKeyFb(MOD_ID_KEY_PIN_FB, 1字节, 与共享内存表登记的长度一致)
+        // 注: MOD_ID_UI_KEY_FB 存的是 CAN 的 ModCanPressKeyFb(power/mow/home), 没有钥匙字段, 不参与判断
+        ModCanLockKeyFb key_pin_mod = {0};
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_KEY_PIN_FB, &key_pin_mod);
-        ui_lock_key = ui_key_mod.lock_key || key_pin_mod.lock_key;
+        ui_lock_key = key_pin_mod.lock_key;
         nlohmann::json json_temp;
         json_temp["value"] = ui_lock_key();
         json_temp["time"] = GetSystemTickMs();
@@ -470,11 +470,11 @@ void get_changed_status(nlohmann::json& root_json) {
     }
 
     {
-        ModUIKeyFb ui_key_mod;
-        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_UI_KEY_FB, &ui_key_mod);
-        ModKeyPinFb key_pin_mod;
+        // 钥匙开关: CAN 中包下发的 ModCanLockKeyFb(MOD_ID_KEY_PIN_FB, 1字节, 与共享内存表登记的长度一致)
+        // 注: MOD_ID_UI_KEY_FB 存的是 CAN 的 ModCanPressKeyFb(power/mow/home), 没有钥匙字段, 不参与判断
+        ModCanLockKeyFb key_pin_mod = {0};
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_KEY_PIN_FB, &key_pin_mod);
-        ui_lock_key = ui_key_mod.lock_key || key_pin_mod.lock_key;
+        ui_lock_key = key_pin_mod.lock_key;
         if (ui_lock_key) {
             ui_lock_key.reset();
             nlohmann::json json_temp;
