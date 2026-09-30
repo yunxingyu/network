@@ -145,6 +145,16 @@ namespace remote_stream {
             return -5;
         }
 
+        // 帧头宽高语义归一（carrier 完成 90° 旋转时数据物理即横向 640×544）：
+        //   新 carrier：头部直接写旋转后尺寸（640×544）；
+        //   旧 carrier：头部写旋转前尺寸（544×640），靠 rotate_flag 让消费端自己交换。
+        // 统一成"载荷真实尺寸"：旋转位置位后仍呈竖图（宽<高）即判为旧固件，交换一次。
+        // 不归一的话新固件会被再交换一次 → 编码器按竖图解释横图（画面转 90°）。
+        const bool cam_rotated = (frame_.head.rotate_flag & kCameraBit_) != 0;
+        uint16_t head_w = frame_.head.width;
+        uint16_t head_h = frame_.head.height;
+        if (cam_rotated && head_w < head_h) std::swap(head_w, head_h);
+
         // 双摄合并路径（merge_enable_）：取 kLeftIndex_ + kRightIndex_ 两路 → 产出两路 640×544 NV21
         // → L2 差分门控融合(align) 或 L1 重叠淡入。前置条件不满足 → LOGW 并继续下方单路逻辑（回落）。
         // rk3576：bit0=左中(/dev/video31)、bit1=右中(/dev/video22)。
@@ -157,8 +167,12 @@ namespace remote_stream {
             const size_t max_idx = kLeftIndex_ > kRightIndex_ ? kLeftIndex_ : kRightIndex_;
             const bool enough_payload = per_camera_len >= (max_idx + 1) * single_yuv;
             if (both_captured && enough_payload) {
-                const int sw = frame_.head.width;  // 544
-                const int sh = frame_.head.height; // 640
+                // 旋转后(横)尺寸 rw×rh=640×544 用于对齐/拼接与输出标注；旋转前(竖)尺寸 sw×sh=544×640
+                // 仅兜底 RGA 用。已旋转时头部即横向尺寸（head_w/head_h），未旋转时头部是竖图。
+                const int rw = cam_rotated ? head_w : head_h; // 640
+                const int rh = cam_rotated ? head_h : head_w; // 544
+                const int sw = rh;                            // 544（旋转前宽）
+                const int sh = rw;                            // 640（旋转前高）
                 const uint8_t *cam_left = merge_payload + kLeftIndex_ * single_yuv;
                 const uint8_t *cam_right = merge_payload + kRightIndex_ * single_yuv;
                 // carrier 旋转成功才置位；未置位（旧帧/RGA 失败）时 rk3576 由 rs 兜底旋转。
@@ -191,9 +205,6 @@ namespace remote_stream {
 
                 if (prepare_one(cam_left, sw, sh, rotate_buf_) &&
                     prepare_one(cam_right, sw, sh, rotate_buf2_)) {
-                    const int rw = sh; // 640（rk 旋转后宽 / mr 数据物理宽）
-                    const int rh = sw; // 544
-
 #ifdef RS_DUAL_CAM_PLATFORM
                     // L2 差分门控融合（align_enable_）：两路 640×544 NV21（rotate_buf_=左、rotate_buf2_=右）。
                     // 启动 ORB+RANSAC 标定 right→left homography，每帧 warp 右路对齐左路、逐像素差分门控：
@@ -312,16 +323,13 @@ namespace remote_stream {
         out.data = frame_.buf + sizeof(CameraFrameHead) + kCameraIndex_ * single_yuv;
         out.len = single_yuv;
         out.timestamp_us = frame_.head.time_stamp;
-        out.width = frame_.head.width;
-        out.height = frame_.head.height;
+        // head_w/head_h 已归一为载荷真实尺寸（见上面的宽高语义说明），直接采信；
+        // 对已旋转数据不能再转一次（会转成 180°/竖屏）。
+        out.width = head_w;
+        out.height = head_h;
 
-        // 目标路是否已被 carrier 旋转（rk3576 RGA / mr527 G2D）：旋转后数据物理为 640×544，
-        // 但 CameraFrameHead 仍记录旋转前的 544×640，交换宽高让编码器拿到真实分辨率、
-        // 且不能对已旋转数据再转一次（会转成 180°/竖屏）。
 #if defined(PLATFORM_rk3576)
-        if (frame_.head.rotate_flag & kCameraBit_) {
-            std::swap(out.width, out.height);
-        } else {
+        if (!cam_rotated) {
             // 兜底：rotate_flag 未置位（旧固件 carrier 不旋转），用 RGA 硬件把 544×640 真·转 90°
             // 到 rotate_buf_ 再交换宽高；不改 carrier，避免影响感知/算法等其他共享内存消费方。
             const size_t rot_bytes =
@@ -345,10 +353,6 @@ namespace remote_stream {
             } else {
                 LOGW("RGA 90° 旋转失败，回退未旋转帧 %dx%d", out.width, out.height);
             }
-        }
-#elif defined(PLATFORM_mr527)
-        if (frame_.head.rotate_flag & kCameraBit_) {
-            std::swap(out.width, out.height);
         }
 #endif
         return 0;

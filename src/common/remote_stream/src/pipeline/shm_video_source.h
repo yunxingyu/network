@@ -61,7 +61,7 @@ namespace remote_stream {
          * @brief 获取视频源实际分辨率（用于编码器初始化前确认尺寸）。
          *        内部会非阻塞取一帧，若共享内存暂无数据会短暂重试。
          *        目标路若已由 carrier 90° 旋转（rk3576 RGA / mr527 G2D，rotate_flag 置位），
-         *        这里会交换宽高还原真实分辨率。
+         *        宽度即旋转后的横向尺寸；旧固件头部仍写旋转前竖图尺寸的场景在 Pop() 里已归一。
          * @param width  输出宽
          * @param height 输出高
          * @return 0 成功，负数失败
