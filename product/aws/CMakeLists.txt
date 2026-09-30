@@ -344,7 +344,8 @@ if(RS_OPENCV_NEEDED)
     endforeach()
 endif()
 
-# Agora SDK .so 部署
+# Agora SDK .so 部署。AGORA_DIR/AGORA_ARCH 由 remote_stream 子目录 PARENT_SCOPE 导出，
+# 不要在此另算路径（否则路径为空 → 下面的 EXISTS 判假，规则被静默丢掉）。
 if(ENABLE_TRANSPORT_AGORA)
     set(AGORA_SO_PATH ${AGORA_DIR}/lib/${AGORA_ARCH}/libagora-rtc-sdk.so)
     if(EXISTS ${AGORA_SO_PATH})
@@ -352,28 +353,26 @@ if(ENABLE_TRANSPORT_AGORA)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 ${AGORA_SO_PATH} ${LIBRARY_OUTPUT_PATH}/
         )
+    else()
+        message(WARNING "Agora SDK not found: ${AGORA_SO_PATH}")
     endif()
 endif()
 
-# Zego SDK .so 部署（remote_stream/src/transport/zego/lib/<arch>，与 KVS 同模式随模块管理）。
-# 注意：路径在此自包含计算（不依赖 remote_stream 子目录作用域变量——
-# 子目录普通变量不会向父级传播，AGORA_DIR/AGORA_ARCH 同理，Agora 块待修）。
+# Zego SDK .so 部署（ExpressVideo 后端；ZEGO_DIR/ZEGO_ARCH 同样来自子目录导出）
 if(ENABLE_TRANSPORT_ZEGO)
-    if(PLATFORM_NAME STREQUAL "host")
-        set(ZEGO_ARCH x86_64)
-    else()
-        set(ZEGO_ARCH aarch64)
-    endif()
-    set(ZEGO_SO_PATH ${TOP_CMAKE_DIR}/network/src/common/remote_stream/src/transport/zego/lib/${ZEGO_ARCH}/libZegoExpressEngine.so)
+    set(ZEGO_SO_PATH ${ZEGO_DIR}/lib/${ZEGO_ARCH}/libZegoExpressEngine.so)
     if(EXISTS ${ZEGO_SO_PATH})
         add_custom_command(TARGET ${PROJECTNAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 ${ZEGO_SO_PATH} ${LIBRARY_OUTPUT_PATH}/
         )
+    else()
+        message(WARNING "Zego SDK not found: ${ZEGO_SO_PATH}")
     endif()
 endif()
 
 # libdatachannel .so + OpenSSL 3 部署（WebRTC）
+# 文件名带 .0.24 版本号：SDK 的 SONAME 就是 libdatachannel.so.0.24，设备上必须同名才能被加载。
 if(ENABLE_TRANSPORT_WEBRTC)
     set(WEBRTC_REAL_SO ${WEBRTC_DIR}/lib/${WEBRTC_ARCH}/libdatachannel.so.0.24.5)
     if(EXISTS ${WEBRTC_REAL_SO})
@@ -382,6 +381,8 @@ if(ENABLE_TRANSPORT_WEBRTC)
                 ${WEBRTC_REAL_SO} ${LIBRARY_OUTPUT_PATH}/libdatachannel.so.0.24
             COMMAND ${CMAKE_COMMAND} -E rm -f ${LIBRARY_OUTPUT_PATH}/libdatachannel.so
         )
+    else()
+        message(WARNING "libdatachannel not found: ${WEBRTC_REAL_SO}")
     endif()
     if(PLATFORM_mr527)
         set(OPENSSL3_DIR ${TOP_CMAKE_DIR}/third_party/openssl/lib/mr527)

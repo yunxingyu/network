@@ -3,6 +3,12 @@ project(remote_stream)
 # rs 模块根目录（独立编译 = CMAKE_SOURCE_DIR；network 集成时 = add_subdirectory 所在目录）
 set(RS_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 
+# 仓库根：network 集成时顶层 CMakeLists 已定义 TOP_CMAKE_DIR；独立编译时即本模块自身。
+# 仅用于定位仓库级 third_party/（如 mr527 的 OpenSSL 3）。
+if(NOT DEFINED TOP_CMAKE_DIR)
+    set(TOP_CMAKE_DIR ${CMAKE_SOURCE_DIR})
+endif()
+
 # 从编译器路径推导 sysroot（CMAKE_SYSROOT 可能未设置，如 network 集成时）
 # 用 CACHE 确保值在 add_subdirectory 父级也可见
 if(NOT CMAKE_SYSROOT AND CMAKE_CXX_COMPILER)
@@ -70,7 +76,12 @@ if(ENABLE_TRANSPORT_AGORA)
         ${RS_ROOT}/src/transport/agora/agora_token_provider.cpp
         ${RS_ROOT}/src/transport/agora/token_fetcher.cpp)
     set(AGORA_DIR ${RS_ROOT}/src/transport/agora)
-    set(AGORA_ARCH aarch64)
+    # 目录布局 lib/<arch>/：aarch64 上机，x86_64 供 host 联调
+    if(PLATFORM_host)
+        set(AGORA_ARCH x86_64)
+    else()
+        set(AGORA_ARCH aarch64)
+    endif()
     list(APPEND TRANSPORT_LIBS agora-rtc-sdk)
     list(APPEND TRANSPORT_INCLUDE_DIRS ${AGORA_DIR}/include)
     LINK_DIRECTORIES(${AGORA_DIR}/lib/${AGORA_ARCH})
@@ -140,7 +151,11 @@ if(ENABLE_TRANSPORT_ZEGO)
     # aarch64 .so 已实测无 GLIBCXX 符号依赖（GLIBC 上限 2.17），同一份同时适配
     # mr527(GCC12.3/glibc2.33) 与 rk3576(buildroot GCC13)。
     set(ZEGO_DIR ${RS_ROOT}/src/transport/zego)
-    set(ZEGO_ARCH aarch64)
+    if(PLATFORM_host)
+        set(ZEGO_ARCH x86_64)
+    else()
+        set(ZEGO_ARCH aarch64)
+    endif()
     list(APPEND TRANSPORT_LIBS ZegoExpressEngine)
     list(APPEND TRANSPORT_INCLUDE_DIRS ${ZEGO_DIR}/include)
     LINK_DIRECTORIES(${ZEGO_DIR}/lib/${ZEGO_ARCH})
@@ -171,7 +186,8 @@ if(ENABLE_TRANSPORT_WEBRTC)
     list(APPEND TRANSPORT_INCLUDE_DIRS ${WEBRTC_DIR}/include)
     LINK_DIRECTORIES(${WEBRTC_DIR}/lib/${WEBRTC_ARCH})
     if(PLATFORM_mr527)
-        set(OPENSSL3_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/openssl/output/mr527/lib)
+        # 仓库级 third_party（network 集成时在顶层仓库根，不是 network/src/common 下）
+        set(OPENSSL3_DIR ${TOP_CMAKE_DIR}/third_party/openssl/lib/mr527)
         list(APPEND TRANSPORT_LIBS
             ${OPENSSL3_DIR}/libssl.so.3
             ${OPENSSL3_DIR}/libcrypto.so.3
@@ -217,6 +233,15 @@ set(RS_TRANSPORT_LIBS ${TRANSPORT_LIBS} PARENT_SCOPE)
 # 收集所有 LINK_DIRECTORIES 导出给父级
 get_property(_rs_link_dirs DIRECTORY PROPERTY LINK_DIRECTORIES)
 set(RS_TRANSPORT_LINKDIRS "${_rs_link_dirs}" PARENT_SCOPE)
+# 厂商/方案 SDK 的 .so 目录与架构同样要导出：宿主 target（network 的 iot）的 POST_BUILD
+# 需要按同一路径拷贝动态库。子目录普通变量不向父级传播，父级拼出的路径会变空字符串，
+# 拷贝规则被 EXISTS 判假静默跳过（表现为设备上 dlopen/加载期找不到 .so）。
+set(AGORA_DIR ${AGORA_DIR} PARENT_SCOPE)
+set(AGORA_ARCH ${AGORA_ARCH} PARENT_SCOPE)
+set(ZEGO_DIR ${ZEGO_DIR} PARENT_SCOPE)
+set(ZEGO_ARCH ${ZEGO_ARCH} PARENT_SCOPE)
+set(WEBRTC_DIR ${WEBRTC_DIR} PARENT_SCOPE)
+set(WEBRTC_ARCH ${WEBRTC_ARCH} PARENT_SCOPE)
 set(YAML_CPP_DIR ${RS_ROOT}/src/yaml-cpp PARENT_SCOPE)
 if(PLATFORM_mr527)
     set(CEDAR_DIR ${CEDAR_DIR} PARENT_SCOPE)

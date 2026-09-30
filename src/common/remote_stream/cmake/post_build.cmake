@@ -38,6 +38,19 @@ if(ENABLE_TRANSPORT_AGORA)
     endif()
 endif()
 
+# ── Zego SDK .so 部署（ExpressVideo 后端）──
+if(ENABLE_TRANSPORT_ZEGO)
+    set(ZEGO_SO_PATH ${ZEGO_DIR}/lib/${ZEGO_ARCH}/libZegoExpressEngine.so)
+    if(EXISTS ${ZEGO_SO_PATH})
+        add_custom_command(TARGET remote_stream POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${ZEGO_SO_PATH} ${LIBRARY_OUTPUT_PATH}/
+            COMMENT "Copying libZegoExpressEngine.so → ${LIBRARY_OUTPUT_PATH}")
+    else()
+        message(WARNING "Zego SDK not found: ${ZEGO_SO_PATH}")
+    endif()
+endif()
+
 # ── libdatachannel .so 部署（WebRTC 后端）──
 if(ENABLE_TRANSPORT_WEBRTC)
     set(WEBRTC_REAL_SO ${WEBRTC_DIR}/lib/${WEBRTC_ARCH}/libdatachannel.so.0.24.5)
@@ -51,7 +64,8 @@ if(ENABLE_TRANSPORT_WEBRTC)
         message(WARNING "libdatachannel not found: ${WEBRTC_REAL_SO}")
     endif()
     if(PLATFORM_mr527)
-        set(OPENSSL3_DIR ${RS_ROOT}/../third_party/openssl/output/mr527/lib)
+        # 与 CMakeLists.txt 中链接用的是同一份库（仓库级 third_party）
+        set(OPENSSL3_DIR ${TOP_CMAKE_DIR}/third_party/openssl/lib/mr527)
         foreach(_ssl_lib libssl.so.3 libcrypto.so.3)
             if(EXISTS ${OPENSSL3_DIR}/${_ssl_lib})
                 add_custom_command(TARGET remote_stream POST_BUILD
