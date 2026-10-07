@@ -66,6 +66,16 @@ static remote_stream::AppConfig BuildCfgFromCmd(const nlohmann::json& j) {
   remote_stream::AppConfig cfg;
   cfg.Load();  // 先加载当前完整配置，保留 token/license 等非控制字段
 
+  // yaml 不存在时 Load 失败、cfg 落默认值，随后的 WriteConfig 会「自动创建」该文件：
+  // 此时 sn 必须补机器 SN（否则首建配置 sn 为空，token 拉取缺鉴权标识）。
+  // 文件已存在且 sn 非空时不动，避免把运维手工填的值改掉。
+  if (cfg.sn.empty()) {
+    cfg.sn = MachineInfo::dev_sn;
+    if (cfg.sn.empty()) {
+      LOGW("配置文件缺失且机器 SN 为空，自动创建的 remote_stream.yaml 将没有 sn");
+    }
+  }
+
   std::string action = j.value("action", "");
   if (action == "switch") {
     std::string transport = j.value("transport", "");
