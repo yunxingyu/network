@@ -418,7 +418,6 @@ const std::map<EV_ID, int> error_map {
     {EV_ERROR_RMOTOR_BASEVOLTAGE,                  2127},      // 右轮电机基准电压异常
     {EV_ERROR_RMOTOR_OVERSPEED,                    2128},      // 右轮电机超速
     {EV_GRASS_SHIELD_PLUG_OUT_WHILE_WORKING,       2129},      // 工作中挡草板被取出
-    {EV_PERCEP_STEREO_CAMERA_NO_DATA,           2154},      // 未进入RTK模式，相机异常，由感知发出事件
     {EV_PERCEP_STEREO_OCCU,                     2130},      // 未进入RTK模式，相机被遮挡，由感知发出事件
     {EV_PERCEP_STEREO_LITTLE_OCCU,              2131},      // 相机被遮挡，且遮挡分割面积较小，由感知发出事件
     {EV_PERCEP_STEREO_MIDDLE_OCCU,              2132},      // 相机被遮挡，且遮挡分割面积适中，由感知发出事件

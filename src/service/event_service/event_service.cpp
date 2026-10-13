@@ -128,14 +128,14 @@ EventBusService::EventBusService() {
         {EV_UPDATE_TRACK_POINT, std::bind(&EventBusService::ev_update_track_point_handle, this, std::placeholders::_1)},
         {EV_WORK_MODE_CHANGE, std::bind(&EventBusService::ev_work_mode_change_handle, this, std::placeholders::_1)},
         {EV_UPDATE_RTK_BASE_INFO, std::bind(&EventBusService::ev_update_rtk_base_info_handle, this, std::placeholders::_1)},
-        {EV_NAVI_DUMP_GRASS_REMOVE_EID, std::bind(&EventBusService::ev_navi_dump_grass_remove_eid_handle, this, std::placeholders::_1)},   
-        {EV_LDSLAM_RELOC_PT_LACK, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
-        {EV_LDSLAM_QUAL_INIT_FAIL, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
-        {EV_LDSLAM_MAP_STATUS_ERR, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},  
-        {EV_LDSLAM_SENSOR_LIDAR_LESS, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)}, 
-        {EV_ERROR_LIDAR_FAILURE_TIMEOUT, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)}, 
+        {EV_NAVI_DUMP_GRASS_REMOVE_EID, std::bind(&EventBusService::ev_navi_dump_grass_remove_eid_handle, this, std::placeholders::_1)},
+        {EV_LDSLAM_RELOC_PT_LACK, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
+        {EV_LDSLAM_QUAL_INIT_FAIL, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
+        {EV_LDSLAM_MAP_STATUS_ERR, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
+        {EV_LDSLAM_SENSOR_LIDAR_LESS, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
+        {EV_ERROR_LIDAR_FAILURE_TIMEOUT, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
         {EV_NAVI_DUMP_GRASS_DISABLE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_disable_region_handle, this, std::placeholders::_1)},
-        {EV_NAVI_DUMP_GRASS_REMOVE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_remove_region_handle, this, std::placeholders::_1)}
+        {EV_NAVI_DUMP_GRASS_REMOVE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_remove_region_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -1177,9 +1177,9 @@ void EventBusService::ev_navi_dump_grass_remove_eid_handle(EvMsg& msg) {
                 ++target_element;
             }
         }
-        j = map_area_info; 
+        j = map_area_info;
         LOGD("====================SaveMapAreaInfo map_area_info[%s]",j.dump(2).c_str());
-        RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);  
+        RemoteMapManager::Instance()->SaveMapAreaInfo(map_area_info);
     }
 }
 

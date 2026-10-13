@@ -109,6 +109,8 @@ public:
     int exec_handle(LDCtrlCmd::ReqRtkBaseInfo data);
     int exec_handle(LDCtrlCmd::SyncPosition data);
     int exec_handle(LDCtrlCmd::SetOpenLightInfo data);
+
+    int exec_handle(LDCtrlCmd::RemoteStream data);
     int exec_handle(LDCtrlCmd::EdgeCutCtrl data);
 
 private:

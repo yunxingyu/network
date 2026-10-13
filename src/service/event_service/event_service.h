@@ -191,6 +191,7 @@ private:
     void upload_all_pending_files(const std::string& dir_path, const std::string& system_version);
     bool try_upload_lidar_file(const std::string& local_path, const std::string& remote_name,
                                 const std::string& system_version, struct tm* t);
+    // std::mutex lidar_upload_mutex_;
 
     /**
      * @brief 检查错误码是否在队列中
@@ -221,5 +222,5 @@ private:
     std::mutex event_list_mtx_;
     std::mutex error_list_mtx_;
     std::mutex lidar_upload_mutex_;
-
+    
 };

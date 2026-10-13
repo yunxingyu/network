@@ -163,6 +163,9 @@ extern ParamMonitor<bool> mow_remote_flag;
 extern int mow_remote_cutter_height;
 extern int mow_remote_cutter_ctl;
 extern int mow_remote_state;
+
+extern ParamMonitor<nlohmann::json> remote_stream_state;  // 推流状态上报
+
 extern std::mutex pathid_type_map_mutx;
 extern std::map<uint64_t,int> pathid_type_map;
 

@@ -66,6 +66,7 @@ REGISTER_PROTOCOL (
     ReqRtkBaseInfo,
     SyncPosition,
     SetOpenLightInfo,
+    RemoteStream,
     EdgeCutCtrl
 )
 
