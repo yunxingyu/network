@@ -8,6 +8,8 @@
  *
  * v0.2：改为"按需占用"声卡。只在收到远端音频帧时才打开 PCM，空闲超过阈值
  * 即 drop+close 释放，避免与设备本地 TTS/提示音抢占同一声卡。
+ * v0.3：不再读写 mixer（Power Amplifier / DAC Digital）。二者由内核 DAPM 跟随
+ * PCM 流自动开关，手动写会导致设备本地语音被静音。
  */
 
 #include "audio/rk3576/alsa_audio_player.h"
@@ -15,8 +17,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
-
-#include <alsa/mixer.h>
 
 #include "ld_log.h"
 
@@ -115,10 +115,10 @@ namespace remote_stream {
             LOGE("snd_pcm_prepare 失败: %s", snd_strerror(err));
             goto fail;
         }
-        // 打开播放通路：功放 On + DAC Digital 满幅（否则设备平时 PA=Off/DAC=0 会无声）
-        if (SetupMixer(true) != 0) {
-            LOGW("SetupMixer(true) 失败，可能无声（Power Amplifier / DAC Digital 未打开）");
-        }
+        // 不写 mixer：RK3576 DSM 声卡的 Power Amplifier / DAC Digital Volume 由内核
+        // DAPM 跟随 PCM 流自动开关（open → PA=On/DAC=250，close → Off/0，实测 aplay /
+        // mpg123 同样如此）。此前手动写 mixer 在退出/空闲时会把功放关掉，导致正在
+        // 播放的设备本地语音被静音。
         return 0;
 
     fail_set:
@@ -127,88 +127,6 @@ namespace remote_stream {
         snd_pcm_close(pcm_);
         pcm_ = nullptr;
         return -3;
-    }
-
-    int AlsaAudioPlayer::SetupMixer(bool enable) {
-        snd_mixer_t *mixer = nullptr;
-        int err = snd_mixer_open(&mixer, 0);
-        if (err < 0) {
-            LOGE("snd_mixer_open 失败: %s", snd_strerror(err));
-            return -1;
-        }
-        // 优先 default，失败回退 hw:0（本机单卡 card 0）
-        if (snd_mixer_attach(mixer, "default") < 0 && snd_mixer_attach(mixer, "hw:0") < 0) {
-            LOGE("snd_mixer_attach 失败");
-            snd_mixer_close(mixer);
-            return -2;
-        }
-        snd_mixer_selem_register(mixer, nullptr, nullptr);
-        snd_mixer_load(mixer);
-
-        snd_mixer_selem_id_t *sid = nullptr;
-        snd_mixer_selem_id_alloca(&sid);
-        int ok = 0, try_count = 0;
-
-        // Power Amplifier：枚举 Off(0)/On(1)
-        snd_mixer_selem_id_set_name(sid, "Power Amplifier");
-        snd_mixer_elem_t *pa = snd_mixer_find_selem(mixer, sid);
-        if (pa) {
-            try_count++;
-            if (snd_mixer_selem_set_enum_item(pa, SND_MIXER_SCHN_MONO, enable ? 1 : 0) >= 0) ok++;
-        }
-
-        // DAC Digital：播放音量 0..510，enable 时设 250（有效音量范围 180~250，
-        // 低于 180 无声、高于 250 仅放大噪声），软件音量（audio_volume 0-100）
-        // 做精细衰减。disable 时归零。
-        snd_mixer_selem_id_set_name(sid, "DAC Digital");
-        snd_mixer_elem_t *dac = snd_mixer_find_selem(mixer, sid);
-        if (dac) {
-            try_count++;
-            long vmin = 0, vmax = 510;
-            snd_mixer_selem_get_playback_volume_range(dac, &vmin, &vmax);
-            long target = enable ? 250 : vmin;
-            if (snd_mixer_selem_set_playback_volume_all(dac, target) >= 0) ok++;
-        }
-
-        if (enable) {
-            // DAC HPF：开启高通滤波（100Hz 截止），消除直流偏移及低频底噪
-            snd_mixer_selem_id_set_name(sid, "DAC HPF");
-            snd_mixer_elem_t *hpf = snd_mixer_find_selem(mixer, sid);
-            if (hpf) {
-                try_count++;
-                if (snd_mixer_selem_set_playback_switch_all(hpf, 1) >= 0) ok++;
-            }
-            // DAC HPF Cutoff：设 100Hz（索引 1），Items: 80/100/120/140Hz
-            snd_mixer_selem_id_set_name(sid, "DAC HPF Cutoff");
-            snd_mixer_elem_t *cut = snd_mixer_find_selem(mixer, sid);
-            if (cut) {
-                try_count++;
-                if (snd_mixer_selem_set_enum_item(cut, SND_MIXER_SCHN_MONO, 1) >= 0) ok++;
-            }
-            // SAI4 Clk Auto：开启自动时钟调整，减少时钟抖动
-            snd_mixer_selem_id_set_name(sid, "SAI4 Clk Auto");
-            snd_mixer_elem_t *clk = snd_mixer_find_selem(mixer, sid);
-            if (clk) {
-                try_count++;
-                if (snd_mixer_selem_set_playback_switch_all(clk, 1) >= 0) ok++;
-            }
-            // SAI4 Transmit Mono：单声道输出居中
-            snd_mixer_selem_id_set_name(sid, "SAI4 Transmit Mono");
-            snd_mixer_elem_t *mono = snd_mixer_find_selem(mixer, sid);
-            if (mono) {
-                try_count++;
-                if (snd_mixer_selem_set_enum_item(mono, SND_MIXER_SCHN_MONO, 1) >= 0) ok++;
-            }
-        }
-
-        snd_mixer_close(mixer);
-        LOGI("ALSA mixer 设置: enable=%d PA=%s DAC=%ld HPF=%s ClkAuto=%s Mono=%s (%d/%d ok)",
-             enable,
-             pa ? (enable ? "On" : "Off") : "N/A",
-             dac ? (enable ? 250L : 0L) : -1,
-             "On", "On", "On",
-             ok, try_count);
-        return (try_count > 0 && ok == try_count) ? 0 : -3;
     }
 
     void AlsaAudioPlayer::Deinit() {
@@ -247,7 +165,7 @@ namespace remote_stream {
         // 故 join 最多等一个 period 即可返回。
         worker_.join();
         if (pcm_) {
-            SetupMixer(false); // 退出前还原 PA=Off / DAC=0
+            // 只关 PCM：功放由内核 DAPM 随流关闭自动复位，不写 mixer（见 OpenPcm 注释）
             snd_pcm_drop(pcm_);
             snd_pcm_close(pcm_);
             pcm_ = nullptr;
@@ -350,7 +268,7 @@ namespace remote_stream {
                                        std::chrono::steady_clock::now() - last_data_ts)
                                        .count();
                     if (idle_ms >= kIdleCloseMs) {
-                        SetupMixer(false); // 还原 PA=Off / DAC=0，恢复设备静默态
+                        // 只关 PCM，不写 mixer：写 PA=Off/DAC=0 会把设备本地语音一起静音
                         snd_pcm_drop(pcm_);
                         snd_pcm_close(pcm_);
                         pcm_ = nullptr;

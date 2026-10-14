@@ -45,9 +45,6 @@ namespace remote_stream {
         void PlaybackLoop();
         // 按需打开声卡并配置 hw_params（仅在收到音频帧时调用，空闲释放以与设备本地音频共存）
         int OpenPcm();
-        // 配置/还原播放通路混音器：enable=true 打开 Power Amplifier + DAC Digital 到满幅；
-        // false 关闭还原（设备本地音频播放由 carrier 自管，不依赖此处状态）
-        int SetupMixer(bool enable);
         // 非阻塞从环形缓冲取最多 want 个样点，返回实际取到的数量
         size_t PopSamples(int16_t *out, size_t want);
         void ApplyVolume(int16_t *buf, size_t sample_count);
