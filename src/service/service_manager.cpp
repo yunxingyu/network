@@ -6,6 +6,7 @@
 #include "status_manager_service.h"
 #include "network_config.h"
 #include "remote_map_manager.h"
+#include "remote_stream_service.h"
 
 #include <iostream>
 #include <filesystem>
@@ -18,6 +19,7 @@ void ServiceManager::OnInit()
     EventBusService::Instance()->OnInit();
     StatusManagerService::Instance()->OnInit();
     BusinessService::Instance()->OnInit();
+    RemoteStreamService::Instance()->OnInit();
 }
 
 void ServiceManager::Start()
@@ -25,4 +27,5 @@ void ServiceManager::Start()
     StatusManagerService::Instance()->StartMonitor();
     NetworkConfig::Instance()->StartMonitor();
     EventBusService::Instance()->StartMonitor();
+    RemoteStreamService::Instance()->StartMonitor();
 }

@@ -91,6 +91,7 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_MULTI_MAP_CTL,                  // 多地图控制
     IOT_CMD_NEST_MOW_START,                 // 启动窝边草
     IOT_CMD_NEST_MOW_STOP,                  // 停止窝边草
+    IOT_CMD_CTRL_REMOTE_STREAM,             // 远程推流控制（switch/start/stop/query）
 };
 
 class ProtocolCovertBase
@@ -177,6 +178,7 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqRtkBaseInfo &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, SyncPosition &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, SetOpenLightInfo &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, RemoteStream &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, EdgeCutCtrl &protocol_data) = 0;
 };
 

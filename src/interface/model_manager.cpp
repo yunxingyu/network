@@ -23,6 +23,10 @@ void ModelManager::SetModelBle(std::shared_ptr<ModelBle> ble_model_ptr) {
     ble_model_ptr_ = ble_model_ptr;
 }
 
+void ModelManager::SetRemoteStreamModel(std::shared_ptr<IModelRemoteStream> rs_ptr) {
+    remote_stream_ptr_ = rs_ptr;
+}
+
 void ModelManager::OnInit() {
     if (service_manager_ptr_) {
         service_manager_ptr_->OnInit();
@@ -35,6 +39,10 @@ void ModelManager::OnInit() {
     if(ble_model_ptr_) {
         ble_model_ptr_->OnInit();
     }
+
+    if(remote_stream_ptr_) {
+        remote_stream_ptr_->OnInit();
+    }
 }
 
 void ModelManager::Start() {
@@ -44,9 +52,21 @@ void ModelManager::Start() {
     if (ble_model_ptr_) {
         ble_model_ptr_->Start();
     }
-    // if (iot_network_ptr_) {
-    //     iot_network_ptr_->Start();
-    // }
+    if (remote_stream_ptr_) {
+        remote_stream_ptr_->Start();
+    }
+}
+
+void ModelManager::Stop() {
+    if (remote_stream_ptr_) {
+        remote_stream_ptr_->Stop();
+    }
+    if (ble_model_ptr_) {
+        ble_model_ptr_->Stop();
+    }
+    if (iot_network_ptr_) {
+        iot_network_ptr_->Stop();
+    }
 }
 
 std::shared_ptr<ModelIotNetwork> ModelManager::IotNetWorkModel()
@@ -61,4 +81,9 @@ std::shared_ptr<ModelCloudStorage> ModelManager::CreateCloudStorageModel(){
 std::shared_ptr<ModelBle> ModelManager::BleModel()
 {
     return ble_model_ptr_;
+}
+
+std::shared_ptr<IModelRemoteStream> ModelManager::RemoteStreamModel()
+{
+    return remote_stream_ptr_;
 }

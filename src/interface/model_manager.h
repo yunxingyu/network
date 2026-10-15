@@ -11,6 +11,7 @@
 #include <iostream>
 #include <memory>
 
+#include "model_remote_stream.h"
 #include "model_iot_network.h"
 #include "model_cloud_storage.h"
 #include "model_ble.h"
@@ -23,6 +24,7 @@ private:
     std::shared_ptr<ModelIotNetwork> iot_network_ptr_                   {nullptr};
     std::shared_ptr<CloudStorageFactory> cloud_storage_factory_ptr_     {nullptr};
     std::shared_ptr<ModelBle> ble_model_ptr_                            {nullptr};
+    std::shared_ptr<IModelRemoteStream> remote_stream_ptr_              {nullptr};
     std::shared_ptr<ServiceManager> service_manager_ptr_                {nullptr};
 
 private:
@@ -53,10 +55,14 @@ public:
      */
     void SetModelBle(std::shared_ptr<ModelBle> ble_model_ptr);
 
+    void SetRemoteStreamModel(std::shared_ptr<IModelRemoteStream> rs_ptr);
+
     void OnInit();
 
     void Start();
-    
+
+    void Stop();
+
     // 获取Iot平台接口
     std::shared_ptr<ModelIotNetwork> IotNetWorkModel();
 
@@ -65,4 +71,7 @@ public:
 
     // 获取蓝牙接口
     std::shared_ptr<ModelBle> BleModel();
+
+    // 获取远端推流接口
+    std::shared_ptr<IModelRemoteStream> RemoteStreamModel();
 };

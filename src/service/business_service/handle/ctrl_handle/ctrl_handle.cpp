@@ -15,8 +15,10 @@
 #include "localtime_zone.h"
 #include "network_config.h"
 #include "remote_map_manager.h"
+#include "remote_stream_service.h"
 #include "status_manager_service.h"
 #include <nlohmann/json.hpp>
+#include <set>
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
 
@@ -661,7 +663,37 @@ int CtrlHandle::exec_handle(LDCtrlCmd::EdgeCutCtrl data) {
     if (data.edge_switch != 1 && data.edge_switch != 2) {
         LOGE("invalid edge_switch:%d", data.edge_switch);
         return -1;
+
     }
     CarrierIo::SetEdgeCutterArm(data.edge_switch);
     return 1;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::RemoteStream data) {
+    LOGD("CtrlHandle RemoteStream ... action:%s", data.action.c_str());
+    static const std::set<std::string> kValidActions = {"switch", "start", "stop", "query"};
+    if (!kValidActions.count(data.action)) {
+        LOGE("RemoteStream illegal action: %s", data.action.c_str());
+        return -1;
+    }
+
+    // switch 时校验 transport 合法性
+    static const std::set<std::string> kValidTransports = {"p2p", "kvs", "self_webrtc", "agora", "zego"};
+    if (data.action == "switch" && !kValidTransports.count(data.transport)) {
+        LOGE("RemoteStream illegal transport: %s", data.transport.c_str());
+        return -1;
+    }
+
+    // 同进程直调 remote_stream 业务（替代原经 zhub 回环的 EV_REMOTE_STREAM_CTL 事件）
+    nlohmann::json j;
+    j["action"]    = data.action;
+    j["transport"] = data.transport;
+    j["req_id"]    = data.req_id;
+    RemoteStreamService *svc = RemoteStreamService::Instance();
+    if (svc == nullptr) {
+        LOGE("RemoteStreamService instance is null");
+        return -1;
+    }
+    svc->HandleCtl(j);
+    return 1; // 成功=1：ret 原样作 state 上报云端（见 task_execute.cpp ParseReplyStateMessage）
 }

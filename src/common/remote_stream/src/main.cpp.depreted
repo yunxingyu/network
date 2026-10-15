@@ -1,0 +1,87 @@
+/**
+ * @file main.cpp
+ * @brief 远程音视频推流节点入口（厂商中立），进程常驻。
+ *        ★ CBB 重构后：main() 退化为薄壳，全部运行时逻辑封装在 RsDaemon 中。
+ *        本文件不依赖任何厂商 SDK 头文件。
+ */
+
+#include <atomic>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <unistd.h>
+
+#include "rs_daemon.h"
+#include "ld_log.h"
+
+static std::atomic<bool> g_run{true};
+static remote_stream::RsDaemon *g_daemon = nullptr;
+
+// ── Helpers ──────────────────────────────────────────────────────────────
+
+static void InitEnv() {
+  if (!std::getenv("AWS_KVS_CACERT_PATH")) {
+    const char *pem_path = "/etc/ssl/certs/Amazon_Root_CA_1.pem";
+    if (access(pem_path, R_OK) == 0) {
+      setenv("AWS_KVS_CACERT_PATH", pem_path, 0);
+      LOGI("KVS CA: %s", pem_path);
+    } else {
+      LOGE("KVS CA cert not found: %s", pem_path);
+    }
+  }
+}
+
+static void SignalHandler(int sig) {
+  if (sig == SIGINT || sig == SIGTERM) {
+    LOGI("收到信号 %d，正在退出...", sig);
+    g_run.store(false);
+    if (g_daemon) g_daemon->Stop();
+  }
+}
+
+static void PrintUsage(const char *prog) {
+  printf("用法: %s [选项]\n", prog);
+  printf("选项:\n");
+  printf("  -e, --enable     强制启用推流，忽略配置文件的推流开关（调试用）\n");
+  printf("  -h, --help       显示帮助信息\n");
+}
+
+// ── Entry Point ──────────────────────────────────────────────────────────
+
+int main(int argc, char **argv) {
+  setvbuf(stdout, nullptr, _IOLBF, 0);
+  setvbuf(stderr, nullptr, _IOLBF, 0);
+
+  InitEnv();
+
+  signal(SIGINT, SignalHandler);
+  signal(SIGTERM, SignalHandler);
+  signal(SIGPIPE, SIG_IGN);
+
+  LOGI("remote_stream 启动，版本 commit %s", MOWPACK_VERSION_COMMIT);
+
+  // CLI 参数解析（RsDaemon 接收 force_enable，其余由 AppConfig 处理）
+  bool force_enable = false;
+  for (int i = 1; i < argc; ++i) {
+    if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
+      PrintUsage(argv[0]);
+      return 0;
+    }
+    if (strcmp(argv[i], "-e") == 0 || strcmp(argv[i], "--enable") == 0) {
+      force_enable = true;
+    }
+  }
+
+  // ── RsDaemon facade：封装全部运行时逻辑 ──
+  remote_stream::RsDaemon daemon;
+  daemon.SetForceEnable(force_enable);
+  g_daemon = &daemon;
+
+  int ret = daemon.Run();
+
+  g_daemon = nullptr;
+  LOGI("remote_stream 退出 (ret=%d)", ret);
+  return ret;
+}

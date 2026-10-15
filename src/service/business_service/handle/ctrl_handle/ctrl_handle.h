@@ -54,6 +54,7 @@ public:
 
     int exec_handle(LDCtrlCmd::NestMowStart data);
     int exec_handle(LDCtrlCmd::NestMowStop data);
+    int exec_handle(LDCtrlCmd::RemoteStream data);
 
     int exec_handle(LDCtrlCmd::EdgeCutCtrl data);
 
