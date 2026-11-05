@@ -654,7 +654,12 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
 
         ModProductInfoFb product_info_{0};
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PRODUCT_INFO_FB, &product_info_);
-        if (product_info_.is_use_rtk != 0) {
+        LOGI("Factory test result: data_len:%d, is_use_rtk:%d, is_use_lidar:%d",
+             msg.data_len, product_info_.is_use_rtk, product_info_.is_use_lidar);
+
+        // 5017 同时用于视觉和雷达，按 payload 长度区分，避免双能力机型重复上报。
+        const int32_t data_len = msg.data_len;
+        if (data_len == static_cast<int32_t>(sizeof(ModVslamFactoryTestFb))) {
             ModVslamFactoryTestFb *data = (ModVslamFactoryTestFb *)(msg.data);
             LOGD("VslamFactoryTestFb: %d, %f, %f, %f, %f, %f, %f, %f, %f", data->status, data->err_dis[0], data->err_dis[1], data->err_dis[2], data->err_dis[3],
                  data->err_angle[0], data->err_angle[1], data->err_angle[2], data->err_angle[3]);
@@ -672,8 +677,7 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
                 std::string json_string = vslamTest.dump();
                 ble_obj->PubData(LD_BLE_CMD_ALGORITHM_FACTORY_TEST, (char *)json_string.c_str(), json_string.size());
             }
-        }
-        if (product_info_.is_use_lidar != 0) {
+        } else if (data_len == static_cast<int32_t>(sizeof(ModLSlamFactoryTestFb))) {
             ModLSlamFactoryTestFb *data = (ModLSlamFactoryTestFb *)(msg.data);
             LOGI("%d, %f, %f, %f, %f, %f, %f, %f", data->status, data->error_radius, data->error_x, data->error_y, data->direction_z,
                 data->inliers_weight_ratio,data->surface_distance,data->surface_distance_rmse);
@@ -686,12 +690,17 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
             lslamTest["inliers_weight_ratio"] = data->inliers_weight_ratio;
             lslamTest["surface_distance"] = data->surface_distance;
             lslamTest["surface_distance_rmse"] = data->surface_distance_rmse;
+            lslamTest["vio_lio_error_max"] = data->vio_lio_error_max;
+            lslamTest["vio_lio_error_rmse"] = data->vio_lio_error_rmse;
 
             auto ble_obj = ModelManager::Instance()->BleModel();
             if (ble_obj) {
                 std::string json_string = lslamTest.dump();
                 ble_obj->PubData(LD_BLE_CMD_ALGORITHM_FACTORY_TEST, (char *)json_string.c_str(), json_string.size());
             }
+        } else {
+            LOGE("Unknown factory test payload length:%d, vslam:%d, lslam:%d",
+                 msg.data_len, (int)sizeof(ModVslamFactoryTestFb), (int)sizeof(ModLSlamFactoryTestFb));
         }
     }
 }
