@@ -227,9 +227,11 @@ namespace DevModelStatus {
             on_ota_status_changed();
         });
 
+        // App 电量取显示档位 battery_status：real_battery_level 是电量计瞬时值，
+        // 充电时会被 OCV 回正拉低（MGA02 实测掉电），只用于调试，不用于显示
         ModBatteryFb bat;
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BATTERY_FB, &bat);
-        elec = bat.real_battery_level;
+        elec = bat.battery_status;
     }
 
     void get_all_status(nlohmann::json &root_json) {
@@ -284,7 +286,7 @@ namespace DevModelStatus {
         {
             ModBatteryFb bat;
             DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BATTERY_FB, &bat);
-            elec = bat.real_battery_level;
+            elec = bat.battery_status;
             nlohmann::json json_temp;
             json_temp["value"] = elec;
             json_temp["time"] = GetSystemTickMs();
@@ -552,8 +554,8 @@ namespace DevModelStatus {
     void update_battery(nlohmann::json &root_json) {
         ModBatteryFb bat;
         DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BATTERY_FB, &bat);
-        if (bat.real_battery_level != elec) {
-            elec = bat.real_battery_level;
+        if (bat.battery_status != elec) {
+            elec = bat.battery_status;
             nlohmann::json json_temp;
             json_temp["value"] = elec;
             json_temp["time"] = GetSystemTickMs();
