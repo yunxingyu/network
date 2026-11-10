@@ -1092,8 +1092,8 @@ void EventBusService::ev_ui_info_request_handle(EvMsg& msg) {
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_BATTERY_FB, &bat);
     nlohmann::json bat_json;
     bat_json["charge_status"] = bat.charge_status;
-    // bat_level_ = (bat_mod.real_battery_level * 3 + 1) / 100 + 1;
-    bat_json["battery_level"] = (bat.real_battery_level * 3 + 1) / 100 + 1;
+    // 与 App elec、低电关机统一：使用 DevModelStatus::elec（显示电量，已过滤无效 0）
+    bat_json["battery_level"] = (DevModelStatus::elec * 3 + 1) / 100 + 1;
     root["battery"] = bat_json; 
 
     nlohmann::json device_params;
