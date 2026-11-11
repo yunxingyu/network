@@ -1,4 +1,5 @@
 #include "event_service.h"
+#include "model_info.h"
 #include "business_service.h"
 #include "cloud_file_service.h"
 #include "connect_status.h"
@@ -636,6 +637,9 @@ void EventBusService::EvRemoteClearPathDoneHandle(EvMsg &msg) {
 }
 
 void EventBusService::ev_recv_rtk_base_handle(EvMsg &msg) {
+    if (!model_info::HasModule(model_info::ModuleType::kRtk) || !model_info::HasModule(model_info::ModuleType::kLora)) {
+        return;
+    }
     LOGD("ev_recv_rtk_base_handle");
     ConnectedStatus::set_rtk_move_sta(1);
 }

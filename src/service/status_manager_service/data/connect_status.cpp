@@ -1,4 +1,5 @@
 #include "connect_status.h"
+#include "model_info.h"
 #include "date_time.h"
 #include <regex>
 #include <fstream>
@@ -170,6 +171,15 @@ void set_rtk_move_sta(int value)
 }
 
 int GetRtkState() {
+    if (!model_info::HasModule(model_info::ModuleType::kRtk)) {
+        return 0;
+    }
+    if (!model_info::HasModule(model_info::ModuleType::kLora)) {
+        ModPppRtkErrorStateFb rtk_error{};
+        DevShmObj::dev_mod_shm.GetModByID(MOD_ID_PPP_RTK_ERROR_STATE_FB, &rtk_error);
+        return !rtk_error.state.rtk_mobile_rtk_comm && !rtk_error.state.rtk_mobile_rtk_timeout &&
+               !rtk_error.state.rtk_mobile_pose_qual_week ? 1 : 0;
+    }
     ModRtkErrorStateFb rtk_error;
     DevShmObj::dev_mod_shm.GetModByID(MOD_ID_RTK_ERROR_STATE_FB, &rtk_error);
     return rtk_error.state.rtk_mobile_pose_qual_week == false ? 1 : 0;
