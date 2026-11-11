@@ -136,6 +136,7 @@ EventBusService::EventBusService() {
         {EV_ERROR_LIDAR_FAILURE_TIMEOUT, std::bind(&EventBusService::ev_lidar_data_collection_handle, this, std::placeholders::_1)},
         {EV_NAVI_DUMP_GRASS_DISABLE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_disable_region_handle, this, std::placeholders::_1)},
         {EV_NAVI_DUMP_GRASS_REMOVE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_remove_region_handle, this, std::placeholders::_1)},
+        {EV_CHILD_LOCK_CHANGE, std::bind(&EventBusService::ev_child_lock_change_handle, this, std::placeholders::_1)},
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -1121,6 +1122,16 @@ void EventBusService::ev_work_mode_change_handle(EvMsg& msg) {
         uint8_t work_mode = *(uint8_t *)msg.data;
         LOGD("work_mode:%d", work_mode);
         DevParamInfo::work_mode = work_mode;
+    }
+}
+
+void EventBusService::ev_child_lock_change_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_child_lock_change_handle");
+    if (msg.data_len > 0) {
+        uint8_t child_lock_switch = *(uint8_t *)msg.data;
+        LOGD("child_lock_switch:%d", child_lock_switch);
+        // 参数值变化后由 ParamMonitor 打脏标记，随 device_config.child_lock_switch 上报云端
+        DevParamInfo::child_lock_switch = child_lock_switch;
     }
 }
 
