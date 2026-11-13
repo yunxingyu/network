@@ -1,4 +1,5 @@
 #include "param_handle.h"
+#include "model_info.h"
 #include "connect_status.h"
 #include "event_service.h"
 #include "dev_param_info.h"
@@ -670,6 +671,9 @@ int ParamHandle::exec_handle(LDCtrlCmd::NetConfig& data) {
 }
 
 int ParamHandle::exec_handle(LDCtrlCmd::CtlRtkBaseSet& data) {
+    if (!model_info::HasModule(model_info::ModuleType::kRtk) || !model_info::HasModule(model_info::ModuleType::kLora)) {
+        return -1;
+    }
     int nret = -1;
     LOGD("ParamHandle::exec_handle CtlRtkBaseSet rtk_base_state:%d, nrtk_base_sdk:%d ...", data.rtk_base_state, data.nrtk_base_sdk);
     if (data.rtk_base_state) {
@@ -691,6 +695,9 @@ int ParamHandle::exec_handle(LDCtrlCmd::CtlRtkBaseSet& data) {
 }
 
 int ParamHandle::exec_handle(LDCtrlCmd::ReqRtkBaseInfo& data) {
+    if (!model_info::HasModule(model_info::ModuleType::kRtk) || !model_info::HasModule(model_info::ModuleType::kLora)) {
+        return -1;
+    }
     LOGD("SendEvent EV_APP_REQ_RTK_BASE_INFO");
     EventBusService::Instance()->SendEvent(EV_APP_REQ_RTK_BASE_INFO);
     return 1;
