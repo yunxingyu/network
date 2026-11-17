@@ -100,7 +100,10 @@ public:
      * 
      * @return std::string 
      */
-    std::string GetStaSsid() { return net_sta_ssid_; }
+    std::string GetStaSsid() {
+        std::lock_guard<std::mutex> lock(net_sta_mutex_);
+        return net_sta_ssid_;
+    }
 
     /**
      * @brief Get the Net Mode object
@@ -123,6 +126,18 @@ private:
      * 
      */
     void DistributionNetCheck();
+
+    /**
+     * @brief 取当前配网请求序号与参数快照（线程安全）
+     *
+     * @return uint32_t 请求序号；新请求到达时序号会变化
+     */
+    uint32_t SnapshotDistributionRequest(std::string& ssid, std::string& pwd);
+
+    /**
+     * @brief 结束配网流程；若期间已有新请求，则不清配网标志，交给线程重新执行
+     */
+    void FinishDistribution(uint32_t seq);
 
     /**
      * @brief 网络状态检测接口
@@ -267,6 +282,8 @@ public:
     std::atomic<int> usb0_model_            {UM_NULL};          // 4G 模式 
     std::atomic<int> cur_net_model_         {CNM_NULL};         // 当前网络模式
 
+    std::mutex net_sta_mutex_;                                  // 保护配网参数与请求序号
+    std::atomic<uint32_t> distribution_seq_ {0};                // 配网请求序号：新请求到达即递增，旧流程据此退出
     std::string net_sta_ssid_               {""};               // 连接热点名称
     std::string net_sta_pwd_                {""};               // 连接热点密码
     std::atomic<int> poor_signal_nums_      {0};                // 信号强度WiFi弱网统计

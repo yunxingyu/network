@@ -133,24 +133,61 @@ void NetworkConfig::NetworkConfigThread(void) {
 }
 
 int NetworkConfig::DistributionNet(const std::string& ssid, const std::string& pwd) {
-    net_sta_ssid_ = ssid;
-    net_sta_pwd_ = pwd;
-    ConnectedStatus::wifi_state = 0;
-    is_distributing_net_ = true;
-    is_distributing_Flag_ = true;
+    {
+        // 先更新参数并递增序号：正在执行的旧流程会在下一次检查时退出，避免新请求被吞掉
+        std::lock_guard<std::mutex> lock(net_sta_mutex_);
+        net_sta_ssid_ = ssid;
+        net_sta_pwd_ = pwd;
+        ++distribution_seq_;
+        ConnectedStatus::wifi_state = 0;
+        is_distributing_net_ = true;
+        is_distributing_Flag_ = true;
+    }
+    LOGI("new distribution request, ssid:[%s], seq:%u", ssid.c_str(), distribution_seq_.load());
     return 0;
 }
 
+uint32_t NetworkConfig::SnapshotDistributionRequest(std::string& ssid, std::string& pwd) {
+    std::lock_guard<std::mutex> lock(net_sta_mutex_);
+    ssid = net_sta_ssid_;
+    pwd = net_sta_pwd_;
+    return distribution_seq_.load();
+}
+
+void NetworkConfig::FinishDistribution(uint32_t seq) {
+    std::lock_guard<std::mutex> lock(net_sta_mutex_);
+    if (distribution_seq_.load() != seq) {
+        LOGI("distribution request[%u] superseded by[%u], keep distributing", seq, distribution_seq_.load());
+        return;
+    }
+    is_distributing_net_ = false;
+}
+
 void NetworkConfig::DistributionNetCheck() {
+    std::string ssid;
+    std::string pwd;
+    uint32_t seq = SnapshotDistributionRequest(ssid, pwd);
+    if (distribution_seq_.load() != seq) {
+        // 快照后、开始执行前又来了新请求，直接让位，避免先连一次旧 SSID
+        LOGI("distribution request[%u] superseded by[%u], skip stale request", seq, distribution_seq_.load());
+        return;
+    }
+
     EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTING);
 
-    Connect2StaNet(net_sta_ssid_, net_sta_pwd_);
+    Connect2StaNet(ssid, pwd);
     char ip_address[16] = "";
     int check_times_ = 0;
     bool is_connect_wifi = false;
     uint64_t distribut_start_time_ms = GetSystemTickMs();
 
     while (true) {
+        // 配网期间又收到新请求：放弃当前流程，由 NetworkConfigThread 用新参数重新执行
+        if (distribution_seq_.load() != seq) {
+            LOGI("distribution request[%u] superseded by[%u], abort current flow", seq, distribution_seq_.load());
+            return;
+        }
+
         LOGI("this is %d reconnect", ++check_times_);
 
         // 旧版本驱动没有check_wifi_connect 需要兼容旧版本代码
@@ -190,6 +227,11 @@ void NetworkConfig::DistributionNetCheck() {
             }
         }
 
+        if (distribution_seq_.load() != seq) {
+            LOGI("distribution request[%u] superseded by[%u], abort before reply", seq, distribution_seq_.load());
+            return;
+        }
+
         if (is_distributing_net_ && check_times_ >= 20) {
             EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_FAIL);
             EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_ERROR);
@@ -203,11 +245,15 @@ void NetworkConfig::DistributionNetCheck() {
     if (is_connect_wifi) {
         ResetMqtt();
         while (GetSystemTickMs() - distribut_start_time_ms < 3 * 60 * 1000) {
+            if (distribution_seq_.load() != seq) {
+                LOGI("distribution request[%u] superseded by[%u], abort waiting iot", seq, distribution_seq_.load());
+                return;
+            }
             if (ConnectedStatus::iot_state() == 1) {
                 LOGI("loop time[%.2fs], distribut network success", (float) (GetSystemTickMs() - distribut_start_time_ms) / 1000);
                 ConnectedStatus::wifi_state = 1;
                 ConnectedStatus::wifi_sta_ipaddr = ip_address;
-                ConnectedStatus::wifi_sta_ssid = net_sta_ssid_;
+                ConnectedStatus::wifi_sta_ssid = ssid;
                 EventBusService::Instance()->SendEvent(EV_WIFI_STA_CONNECTED_SUCCESS);
                 EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_SUCCESS);
                 SendConnectSrting(DISTRIBUT_NET_SUCCESS);
@@ -223,7 +269,7 @@ void NetworkConfig::DistributionNetCheck() {
         }
     }
 
-    is_distributing_net_ = false;
+    FinishDistribution(seq);
 }
 
 int NetworkConfig::Connect2StaNet(const std::string& ssid, const std::string& pwd) {
@@ -538,7 +584,7 @@ void NetworkConfig::CheckNetworkState() {
             // 0or2 -> 1 无网络到有网络
             ConnectedStatus::wifi_state = 1;
             ConnectedStatus::wifi_sta_ipaddr = ip_address;
-            ConnectedStatus::wifi_sta_ssid = net_sta_ssid_;
+            ConnectedStatus::wifi_sta_ssid = GetStaSsid();
         }
         wlan0_model_ = new_wlan0_mode;
     }
@@ -706,7 +752,8 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
     std::smatch packets_match;
     size_t foundPos = output.find("duplicates");
     if (foundPos != std::string::npos) {
-        std::regex packets_regex("([0-9]+) packets transmitted, ([0-9]+)(?: packets)? received, ([0-9]+) duplicates, ([0-9]+)% packet loss");
+        // 丢包率可能是小数（如 14.2857%），只匹配整数会导致解析失败误判断网
+        std::regex packets_regex("([0-9]+) packets transmitted, ([0-9]+)(?: packets)? received, ([0-9]+) duplicates, ([0-9]+(?:\\.[0-9]+)?)% packet loss");
         if (std::regex_search(output, packets_match, packets_regex)) {
             packets_transmitted = std::stoi(packets_match[1].str());
             packets_received = std::stoi(packets_match[2].str());
@@ -717,7 +764,7 @@ bool NetworkConfig::ParsePingOutput(const std::string& output, int& packets_tran
             return false;
         }
     } else {
-        std::regex packets_regex("([0-9]+) packets transmitted, ([0-9]+)(?: packets)? received, ([0-9]+)% packet loss");
+        std::regex packets_regex("([0-9]+) packets transmitted, ([0-9]+)(?: packets)? received, ([0-9]+(?:\\.[0-9]+)?)% packet loss");
         if (std::regex_search(output, packets_match, packets_regex)) {
             packets_transmitted = std::stoi(packets_match[1].str());
             packets_received = std::stoi(packets_match[2].str());
@@ -802,7 +849,8 @@ bool NetworkConfig::PingAwsIotHost(const std::string &type, const std::string &h
     if (ParsePingOutput(output, packets_transmitted, packets_received, duplicates, packet_loss, min_time, avg_time, max_time)) {
         LOGI("packets_transmitted:%d, packets_received:%d, duplicates:%d, packet_loss:%.2f", packets_transmitted, packets_received, duplicates, packet_loss);
         LOGI("round-trip times (min/avg/max):%.2fms,%.2fms,%.2fms", min_time, avg_time, max_time);
-        if (packets_transmitted == cnt && packets_received >= recv && packet_loss <= loss && avg_time <= avg_time_standard) {
+        // 弱网下 -w 超时可能先于 -c 触发，packets_transmitted 会小于 cnt，不能强等发包数
+        if (packets_transmitted > 0 && packets_received >= recv && packet_loss <= loss && avg_time <= avg_time_standard) {
             LOGD("network[%s] is ok", type.c_str());
             pclose(pipe);
             return true;
