@@ -194,6 +194,10 @@ void NetworkConfig::DistributionNetCheck() {
         if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
             LOGI("ip:%s get wifi connect event\n", ip_address);
             if (ip_address[0] != 0 && strncmp(ip_address, "169.254", 7) != 0) {
+                if (distribution_seq_.load() != seq) {
+                    LOGI("distribution request[%u] superseded by[%u], abort before reply", seq, distribution_seq_.load());
+                    return;
+                }
                 SendConnectSrting(DISTRIBUT_NET_WIFI_CONFIG_OK);
                 is_connect_wifi = true;
                 break;
@@ -201,6 +205,14 @@ void NetworkConfig::DistributionNetCheck() {
         }
 
         int status = system("/data/bin/check_wifi_connect"); // 读取并解析log
+
+        // system() 执行期间可能收到新请求：ret==1/0 分支会直接回包并 break，
+        // 必须在分支内任何 SendEvent/SendConnectSrting 之前拦截，否则旧请求的结果会错配给新请求
+        if (distribution_seq_.load() != seq) {
+            LOGI("distribution request[%u] superseded by[%u], abort before reply", seq, distribution_seq_.load());
+            return;
+        }
+
         if (status != -1) {
             if (WIFEXITED(status)) {
                 int ret = WEXITSTATUS(status);
@@ -210,6 +222,10 @@ void NetworkConfig::DistributionNetCheck() {
                     if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true) {
                         LOGI("ip:%s get wifi connect event\n", ip_address);
                         if (ip_address[0] != 0 && strncmp(ip_address, "169.254", 7) != 0) {
+                            if (distribution_seq_.load() != seq) {
+                                LOGI("distribution request[%u] superseded by[%u], abort before reply", seq, distribution_seq_.load());
+                                return;
+                            }
                             SendConnectSrting(DISTRIBUT_NET_WIFI_CONFIG_OK);
                             is_connect_wifi = true;
                             break;
@@ -803,10 +819,12 @@ bool NetworkConfig::PingAwsIotHost(const std::string &type, const std::string &h
 
     // std::string ping_cmd = "ping -4 -I " + type + " -c 10 -w 15 " + iot_->GetAwsIotHost() + " &";
     std::string ping_cmd = "";
+    // 不能带 & 后台执行：pclose 只等 shell，ping 仍在后台时多笔 ping 的输出存在交叉的可能，
+    // 现场出现过 -c 5 输出 7 个包、-c 10 输出 11 个包，发包数不可信
     if (type == WIFI_NETWORK_INTERFACE) {
-        ping_cmd = "ping -4 -I " + type + " -c " + std::to_string(cnt) + " -w " + std::to_string(time) + " " + host + " &";
+        ping_cmd = "ping -4 -I " + type + " -c " + std::to_string(cnt) + " -w " + std::to_string(time) + " " + host;
     } else if (type == NET4G_NETWORK_INTERFACE) {
-        ping_cmd = "ping -I " + type + " -c " + std::to_string(cnt) + " -w " + std::to_string(time) + " " + host + " &";
+        ping_cmd = "ping -I " + type + " -c " + std::to_string(cnt) + " -w " + std::to_string(time) + " " + host;
     } else {
         return false;
     }
@@ -849,6 +867,9 @@ bool NetworkConfig::PingAwsIotHost(const std::string &type, const std::string &h
     if (ParsePingOutput(output, packets_transmitted, packets_received, duplicates, packet_loss, min_time, avg_time, max_time)) {
         LOGI("packets_transmitted:%d, packets_received:%d, duplicates:%d, packet_loss:%.2f", packets_transmitted, packets_received, duplicates, packet_loss);
         LOGI("round-trip times (min/avg/max):%.2fms,%.2fms,%.2fms", min_time, avg_time, max_time);
+        if (packets_transmitted != cnt) {
+            LOGW("ping transmitted[%d] != cnt[%d], -w deadline may have truncated sending", packets_transmitted, cnt);
+        }
         // 弱网下 -w 超时可能先于 -c 触发，packets_transmitted 会小于 cnt，不能强等发包数
         if (packets_transmitted > 0 && packets_received >= recv && packet_loss <= loss && avg_time <= avg_time_standard) {
             LOGD("network[%s] is ok", type.c_str());
