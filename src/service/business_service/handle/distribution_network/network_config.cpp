@@ -678,19 +678,43 @@ void NetworkConfig::Close4G() {
 }
 
 bool NetworkConfig::IsExist4GNet() {
-    std::string cmd = "route -n | grep '" + std::string(NET4G_NETWORK_INTERFACE) + "' | grep 'UG' | awk '{print $5}'";
+    // 旧实现 route -n | grep usb0 | grep UG 只认"主表+带网关(UG标志)"的默认路由, 会漏判两类真实存在的4G默认路由:
+    //   1) 无网关设备路由(udhcpc经default.script添加, 标志只有U没有UG);
+    //   2) 非主表策略路由(route -n不显示)。
+    // 漏判后果: 4G数据面已通却判定失败 -> usb0_model_恒UM_NULL、cur_net_model_误报CNM_STA,
+    // Connect24GNet每轮重复拨号并20秒超时, 全部流量(含日志上传)静默走4G。
+    // 现语义: 只要存在任何一条挂在4G网卡上的default路由(带不带网关、哪张路由表都算)即认为4G在网。
+    std::string iface = NET4G_NETWORK_INTERFACE;
+    std::string cmd =
+        "ip route show table all 2>/dev/null | grep '^default' | grep -E 'dev " + iface + "( |$)' || "
+        "ip route show 2>/dev/null | grep '^default' | grep -E 'dev " + iface + "( |$)'";
     FILE *pipe = popen(cmd.c_str(), "r");
 
     if (pipe == nullptr) {
-        LOGE("popen failed for 4G route check");
+        LOGE("IsExist4GNet: popen failed, cmd:[%s]", cmd.c_str());
         return false;
     }
 
     char buff[1024] = {0};
-    bool exists = (fgets(buff, sizeof(buff), pipe) != nullptr);
+    bool exists = (fgets(buff, sizeof(buff), pipe) != nullptr && buff[0] != 0);
 
     if (pclose(pipe) == -1) {
-        LOGE("pclose failed");
+        LOGE("IsExist4GNet: pclose failed");
+    }
+
+    // 仅在探测结果变化时打印一次, 用于对齐"4G路由出现/消失"与状态机切换的时间线, 正常稳态不刷屏
+    static std::atomic<bool> last_exist{false};
+    if (exists != last_exist.load()) {
+        std::string route_line(buff);
+        while (!route_line.empty() && (route_line.back() == '\n' || route_line.back() == '\r')) {
+            route_line.pop_back();
+        }
+        if (exists) {
+            LOGD("IsExist4GNet: 4G default route found: [%s]", route_line.c_str());
+        } else {
+            LOGD("IsExist4GNet: 4G default route lost");
+        }
+        last_exist.store(exists);
     }
     return exists;
 }

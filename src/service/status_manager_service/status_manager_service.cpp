@@ -18,6 +18,7 @@
 #include <chrono>
 #include "aws_iot_platform.h"
 #include "default_config.h"
+#include "network_config.h"
 
 StatusManagerService::StatusManagerService() {
     ConnectedStatus::on_init();
@@ -153,10 +154,31 @@ void StatusManagerService::RegisterStatusReportCallback(EU_PlatformType platform
 }
 
 void StatusManagerService::IsStartUploadLog() {
-    bool is_upload = false; // TODO: 获取日志上传状态
-    if (DevParamInfo::log_switch() == 1 && DevModelStatus::dev_model() == DevModelStatus::EU_DevModel::CHARGE && ConnectedStatus::wifi_state() == 1) {
-        // TODO: 开启日志上传
-        is_upload = true;
+    bool is_upload = false;
+    auto dev_model = DevModelStatus::dev_model();
+    int log_switch = DevParamInfo::log_switch();
+    int wifi_state = ConnectedStatus::wifi_state();
+
+    if (log_switch == 1 &&
+        (dev_model == DevModelStatus::EU_DevModel::CHARGE ||
+         dev_model == DevModelStatus::EU_DevModel::IDLE ||
+         dev_model == DevModelStatus::EU_DevModel::PAUSE) &&
+        wifi_state == 1) {
+        // 主动上传只允许走WiFi出口。wifi_state是图标级状态, 弱网(WM_STA_POOR)下保持1, 不反映真实出口路由;
+        // 若4G默认路由已建立(出口为usb0), 继续上传会把日志流量静默打到4G(漫游资费)。
+        // 因此叠加路由级判断: 网络模式为STA 且 4G默认路由不存在。
+        // IsExist4GNet()内部走popen, 这里限频1秒探测一次并缓存, 避免本线程200ms一轮的高频shell开销。
+        static uint64_t last_net_check_ms = 0;
+        static bool net_ok_cached = false;
+        uint64_t now_ms = GetSystemTickMs();
+        if (now_ms - last_net_check_ms >= 1000) {
+            last_net_check_ms = now_ms;
+            net_ok_cached = (NETWORK_CONFIG->GetNetMode() == CNM_STA &&
+                             NETWORK_CONFIG->IsExist4GNet() == false);
+        }
+        if (net_ok_cached) {
+            is_upload = true;
+        }
     }
 
     auto log_cloud_handle_obj = CloudFileService::Instance()->GetLogCloudHandle();
@@ -164,8 +186,10 @@ void StatusManagerService::IsStartUploadLog() {
         return;
 
     if (is_upload == true && log_cloud_handle_obj->IsThreadRunning() == false) {
+        LOGI("DRC_UPLOAD_START: conditions met, starting upload thread");
         log_cloud_handle_obj->StartUploadThread();
     } else if (is_upload == false && log_cloud_handle_obj->IsThreadRunning() == true) {
+        LOGI("DRC_UPLOAD_STOP: conditions lost, stopping upload thread");
         log_cloud_handle_obj->StopUploadThread();
     }
 }

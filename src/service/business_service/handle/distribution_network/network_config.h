@@ -116,6 +116,13 @@ public:
     bool GetDistributionFlag(){return is_distributing_Flag_;}
     void CleanDistributionFlag() {is_distributing_Flag_ = false;}
 
+    /**
+     * @brief 判断是否存在4G网络(4G网卡上是否有任何default路由)
+     * @return true
+     * @return false
+     */
+    bool IsExist4GNet();
+
 private:
     NetworkConfig();
 
@@ -174,16 +181,9 @@ private:
     
     /**
      * @brief 关掉4G
-     * 
+     *
      */
     void Close4G();
-
-    /**
-     * @brief 判断是否存在4G网络
-     * @return true 
-     * @return false 
-     */
-    bool IsExist4GNet();
 
     /**
      * @brief 解析字符串
