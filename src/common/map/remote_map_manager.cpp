@@ -28,6 +28,7 @@ void RemoteMapManager::OnInit()
 {
     std::thread t([this]() {  
         bool is_map_null = false;
+        bool is_shm_map_ready = false;
         uint64_t map_id = 0;
         MapData map_data;
 
@@ -35,11 +36,12 @@ void RemoteMapManager::OnInit()
             int timeout = 0;
             while (timeout < 300) { // 超时设置30秒
                 if(PathUtil::Instance()->GetMapData(map_data) == false) {
+                    // 开机时 iot 可能早于 mpnav 把地图发布到共享内存，这里只重试，不能置空地图标志
                     LOGE("form shm get map data failed!");
                     cur_map_id_ = 0;
                     cur_map_path_id_ = 0;
-                    is_map_null = true;
                 } else {
+                    is_shm_map_ready = true;
                     map_id = map_data.GetId();
                     uint64_t map_size = map_data.MapSize();
                     LOGD("RemoteMapManager::OnInit(): map id is %llu, path_size id is %llu", map_id, map_size);
@@ -54,6 +56,13 @@ void RemoteMapManager::OnInit()
                 timeout ++;
                 LOGW("PathUtil::Instance()->GetMapData timeout[%d]",timeout);
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+
+            if (is_shm_map_ready == false) {
+                // 等待超时只是说明 mpnav 还没把地图写入共享内存，不能据此判定地图不存在，
+                // 保留现有地图信息，避免开机竞态误删已建好的地图
+                LOGE("RemoteMapManager::OnInit() wait shm map timeout, keep current map data");
+                return;
             }
         } else {
             is_map_null = true;
@@ -1212,6 +1221,14 @@ std::string RemoteMapManager::GetAreaId() {
 }
 
 void RemoteMapManager::NaviUpdateParam(void) {
+    // shm 里没有地图（mpnav 尚未发布或加载失败）时不做重算和落盘：
+    // 此时 GetCurID 全部返回 -1，会把 region_areas 过滤成空并持久化，造成划区丢失
+    MapData map_data;
+    if (PathUtil::Instance()->GetMapData(map_data) == false || map_data.GetId() == 0) {
+        LOGE("NaviUpdateParam: no map in shm, skip update");
+        return;
+    }
+
     MapAreaJson::MapAreaInfo map_area_info;
     RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
 
