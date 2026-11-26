@@ -1221,6 +1221,14 @@ std::string RemoteMapManager::GetAreaId() {
 }
 
 void RemoteMapManager::NaviUpdateParam(void) {
+    // shm 里没有地图（mpnav 尚未发布或加载失败）时不做重算和落盘：
+    // 此时 GetCurID 全部返回 -1，会把 region_areas 过滤成空并持久化，造成划区丢失
+    MapData map_data;
+    if (PathUtil::Instance()->GetMapData(map_data) == false || map_data.GetId() == 0) {
+        LOGE("NaviUpdateParam: no map in shm, skip update");
+        return;
+    }
+
     MapAreaJson::MapAreaInfo map_area_info;
     RemoteMapManager::Instance()->GetMapAreaInfo(map_area_info);
 
