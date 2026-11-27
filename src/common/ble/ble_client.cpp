@@ -144,6 +144,12 @@ void BleClient::UpdateConnected(bool connect_flag) {
         pin_check_flag_ = false;
         last_heart_ms_ = 0;
         connected_time_ms = 0;
+        // 全库此前无人发 EV_BT_DISCONNECTED：onboard_ui 的蓝牙灯停在常亮、
+        // APP 收不到 1002。只在 PIN 通过过（bt_state=1）的断开发，广播期/
+        // 未验 PIN 的断开不报，避免无连接上下文的误报
+        if (ConnectedStatus::bt_state() == 1) {
+            EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
+        }
         ConnectedStatus::bt_state = 0;
         ble_processor_.ResetMode();   // 断连：清锁定的数据模式，下次连接重新探测
         recv_pack_map_.clear();       // 清跨连接残留的组包缓冲
