@@ -208,7 +208,7 @@ private:
 
     void UploadMappingPath(); // 上传地图路径
 
-    void PackBlePath(MowPath& mow_path, uint32_t cur_start_pos, uint32_t cur_send_pos);
+    bool PackBlePath(MowPath& mow_path, uint32_t cur_start_pos, uint32_t cur_send_pos);
 
     void ReplyBuildMapCmd(const std::string &cmd, const std::string &mapping_cmd);
 
@@ -225,10 +225,9 @@ private:
     std::atomic<bool> mapping_is_close_ {false};
     std::mutex map_mutex_;
 
-    uint32_t last_start_pos_        {0};        // 前一次发送的路径起始点位
-    uint32_t last_send_pos_         {0};        // 前一次发送的路径点数
-    uint32_t cur_start_pos_         {0};        // 当前建图路径起始点位
-    uint32_t req_all_mapping_path_start_pos_  {0};    // 前一次上报所有路径的起始点
+    uint32_t last_start_pos_        {0};        // 已覆盖路径段的起始绝对索引
+    uint32_t last_send_pos_         {0};        // 已覆盖路径段的点数
+    std::atomic<uint32_t> req_all_mapping_path_start_pos_  {0};    // APP请求补发的起始绝对索引（跨线程读写）
     std::atomic<bool> is_update_last_start_pos_{false}; // 更新last_start_pos_
     std::atomic<uint32_t> cur_total_pos_last_ {0}; // 记录上一次发送路径总数
     std::atomic<uint64_t> path_id_last_ {0}; //记录上一次的pathid
