@@ -63,7 +63,8 @@ typedef struct {
 #pragma pack(pop)
 
 #define BLE_SEND_CUR_PATH_POINT_NUM 12      // 实时路径滑窗发送的点数
-#define BLE_SEND_PATH_MAX_PACK      3       // 2s增量上报单轮最多连发的包数（约0.6s链路时间，可覆盖0.9m/s以下行驶速度，不影响实时性）
+#define BLE_SEND_PATH_PERIOD_MS     500     // 路径增量上报周期，决定 App 端机器位置/轨迹的刷新频率
+#define BLE_SEND_PATH_MAX_PACK      3       // 单轮上报最多连发的包数（追赶能力 = 周期 × 包数 × 12 点）
 
 class PathUtil
 {

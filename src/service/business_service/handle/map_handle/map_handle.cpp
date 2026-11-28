@@ -343,6 +343,7 @@ int MapHandle::exec_handle(LDCtrlCmd::CleanMode& data)
 void MapHandle::UploadMappingPath() {
     LOGD("MapHandle::UploadMappingPath() =========");
     uint64_t last_send_path_time = GetCurrentTickMs();
+    uint64_t last_dup_log_time = 0;
     uint32_t cur_total_pos = 0;
     while (send_path_thread_status_) {
         if (is_upload_all_path_) {
@@ -398,7 +399,7 @@ void MapHandle::UploadMappingPath() {
         }
 
         uint64_t cur_time = GetCurrentTickMs();
-        if (ConnectedStatus::bt_state() == 1 && cur_time - last_send_path_time >= 2000) {
+        if (ConnectedStatus::bt_state() == 1 && cur_time - last_send_path_time >= BLE_SEND_PATH_PERIOD_MS) {
             last_send_path_time = cur_time;
 
             MowPath buff = {};
@@ -414,7 +415,10 @@ void MapHandle::UploadMappingPath() {
             uint32_t covered_pos = last_start_pos_ + last_send_pos_;
 
             if (cur_total_pos == cur_total_pos_last_ && buff.path_id == path_id_last_ && covered_pos >= cur_total_pos) { // 避免重复上报相同的路径；
-                LOGW("cur_total_pos dont change!!!cur_total_pos[%u] path_id[%lu]",cur_total_pos,buff.path_id);
+                if (cur_time - last_dup_log_time >= 5000) { // 周期缩短后限制空闲日志频率，避免刷屏
+                    last_dup_log_time = cur_time;
+                    LOGW("cur_total_pos dont change!!!cur_total_pos[%u] path_id[%lu]",cur_total_pos,buff.path_id);
+                }
                 SleepMs(200);
                 continue;
             }
@@ -453,11 +457,11 @@ void MapHandle::UploadMappingPath() {
                 last_send_pos_  = cur_send_pos;
             }
         } else {
-            if (cur_time - last_send_path_time >= 2000) {
+            if (cur_time - last_send_path_time >= 2000) { // 断连日志节流固定 2s，不跟随上报周期
                 LOGW("MapHandle::UploadMappingPath bt_state[%d]",ConnectedStatus::bt_state());
             }
         }
-        SleepMs(200);
+        SleepMs(50); // 轮询粒度需明显小于上报周期，否则实际周期被拉长
     }
 
     LOGD("MapHandle::UploadMappingPath() END=========");
