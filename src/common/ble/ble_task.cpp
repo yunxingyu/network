@@ -7,6 +7,31 @@
 #include "ble_file_transfer.h"
 #include "file_utils.h"
 
+namespace {
+
+// 遥控建图类指令的高频速度帧（*_PROCESS 态）不回 {"state":x}：
+// 与 LD_BLE_CMD_CTL_REMOTE 同理，无确认意义；每条回执占用一个 BLE 通知
+//（约 100~150ms 链路时间），在禁区/倒草区/电子桥/边界编辑页面会与 0x33
+// 建图路径包争用同一个发送队列，实测把路径包排队 1~2.5s，App 端机器位置
+// 与轨迹刷新明显滞后。
+bool IsHighFreqRemoteProcessCmd(const LDCtrlCmd::ProtocolAnyType &protocol_data) {
+    if (auto *data = std::get_if<LDCtrlCmd::ForbidMappingCtrl>(&protocol_data)) {
+        return data->state == BuildMappingStr[REMOTE_BUILD_FORBID_PROCESS];
+    }
+    if (auto *data = std::get_if<LDCtrlCmd::DumpMappingCtrl>(&protocol_data)) {
+        return data->state == BuildDumpStr[REMOTE_BUILD_DUMP_PROCESS];
+    }
+    if (auto *data = std::get_if<LDCtrlCmd::BridgeMappingCtrl>(&protocol_data)) {
+        return data->state == BuildBridgeStr[REMOTE_BUILD_BRIDGE_PROCESS];
+    }
+    if (auto *data = std::get_if<LDCtrlCmd::BorderMappingCtrl>(&protocol_data)) {
+        return data->state == BuildBorderStr[REMOTE_BUILD_BORDER_PROCESS];
+    }
+    return false;
+}
+
+} // namespace
+
 BleTask::BleTask() : protocol_covert_ptr_(std::make_shared<Protocol::ProtocolCovert>()) {
 
     StatusManagerService::Instance()->RegisterStatusReportCallback(EU_PlatformType::BLE_PLATFORM, [this](nlohmann::json &root_json) {
@@ -59,6 +84,9 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
             return;
         }
 
+        // 遥控建图类高频速度帧不回执，避免挤占 0x33 建图路径包的发送队列
+        const bool is_high_freq_process = IsHighFreqRemoteProcessCmd(protocol_data);
+
         // 执行
         auto exec_func = [&](auto &&arg) {
             int ret = BusinessService::Instance()->exec_handle(arg);
@@ -67,7 +95,8 @@ void BleTask::RecvMessageProcessor(uint8_t package_type, uint8_t byte_cmd, uint8
                 return;
             }
             // 遥控类命令不发送 Result（高频实时控制，无确认意义，节省1个BLE通知=100ms）
-            if (byte_cmd != LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE &&
+            if (!is_high_freq_process &&
+                byte_cmd != LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE &&
                 byte_cmd != LdBleByteCmd::LD_BLE_CMD_CTL_REMOTE_EXIT &&
                 byte_cmd != LdBleByteCmd::LD_BLE_CMD_MOW_REMOTE) {
                 ReportCommandResult(package_type, byte_cmd, ret);
