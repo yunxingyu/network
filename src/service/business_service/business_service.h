@@ -116,6 +116,8 @@ public:
     int exec_handle(LDCtrlCmd::MaintenanceSwitchData data);
     int exec_handle(LDCtrlCmd::MaintenanceCheckData data);
     int exec_handle(LDCtrlCmd::MaintenanceCtrlData data);
+    int exec_handle(LDCtrlCmd::ReqMpDataList data);
+    int exec_handle(LDCtrlCmd::UploadMpDataFile data);
 
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};

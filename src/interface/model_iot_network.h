@@ -42,6 +42,13 @@ public:
     virtual void PushData(const char *data, int len) = 0;
 
     /**
+     * @brief 推送服务主题应答数据（指令应答通道，默认空实现）
+     * @param data
+     * @param len
+     */
+    virtual void PushServiceData(const char *data, int len) {}
+
+    /**
      * @brief 是否连接
      * @return true
      * @return false

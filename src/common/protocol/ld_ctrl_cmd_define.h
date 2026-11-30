@@ -71,6 +71,8 @@ REGISTER_PROTOCOL (
     MaintenanceSwitchData,
     MaintenanceCheckData,
     MaintenanceCtrlData
+    ReqMpDataList,
+    UploadMpDataFile
 )
 
 } // namespace name

@@ -188,6 +188,7 @@ private:
     inline void ev_lidar_data_collection_handle(EvMsg& msg);
     inline void ev_navi_dump_grass_disable_region_handle(EvMsg& msg);
     inline void ev_navi_dump_grass_remove_region_handle(EvMsg& msg);
+    inline void ev_maintenance_check_4g_handle(EvMsg& msg);
     inline void ev_child_lock_change_handle(EvMsg& msg);
     inline void ev_maintenance_check_state_handle(EvMsg& msg);
     void upload_all_pending_files(const std::string& dir_path, const std::string& system_version);

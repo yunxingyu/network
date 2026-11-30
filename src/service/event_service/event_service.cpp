@@ -9,6 +9,7 @@
 #include "dev_param_info.h"
 #include "dev_shm.h"
 #include "code_report.h"
+#include "data_common.h"
 #include "file_param_info.h"
 #include "http_util.h"
 #include "ld_log.h"
@@ -138,7 +139,8 @@ EventBusService::EventBusService() {
         {EV_NAVI_DUMP_GRASS_DISABLE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_disable_region_handle, this, std::placeholders::_1)},
         {EV_NAVI_DUMP_GRASS_REMOVE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_remove_region_handle, this, std::placeholders::_1)},
         {EV_CHILD_LOCK_CHANGE, std::bind(&EventBusService::ev_child_lock_change_handle, this, std::placeholders::_1)},
-        {EV_MAINTENANCE_CHECK_STATE, std::bind(&EventBusService::ev_maintenance_check_state_handle, this, std::placeholders::_1)}
+        {EV_MAINTENANCE_CHECK_STATE, std::bind(&EventBusService::ev_maintenance_check_state_handle, this, std::placeholders::_1)},
+        {EV_MAINTENANCE_CHECK_4G, std::bind(&EventBusService::ev_maintenance_check_4g_handle, this, std::placeholders::_1)}
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -1452,6 +1454,18 @@ void EventBusService::ev_navi_dump_grass_remove_region_handle(EvMsg& msg) {
             LOGE("ev_navi_dump_grass_remove_region_handle build iot map tar gz failed");
         }
     }
+}
+
+// 4G自检：收到mptask的检测请求后异步执行(内部ping阻塞最长约5s，不能卡事件分发线程)，完成后回发结果事件
+void EventBusService::ev_maintenance_check_4g_handle(EvMsg &msg) {
+    std::thread([this]() {
+        Check4GResult result = {false, false, -2};
+        auto *net_cfg = NetworkConfig::Instance();
+        if (net_cfg != nullptr) {
+            net_cfg->MaintenanceCheck4G(result);
+        }
+        SendEvent(EV_MAINTENANCE_CHECK_4G_RESULT, &result, sizeof(result));
+    }).detach();
 }
 
 void EventBusService::ev_maintenance_check_state_handle(EvMsg& msg) {

@@ -397,9 +397,23 @@ int BusinessService::exec_handle(LDCtrlCmd::RemoteStream data) {
     return -1;
 }
 
+int BusinessService::exec_handle(LDCtrlCmd::ReqMpDataList data) {
+    if (param_handle_ptr_) {
+        return param_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
 int BusinessService::exec_handle(LDCtrlCmd::EdgeCutCtrl data) {
     if (ctrl_handle_ptr_) {
         return ctrl_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::UploadMpDataFile data) {
+    if (param_handle_ptr_) {
+        return param_handle_ptr_->exec_handle(data);
     }
     return -1;
 }

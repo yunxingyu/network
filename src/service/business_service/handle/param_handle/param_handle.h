@@ -41,6 +41,8 @@ public:
     int exec_handle(LDCtrlCmd::ReqRtkBaseInfo& data);
     int exec_handle(LDCtrlCmd::SyncPosition& data);
     int exec_handle(LDCtrlCmd::SetOpenLightInfo& data);
+    int exec_handle(LDCtrlCmd::ReqMpDataList& data);
+    int exec_handle(LDCtrlCmd::UploadMpDataFile& data);
 private:
     int aws_s3_download_voice(LDCtrlCmd::VoiceSet& data);
 
