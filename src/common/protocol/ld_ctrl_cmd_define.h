@@ -70,7 +70,7 @@ REGISTER_PROTOCOL (
     EdgeCutCtrl,
     MaintenanceSwitchData,
     MaintenanceCheckData,
-    MaintenanceCtrlData
+    MaintenanceCtrlData,
     ReqMpDataList,
     UploadMpDataFile
 )

@@ -812,13 +812,13 @@ public:
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqMpDataList &protocol_data) {
         LOGD("ReqMpDataList recv msg: %s", data);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
         return true;
     }
 
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, UploadMpDataFile &protocol_data) {
         LOGD("UploadMpDataFile recv msg: %s", data);
-        JSON_TO_PROTOCOL(protocol_data, data)
+        JSON_TO_PROTOCOL(protocol_data, data, len)
         return true;
     }
 };

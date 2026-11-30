@@ -84,7 +84,7 @@ namespace Protocol {
         {"remote_stream",           Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_STREAM},
         {"maintenance_switch",       Protocol::EU_IotCmd::IOT_CMD_MAINTENANCE_SWITCH},
         {"maintenance_check",        Protocol::EU_IotCmd::IOT_CMD_MAINTENANCE_CHECK},
-        {"maintenance_ctrl",         Protocol::EU_IotCmd::IOT_CMD_MAINTENANCE_CTRL}
+        {"maintenance_ctrl",         Protocol::EU_IotCmd::IOT_CMD_MAINTENANCE_CTRL},
         {"req_mp_data_list",        Protocol::EU_IotCmd::IOT_CMD_REQ_MP_DATA_LIST},
         {"upload_mp_data_file",     Protocol::EU_IotCmd::IOT_CMD_UPLOAD_MP_DATA_FILE},
     };
