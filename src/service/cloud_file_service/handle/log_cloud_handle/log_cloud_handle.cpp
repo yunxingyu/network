@@ -7,6 +7,7 @@
 #include "machine_info.h"
 #include <filesystem>
 #include <future>
+#include <system_error>
 #include <nlohmann/json.hpp>
 #include "platform_type.h"
 #include "default_config.h"
@@ -300,6 +301,15 @@ bool LogCloudHandle::GetUploadLogInfo(int file_type, const std::string &root_dir
     fs::path path(file_path);
     if (fs::exists(file_path) == false || fs::is_regular_file(file_path) == false) {
         err_msg = "file not exist or not a regular file";
+        return false;
+    }
+
+    // 0 字节日志包是打包中断/掉电残留的坏包：跳过不上传，避免云端出现 0kb 日志；
+    // 只跳过不删除，防止误删仍在写入中的文件
+    std::error_code size_ec;
+    const auto file_size = fs::file_size(path, size_ec);
+    if (size_ec || file_size == 0) {
+        err_msg = "file is empty";
         return false;
     }
 
