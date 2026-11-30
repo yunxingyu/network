@@ -517,12 +517,13 @@ namespace DevModelStatus {
 
     void get_curPath(nlohmann::json &root_json) {
         static uint64_t net_last_send_path_time = NowMs();
-        uint64_t time_interval_ms = ConnectedStatus::app_online() ? 2000 : 60 * 60 * 1000;
+        bool is_app_online = ConnectedStatus::app_online() || ConnectedStatus::bt_state();
+        uint64_t time_interval_ms = is_app_online ? 2000 : 60 * 60 * 1000;
         // 考虑蓝牙负载情况,无论何种割草模式，统一建图期间不更新curpath
         if(dev_model() != EU_DevModel::MAPPING && NowMs() - net_last_send_path_time > time_interval_ms) {
             std::string str_path_data;
             if (PathUtil::Instance()->GetCurPathData(12, str_path_data)) {
-                LOGD("============ Curpath app_online[%d] time_interval_ms[%lu]",ConnectedStatus::app_online(),time_interval_ms);
+                LOGD("============ Curpath app_online[%d] bt_state[%d] time_interval_ms[%lu]",ConnectedStatus::app_online(),ConnectedStatus::bt_state(),time_interval_ms);
                 nlohmann::json curpath_json;
                 curpath_json["value"] = str_path_data;
                 curpath_json["time"] = GetSystemTickMs();
