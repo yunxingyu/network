@@ -251,7 +251,6 @@ const std::map<EV_ID, int> event_map {
     {EV_MOW_CANNOT_ARRIVE,                      1028},      // 割草区域无法到达
     {EV_ERROR_RTK_BASE_HAS_MOVED_OR_TILT,       1070},      // RTK基站移动或倾斜
     {EV_ERROR_RTK_BASE_MOVE,                    1029},      // RTK基站异常移动
-    {EV_ERROR_RTK_BASE_SLOPE,                   1069},      // RTK基站异常倾斜
     {EV_NAVI_DOCK_SHELTERED,                    1031},      // 未检测到来自充电桩的红外信号，充电桩可能被遮挡
     {EV_FACTORY_RESET_SUCCESS,                  1032},      // 恢复出厂设置成功
     {EV_CAN_NOT_DO_TIME_WORK_IN_SLIENT_MODE,    1033},      // 勿扰模式不能执行预约
@@ -294,6 +293,7 @@ const std::map<EV_ID, int> event_map {
     {EV_RAIN_WHEN_BUILD_MAP,                    1069},      // 建图过程中下雨
     {EV_NAVI_ELECTRONIC_BRIDGE_LENGTH_EXCEED_LIMIT,  1072}, // 建电子桥超过最大电子桥长度限制
     {EV_WORK_MODE_CHANGE,                       1073},      // 工作模式改变
+    {EV_ERROR_RTK_BASE_SLOPE,                   1074},      // RTK基站异常倾斜
     {EV_CPU_FREQUENCY_ABNORMAL,                 1075},      // CPU温度搞频率异常，机器会回充
     {EV_CPU_TEMP_RECOVER_RESUME_MOW,            1076},      // CPU温度恢复继续工作
     {EV_CPU_TEMP_HIGH_CAN_NOT_WORK,             1077},      // CPU温度过高不能工作

@@ -691,8 +691,8 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
             }
         } else if (data_len == static_cast<int32_t>(sizeof(ModLSlamFactoryTestFb))) {
             ModLSlamFactoryTestFb *data = (ModLSlamFactoryTestFb *)(msg.data);
-            LOGI("%d, %f, %f, %f, %f, %f, %f, %f", data->status, data->error_radius, data->error_x, data->error_y, data->direction_z,
-                data->inliers_weight_ratio,data->surface_distance,data->surface_distance_rmse);
+            LOGI("%d, %f, %f, %f, %f, %f, %f, %f, %f, %f", data->status, data->error_radius, data->error_x, data->error_y, data->direction_z,
+                data->inliers_weight_ratio,data->surface_distance,data->surface_distance_rmse,data->vio_lio_error_max,data->vio_lio_error_rmse);
             nlohmann::json lslamTest;
             lslamTest["status"] = data->status;
             lslamTest["error_radius"] = data->error_radius;
