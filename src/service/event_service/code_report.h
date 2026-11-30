@@ -212,6 +212,7 @@ const EV_ID iot_events_list[] = {
     EV_NAVI_DUMP_GRASS_DISABLE_REGION,         // 地图编辑时设置失效倒草区域
     EV_NAVI_DUMP_GRASS_REMOVE_REGION,          // 地图编辑时删除倒草区
     EV_CHILD_LOCK_CHANGE,                      // 童锁开关状态变化(home短按后长按mow键3秒切换)
+    EV_MAINTENANCE_CHECK_STATE,                // 维修自检状态
 };
 
 /**

@@ -82,5 +82,8 @@ namespace Protocol {
         {"light_switch",            Protocol::EU_IotCmd::IOT_CMD_SET_OPEN_LIGHT_INFO},
         {"edge_cut_ctl",            Protocol::EU_IotCmd::IOT_CMD_CTRL_EDGE_CUT},
         {"remote_stream",           Protocol::EU_IotCmd::IOT_CMD_CTRL_REMOTE_STREAM},
+        {"maintenance_switch",       Protocol::EU_IotCmd::IOT_CMD_MAINTENANCE_SWITCH},
+        {"maintenance_check",        Protocol::EU_IotCmd::IOT_CMD_MAINTENANCE_CHECK},
+        {"maintenance_ctrl",         Protocol::EU_IotCmd::IOT_CMD_MAINTENANCE_CTRL}
     };
 }

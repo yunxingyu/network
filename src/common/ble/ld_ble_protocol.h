@@ -117,6 +117,9 @@ typedef enum {
     LD_BLE_CMD_REQ_SEND_FILE                = 0x55,     // 请求传输指定文件指令(仅蓝牙指令)
     LD_BLE_CMD_START_DUMP_GRASS             = 0x56,     // 开始倒草
     LD_BLE_CMD_STOP_DUMP_GRASS              = 0x57,     // 结束倒草
+    LD_BLE_CMD_MAINTENANCE_SWITCH           = 0x59,     // 设备维护功能开关
+    LD_BLE_CMD_MAINTENANCE_CHECK            = 0x5A,     // 设备维护功能检查
+    LD_BLE_CMD_MAINTENANCE_CTRL             = 0x5B,     // 自检控制指令
     LD_BLE_CMD_STATUS_REPORTED              = 0xFF      // 设备状态上报
 
 } LdBleByteCmd;
@@ -189,6 +192,9 @@ const std::map<LdBleByteCmd, Protocol::EU_IotCmd> ble_protocol_map = {
     {LdBleByteCmd::LD_BLE_CMD_REQ_RTK_BASE_INFO,        Protocol::EU_IotCmd::IOT_CMD_REQ_RTK_BASE_INFO},
     {LdBleByteCmd::LD_BLE_CMD_CTL_OPEN_LIGHT_SET,       Protocol::EU_IotCmd::IOT_CMD_SET_OPEN_LIGHT_INFO},
     {LdBleByteCmd::LD_BLE_CMD_CTL_EDGE_CUT,             Protocol::EU_IotCmd::IOT_CMD_CTRL_EDGE_CUT},
+    {LdBleByteCmd::LD_BLE_CMD_MAINTENANCE_SWITCH,       Protocol::EU_IotCmd::IOT_CMD_MAINTENANCE_SWITCH},
+    {LdBleByteCmd::LD_BLE_CMD_MAINTENANCE_CHECK,        Protocol::EU_IotCmd::IOT_CMD_MAINTENANCE_CHECK},
+    {LdBleByteCmd::LD_BLE_CMD_MAINTENANCE_CTRL,         Protocol::EU_IotCmd::IOT_CMD_MAINTENANCE_CTRL}
 };
 
 struct LDBleData {

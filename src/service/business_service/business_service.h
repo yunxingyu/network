@@ -113,6 +113,10 @@ public:
     int exec_handle(LDCtrlCmd::RemoteStream data);
     int exec_handle(LDCtrlCmd::EdgeCutCtrl data);
 
+    int exec_handle(LDCtrlCmd::MaintenanceSwitchData data);
+    int exec_handle(LDCtrlCmd::MaintenanceCheckData data);
+    int exec_handle(LDCtrlCmd::MaintenanceCtrlData data);
+
 private:
     std::shared_ptr<DistributeNet> distribute_net_ptr_  {nullptr};
     std::shared_ptr<CtrlHandle> ctrl_handle_ptr_   {nullptr};

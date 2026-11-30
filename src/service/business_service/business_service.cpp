@@ -291,6 +291,27 @@ int BusinessService::exec_handle(LDCtrlCmd::NestMowStop data){
     return -1;
 }
 
+int BusinessService::exec_handle(LDCtrlCmd::MaintenanceSwitchData data){
+    if (ctrl_handle_ptr_) {
+        return ctrl_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::MaintenanceCheckData data){
+    if (ctrl_handle_ptr_) {
+        return ctrl_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
+int BusinessService::exec_handle(LDCtrlCmd::MaintenanceCtrlData data){
+    if (ctrl_handle_ptr_) {
+        return ctrl_handle_ptr_->exec_handle(data);
+    }
+    return -1;
+}
+
 int BusinessService::exec_handle(LDCtrlCmd::MowRemote data)
 {
     if (ctrl_handle_ptr_) {

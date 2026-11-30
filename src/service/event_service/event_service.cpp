@@ -138,6 +138,7 @@ EventBusService::EventBusService() {
         {EV_NAVI_DUMP_GRASS_DISABLE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_disable_region_handle, this, std::placeholders::_1)},
         {EV_NAVI_DUMP_GRASS_REMOVE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_remove_region_handle, this, std::placeholders::_1)},
         {EV_CHILD_LOCK_CHANGE, std::bind(&EventBusService::ev_child_lock_change_handle, this, std::placeholders::_1)},
+        {EV_MAINTENANCE_CHECK_STATE, std::bind(&EventBusService::ev_maintenance_check_state_handle, this, std::placeholders::_1)}
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -1443,6 +1444,23 @@ void EventBusService::ev_navi_dump_grass_remove_region_handle(EvMsg& msg) {
             FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
         } else {
             LOGE("ev_navi_dump_grass_remove_region_handle build iot map tar gz failed");
+        }
+    }
+}
+
+void EventBusService::ev_maintenance_check_state_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_maintenance_check_state_handle");
+    auto ctrl_handle = BusinessService::Instance()->GetCtrlHandle();
+    if (ctrl_handle == nullptr) {
+        return;
+    }
+
+    // APP自检仅支持蓝牙
+    if (ctrl_handle->Get_maintenance_switch() == 1 && ConnectedStatus::bt_state() == 1) {
+        auto ble_obj = ModelManager::Instance()->BleModel();
+        if (ble_obj) {
+            LOGD("report maintenance check state to app[%d]:%s", msg.data_len, (char *)msg.data);
+            ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_MAINTENANCE_CHECK, (char *)msg.data, msg.data_len);
         }
     }
 }

@@ -624,6 +624,43 @@ public:
         return false;
     }
 
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MaintenanceSwitchData &protocol_data){
+        LOGD("MaintenanceSwitchData recv msg: %s", data);
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if (root_json.contains("status") && root_json["status"].is_number_integer()) {
+                protocol_data.status = root_json.value("status", 0);
+                LOGD("protocol_data.status: %d", protocol_data.status);
+            }
+            return true;
+        } catch (nlohmann::json::exception &e) {
+            LOGE("covert_to_protocol recv MaintenanceSwitchData msg[%s], error[%s]", data, e.what());
+        }
+        return false;
+    } 
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MaintenanceCheckData &protocol_data)
+    {
+        LOGD("MaintenanceCheckData recv msg: %s", data);
+        protocol_data.data = std::string(data,len);
+        return true;
+    }
+
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MaintenanceCtrlData &protocol_data)
+    {
+        LOGD("MaintenanceCtrlData recv msg: %s", data);
+        try {
+            nlohmann::json root_json = nlohmann::json::parse(data);
+            if (root_json.contains("sub") && root_json["sub"].is_string()) {
+                protocol_data.sub = root_json["sub"].get<std::string>();
+            }
+            return true;
+        } catch (nlohmann::json::exception &e) {
+            LOGE("covert_to_protocol recv MaintenanceCtrlData msg[%s], error[%s]", data, e.what());
+        }
+        return false;
+    }
+
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, CleanMode &protocol_data)
     {
         LOGD("CleanMode recv msg: %s", data);

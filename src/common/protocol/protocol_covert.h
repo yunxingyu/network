@@ -103,7 +103,11 @@ public:
 
             {EU_IotCmd::IOT_CMD_NEST_MOW_START, COVERT_FUN(NestMowStart)},
             {EU_IotCmd::IOT_CMD_NEST_MOW_STOP, COVERT_FUN(NestMowStop)},
-            {EU_IotCmd::IOT_CMD_CTRL_REMOTE_STREAM, COVERT_FUN(RemoteStream)}
+            {EU_IotCmd::IOT_CMD_CTRL_REMOTE_STREAM, COVERT_FUN(RemoteStream)},
+
+            {EU_IotCmd::IOT_CMD_MAINTENANCE_SWITCH, COVERT_FUN(MaintenanceSwitchData)},
+            {EU_IotCmd::IOT_CMD_MAINTENANCE_CHECK, COVERT_FUN(MaintenanceCheckData)},
+            {EU_IotCmd::IOT_CMD_MAINTENANCE_CTRL, COVERT_FUN(MaintenanceCtrlData)},
         };
     }
 
