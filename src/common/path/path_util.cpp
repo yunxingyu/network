@@ -368,8 +368,14 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
         last_all_path_point_len_  = mow_all_path.path_len;
         last_path_id_             = mow_all_path.path_id;
         LOGD("GetCurPathData mow_all_path path_len[%u] path_points.size[%lu]",mow_all_path.path_len,mow_all_path.path_points.size());
-        if (start_send_pos_ > 0 && start_send_pos_ < mow_all_path.path_points.size()) {
-            mow_all_path.path_points.erase(mow_all_path.path_points.begin(), mow_all_path.path_points.begin() + start_send_pos_);
+        if (start_send_pos_ > 0 && start_send_pos_ <= mow_all_path.path_points.size()) {
+            uint32_t erase_num = 0;
+            if (start_send_pos_ == mow_all_path.path_points.size()) {
+                erase_num = start_send_pos_ - 1; // 避免路径点全部被清空，至少保留一个点
+            } else {
+                erase_num = start_send_pos_;
+            }
+            mow_all_path.path_points.erase(mow_all_path.path_points.begin(), mow_all_path.path_points.begin() + erase_num);
             mow_all_path.path_len = mow_all_path.path_points.size();
             LOGD("GetCurPathData after erase size[%lu]",mow_all_path.path_points.size());
             // LogCoordinate(mow_all_path,std::string("GetCurPathData after erase"));

@@ -490,6 +490,12 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     };
     DevModelStatus::region_area = j.dump();
 
+    // 清图同时清空划区顺序，与region_area保持对称（避免新地图下显示旧地图区域id）
+    nlohmann::json active_area_json = {
+        {"id", nlohmann::json::array()}
+    };
+    DevModelStatus::active_area = active_area_json.dump();
+
     FileParamInfo::sub_map_state = UPLOAD_NOT_NEEDED;
     FileParamInfo::sub_area_state = UPLOAD_NOT_NEEDED;
 
