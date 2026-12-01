@@ -280,7 +280,8 @@ void MapHandle::StartUploadMappingPathThread() {
     
     if (send_path_thread_status_ == false) {
         send_path_thread_status_ = true;
-        std::thread(&MapHandle::UploadMappingPath, this).detach();
+        // 把当前代次带入线程：Stop 后即使 Start 立即把标志置回 true，旧线程也会因代次不符退出
+        std::thread(&MapHandle::UploadMappingPath, this, upload_stop_epoch_.load()).detach();
     }
 }
 
@@ -289,7 +290,8 @@ void MapHandle::StopUploadMappingPathThread() {
     std::lock_guard<std::mutex> lock(map_mutex_);
     if (send_path_thread_status_ == true) {
         send_path_thread_status_ = false;
-    }   
+    }
+    upload_stop_epoch_++;   // 使当前线程代次失效：Start 紧接着把标志置回 true 时旧线程也一定会退出
 }
 
 void MapHandle::SendMappingPathClosed(uint8_t data) {
@@ -340,18 +342,18 @@ int MapHandle::exec_handle(LDCtrlCmd::CleanMode& data)
 }
 
 // 1、已删除冗余逻辑与变量；2、条件判断逻辑作了优化；
-void MapHandle::UploadMappingPath() {
-    LOGD("MapHandle::UploadMappingPath() =========");
+void MapHandle::UploadMappingPath(uint32_t stop_epoch) {
+    LOGD("MapHandle::UploadMappingPath() ========= epoch[%u]", stop_epoch);
     uint64_t last_send_path_time = GetCurrentTickMs();
     uint64_t last_dup_log_time = 0;
     uint32_t cur_total_pos = 0;
-    while (send_path_thread_status_) {
+    while (send_path_thread_status_ && upload_stop_epoch_ == stop_epoch) {
         if (is_upload_all_path_) {
             // APP的start_pos是绝对索引（首次建图时会话基址为0，设备从请求位置原样补发可印证），不能再叠加会话基址，否则补发起点整体后移，被跳过的点永远补不上；
             uint32_t upload_start_pos = req_all_mapping_path_start_pos_;
             uint32_t pos = upload_start_pos;
             LOGD("MapHandle::UploadMappingPath() upload all path from pos[%d]", pos);
-            while (send_path_thread_status_ && is_upload_all_path_) {
+            while (send_path_thread_status_ && upload_stop_epoch_ == stop_epoch && is_upload_all_path_) {
                 if (req_all_mapping_path_start_pos_ != upload_start_pos) { // APP重新发起了补发请求
                     upload_start_pos = req_all_mapping_path_start_pos_;
                     pos = upload_start_pos;

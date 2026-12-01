@@ -206,7 +206,7 @@ private:
 
     int GetAllPath(LDCtrlCmd::MappingCtrl& data); // 获取所有路径
 
-    void UploadMappingPath(); // 上传地图路径
+    void UploadMappingPath(uint32_t stop_epoch); // 上传地图路径
 
     bool PackBlePath(MowPath& mow_path, uint32_t cur_start_pos, uint32_t cur_send_pos);
 
@@ -221,6 +221,7 @@ private:
 
 private:
     std::atomic<bool> send_path_thread_status_  {false};
+    std::atomic<uint32_t> upload_stop_epoch_    {0};   // Stop 时递增，旧上传线程据此退出（防止 Stop/Start 竞态导致多线程并存）
     std::atomic<bool> is_upload_all_path_ {false};
     std::atomic<bool> mapping_is_close_ {false};
     std::mutex map_mutex_;
