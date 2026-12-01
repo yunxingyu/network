@@ -9,6 +9,7 @@
 #include <ctime>
 #include <filesystem>
 #include <future>
+#include <system_error>
 #include <nlohmann/json.hpp>
 #include "platform_type.h"
 #include "default_config.h"
@@ -115,6 +116,35 @@ bool compareTimestamps(const std::string& filename1, const std::string& filename
     return MakeTimestampKey(filename1) < MakeTimestampKey(filename2);
 }
 
+// 判断文件是否已写入完成：两次采样（间隔 300ms）大小一致且非空则认为文件稳定，
+// 避免上传线程在 monitor 进程 tar 压缩尚未结束时读到半成品 zip；
+// 0 字节文件视为未稳定，防止把刚创建尚未写入的空文件上传成 0 字节对象
+bool IsFileStable(const std::string &file_path, int sample_interval_ms = 300) {
+    int size1 = FileUtils::GetFileSize(file_path);
+    if (size1 <= 0) {
+        return false; // 文件不存在、无法打开或为空
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(sample_interval_ms));
+    int size2 = FileUtils::GetFileSize(file_path);
+    if (size2 <= 0) {
+        return false;
+    }
+    return size1 == size2;
+}
+
+// 文件大小为 0 且长时间未再写入，视为陈旧空文件（core_gzip 未及写入就失败等场景），
+// 直接清理，避免残留空文件反复参与上传扫描
+static bool IsFileEmptyStale(const std::string &file_path, int stale_sec = 60) {
+    std::error_code ec;
+    auto ftime = fs::last_write_time(file_path, ec);
+    if (ec) {
+        return false;
+    }
+    auto now = fs::file_time_type::clock::now();
+    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - ftime).count();
+    return elapsed > stale_sec;
+}
+
 void LogCloudHandle::SendAllFile(int file_type) {
     // pstore 快照等系统对时完成后再上传：开机初期 RTC 还是 2000-01-01，此时上传会生成
     // 20000101 目录并反复发起无效的 STS/上传请求；长时间对时失败则兜底按现有时间上传
@@ -159,6 +189,26 @@ void LogCloudHandle::SendAllFile(int file_type) {
         if (cnt < 1) {
             return;
         }
+        // 0 字节坏包（掉电/中断残留）先清理：放在 cnt<2 早退之前，
+        // 否则目录里只剩一个坏包时永远不会被扫描、永远清不掉
+        for (const auto &name : file) {
+            std::string path = root_dir + "/" + name;
+            if (FileUtils::GetFileSize(path) > 0) {
+                continue;
+            }
+            std::string probe_err;
+            S3Protocol::UploadFileRequest probe_req;
+            // 只处理本类型可上传的文件（txt/rtk/image 仅 .zip），避免误删正在写的当前日志
+            if (GetUploadLogInfo(file_type, root_dir, name, probe_req, probe_err) == false) {
+                continue;
+            }
+            // coredump 保留原有策略：仅“长时间未写入”的陈旧空文件才删除
+            if ((file_type == CORE_DUMP_TYPE || file_type == SYSTEM_CORE_DUMP_TYPE) && !IsFileEmptyStale(path)) {
+                continue;
+            }
+            LOGW("empty log file, remove: %s", path.c_str());
+            FileUtils::RemoveFile(path);
+        }
         if (cnt < 2 && (file_type == TXT_LOG_TYPE || file_type == IMAGE_LOG_TYPE || file_type == RTK_LOG_TYPE)) {
             return;
         }
@@ -174,6 +224,23 @@ void LogCloudHandle::SendAllFile(int file_type) {
                 continue;
             }
             LOGW("upload_file_path:%s", upload_file_path.c_str());
+
+            // 0 字节文件：直接删除并跳过（与 DRC 一致）；coredump 保留“陈旧才删”，避免误删正在生成的空文件
+            if (FileUtils::GetFileSize(upload_file_path) <= 0) {
+                if ((file_type == CORE_DUMP_TYPE || file_type == SYSTEM_CORE_DUMP_TYPE) && !IsFileEmptyStale(upload_file_path)) {
+                    LOGW("file size is 0, skip this round: %s", upload_file_path.c_str());
+                } else {
+                    LOGW("file size is 0, remove: %s", upload_file_path.c_str());
+                    FileUtils::RemoveFile(upload_file_path);
+                }
+                continue;
+            }
+
+            // 文件可能仍在压缩中（monitor 进程 tar 压缩未完成），跳过本次，等下一轮再传，避免上传半成品
+            if (!IsFileStable(upload_file_path)) {
+                LOGW("file still being written, skip this round: %s", upload_file_path.c_str());
+                continue;
+            }
 
             std::string upload_param = nlohmann::json(upload_req).dump();
             if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path)) {
@@ -224,6 +291,20 @@ void LogCloudHandle::SendOneFile(int file_type) {
             }
 
             LOGW("upload_file_path:%s", upload_file_path.c_str());
+
+            // 0 字节坏包（掉电中断归档等）：及时删除，避免永久占用上传配额
+            if (FileUtils::GetFileSize(upload_file_path) <= 0) {
+                LOGW("DRC_SENDONE_EMPTY_REMOVE: %s", upload_file_path.c_str());
+                FileUtils::RemoveFile(upload_file_path);
+                continue;
+            }
+
+            // 文件可能仍在压缩中（monitor 进程 tar 压缩未完成），跳过本次，等下一轮再传，避免上传半成品
+            if (!IsFileStable(upload_file_path)) {
+                LOGW("DRC_SENDONE_SKIP_UNSTABLE: file=%s", upload_file_path.c_str());
+                continue;
+            }
+
             std::string upload_param = nlohmann::json(upload_req).dump();
             if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path)) {
                 FileUtils::RemoveFile(upload_file_path);
@@ -284,9 +365,22 @@ void LogCloudHandle::SendBackupOneFile(int file_type) {
                 continue;
             }
 
-            LOGI("LogCloudHandle::SendBackupOneFile: start upload, file_path:%s, file_name:%s", 
+            LOGI("LogCloudHandle::SendBackupOneFile: start upload, file_path:%s, file_name:%s",
                  upload_file_path.c_str(), upload_req.file_name.c_str());
-            
+
+            // 0 字节坏包（掉电中断归档等）：及时删除，避免永久占用上传配额
+            if (FileUtils::GetFileSize(upload_file_path) <= 0) {
+                LOGW("DRC_BACKUP_SENDONE_EMPTY_REMOVE: %s", upload_file_path.c_str());
+                FileUtils::RemoveFile(upload_file_path);
+                continue;
+            }
+
+            // 文件可能仍在压缩中（monitor 进程 tar 压缩未完成），跳过本次，等下一轮再传，避免上传半成品
+            if (!IsFileStable(upload_file_path)) {
+                LOGW("DRC_BACKUP_SENDONE_SKIP_UNSTABLE: file=%s", upload_file_path.c_str());
+                continue;
+            }
+
             std::string upload_param = nlohmann::json(upload_req).dump();
             
             if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path)) {
