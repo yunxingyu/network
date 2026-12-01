@@ -5,13 +5,34 @@
 #include "ld_log.h"
 #include "log_data_defined.h"
 #include "machine_info.h"
+#include <algorithm>
+#include <ctime>
 #include <filesystem>
 #include <future>
+#include <system_error>
 #include <nlohmann/json.hpp>
 #include "platform_type.h"
 #include "default_config.h"
 
 namespace fs = std::filesystem;
+
+namespace {
+// pstore 中 ramoops 内核 console 快照的文件名特征：console-ramoops-0 / dmesg-ramoops-0 / pmsg-ramoops-0 等
+constexpr char PSTORE_KMSG_TAG[] = "-ramoops";
+// 系统时间早于该年份视为尚未对时（RTC 掉电后系统时间从 2000-01-01 开始）
+constexpr int TIME_SYNC_MIN_YEAR = 2024;
+// 未对时时最多等待 10 分钟，超时后仍按现有时间上传，避免无 NTP 环境下 pstore 快照永久滞留
+constexpr uint64_t PSTORE_UPLOAD_MAX_WAIT_US = 10ULL * 60 * 1000 * 1000;
+
+bool IsSystemTimeSynced() {
+    time_t now_sec = static_cast<time_t>(GetSystemTick() / 1000000);
+    struct tm local_tm {};
+    if (localtime_r(&now_sec, &local_tm) == nullptr) {
+        return false;
+    }
+    return (local_tm.tm_year + 1900) >= TIME_SYNC_MIN_YEAR;
+}
+}  // namespace
 
 LogCloudHandle::LogCloudHandle() : upload_inf_ptr_(std::make_shared<CloudUploadInf>()) {}
 
@@ -93,11 +114,47 @@ void LogCloudHandle::UploadThread() {
     LOGD("LogUploadThread finish------------------------");
 }
 
-bool compareTimestamps(const std::string& filename1, const std::string& filename2) {
-    std::string timestamp1 = filename1.substr(0, 8) + filename1.substr(9, 6); // "20240815102729"
-    std::string timestamp2 = filename2.substr(0, 8) + filename2.substr(9, 6);
+// 取文件名中的时间戳 "20240815102729"；pstore 等目录的文件名（如 ftrace）可能不足 15 字符，
+// 直接 substr 会抛 out_of_range，这里按可用长度截取
+static std::string MakeTimestampKey(const std::string& filename) {
+    std::string key = filename.substr(0, std::min<size_t>(8, filename.size()));
+    if (filename.size() > 9) {
+        key += filename.substr(9, std::min<size_t>(6, filename.size() - 9));
+    }
+    return key;
+}
 
-    return timestamp1 < timestamp2;
+bool compareTimestamps(const std::string& filename1, const std::string& filename2) {
+    return MakeTimestampKey(filename1) < MakeTimestampKey(filename2);
+}
+
+// 判断文件是否已写入完成：两次采样（间隔 300ms）大小一致且非空则认为文件稳定，
+// 避免上传线程在 monitor 进程 tar 压缩尚未结束时读到半成品 zip；
+// 0 字节文件视为未稳定，防止把刚创建尚未写入的空文件上传成 0 字节对象
+bool IsFileStable(const std::string &file_path, int sample_interval_ms = 300) {
+    int size1 = FileUtils::GetFileSize(file_path);
+    if (size1 <= 0) {
+        return false; // 文件不存在、无法打开或为空
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(sample_interval_ms));
+    int size2 = FileUtils::GetFileSize(file_path);
+    if (size2 <= 0) {
+        return false;
+    }
+    return size1 == size2;
+}
+
+// 文件大小为 0 且长时间未再写入，视为陈旧空文件（core_gzip 未及写入就失败等场景），
+// 直接清理，避免残留空文件反复参与上传扫描
+static bool IsFileEmptyStale(const std::string &file_path, int stale_sec = 60) {
+    std::error_code ec;
+    auto ftime = fs::last_write_time(file_path, ec);
+    if (ec) {
+        return false;
+    }
+    auto now = fs::file_time_type::clock::now();
+    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - ftime).count();
+    return elapsed > stale_sec;
 }
 
 // 判断文件是否已写入完成：两次采样（间隔 300ms）大小一致且非空则认为文件稳定，
@@ -130,6 +187,12 @@ static bool IsFileEmptyStale(const std::string &file_path, int stale_sec = 60) {
 }
 
 void LogCloudHandle::SendAllFile(int file_type) {
+    // pstore 快照等系统对时完成后再上传：开机初期 RTC 还是 2000-01-01，此时上传会生成
+    // 20000101 目录并反复发起无效的 STS/上传请求；长时间对时失败则兜底按现有时间上传
+    if (file_type == SYSTEM_CORE_DUMP_TYPE && !IsSystemTimeSynced() && Now() < PSTORE_UPLOAD_MAX_WAIT_US) {
+        return;
+    }
+
     std::string root_dir = "";
     switch (file_type)
     {
@@ -167,6 +230,26 @@ void LogCloudHandle::SendAllFile(int file_type) {
         if (cnt < 1) {
             return;
         }
+        // 0 字节坏包（掉电/中断残留）先清理：放在 cnt<2 早退之前，
+        // 否则目录里只剩一个坏包时永远不会被扫描、永远清不掉
+        for (const auto &name : file) {
+            std::string path = root_dir + "/" + name;
+            if (FileUtils::GetFileSize(path) > 0) {
+                continue;
+            }
+            std::string probe_err;
+            S3Protocol::UploadFileRequest probe_req;
+            // 只处理本类型可上传的文件（txt/rtk/image 仅 .zip），避免误删正在写的当前日志
+            if (GetUploadLogInfo(file_type, root_dir, name, probe_req, probe_err) == false) {
+                continue;
+            }
+            // coredump 保留原有策略：仅“长时间未写入”的陈旧空文件才删除
+            if ((file_type == CORE_DUMP_TYPE || file_type == SYSTEM_CORE_DUMP_TYPE) && !IsFileEmptyStale(path)) {
+                continue;
+            }
+            LOGW("empty log file, remove: %s", path.c_str());
+            FileUtils::RemoveFile(path);
+        }
         if (cnt < 2 && (file_type == TXT_LOG_TYPE || file_type == IMAGE_LOG_TYPE || file_type == RTK_LOG_TYPE)) {
             return;
         }
@@ -183,6 +266,7 @@ void LogCloudHandle::SendAllFile(int file_type) {
             }
             LOGW("upload_file_path:%s", upload_file_path.c_str());
 
+<<<<<<< HEAD
             // 0 字节文件：跳过上传；若是 coredump 且长时间未写入（陈旧空文件），直接清理，避免残留
             if (FileUtils::GetFileSize(upload_file_path) == 0) {
                 if ((file_type == CORE_DUMP_TYPE || file_type == SYSTEM_CORE_DUMP_TYPE) && IsFileEmptyStale(upload_file_path)) {
@@ -190,6 +274,15 @@ void LogCloudHandle::SendAllFile(int file_type) {
                     FileUtils::RemoveFile(upload_file_path);
                 } else {
                     LOGW("file size is 0, skip this round: %s", upload_file_path.c_str());
+=======
+            // 0 字节文件：直接删除并跳过（与 DRC 一致）；coredump 保留“陈旧才删”，避免误删正在生成的空文件
+            if (FileUtils::GetFileSize(upload_file_path) <= 0) {
+                if ((file_type == CORE_DUMP_TYPE || file_type == SYSTEM_CORE_DUMP_TYPE) && !IsFileEmptyStale(upload_file_path)) {
+                    LOGW("file size is 0, skip this round: %s", upload_file_path.c_str());
+                } else {
+                    LOGW("file size is 0, remove: %s", upload_file_path.c_str());
+                    FileUtils::RemoveFile(upload_file_path);
+>>>>>>> origin/Release/MGA
                 }
                 continue;
             }
@@ -269,6 +362,24 @@ void LogCloudHandle::SendOneFile(int file_type) {
                 continue;
             }
 
+<<<<<<< HEAD
+=======
+            LOGW("upload_file_path:%s", upload_file_path.c_str());
+
+            // 0 字节坏包（掉电中断归档等）：及时删除，避免永久占用上传配额
+            if (FileUtils::GetFileSize(upload_file_path) <= 0) {
+                LOGW("DRC_SENDONE_EMPTY_REMOVE: %s", upload_file_path.c_str());
+                FileUtils::RemoveFile(upload_file_path);
+                continue;
+            }
+
+            // 文件可能仍在压缩中（monitor 进程 tar 压缩未完成），跳过本次，等下一轮再传，避免上传半成品
+            if (!IsFileStable(upload_file_path)) {
+                LOGW("DRC_SENDONE_SKIP_UNSTABLE: file=%s", upload_file_path.c_str());
+                continue;
+            }
+
+>>>>>>> origin/Release/MGA
             std::string upload_param = nlohmann::json(upload_req).dump();
             if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path)) {
                 FileUtils::RemoveFile(upload_file_path);
@@ -350,6 +461,25 @@ void LogCloudHandle::SendBackupOneFile(int file_type) {
                 continue;
             }
 
+<<<<<<< HEAD
+=======
+            LOGI("LogCloudHandle::SendBackupOneFile: start upload, file_path:%s, file_name:%s",
+                 upload_file_path.c_str(), upload_req.file_name.c_str());
+
+            // 0 字节坏包（掉电中断归档等）：及时删除，避免永久占用上传配额
+            if (FileUtils::GetFileSize(upload_file_path) <= 0) {
+                LOGW("DRC_BACKUP_SENDONE_EMPTY_REMOVE: %s", upload_file_path.c_str());
+                FileUtils::RemoveFile(upload_file_path);
+                continue;
+            }
+
+            // 文件可能仍在压缩中（monitor 进程 tar 压缩未完成），跳过本次，等下一轮再传，避免上传半成品
+            if (!IsFileStable(upload_file_path)) {
+                LOGW("DRC_BACKUP_SENDONE_SKIP_UNSTABLE: file=%s", upload_file_path.c_str());
+                continue;
+            }
+
+>>>>>>> origin/Release/MGA
             std::string upload_param = nlohmann::json(upload_req).dump();
 
             if (upload_inf_ptr_->StartUpload(upload_param, upload_file_path)) {
@@ -440,7 +570,12 @@ bool LogCloudHandle::GetUploadLogInfo(int file_type, const std::string &root_dir
         upload_request.sub_category = "device";
         upload_request.file_type = S3_FILE_TYPE_CORE_DUMP;
     } else if (file_type == SYSTEM_CORE_DUMP_TYPE) {
-        snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/coredump_log/coredump_%s_%s_%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, 
+        // /sys/fs/pstore 里除真实崩溃转储外，还有 ramoops 保存的“上一次启动会话”内核 console
+        // （console-ramoops-0 等），它们不是 core dump，单独归档到 kmsg_log/ 并用 kmsg_ 前缀，
+        // 避免在 coredump_log/ 里被当成崩溃文件处理
+        bool is_kernel_msg = filename.find(PSTORE_KMSG_TAG) != std::string::npos;
+        snprintf(name_, sizeof(name_), "%s/%02d%02d%02d/%s/%s_%s_%s_%s", system_version.c_str(), t->tm_year + 1900, t->tm_mon + 1, t->tm_mday,
+                is_kernel_msg ? "kmsg_log" : "coredump_log", is_kernel_msg ? "kmsg" : "coredump",
                 MachineInfo::dev_sn.c_str(), DevParamInfo::fw_version.system_version.c_str(), filename.c_str());
         upload_request.sub_category = "device";
         upload_request.file_type = S3_FILE_TYPE_SYS_CORE;
