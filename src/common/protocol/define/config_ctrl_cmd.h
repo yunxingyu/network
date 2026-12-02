@@ -10,6 +10,7 @@
  * @copyright Copyright (c) {2021} 深圳乐动机器人版权所有
  */
 #include <string>
+#include <vector>
 #include <nlohmann/json.hpp>
 #include <variant>
 #include <optional>
@@ -159,6 +160,31 @@ struct SyncPosition {
     int time;
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SyncPosition, lat, lon, time)
+
+/**
+ * @brief 查询 mp_data 指定目录的文件列表（分页）
+ * @param request_id 后端生成的16位小写hex请求标识，上报须原样返回
+ * @param directory 协议目录名（txt_log/rtk_log/drc_log）
+ * @param offset 起始下标
+ * @param limit 本页最多返回文件数
+ */
+struct ReqMpDataList {
+    std::string request_id;
+    std::string directory;
+    int offset = 0;
+    int limit = 50;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ReqMpDataList, request_id, directory, offset, limit)
+
+/**
+ * @brief 上传指定 mp_data 文件（后端下发相对 /mnt/UDISK/mp_data 的路径，最多5个）
+ * @param request_id 后端生成的16位小写hex请求标识，上报须原样返回
+ */
+struct UploadMpDataFile {
+    std::string request_id;
+    std::vector<std::string> files;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(UploadMpDataFile, request_id, files)
 
 }
 

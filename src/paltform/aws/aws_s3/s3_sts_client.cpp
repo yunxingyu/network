@@ -243,7 +243,8 @@ bool S3StsClient::Init(const StsConfig& config) {
 // ========== 上传文件（从文件路径） ==========
 
 int S3StsClient::UploadFile(const std::string& bucket, const std::string& key,
-                             const std::string& file_path, int timeout) {
+                             const std::string& file_path, int timeout,
+                             std::function<void(int)> call_back) {
     if (!initialized_ || !ctx_) {
         LOGE("S3StsClient::UploadFile: not initialized");
         return -1;
@@ -277,8 +278,20 @@ int S3StsClient::UploadFile(const std::string& bucket, const std::string& key,
     config.timeout_sec = timeout > 0 ? timeout : 300;
     config.connect_timeout_sec = 30;
 
+    // 进度回调适配：字节数 -> 百分比
+    Net::ProgressCallback progress_adapter;
+    if (call_back) {
+        progress_adapter = [call_back](int64_t total, int64_t now) {
+            if (total > 0) {
+                int percent = static_cast<int>(now * 100 / total);
+                if (percent > 99) percent = 99;
+                call_back(percent);
+            }
+        };
+    }
+
     std::string response_body;
-    int ret = Net::HttpPutFile(config, file_path, &response_body, &cancel_flag_);
+    int ret = Net::HttpPutFile(config, file_path, &response_body, &cancel_flag_, std::move(progress_adapter));
 
     if (ret != 0) {
         LOGE("S3StsClient::UploadFile: failed, key=%s, response=%s",

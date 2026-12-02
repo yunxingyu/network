@@ -9,6 +9,7 @@
 #include "dev_param_info.h"
 #include "dev_shm.h"
 #include "code_report.h"
+#include "data_common.h"
 #include "file_param_info.h"
 #include "http_util.h"
 #include "ld_log.h"
@@ -138,6 +139,8 @@ EventBusService::EventBusService() {
         {EV_NAVI_DUMP_GRASS_DISABLE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_disable_region_handle, this, std::placeholders::_1)},
         {EV_NAVI_DUMP_GRASS_REMOVE_REGION,std::bind(&EventBusService::ev_navi_dump_grass_remove_region_handle, this, std::placeholders::_1)},
         {EV_CHILD_LOCK_CHANGE, std::bind(&EventBusService::ev_child_lock_change_handle, this, std::placeholders::_1)},
+        {EV_MAINTENANCE_CHECK_STATE, std::bind(&EventBusService::ev_maintenance_check_state_handle, this, std::placeholders::_1)},
+        {EV_MAINTENANCE_CHECK_4G, std::bind(&EventBusService::ev_maintenance_check_4g_handle, this, std::placeholders::_1)}
     };
 
     const EV_ID *event_list_ = monitor_event_list;
@@ -489,6 +492,12 @@ void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
     };
     DevModelStatus::region_area = j.dump();
 
+    // 清图同时清空划区顺序，与region_area保持对称（避免新地图下显示旧地图区域id）
+    nlohmann::json active_area_json = {
+        {"id", nlohmann::json::array()}
+    };
+    DevModelStatus::active_area = active_area_json.dump();
+
     FileParamInfo::sub_map_state = UPLOAD_NOT_NEEDED;
     FileParamInfo::sub_area_state = UPLOAD_NOT_NEEDED;
 
@@ -684,8 +693,8 @@ void EventBusService::ev_vslam_factory_aruco_handle(EvMsg &msg) {
             }
         } else if (data_len == static_cast<int32_t>(sizeof(ModLSlamFactoryTestFb))) {
             ModLSlamFactoryTestFb *data = (ModLSlamFactoryTestFb *)(msg.data);
-            LOGI("%d, %f, %f, %f, %f, %f, %f, %f", data->status, data->error_radius, data->error_x, data->error_y, data->direction_z,
-                data->inliers_weight_ratio,data->surface_distance,data->surface_distance_rmse);
+            LOGI("%d, %f, %f, %f, %f, %f, %f, %f, %f, %f", data->status, data->error_radius, data->error_x, data->error_y, data->direction_z,
+                data->inliers_weight_ratio,data->surface_distance,data->surface_distance_rmse,data->vio_lio_error_max,data->vio_lio_error_rmse);
             nlohmann::json lslamTest;
             lslamTest["status"] = data->status;
             lslamTest["error_radius"] = data->error_radius;
@@ -1443,6 +1452,35 @@ void EventBusService::ev_navi_dump_grass_remove_region_handle(EvMsg& msg) {
             FileParamInfo::sub_area_state = UPLOAD_IN_PROGRESS;
         } else {
             LOGE("ev_navi_dump_grass_remove_region_handle build iot map tar gz failed");
+        }
+    }
+}
+
+// 4G自检：收到mptask的检测请求后异步执行(内部ping阻塞最长约5s，不能卡事件分发线程)，完成后回发结果事件
+void EventBusService::ev_maintenance_check_4g_handle(EvMsg &msg) {
+    std::thread([this]() {
+        Check4GResult result = {false, false, -2};
+        auto *net_cfg = NetworkConfig::Instance();
+        if (net_cfg != nullptr) {
+            net_cfg->MaintenanceCheck4G(result);
+        }
+        SendEvent(EV_MAINTENANCE_CHECK_4G_RESULT, &result, sizeof(result));
+    }).detach();
+}
+
+void EventBusService::ev_maintenance_check_state_handle(EvMsg& msg) {
+    LOGD("EventBusService::ev_maintenance_check_state_handle");
+    auto ctrl_handle = BusinessService::Instance()->GetCtrlHandle();
+    if (ctrl_handle == nullptr) {
+        return;
+    }
+
+    // APP自检仅支持蓝牙
+    if (ctrl_handle->Get_maintenance_switch() == 1 && ConnectedStatus::bt_state() == 1) {
+        auto ble_obj = ModelManager::Instance()->BleModel();
+        if (ble_obj) {
+            LOGD("report maintenance check state to app[%d]:%s", msg.data_len, (char *)msg.data);
+            ble_obj->PubData(LdBleByteCmd::LD_BLE_CMD_MAINTENANCE_CHECK, (char *)msg.data, msg.data_len);
         }
     }
 }

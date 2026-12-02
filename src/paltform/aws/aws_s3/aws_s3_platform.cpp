@@ -160,7 +160,7 @@ namespace AwsS3 {
         return true;
     }
 
-    int AwsS3Platform::UploadFile(const std::string &param, const std::string &file_path, int timeout) {
+    int AwsS3Platform::UploadFile(const std::string &param, const std::string &file_path, int timeout, std::function<void(int)> call_back, std::string *s3_key) {
         LOGD("AwsS3Platform::UploadFile");
         S3Protocol::UploadFileRequest upload_file_req;
         try {
@@ -173,7 +173,7 @@ namespace AwsS3 {
 
         // STS方式
         if (upload_file_req.auth_mode == S3Protocol::AUTH_MODE_STS) {
-            return UploadFileBySts(param, file_path, timeout);
+            return UploadFileBySts(param, file_path, timeout, call_back, s3_key);
         }
 
         // 预链接方式（默认）
@@ -683,7 +683,7 @@ namespace AwsS3 {
         return {&device_arn_, device_arn_.dirs.count("device") ? device_arn_.dirs["device"] : ""};
     }
 
-    int AwsS3Platform::UploadFileBySts(const std::string& param, const std::string& file_path, int timeout) {
+    int AwsS3Platform::UploadFileBySts(const std::string& param, const std::string& file_path, int timeout, std::function<void(int)> call_back, std::string *s3_key) {
         S3Protocol::UploadFileRequest req;
         try {
             req = nlohmann::json::parse(param);
@@ -720,8 +720,13 @@ namespace AwsS3 {
             key = dir_prefix + req.file_name;
         }
 
+        // 回填 "bucket_name/object_key"，供调用方上报
+        if (s3_key) {
+            *s3_key = bucket.empty() ? key : (bucket + "/" + key);
+        }
+
         LOGI("UploadFileBySts: bucket=%s, key=%s, file=%s", bucket.c_str(), key.c_str(), file_path.c_str());
-        return client->UploadFile(bucket, key, file_path, timeout);
+        return client->UploadFile(bucket, key, file_path, timeout, std::move(call_back));
     }
 
     int AwsS3Platform::UploadDataBySts(const std::string& param, const char* data, long len, int timeout) {

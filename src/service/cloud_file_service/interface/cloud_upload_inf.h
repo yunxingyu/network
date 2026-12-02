@@ -24,7 +24,7 @@ public:
 
     virtual ~CloudUploadInf() {}
 
-    bool StartUpload(const std::string& upload_param, const std::string& file_path, int timeout = 0);
+    bool StartUpload(const std::string& upload_param, const std::string& file_path, int timeout = 0, std::function<void(int)> progress = nullptr, std::string *s3_key = nullptr);
 
     bool StartUpload(const std::string& upload_param, const char* file_data, uint64_t len, int timeout = 0);
 

@@ -36,9 +36,10 @@ public:
     /**
      * @brief
      * @param param
+     * @param call_back 上传进度回调（百分比0~99），可为空
      * @return int
      */
-    virtual int UploadFile(const std::string& param, const std::string& file_path, int timeout = 0) override;
+    virtual int UploadFile(const std::string& param, const std::string& file_path, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>(), std::string *s3_key = nullptr) override;
 
      /**
      * @brief 上传文件接口
@@ -150,7 +151,7 @@ private:
      * S3 key拼接: key = ResolveArnAndDir(category, sub_category)的dir_prefix + file_name
      * 签名方式: AWS Signature V4 (PUT请求)
      */
-    int UploadFileBySts(const std::string& param, const std::string& file_path, int timeout);
+    int UploadFileBySts(const std::string& param, const std::string& file_path, int timeout, std::function<void(int)> call_back = std::function<void(int)>(), std::string *s3_key = nullptr);
 
     /**
      * @brief STS方式上传数据（从内存缓冲区）

@@ -910,6 +910,26 @@ bool NetworkConfig::PingAwsIotHost(const std::string &type, const std::string &h
     return false;
 }
 
+// 维护自检4G检测：RSSI + ping云端(4发1收即算通，不看丢包率)
+void NetworkConfig::MaintenanceCheck4G(Check4GResult &result) {
+    result.ping_result = false;
+    result.rssi_result = false;
+    result.four_g_rssi = -2; // 无效值，落在自检判定区间[-109,-51]外
+
+    if (!is_has_4g_) {
+        LOGW("maintenance check 4g: no 4g module, quick fail");
+        return;
+    }
+
+    // RSSI已是dBm(-113+csq*2)，未知(-1)/无效(-2)天然落在判定区间外
+    int rssi = ld4g_module_manager_.Get4GRSSI();
+    result.four_g_rssi = rssi;
+    result.rssi_result = (rssi >= -109 && rssi <= -51);
+
+    // 绑定4G网卡ping云端：cnt=4, recv=1(有包即通), loss=100(关闭丢包率判定), 5s超时
+    result.ping_result = PingAwsIotHost(NET4G_NETWORK_INTERFACE, MachineInfo::aws_iot_host(), 4, 1, 100.0f, 5);
+}
+
 bool NetworkConfig::WifiPingAwsIotHost() {
     int check_times = 2;
     int index = 0;

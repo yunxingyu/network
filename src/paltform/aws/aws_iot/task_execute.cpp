@@ -187,10 +187,16 @@ void TaskExecute::ProcessSingleAwsCommand(const std::string &str_cmd, const std:
             } else {
                 ret = BusinessService::Instance()->exec_handle(arg);
             }
-            std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd, ret);
-            auto bret = mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state);
-            LOGD("publish end str_state:[%s] str_cmd:[%s] ServiceTopic:[%s] exec_handle_ret:%d PublishRet:%d",
-                 str_state.c_str(), str_cmd.c_str(), PLATFORM_PARAM->ServiceTopic().c_str(), ret, bret);
+
+            // req_mp_data_list / upload_mp_data_file 由业务handler按协议文档格式自行应答（受理/进度/完成/错误），跳过通用ack
+            if (str_cmd != "req_mp_data_list" && str_cmd != "upload_mp_data_file") {
+                std::string str_state = JsonParse::ParseReplyStateMessage(str_cmd, ret);
+                auto bret = mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), str_state);
+                LOGD("publish end str_state:[%s] str_cmd:[%s] ServiceTopic:[%s] exec_handle_ret:%d PublishRet:%d",
+                     str_state.c_str(), str_cmd.c_str(), PLATFORM_PARAM->ServiceTopic().c_str(), ret, bret);
+            } else {
+                LOGD("cmd[%s] reply by handler, exec_handle_ret:%d", str_cmd.c_str(), ret);
+            }
         };
 
         std::visit(exec_func, protocol_data);

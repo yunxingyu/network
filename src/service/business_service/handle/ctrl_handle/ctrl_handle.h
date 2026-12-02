@@ -50,6 +50,8 @@ public:
     bool Get_factory_test_flag() { return factory_test_flag_; }
     void Set_factory_test_flag(bool data) { factory_test_flag_ = data; }
 
+    int32_t Get_maintenance_switch() { return maintenance_switch_; }
+
     int exec_handle(LDCtrlCmd::ExitRemote data);
 
     int exec_handle(LDCtrlCmd::NestMowStart data);
@@ -57,6 +59,10 @@ public:
     int exec_handle(LDCtrlCmd::RemoteStream data);
 
     int exec_handle(LDCtrlCmd::EdgeCutCtrl data);
+
+    int exec_handle(LDCtrlCmd::MaintenanceSwitchData data);
+    int exec_handle(LDCtrlCmd::MaintenanceCheckData data);
+    int exec_handle(LDCtrlCmd::MaintenanceCtrlData data);
 
     /**
      * @brief 停止静默升级下载（当地图上传或OTA任务开始时调用）
@@ -88,4 +94,5 @@ private:
     std::atomic<bool> is_downloading_silent_ota_ {false};  // 是否正在下载静默升级
     std::shared_ptr<CloudDownloadInf> silent_ota_download_inf_;  // 静默升级下载对象
     std::mutex silent_ota_download_mutex_;  // 保护静默升级下载对象的互斥锁
+    int32_t maintenance_switch_{0};
 };

@@ -51,10 +51,12 @@ public:
      * @param key 对象键
      * @param file_path 本地文件路径
      * @param timeout 超时秒数，0为自动计算
+     * @param call_back 进度回调（百分比0~99），可为空
      * @return 0成功 -1失败
      */
     int UploadFile(const std::string& bucket, const std::string& key,
-                   const std::string& file_path, int timeout = 0);
+                   const std::string& file_path, int timeout = 0,
+                   std::function<void(int)> call_back = std::function<void(int)>());
 
     /**
      * @brief 上传文件（从内存数据）

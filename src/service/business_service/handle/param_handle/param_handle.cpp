@@ -8,6 +8,10 @@
 #include "md5.h"
 #include "file_utils.h"
 #include "status_manager_service.h"
+#include "cloud_file_service.h"
+#include "path_util.h"
+#include "model_manager.h"
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -722,4 +726,265 @@ int ParamHandle::exec_handle(LDCtrlCmd::SyncPosition& data) {
         EventBusService::Instance()->SendEvent(EV_APP_SYNC_POSITION);
     }
     return nret;
+}
+
+// ============ mp_data 文件查询与上传（后端命令） ============
+
+// 推送 service 主题应答，信封 {"state":{"reported":{...}}} 由平台层封装
+static void PushServiceReply(const nlohmann::json &reply) {
+    auto iot_model = ModelManager::Instance()->IotNetWorkModel();
+    if (iot_model) {
+        std::string dump = reply.dump();
+        iot_model->PushServiceData(dump.c_str(), static_cast<int>(dump.size()));
+    } else {
+        LOGE("PushServiceReply: IotNetWorkModel is null");
+    }
+}
+
+int ParamHandle::exec_handle(LDCtrlCmd::ReqMpDataList& data) {
+    LOGI("ParamHandle::exec_handle ReqMpDataList, request_id[%s] directory[%s] offset[%d] limit[%d]",
+         data.request_id.c_str(), data.directory.c_str(), data.offset, data.limit);
+
+    nlohmann::json reply;
+    reply["cmd"] = "req_mp_data_list";
+    reply["code"] = 0;
+    reply["data"]["request_id"] = data.request_id;
+    reply["data"]["directory"] = data.directory;
+    reply["data"]["offset"] = data.offset;
+
+    int offset = data.offset < 0 ? 0 : data.offset;
+    int limit = data.limit < 1 ? 1 : (data.limit > 50 ? 50 : data.limit);
+
+    // 协议目录名 -> 本地根目录
+    std::string local_root;
+    if (LogCloudHandle::MapMpDataDir(data.directory, local_root) < 0) {
+        LOGW("ReqMpDataList: unknown directory[%s]", data.directory.c_str());
+        reply["data"]["total"] = 0;
+        reply["data"]["files"] = nlohmann::json::array();
+        reply["data"]["has_more"] = false;
+        PushServiceReply(reply);
+        return 0;
+    }
+
+    // 只收集普通文件并排序，保证分页顺序稳定
+    std::vector<std::string> all_files;
+    std::error_code ec;
+    if (fs::exists(local_root, ec)) {
+        for (auto &entry : fs::directory_iterator(local_root, ec)) {
+            if (ec) {
+                break;
+            }
+            if (entry.is_regular_file(ec)) {
+                // 只返回压缩包(.zip)，排除非压缩文件
+                if (entry.path().extension() == ".zip") {
+                    all_files.push_back(entry.path().filename().string());
+                }
+            }
+        }
+    } else {
+        LOGW("ReqMpDataList: %s not exists", local_root.c_str());
+    }
+    std::sort(all_files.begin(), all_files.end());
+
+    int total = static_cast<int>(all_files.size());
+    reply["data"]["total"] = total;
+
+    nlohmann::json files = nlohmann::json::array();
+    bool has_more = false;
+    // 分页切片，并控制单条JSON报文 ≤ 6KB（达到则提前结束并置 has_more）
+    for (int i = offset; i < total && static_cast<int>(files.size()) < limit; ++i) {
+        files.push_back(data.directory + "/" + all_files[i]);
+        if (reply.dump().size() >= 6000) {
+            has_more = true;
+            break;
+        }
+    }
+    has_more = has_more || (offset + static_cast<int>(files.size()) < total);
+    reply["data"]["files"] = files;
+    reply["data"]["has_more"] = has_more;
+
+    LOGI("ReqMpDataList: dir[%s] total[%d] return[%d] has_more[%d]",
+         data.directory.c_str(), total, static_cast<int>(files.size()), has_more ? 1 : 0);
+    PushServiceReply(reply);
+    return 0;
+}
+
+int ParamHandle::exec_handle(LDCtrlCmd::UploadMpDataFile& data) {
+    LOGI("ParamHandle::exec_handle UploadMpDataFile, request_id[%s] files num=%d",
+         data.request_id.c_str(), static_cast<int>(data.files.size()));
+
+    auto log_handle = CloudFileService::Instance()->GetLogCloudHandle();
+
+    auto PushReply = [&data](int code, int index, const std::string &reason) {
+        nlohmann::json reply;
+        reply["cmd"] = "upload_mp_data_file";
+        reply["code"] = code;
+        reply["data"]["request_id"] = data.request_id;
+        if (index >= 0) {
+            reply["data"]["index"] = index;
+        }
+        if (!reason.empty()) {
+            reply["data"]["reason"] = reason;
+        }
+        PushServiceReply(reply);
+    };
+
+    if (log_handle == nullptr) {
+        LOGE("UploadMpDataFile: get log handle fail");
+        PushReply(-6, -1, "log handle null");
+        return -6;
+    }
+
+    // 30秒冷却：上一次 upload_mp_data_file 执行后30秒内，忽略新命令（不回包）
+    if (log_handle->IsSpecifiedUploadCooldown()) {
+        LOGW("UploadMpDataFile: ignored, request_id[%s] within 30s cooldown", data.request_id.c_str());
+        return 0;
+    }
+
+    // 1. 文件数量超限（>5）
+    if (data.files.empty() || data.files.size() > 5) {
+        LOGW("UploadMpDataFile: files num[%d] out of range", static_cast<int>(data.files.size()));
+        PushReply(-4, -1, "files num > 5");
+        return -4;
+    }
+
+    // 2. 指定文件上传忙
+    if (log_handle->IsSpecifiedUploadActive()) {
+        LOGW("UploadMpDataFile: specified upload busy");
+        PushReply(-3, -1, "specified upload busy");
+        return -3;
+    }
+
+    // 3. 正在上传日志（忙）
+    if (log_handle->IsThreadRunning()) {
+        LOGW("UploadMpDataFile: normal log upload running");
+        PushReply(-2, -1, "log upload busy");
+        return -2;
+    }
+
+    // 4. 文件存在（协议目录名映射到实际目录后校验，含路径合法性，防越界）
+    for (size_t i = 0; i < data.files.size(); ++i) {
+        const std::string &f = data.files[i];
+        if (f.find("..") != std::string::npos) {
+            LOGW("UploadMpDataFile: invalid path[%s]", f.c_str());
+            PushReply(-1, static_cast<int>(i), "invalid path");
+            return -1;
+        }
+        size_t pos = f.find('/');
+        if (pos == std::string::npos) {
+            LOGW("UploadMpDataFile: invalid path[%s]", f.c_str());
+            PushReply(-1, static_cast<int>(i), "invalid path");
+            return -1;
+        }
+        std::string local_root;
+        if (LogCloudHandle::MapMpDataDir(f.substr(0, pos), local_root) < 0) {
+            LOGW("UploadMpDataFile: unknown sub_dir in [%s]", f.c_str());
+            PushReply(-1, static_cast<int>(i), "unknown directory");
+            return -1;
+        }
+        std::string local_path = local_root + "/" + f.substr(pos + 1);
+        std::error_code fec;
+        if (!fs::exists(local_path, fec)) {
+            LOGW("UploadMpDataFile: file[%s] not exist", local_path.c_str());
+            PushReply(-1, static_cast<int>(i), "file not exist");
+            return -1;
+        }
+    }
+
+    // 5. 联网（wifi/4G）
+    if (ConnectedStatus::wifi_state() != 1 && ConnectedStatus::net4g_state() != 1) {
+        LOGW("UploadMpDataFile: no network, wifi=%d 4g=%d",
+             ConnectedStatus::wifi_state(), ConnectedStatus::net4g_state());
+        PushReply(-5, -1, "no network");
+        return -5;
+    }
+
+    // 校验通过：置互斥标志、记录冷却时间并受理
+    log_handle->SetSpecifiedUploadActive(true);
+    log_handle->SetSpecifiedUploadAcceptedTime();
+
+    nlohmann::json accept;
+    accept["cmd"] = "upload_mp_data_file";
+    accept["code"] = 0;
+    accept["data"]["request_id"] = data.request_id;
+    accept["data"]["status"] = "accepted";
+    PushServiceReply(accept);
+    LOGI("UploadMpDataFile: accepted, request_id[%s], start specified upload, files num=%d",
+         data.request_id.c_str(), static_cast<int>(data.files.size()));
+
+    auto files = data.files;   // 值拷贝，供后台线程使用
+    auto request_id = data.request_id;
+    try {
+        std::thread([log_handle, files, request_id]() {
+        try {
+            nlohmann::json results = nlohmann::json::array();
+            // 逐文件上传，结果必须覆盖每个请求下标
+            for (size_t i = 0; i < files.size(); ++i) {
+                nlohmann::json item;
+                item["index"] = static_cast<int>(i);
+                try {
+                    std::string s3_key;
+                    int ret = log_handle->UploadSpecifiedFile(files[i], nullptr, &s3_key);
+                    if (ret == 0) {
+                        item["result"] = 0;
+                        if (!s3_key.empty()) {
+                            item["key"] = s3_key;
+                        }
+                    } else {
+                        item["result"] = -6;
+                        item["reason"] = "upload failed";
+                    }
+                    LOGI("UploadMpDataFile: file[%s] upload ret=%d", files[i].c_str(), ret);
+                } catch (const std::exception &e) {
+                    item["result"] = -6;
+                    item["reason"] = "upload exception";
+                    LOGE("UploadMpDataFile: file[%s] exception: %s", files[i].c_str(), e.what());
+                } catch (...) {
+                    item["result"] = -6;
+                    item["reason"] = "upload exception";
+                }
+                results.push_back(std::move(item));
+            }
+
+            nlohmann::json finish;
+            finish["cmd"] = "upload_mp_data_file";
+            finish["code"] = 0;
+            finish["data"]["request_id"] = request_id;
+            finish["data"]["status"] = "finished";
+            finish["data"]["results"] = results;
+            PushServiceReply(finish);
+            LOGI("UploadMpDataFile: finished, request_id[%s], results[%d]",
+                 request_id.c_str(), static_cast<int>(results.size()));
+        } catch (const std::exception &e) {
+            LOGE("UploadMpDataFile: specified upload exception: %s", e.what());
+        } catch (...) {
+            LOGE("UploadMpDataFile: specified upload unknown exception");
+        }
+        // 无论成败都必须复位互斥标志，避免阻塞正常日志上传线程
+        log_handle->SetSpecifiedUploadActive(false);
+        LOGI("UploadMpDataFile: specified upload all finish");
+        }).detach();
+    } catch (const std::exception &e) {
+        // 线程创建失败兜底：必须复位互斥标志，否则正常日志上传线程会一直等待
+        LOGE("UploadMpDataFile: create upload thread fail: %s", e.what());
+        log_handle->SetSpecifiedUploadActive(false);
+        // 已回过 accepted，补发 finished（全部 -6），避免后端悬等
+        nlohmann::json results = nlohmann::json::array();
+        for (size_t i = 0; i < files.size(); ++i) {
+            nlohmann::json item;
+            item["index"] = static_cast<int>(i);
+            item["result"] = -6;
+            item["reason"] = "thread create fail";
+            results.push_back(std::move(item));
+        }
+        nlohmann::json finish;
+        finish["cmd"] = "upload_mp_data_file";
+        finish["code"] = 0;
+        finish["data"]["request_id"] = request_id;
+        finish["data"]["status"] = "finished";
+        finish["data"]["results"] = results;
+        PushServiceReply(finish);
+    }
+
+    return 0;
 }
