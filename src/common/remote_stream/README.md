@@ -53,6 +53,7 @@
 - 鉴权三选一：AppSign（`zego_app_sign`）/ Token（`zego_token`，2.17.3+ 官方推荐，Pull 模式经 `zego_token_server_url` 拉取）/ License（`zego_license`，仅计费功能）；**app_sign 与 token 互斥**，混用实测导致 SDK 登录静默挂起，两者都配时代码按 Token 处理
 - 房间/流 ID：`zego_room_id` 默认复用设备 SN（按设备天然隔离），`zego_stream_id` 默认 `"mower_" + sn`
 - IM 遥控通道：`onIMRecvBroadcastMessage` / `onIMRecvCustomCommand` → `OnControlMessage` 透传（业务语义在宿主侧解析）
+- **mr527 兼容**：vendored `libZegoExpressEngine.so` 已用 `src/transport/zego/tools/strip-alsa-symbol-versions.sh` 去掉 ALSA 符号版本绑定（`@ALSA_0.9` / `@ALSA_0.9.0rc4`）。mr527(OpenWrt) 的 libasound 无符号版本，原版 .so 链接报 `undefined reference to 'snd_pcm_open@ALSA_0.9'`，运行期 ld.so 也会拒绝绑定；去版本后 rk3576（有版本）与 mr527（无版本）均可正常加载。**升级 Zego SDK 后需重新执行该脚本并提交 .so**
 
 ## 架构
 
