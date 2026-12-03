@@ -274,14 +274,14 @@ void MapHandle::StartUploadMappingPathThread() {
     if (last_start_pos_ >= 1) {
         last_start_pos_ = last_start_pos_ - 1;
     }
-    cur_start_pos_ = last_start_pos_;
     last_send_pos_ = 0;
-    // TODO:开始新任务要将前一次的标志位清零，否则会触发(pos_limit >= pos)的逻辑，导致路径无法正常更新，直至生成超过12个路径点才恢复正常
+    // 开始新任务要将上一次的补发请求清零，否则会从旧请求的起点补发
     req_all_mapping_path_start_pos_ = 0;
     
     if (send_path_thread_status_ == false) {
         send_path_thread_status_ = true;
-        std::thread(&MapHandle::UploadMappingPath, this).detach();
+        // 把当前代次带入线程：Stop 后即使 Start 立即把标志置回 true，旧线程也会因代次不符退出
+        std::thread(&MapHandle::UploadMappingPath, this, upload_stop_epoch_.load()).detach();
     }
 }
 
@@ -290,7 +290,8 @@ void MapHandle::StopUploadMappingPathThread() {
     std::lock_guard<std::mutex> lock(map_mutex_);
     if (send_path_thread_status_ == true) {
         send_path_thread_status_ = false;
-    }   
+    }
+    upload_stop_epoch_++;   // 使当前线程代次失效：Start 紧接着把标志置回 true 时旧线程也一定会退出
 }
 
 void MapHandle::SendMappingPathClosed(uint8_t data) {
@@ -319,13 +320,15 @@ void MapHandle::SendMappingPathClosed(uint8_t data) {
 
 int MapHandle::GetAllPath(LDCtrlCmd::MappingCtrl &data) {
     LOGD("MapHandle::GetAllPath=========");
+    req_all_mapping_path_start_pos_ = 0; // 全量补发从头开始
     is_upload_all_path_ = true;
     return 0;
 }
 
 int MapHandle::exec_handle(LDCtrlCmd::ReqAllMappingPath& data)
 {
-    req_all_mapping_path_start_pos_ = data.start_pos; // 和APP确认，这里的start_pos是上一次发送位置的增量；
+    // 和APP确认，这里的start_pos是绝对索引（APP还缺的下一个点在整条路径中的位置），不能叠加会话基址，否则补发起点整体后移；
+    req_all_mapping_path_start_pos_ = data.start_pos;
     is_upload_all_path_ = true;
     LOGD("MapHandle::ReqAllMappingPath ========= last_start_pos_[%d] data.start_pos[%d]",last_start_pos_,data.start_pos);
     return 1;
@@ -339,45 +342,56 @@ int MapHandle::exec_handle(LDCtrlCmd::CleanMode& data)
 }
 
 // 1、已删除冗余逻辑与变量；2、条件判断逻辑作了优化；
-void MapHandle::UploadMappingPath() {
-    LOGD("MapHandle::UploadMappingPath() =========");
+void MapHandle::UploadMappingPath(uint32_t stop_epoch) {
+    LOGD("MapHandle::UploadMappingPath() ========= epoch[%u]", stop_epoch);
     uint64_t last_send_path_time = GetCurrentTickMs();
+    uint64_t last_dup_log_time = 0;
     uint32_t cur_total_pos = 0;
-    while (send_path_thread_status_) {
+    while (send_path_thread_status_ && upload_stop_epoch_ == stop_epoch) {
         if (is_upload_all_path_) {
-            uint32_t last_cur_send_pos = cur_start_pos_ + req_all_mapping_path_start_pos_,last_cur_send_len = 0,pos_limit = cur_start_pos_ + req_all_mapping_path_start_pos_,pos = pos_limit;
-            LOGD("MapHandle::UploadMappingPath() cur_start_pos_[%d] last_cur_send_pos[%d]",cur_start_pos_,last_cur_send_pos);            
-            while (send_path_thread_status_) {
-                MowPath buff = {};
-                if (!PathUtil::Instance()->GetPathData(BLE_SEND_CUR_PATH_POINT_NUM, buff, pos, false)) {
-                    is_upload_all_path_ = false;
-                    if (buff.path_len == 0) {
-                        LOGW("MapHandle::UploadMappingPath() buff.path_len = 0!!!");
-                        break;
-                    }
+            // APP的start_pos是绝对索引（首次建图时会话基址为0，设备从请求位置原样补发可印证），不能再叠加会话基址，否则补发起点整体后移，被跳过的点永远补不上；
+            uint32_t upload_start_pos = req_all_mapping_path_start_pos_;
+            uint32_t pos = upload_start_pos;
+            LOGD("MapHandle::UploadMappingPath() upload all path from pos[%d]", pos);
+            while (send_path_thread_status_ && upload_stop_epoch_ == stop_epoch && is_upload_all_path_) {
+                if (req_all_mapping_path_start_pos_ != upload_start_pos) { // APP重新发起了补发请求
+                    upload_start_pos = req_all_mapping_path_start_pos_;
+                    pos = upload_start_pos;
+                    LOGD("MapHandle::UploadMappingPath() restart upload all path from pos[%d]", pos);
                 }
 
-                if (pos_limit >= pos) // 等待路径更新
-                {
-                    LOGD("MapHandle::UploadMappingPath() pos_limit[%d] >= pos[%d]",pos_limit,pos);
+                MowPath buff = {};
+                // 取全量路径，配合绝对索引发包
+                if (!SHM_PATH->GetAllPathPoint(buff) || buff.path_len == 0) {
+                    is_upload_all_path_ = false;
+                    LOGW("MapHandle::UploadMappingPath() get all path failed, path_len[%d]", buff.path_len);
+                    break;
+                }
+
+                if (buff.path_len <= pos) { // 等待路径更新到请求位置
+                    LOGD("MapHandle::UploadMappingPath() path_len[%d] <= pos[%d]", buff.path_len, pos);
                     std::this_thread::sleep_for(std::chrono::milliseconds(10));
                     continue;
                 }
-                uint32_t cur_send_pos = last_cur_send_pos + last_cur_send_len < pos ? last_cur_send_pos + last_cur_send_len : pos;
-                uint32_t cur_send_len = pos - cur_send_pos > BLE_SEND_CUR_PATH_POINT_NUM ? BLE_SEND_CUR_PATH_POINT_NUM : pos - cur_send_pos;
-                LOGD("MapHandle::UploadMappingPath() send all path. cur_send_pos:%d pos:%d path_len:%d,cur_send_len:%d",
-                    cur_send_pos, pos, buff.path_len,cur_send_len);
+
+                uint32_t cur_send_pos = pos;
+                uint32_t cur_send_len = buff.path_len - pos > BLE_SEND_CUR_PATH_POINT_NUM ? BLE_SEND_CUR_PATH_POINT_NUM : buff.path_len - pos;
+                LOGD("MapHandle::UploadMappingPath() send all path. cur_send_pos:%d path_len:%d,cur_send_len:%d",
+                    cur_send_pos, buff.path_len, cur_send_len);
 
                 // 发送
-                if (cur_send_len != 0) {
-                    PackBlePath(buff, cur_send_pos, cur_send_len);
+                if (!PackBlePath(buff, cur_send_pos, cur_send_len)) {
+                    is_upload_all_path_ = false;
+                    break;
                 }
 
-                last_cur_send_pos = cur_send_pos;
-                last_cur_send_len = cur_send_len;
+                // 同步已覆盖游标，避免2s增量上报重复补发
+                last_start_pos_ = cur_send_pos;
+                last_send_pos_  = cur_send_len;
+                pos += cur_send_len;
 
-                if (!is_upload_all_path_) { // 优化路径上报逻辑，修复在路径未变化时未上报全路径的问题，优化条件判断逻辑
-                    LOGE("MapHandle::UploadMappingPath() !is_upload_all_path_");
+                if (cur_send_len < BLE_SEND_CUR_PATH_POINT_NUM) { // 已追上路径末尾，补发结束
+                    is_upload_all_path_ = false;
                     break;
                 }
 
@@ -387,68 +401,81 @@ void MapHandle::UploadMappingPath() {
         }
 
         uint64_t cur_time = GetCurrentTickMs();
-        if (ConnectedStatus::bt_state() == 1 && cur_time - last_send_path_time >= 2000) {
+        if (ConnectedStatus::bt_state() == 1 && cur_time - last_send_path_time >= BLE_SEND_PATH_PERIOD_MS) {
             last_send_path_time = cur_time;
 
             MowPath buff = {};
-            // cur_total_pos 初始化为局部变量不会导致状态丢失，因为它会在下面的接口函数中被赋值，不会在多线程中使用，不会导致数据竞争；
-            if (PathUtil::Instance()->GetPathData(BLE_SEND_CUR_PATH_POINT_NUM, buff, cur_total_pos, true) == false) { 
-                LOGW("PathUtil::Instance()->GetPathData failed!!!");
+            // 取全量路径，配合绝对索引取窗发点：积压时从已覆盖位置顺序补发，不再"只发最新12点"跳过中间点，APP轨迹线不留缺口；
+            if (SHM_PATH->GetAllPathPoint(buff) == false) {
+                LOGW("SHM_PATH->GetAllPathPoint failed!!!");
                 SleepMs(200);
                 continue;
             }
+            cur_total_pos = buff.path_len; // 路径总点数（绝对索引上界）
 
-            if (cur_total_pos == cur_total_pos_last_ && buff.path_id == path_id_last_) { // 避免重复上报相同的路径；
-                LOGW("cur_total_pos dont change!!!cur_total_pos[%u] path_id[%lu]",cur_total_pos,buff.path_id);
+            // 已覆盖到的绝对索引（不含）：上次发送起点 + 点数
+            uint32_t covered_pos = last_start_pos_ + last_send_pos_;
+
+            if (cur_total_pos == cur_total_pos_last_ && buff.path_id == path_id_last_ && covered_pos >= cur_total_pos) { // 避免重复上报相同的路径；
+                if (cur_time - last_dup_log_time >= 5000) { // 周期缩短后限制空闲日志频率，避免刷屏
+                    last_dup_log_time = cur_time;
+                    LOGW("cur_total_pos dont change!!!cur_total_pos[%u] path_id[%lu]",cur_total_pos,buff.path_id);
+                }
                 SleepMs(200);
                 continue;
             }
             path_id_last_ = buff.path_id;
             cur_total_pos_last_ = cur_total_pos;
 
-            if (is_update_last_start_pos_ && (last_start_pos_ >= cur_total_pos)){ 
+            if (is_update_last_start_pos_ && (last_start_pos_ >= cur_total_pos)){
                 LOGD("is_update_last_start_pos_ last_start_pos_[%d] cur_total_pos[%d]",last_start_pos_,cur_total_pos);
-                continue;      
+                continue;
             }
             is_update_last_start_pos_ = false;
 
-            if (last_start_pos_ + last_send_pos_ >= cur_total_pos) {
+            if (covered_pos >= cur_total_pos) {
                 LOGD("[last_start_pos_ + last_send_pos_ > cur_total_pos] last_start_pos_ = %d last_send_pos_ = %d cur_total_pos = %d",last_start_pos_,last_send_pos_,cur_total_pos);
                 continue;
             }
 
-            uint32_t cur_start_pos = 0,cur_send_pos = 0;
-            if (cur_total_pos - last_start_pos_ < BLE_SEND_CUR_PATH_POINT_NUM){
-                cur_start_pos = last_start_pos_ + last_send_pos_ < cur_total_pos ? last_start_pos_ + last_send_pos_ : cur_total_pos;
-                cur_send_pos  = cur_total_pos - cur_start_pos > 0 ? cur_total_pos - cur_start_pos : 0;
-            }else{
-                // cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : 
-                //                 ((last_start_pos_ + last_send_pos_ + BLE_SEND_CUR_PATH_POINT_NUM > cur_total_pos) ? (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM) :
-                //                 last_start_pos_ + last_send_pos_);
-                cur_start_pos = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? 0 : (cur_total_pos - BLE_SEND_CUR_PATH_POINT_NUM);
-                cur_send_pos  = (cur_total_pos <= BLE_SEND_CUR_PATH_POINT_NUM) ? cur_total_pos : BLE_SEND_CUR_PATH_POINT_NUM;
+            // 积压超过单轮上限时本次只发前 BLE_SEND_PATH_MAX_PACK 包，剩余留到后续周期继续补，保证索引连续
+            uint32_t send_cnt = cur_total_pos - covered_pos;
+            if (send_cnt > BLE_SEND_CUR_PATH_POINT_NUM * BLE_SEND_PATH_MAX_PACK) {
+                send_cnt = BLE_SEND_CUR_PATH_POINT_NUM * BLE_SEND_PATH_MAX_PACK;
             }
-            
-            LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
-            
+
             PathUtil::Instance()->LogCoordinate(buff,std::string("UploadMappingPath"));
 
-            PackBlePath(buff, cur_start_pos, cur_send_pos);
+            for (uint32_t sent = 0; sent < send_cnt; sent += BLE_SEND_CUR_PATH_POINT_NUM) {
+                uint32_t cur_start_pos = covered_pos + sent;
+                uint32_t cur_send_pos  = send_cnt - sent > BLE_SEND_CUR_PATH_POINT_NUM ? BLE_SEND_CUR_PATH_POINT_NUM : send_cnt - sent;
+                LOGI("cur_total_pos:%d, last_start_pos:%d, last_send_pos:%d, cur_start_pos:%d, cur_send_pos:%d", cur_total_pos, last_start_pos_, last_send_pos_, cur_start_pos, cur_send_pos);
 
-            last_start_pos_ = cur_start_pos;  // xcy add.  要更新这两个，否则APP显示的路径很短。
-            last_send_pos_  = cur_send_pos; 
+                if (!PackBlePath(buff, cur_start_pos, cur_send_pos)) {
+                    break; // 发送失败不推进游标，下个周期重试
+                }
+
+                last_start_pos_ = cur_start_pos;  // xcy add.  要更新这两个，否则APP显示的路径很短。
+                last_send_pos_  = cur_send_pos;
+            }
         } else {
-            if (cur_time - last_send_path_time >= 2000) {
+            if (cur_time - last_send_path_time >= 2000) { // 断连日志节流固定 2s，不跟随上报周期
                 LOGW("MapHandle::UploadMappingPath bt_state[%d]",ConnectedStatus::bt_state());
             }
         }
-        SleepMs(200);
+        SleepMs(50); // 轮询粒度需明显小于上报周期，否则实际周期被拉长
     }
 
     LOGD("MapHandle::UploadMappingPath() END=========");
 }
 
-void MapHandle::PackBlePath(MowPath &mow_path, uint32_t cur_start_pos, uint32_t cur_send_pos) {
+bool MapHandle::PackBlePath(MowPath &mow_path, uint32_t cur_start_pos, uint32_t cur_send_pos) {
+    // cur_start_pos 为路径点绝对索引，mow_path 必须是全量路径
+    if (cur_send_pos == 0 || cur_start_pos + cur_send_pos > mow_path.path_points.size()) {
+        LOGE("MapHandle::PackBlePath invalid param. cur_start_pos[%u] cur_send_pos[%u] points_size[%lu]",
+             cur_start_pos, cur_send_pos, (unsigned long)mow_path.path_points.size());
+        return false;
+    }
     uint32_t headlen            = sizeof(MappingPathDataHead);
     uint32_t datalen            = cur_send_pos * sizeof(Point2DForShow);
     MappingPathDataHead mapping_data_head;
@@ -462,12 +489,14 @@ void MapHandle::PackBlePath(MowPath &mow_path, uint32_t cur_start_pos, uint32_t 
     send_buffer.clear();
     send_buffer.resize(headlen + datalen);
     memcpy(send_buffer.data(), &mapping_data_head, headlen);
-    memcpy(send_buffer.data() + headlen, mow_path.path_points.data() + (mow_path.path_len - cur_send_pos), datalen);
+    memcpy(send_buffer.data() + headlen, mow_path.path_points.data() + cur_start_pos, datalen);
 
     auto ble_obj = ModelManager::Instance()->BleModel();
     if (ble_obj) {
         ble_obj->PubData(LD_BLE_CMD_MAPPING_CUR_PATH, send_buffer.data(), headlen + datalen);
+        return true;
     }
+    return false;
 }
 
 int MapHandle::exec_handle(LDCtrlCmd::DumpMappingCtrl data) {
