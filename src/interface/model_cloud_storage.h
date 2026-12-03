@@ -26,9 +26,11 @@ public:
     /**
      * @brief 上传文件接口
      * @param param
+     * @param call_back 上传进度回调（百分比0~99），可为空
+     * @param s3_key 输出参数（可为空）：上传成功后回填完整S3对象key
      * @return int
      */
-    virtual int UploadFile(const std::string &param, const std::string &file_path, int timeout = 0) = 0;
+    virtual int UploadFile(const std::string &param, const std::string &file_path, int timeout = 0, std::function<void(int)> call_back = std::function<void(int)>(), std::string *s3_key = nullptr) = 0;
 
     /**
      * @brief 上传文件接口

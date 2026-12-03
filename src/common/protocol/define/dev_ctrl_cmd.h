@@ -180,6 +180,23 @@ struct EdgeCutCtrl
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(EdgeCutCtrl, edge_switch)
 
+// maintenance_switch 指令数据
+struct MaintenanceSwitchData
+{
+    int32_t status;                     // 维修模式开关状态 1:进入 0:退出
+};
+// maintenance_check 指令数据
+struct MaintenanceCheckData
+{
+    std::string data;
+};
+
+// maintenance_ctrl 指令数据
+struct MaintenanceCtrlData
+{
+    std::string sub;                    // 自检控制子指令，如 "motor_ctrl_open" 等
+} ;
+
 }
 
 #pragma pack(pop)

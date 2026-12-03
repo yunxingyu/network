@@ -101,5 +101,32 @@ void AwsIotPlatFrom::PushData(const char *data, int len)
     }
 }
 
+void AwsIotPlatFrom::PushServiceData(const char *data, int len)
+{
+    try{
+        std::string str_data = data;
+        nlohmann::json root_json = nlohmann::json::parse(str_data);
+        nlohmann::json send_json;
+        send_json["state"]["reported"] = root_json;
+
+        if(aws_mqtt_client_ptr_){
+            if(aws_mqtt_client_ptr_->IsConnected()){
+                auto ret = aws_mqtt_client_ptr_->Publish(PLATFORM_PARAM->ServiceTopic(), send_json.dump());
+                LOGI("PushServiceData Publish ret: %d, ServiceTopic:%s", ret, PLATFORM_PARAM->ServiceTopic().c_str());
+            }
+            else
+            {
+                LOGE("PushServiceData: aws mqtt client is not connected");
+            }
+        }
+        else
+        {
+            LOGE("PushServiceData: aws mqtt client is null");
+        }
+    }catch(nlohmann::json::exception& e){
+        LOGE("PushServiceData parse service protocol error: %s", e.what());
+    }
+}
+
 }
 }

@@ -46,6 +46,8 @@ public:
             {EU_IotCmd::IOT_CMD_CONFIG_SYNC_POSITION, COVERT_FUN(SyncPosition)},
             {EU_IotCmd::IOT_CMD_SET_OPEN_LIGHT_INFO, COVERT_FUN(SetOpenLightInfo)},
             {EU_IotCmd::IOT_CMD_CTRL_EDGE_CUT, COVERT_FUN(EdgeCutCtrl)},
+            {EU_IotCmd::IOT_CMD_REQ_MP_DATA_LIST, COVERT_FUN(ReqMpDataList)},
+            {EU_IotCmd::IOT_CMD_UPLOAD_MP_DATA_FILE, COVERT_FUN(UploadMpDataFile)},
 
             {EU_IotCmd::IOT_CMD_TASK_MOW_GLOBAL_START, COVERT_FUN(MowTaskCtrl)},
             {EU_IotCmd::IOT_CMD_TASK_MOW_AREA_START, COVERT_FUN(MowTaskCtrl)},
@@ -103,7 +105,11 @@ public:
 
             {EU_IotCmd::IOT_CMD_NEST_MOW_START, COVERT_FUN(NestMowStart)},
             {EU_IotCmd::IOT_CMD_NEST_MOW_STOP, COVERT_FUN(NestMowStop)},
-            {EU_IotCmd::IOT_CMD_CTRL_REMOTE_STREAM, COVERT_FUN(RemoteStream)}
+            {EU_IotCmd::IOT_CMD_CTRL_REMOTE_STREAM, COVERT_FUN(RemoteStream)},
+
+            {EU_IotCmd::IOT_CMD_MAINTENANCE_SWITCH, COVERT_FUN(MaintenanceSwitchData)},
+            {EU_IotCmd::IOT_CMD_MAINTENANCE_CHECK, COVERT_FUN(MaintenanceCheckData)},
+            {EU_IotCmd::IOT_CMD_MAINTENANCE_CTRL, COVERT_FUN(MaintenanceCtrlData)},
         };
     }
 

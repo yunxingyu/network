@@ -83,6 +83,12 @@ public:
     ~NetworkConfig();
     static NetworkConfig *Instance();
     void StartMonitor(){Init();} // TODO. ss
+
+    /**
+     * @brief 维护自检4G检测(内部含阻塞ping，最长约5s，调用方需异步执行)
+     * @param result 输出：ping结果/RSSI是否有效/RSSI值[dBm](-2无效，落在自检判定区间外)
+     */
+    void MaintenanceCheck4G(Check4GResult &result);
     void Init(/*BaseIot *iot = nullptr*/);
     void ResetNetConfig(){} // TODO. 
     void OnInit(){} // TODO. ss

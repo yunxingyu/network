@@ -10,7 +10,7 @@
 #define DEVICE_RTK_LOG_FILE_DIR     "/mnt/UDISK/mp_data/rtks"
 // 崩溃日志
 #define CORE_DUMP_FILE_DIR          "/mnt/UDISK/mp_data/coredump"
-// 系统崩溃日志
+// 系统崩溃日志（pstore：真实崩溃转储 + ramoops 内核 console 快照）
 #define SYSTEM_CORE_DUMP_FILE_DIR   "/sys/fs/pstore"
 
 #define TXT_LOG_TYPE            0

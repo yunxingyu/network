@@ -224,6 +224,11 @@ int HttpPutFile(const TransferConfig& config,
         fclose(fp);
         return -1;
     }
+    if (file_size == 0) {
+        LOGE("HttpPutFile: file is 0 byte, refuse to upload: %s", file_path.c_str());
+        fclose(fp);
+        return -1;
+    }
     fseek(fp, 0, SEEK_SET);
 
     CURL* curl = curl_easy_init();

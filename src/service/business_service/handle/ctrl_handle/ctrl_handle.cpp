@@ -21,6 +21,7 @@
 #include <set>
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
+#include "shm_mod.h"
 
 #include <filesystem>
 #include <cctype>
@@ -621,6 +622,108 @@ int CtrlHandle::exec_handle(LDCtrlCmd::NestMowStart data) {
 int CtrlHandle::exec_handle(LDCtrlCmd::NestMowStop data) {
     LOGD("CtrlHandle NestMowStop ...");
     EventBusService::Instance()->SendEvent(EV_STOP_MOW_CHARGER_REGION_CMD);
+    return 1;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::MaintenanceSwitchData data) {
+    LOGD("CtrlHandle MaintenanceSwitchData ...");
+    maintenance_switch_ = data.status;
+    if (maintenance_switch_ == 1) {
+        LOGI("recv app enter maintenance mode");
+        EventBusService::Instance()->SendEvent(EV_MAINTENANCE_ENTER);
+    } else {
+        LOGI("recv app exit maintenance mode");
+        EventBusService::Instance()->SendEvent(EV_MAINTENANCE_EXIT);
+    }    
+    return 1;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::MaintenanceCheckData data) {
+    LOGD("CtrlHandle MaintenanceCheckData ...");
+    if(data.data.size() > 0) {
+        LOGI("recv app maintenance check[%lu]:%s", data.data.size(), data.data.c_str());
+        maintenance_switch_ = 1;
+        EventBusService::Instance()->SendEvent(EV_MAINTENANCE_CHECK, data.data.c_str(), data.data.size());        
+    }
+    return 1;
+}
+
+int CtrlHandle::exec_handle(LDCtrlCmd::MaintenanceCtrlData data) {
+    LOGD("CtrlHandle MaintenanceCtrlData ...");
+    if(data.sub.size() > 0) {
+        LOGI("recv app maintenance ctrl[%lu]:%s", data.sub.size(), data.sub.c_str());
+        ShmMod shm_mod;
+        std::string sub = data.sub;
+        if (sub == "motor_ctrl_open") {
+            // 刀盘开
+            ModMotorCtl motor_ctrl;
+            motor_ctrl.work_mode = 2;
+            motor_ctrl.speed = 2500;
+            shm_mod.SetModByID(MOD_ID_MOTOR_CUTTER_CTL, &motor_ctrl);
+            uint8_t mod_data[sizeof(uint8_t) + sizeof(ModMotorCtl)];
+            mod_data[0] = MOD_ID_MOTOR_CUTTER_CTL;
+            memcpy(mod_data + sizeof(uint8_t), &motor_ctrl, sizeof(ModMotorCtl));
+            EventBusService::Instance()->SendEvent(EV_CARRIER_CTRL_MOD, mod_data, sizeof(uint8_t) + sizeof(ModMotorCtl));
+        } else if (sub == "motor_ctrl_close") {
+            // 刀盘关
+            ModMotorCtl motor_ctrl;
+            motor_ctrl.work_mode = 2;
+            motor_ctrl.speed = 0;
+            shm_mod.SetModByID(MOD_ID_MOTOR_CUTTER_CTL, &motor_ctrl);
+            uint8_t mod_data[sizeof(uint8_t) + sizeof(ModMotorCtl)];
+            mod_data[0] = MOD_ID_MOTOR_CUTTER_CTL;
+            memcpy(mod_data + sizeof(uint8_t), &motor_ctrl, sizeof(ModMotorCtl));
+            EventBusService::Instance()->SendEvent(EV_CARRIER_CTRL_MOD, mod_data, sizeof(uint8_t) + sizeof(ModMotorCtl));
+        } else if (sub == "cutter_lift_high") {
+            // 刀盘升降到最高
+            ModCutterLiftCtl cutter_lift_ctrl;
+            cutter_lift_ctrl.pwm = 0;
+            cutter_lift_ctrl.height = 70;
+            shm_mod.SetModByID(MOD_ID_CUTTER_LIFT_CTL, &cutter_lift_ctrl);
+            uint8_t mod_data[sizeof(uint8_t) + sizeof(ModCutterLiftCtl)];
+            mod_data[0] = MOD_ID_CUTTER_LIFT_CTL;
+            memcpy(mod_data + sizeof(uint8_t), &cutter_lift_ctrl, sizeof(ModCutterLiftCtl));
+            EventBusService::Instance()->SendEvent(EV_CARRIER_CTRL_MOD, mod_data, sizeof(uint8_t) + sizeof(ModCutterLiftCtl));
+        } else if (sub == "cutter_lift_low") {
+            // 刀盘升级到最低
+            ModCutterLiftCtl cutter_lift_ctrl;
+            cutter_lift_ctrl.pwm = 0;
+            cutter_lift_ctrl.height = 30;
+            shm_mod.SetModByID(MOD_ID_CUTTER_LIFT_CTL, &cutter_lift_ctrl);
+            uint8_t mod_data[sizeof(uint8_t) + sizeof(ModCutterLiftCtl)];
+            mod_data[0] = MOD_ID_CUTTER_LIFT_CTL;
+            memcpy(mod_data + sizeof(uint8_t), &cutter_lift_ctrl, sizeof(ModCutterLiftCtl));
+            EventBusService::Instance()->SendEvent(EV_CARRIER_CTRL_MOD, mod_data, sizeof(uint8_t) + sizeof(ModCutterLiftCtl));
+        } else if (sub == "chassis_ctrl_forward") {
+            // 前进
+            ModChassisCtl chassis_ctrl;
+            chassis_ctrl.mode = 2;
+            chassis_ctrl.line_velocity = 350;
+            chassis_ctrl.angular_velocity = 0;
+            chassis_ctrl.Vacc = 0;
+            chassis_ctrl.Wacc = 0;
+            chassis_ctrl.work_or_not = 0;
+            shm_mod.SetModByID(MOD_ID_CHASSIS_CTL, &chassis_ctrl);
+            uint8_t mod_data[sizeof(uint8_t) + sizeof(ModChassisCtl)];
+            mod_data[0] = MOD_ID_CHASSIS_CTL;
+            memcpy(mod_data + sizeof(uint8_t), &chassis_ctrl, sizeof(ModChassisCtl));
+            EventBusService::Instance()->SendEvent(EV_CARRIER_CTRL_MOD, mod_data, sizeof(uint8_t) + sizeof(ModChassisCtl));
+        } else if (sub == "chassis_ctrl_backward") {
+            // 后退
+            ModChassisCtl chassis_ctrl;
+            chassis_ctrl.mode = 2;
+            chassis_ctrl.line_velocity = -350;
+            chassis_ctrl.angular_velocity = 0;
+            chassis_ctrl.Vacc = 0;
+            chassis_ctrl.Wacc = 0;
+            chassis_ctrl.work_or_not = 0;
+            shm_mod.SetModByID(MOD_ID_CHASSIS_CTL, &chassis_ctrl);
+            uint8_t mod_data[sizeof(uint8_t) + sizeof(ModChassisCtl)];
+            mod_data[0] = MOD_ID_CHASSIS_CTL;
+            memcpy(mod_data + sizeof(uint8_t), &chassis_ctrl, sizeof(ModChassisCtl));
+            EventBusService::Instance()->SendEvent(EV_CARRIER_CTRL_MOD, mod_data, sizeof(uint8_t) + sizeof(ModChassisCtl));
+        }
+    }
     return 1;
 }
 
