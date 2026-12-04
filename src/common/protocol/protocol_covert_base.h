@@ -52,6 +52,11 @@ enum class EU_IotCmd: std::uint8_t {
     IOT_CMD_CONFIG_SYNC_POSITION,           // 校准位置信息
     IOT_CMD_SET_OPEN_LIGHT_INFO,            // 设置补光灯开关
     IOT_CMD_CTRL_EDGE_CUT,                  // 打边结构伸缩控制
+    IOT_CMD_MAINTENANCE_SWITCH,         // 设备维护功能开关
+    IOT_CMD_MAINTENANCE_CHECK,          // 设备维护功能检查
+    IOT_CMD_MAINTENANCE_CTRL,           // 设备维护功能控制
+    IOT_CMD_REQ_MP_DATA_LIST,               // 查询mp_data文件列表
+    IOT_CMD_UPLOAD_MP_DATA_FILE,            // 上传指定mp_data文件
 
     IOT_CMD_TASK_MOW_GLOBAL_START = 129,    // 开始全局割草任务
     IOT_CMD_TASK_MOW_AREA_START,            // 开始区域割草任务
@@ -180,6 +185,11 @@ public:
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, SetOpenLightInfo &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, RemoteStream &protocol_data) = 0;
     virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, EdgeCutCtrl &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MaintenanceSwitchData &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MaintenanceCheckData &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, MaintenanceCtrlData &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, ReqMpDataList &protocol_data) = 0;
+    virtual bool covert_to_protocol(EU_IotCmd cmd, const char *data, int len, UploadMpDataFile &protocol_data) = 0;
 };
 
 }
