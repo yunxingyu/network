@@ -133,6 +133,7 @@ private:
     bool broadcast_success_     = false;        // 广播成功标志位
     bool connect_flag_          = false;        // 连接蓝牙标志位
     bool pin_check_flag_        = false;        // pin码校验标志位
+    bool bt_connecting_displayed_ = false;      // 已报 EV_BT_CONNECTING（连接中灯显）且尚未消化的标志
     bool is_distribute_net_     = false;        // 配网状态
     uint64_t last_heart_ms_     = 0;            // 蓝牙心跳包时间
     uint64_t connected_time_ms  = 0;            // 蓝牙连接成功时间（未成功解锁pin码）
