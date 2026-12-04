@@ -80,6 +80,7 @@ void BleClient::OnInit() {
             if (code == 1) {
                 pin_check_flag_ = true;
                 ConnectedStatus::bt_state = 1;
+                bt_connecting_displayed_ = false; // 连接中灯显结束（常亮由 ctrl_handle 的 CONNECTED 事件驱动）
             } else {
                 pin_check_flag_ = false;
             }
@@ -144,12 +145,14 @@ void BleClient::UpdateConnected(bool connect_flag) {
         pin_check_flag_ = false;
         last_heart_ms_ = 0;
         connected_time_ms = 0;
-        // 全库此前无人发 EV_BT_DISCONNECTED：onboard_ui 的蓝牙灯停在常亮、
-        // APP 收不到 1002。只在 PIN 通过过（bt_state=1）的断开发，广播期/
-        // 未验 PIN 的断开不报，避免无连接上下文的误报
-        if (ConnectedStatus::bt_state() == 1) {
+        // 断开报 EV_BT_DISCONNECTED（灯灭 + 云端 1002）的两种上下文：
+        // 1) PIN 通过过的会话断开（bt_state=1）；
+        // 2) "连接中"（已报 CONNECTING、灯在闪）的断开——配对失败/超时同样要熄灭闪烁灯。
+        // 广播期无 GATT 连接的断开两个条件都不满足，不发，保持原防误报设计
+        if (ConnectedStatus::bt_state() == 1 || bt_connecting_displayed_) {
             EventBusService::Instance()->SendEvent(EV_BT_DISCONNECTED);
         }
+        bt_connecting_displayed_ = false;
         ConnectedStatus::bt_state = 0;
         ble_processor_.ResetMode();   // 断连：清锁定的数据模式，下次连接重新探测
         recv_pack_map_.clear();       // 清跨连接残留的组包缓冲
@@ -176,6 +179,12 @@ void BleClient::UpdateConnected(bool connect_flag) {
 
     if (connect_flag == true) {
         connected_time_ms = NowMs();
+        // 连接建立、PIN 未过：报"连接中"（面板蓝牙灯闪烁 + 云端 1001 + 语音 P002）；
+        // PIN 通过后由 ctrl_handle 的 EV_BT_CONNECTED 覆盖为常亮
+        if (ConnectedStatus::bt_state() == 0) {
+            EventBusService::Instance()->SendEvent(EV_BT_CONNECTING);
+            bt_connecting_displayed_ = true;
+        }
     }
 }
 

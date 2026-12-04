@@ -67,12 +67,7 @@ REGISTER_PROTOCOL (
     SyncPosition,
     SetOpenLightInfo,
     RemoteStream,
-    EdgeCutCtrl,
-    MaintenanceSwitchData,
-    MaintenanceCheckData,
-    MaintenanceCtrlData,
-    ReqMpDataList,
-    UploadMpDataFile
+    EdgeCutCtrl
 )
 
 } // namespace name
