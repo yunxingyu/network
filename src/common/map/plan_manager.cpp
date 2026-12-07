@@ -7,6 +7,7 @@
 #include "jsoncpp/jsonparse.h"
 #include "file_param_info.h"
 #include "remote_map_manager.h"
+#include "dev_shm.h"
 
 static std::string GetCurrTsStr() {
     char area_time_str[32] = {0};
@@ -18,6 +19,40 @@ static std::string GetCurrTsStr() {
 
 void PlanManager::OnInit() {
 
+}
+
+void PlanManager::EnsurePlanFile() {
+    std::lock_guard<std::mutex> lock(plan_mutex_);
+    if (FileUtils::FileExist(TIMING_CONFIG)) {
+        return;
+    }
+
+    MapAreaJson::MapPlanInfo plan_info;
+    const char* saved_path = "/userdata/mp_data/run/config/time_setting.json";
+    if (FileUtils::FileExist(saved_path)) {
+        try {
+            std::ifstream saved_file(saved_path);
+            nlohmann::json saved_json;
+            saved_file >> saved_json;
+            if (!saved_json.contains("appointment") || !saved_json["appointment"].is_array() ||
+                !saved_json.contains("no_disturb") || !saved_json["no_disturb"].is_array()) {
+                LOGE("Invalid saved plan file %s, keep original file", saved_path);
+                return;
+            }
+            saved_json.get_to(plan_info);
+        } catch (const nlohmann::json::exception& e) {
+            LOGE("Read saved plan file %s failed: %s", saved_path, e.what());
+            return;
+        }
+        LOGW("TIMING_CONFIG missing, restore saved plan from %s", saved_path);
+    } else {
+        plan_info.timezone = DevShmObj::dev_cfg_shm.GetInt("time_zone", 8);
+        plan_info.timezone_sec = plan_info.timezone * 3600;
+        LOGW("TIMING_CONFIG and saved plan missing, create default plan");
+    }
+
+    plan_info.plan_id = GetCurrTsStr();
+    SavePlanInfo(plan_info);
 }
 
 void PlanManager::GetPlanInfo(MapAreaJson::MapPlanInfo& plan_info) {
