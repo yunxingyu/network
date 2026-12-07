@@ -25,6 +25,11 @@ namespace remote_stream {
           token_provider_(std::move(token_provider)),
           state_sink_(std::move(state_sink)),
           force_enable_(force_enable) {
+        // 记录初始 provider 归属。NullTokenProvider 的 Name() 恒为 "null"
+        // （覆盖 p2p/self_webrtc/未知后端），归属按配置的 transport 记。
+        provider_transport_ = (std::string(token_provider_->Name()) == "null")
+                                  ? cfg_.transport_type
+                                  : token_provider_->Name();
         // 状态上报下沉绑定到 pipeline（Init 之前完成；未注入则 pipeline 仅打日志）
         pipeline_.SetStateSink(state_sink_.get());
     }
@@ -295,6 +300,40 @@ namespace remote_stream {
     }
 
     // =========================================================================
+    //  Private: Token 提供者与后端对齐
+    // =========================================================================
+
+    // 将 Token 提供者对齐到当前配置的 transport。
+    // 必须在任何凭证拉取之前调用：切换后端时要先换 provider，再用新 provider 拉凭证；
+    // 否则旧后端（如 KVS）凭证失败会把"切换到其他方案"一起卡死。
+    // NullTokenProvider 的 Name() 恒为 "null"（p2p/self_webrtc/未知后端共用），
+    // 因此用 provider_transport_ 记录归属，而不是直接比较 Name()。
+    void AppController::AlignTokenProviderToTransport() {
+        if (cfg_.transport_type == provider_transport_) {
+            return;
+        }
+
+        LOGI("Token 提供者切换 [%s] → [%s]", provider_transport_.c_str(),
+             cfg_.transport_type.c_str());
+        token_provider_ = CreateTokenProvider(cfg_.transport_type);
+        provider_transport_ = cfg_.transport_type;
+
+        // 旧后端的凭证拉取退避/节流状态不能带到新后端：切换后应立刻允许为新后端
+        // 拉一次凭证，且不受旧后端限流退避（cred_retry_ts_ms_ 等）影响。
+        cred_retry_ts_ms_ = 0;
+        cred_refresh_fails_ = 0;
+        cred_refresh_fail_ts_ms_ = 0;
+        pull_fail_ = 0;
+        expired_fail_ = 0;
+        last_pull_ts_ = 0;
+        last_expired_ts_ = 0;
+        last_token_fp_.clear();
+
+        LOGI("Token 提供者已切换: %s (can_fetch=%d)", token_provider_->Name(),
+             token_provider_->CanFetch(cfg_) ? 1 : 0);
+    }
+
+    // =========================================================================
     //  Private: 凭证变更检测
     // =========================================================================
 
@@ -303,32 +342,31 @@ namespace remote_stream {
         bool cred_changed = pipeline_.IsRunning() && !last_token_fp_.empty() && cur_fp != last_token_fp_;
         bool token_only = cred_changed && token_provider_->IsTokenOnlyChange(cfg_, prev_primary);
 
-        // 后端热切换检测。不要求 pipeline 运行中：provider 对齐必须在 EnsureCredentials
-        // 之前完成 —— 切换后端后若 Init 反复失败（如 kvs 无凭证），旧 provider 会拿
-        // 旧后端的凭证"放行"，EnsureCredentials 误判 → Init 失败循环刷屏
-        // （kvs_transport "No credential configured" 每秒一次）。
-        if (!running_transport_.empty() && cfg_.transport_type != running_transport_) {
+        // 后端热切换检测。provider 归属以 provider_transport_ 为准，不能依赖
+        // running_transport_ 非空：pipeline 从未启动（如 KVS 凭证拉取失败）时也必须
+        // 立即切走 provider，否则旧 provider 会继续拉旧后端凭证，把切换其他方案一起卡死。
+        const bool provider_mismatch = (cfg_.transport_type != provider_transport_);
+        const bool running_mismatch =
+            (!running_transport_.empty() && cfg_.transport_type != running_transport_);
+        if (provider_mismatch || running_mismatch) {
             if (pipeline_.IsRunning()) {
                 LOGI("transport 切换 [%s] → [%s]，重启 pipeline",
                      running_transport_.c_str(), cfg_.transport_type.c_str());
                 pipeline_.Stop();
                 pipeline_.Fini();
                 running_transport_.clear();
-                // 切换是显式操作，切换动作本身不计入"无客户端"时长：
-                // 新后端首个客户端连上之前豁免计时（否则 Init + 客户端重连超 10s 必触发超时停推）。
-                idle_skip_until_connect_ = true;
-                idle_since_ms_ = 0;
             } else {
                 // pipeline 未运行（如上次超时停推后切 transport）：直接记下新后端，
                 // 下次启动走首次建连豁免；同时避免本分支每轮重复触发。
                 running_transport_ = cfg_.transport_type;
-                idle_skip_until_connect_ = true;
-                idle_since_ms_ = 0;
             }
-            // provider 立即对齐新后端（不管 Init 后续成败）：
-            token_provider_ = CreateTokenProvider(cfg_.transport_type);
-            LOGI("Token 提供者已切换: %s (can_fetch=%d)",
-                 token_provider_->Name(), token_provider_->CanFetch(cfg_) ? 1 : 0);
+            // 切换是显式操作，切换动作本身不计入"无客户端"时长：
+            // 新后端首个客户端连上之前豁免计时（否则 Init + 客户端重连超 10s 必触发超时停推）。
+            idle_skip_until_connect_ = true;
+            idle_since_ms_ = 0;
+            // 关键：先对齐 provider（并清掉旧后端拉取退避），再进入后续
+            // EnsureCredentials 拉新后端凭证；旧后端凭证失败不得影响切换。
+            AlignTokenProviderToTransport();
             return;
         }
 
@@ -358,6 +396,10 @@ namespace remote_stream {
     // =========================================================================
 
     bool AppController::EnsureCredentials() {
+        // 防御：provider 必须归属当前配置的 transport。切换后端的时序窗口里若尚未对齐，
+        // 先重建 provider —— 禁止用旧后端的 provider 发凭证请求（旧后端凭证失败会阻塞切换）。
+        AlignTokenProviderToTransport();
+
         bool has_config = token_provider_->HasConfigCredentials(cfg_);
         bool can_fetch = token_provider_->CanFetch(cfg_);
 
@@ -468,6 +510,7 @@ namespace remote_stream {
                 // 后端切换后重建 Token 提供者
                 if (strcmp(token_provider_->Name(), running_transport_.c_str()) != 0) {
                     token_provider_ = CreateTokenProvider(cfg_.transport_type);
+                    provider_transport_ = cfg_.transport_type;
                     LOGI("Token 提供者已切换: %s (can_fetch=%d)",
                          token_provider_->Name(), token_provider_->CanFetch(cfg_) ? 1 : 0);
                 }
