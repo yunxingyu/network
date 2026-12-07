@@ -27,6 +27,10 @@ namespace remote_stream {
         /// 设备序列号（STS 凭证请求等需要）
         std::string sn;
 
+        /// 是否按机器 SN 自动填充 sn 派生的频道/房间字段（默认 true）。
+        /// false 时仅保证 sn 为机器 SN，保留 yaml 手工配置的频道/房间（共享频道场景）。
+        bool sn_auto_fill{true};
+
         /// 传输后端选择（运行期），对应已注册的后端名，默认 "agora"
         std::string transport_type{"agora"};
 
@@ -66,6 +70,22 @@ namespace remote_stream {
          * @return 0 成功，非 0 失败（调用方应退出）
          */
         int Load();
+
+        /**
+         * @brief 从指定路径加载配置（Load() 的底层实现，供出厂模板导入等场景使用）。
+         *        宿主已注入 sn（如 MachineInfo::dev_sn）时以其为准；加载末尾按 sn
+         *        填充身份字段（见 ApplyRuntimeSn）。
+         * @return 0 成功，非 0 失败
+         */
+        int LoadFrom(const char *path);
+
+        /**
+         * @brief 按机器 SN 填充身份字段：sn / agora_channel / agora_rtm_uid /
+         *        kvs_channel_name / webrtc_device_id / zego_room_id /
+         *        zego_stream_id(= sn + "_1")。
+         *        sn_auto_fill=false 时只更新 sn，不改频道/房间。
+         */
+        void ApplyRuntimeSn(const std::string &sn);
 
         /**
          * @brief 仅刷新运行时可变字段（auto_join、transport_type、token、license、audio、kvs.session_token）

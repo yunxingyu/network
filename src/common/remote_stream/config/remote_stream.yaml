@@ -18,6 +18,10 @@ remote_transport_type: kvs
 # 设备 SN：KVS STS / Agora token 拉取时的鉴权标识（verification_token = md5(sn+ts)+ts）。
 # 宿主注入（MachineInfo::dev_sn）优先；未注入时读此值（CBB 独立部署用）。
 sn: ""
+# 是否按机器 SN 自动填充频道/房间身份字段（agora_channel/agora_rtm_uid/
+# kvs_channel_name/webrtc_device_id/zego_room_id/zego_stream_id=sn_1）。
+# true=自动填充（默认）；false=保留下方手工配置（共享频道场景），仅强制 sn。
+sn_auto_fill: true
 # 调试用自动拉起（只读，程序不写；量产常驻 false）：
 # false→true 边沿触发一次启动推流（含 KVS 待命场景）；运行/下线由 IoT 指令（switch/start/stop）驱动。
 auto_join: false

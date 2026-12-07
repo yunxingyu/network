@@ -15,10 +15,38 @@
 #include "app/app_config.h"
 #include "dev_model_status.h"
 #include <nlohmann/json.hpp>
+#include <unistd.h>
 
 RemoteStreamService::RemoteStreamService() = default;
 
 RemoteStreamService::~RemoteStreamService() { Stop(); }
+
+/// 首次启动：运行时 remote_stream.yaml 缺失时，从出厂模板创建（已存在则不覆盖，
+/// 保留 App 写入的 transport/ctl_* 运行态）。模板缺失/非法时跳过，退回
+/// BuildCfgFromCmd 的自动创建行为，不影响 iot 启动。
+static void EnsureRuntimeConfigFromTemplate() {
+    constexpr const char *kPackagedDefault = "/oem/mowpack/configs/remote_stream.yaml";
+    if (access(remote_stream::kDefaultConfigPath, F_OK) == 0) {
+        return;
+    }
+    if (access(kPackagedDefault, F_OK) != 0) {
+        LOGW("出厂模板不存在，跳过 remote_stream.yaml 创建: %s", kPackagedDefault);
+        return;
+    }
+
+    remote_stream::AppConfig def;
+    def.sn = MachineInfo::dev_sn;  // 机器 SN 优先，供 Load 内身份字段填充
+    if (def.LoadFrom(kPackagedDefault) != 0) {
+        LOGE("出厂模板解析失败: %s", kPackagedDefault);
+        return;
+    }
+    def.ApplyRuntimeSn(MachineInfo::dev_sn);
+    if (remote_stream::WriteConfig(remote_stream::kDefaultConfigPath, def)) {
+        LOGI("remote_stream.yaml 由出厂模板创建: %s", remote_stream::kDefaultConfigPath);
+    } else {
+        LOGE("remote_stream.yaml 创建失败: %s", remote_stream::kDefaultConfigPath);
+    }
+}
 
 void RemoteStreamService::OnInit() {
     if (daemon_) return;
@@ -27,6 +55,7 @@ void RemoteStreamService::OnInit() {
     daemon_->SetConfigPath(remote_stream::kDefaultConfigPath);
     daemon_->SetSn(MachineInfo::dev_sn);
     LOGI("RemoteStreamService 初始化：SN=%s", MachineInfo::dev_sn.c_str());
+    EnsureRuntimeConfigFromTemplate();
 
     // 注入适配器（network 提供宿主能力：共享内存 / EventBus / 物模型直写 / ld_log）
     daemon_->SetVideoSource(std::make_shared<remote_stream::ShmVideoSourceAdapter>());
@@ -64,16 +93,13 @@ void RemoteStreamService::NotifyConfigChanged() {
 /// 根据 IoT 下发的 JSON 构建仅改 transport/ctl_* 瞬态字段的 AppConfig，其余字段从 yaml 现状读回
 static remote_stream::AppConfig BuildCfgFromCmd(const nlohmann::json& j) {
   remote_stream::AppConfig cfg;
+  // 机器 SN 是唯一权威：先注入再 Load，既用于鉴权，也用于身份字段填充，
+  // 防止模板/旧机器的 sn、channel、room 等被原样写回。
+  cfg.sn = MachineInfo::dev_sn;
   cfg.Load();  // 先加载当前完整配置，保留 token/license 等非控制字段
-
-  // yaml 不存在时 Load 失败、cfg 落默认值，随后的 WriteConfig 会「自动创建」该文件：
-  // 此时 sn 必须补机器 SN（否则首建配置 sn 为空，token 拉取缺鉴权标识）。
-  // 文件已存在且 sn 非空时不动，避免把运维手工填的值改掉。
+  cfg.ApplyRuntimeSn(MachineInfo::dev_sn);
   if (cfg.sn.empty()) {
-    cfg.sn = MachineInfo::dev_sn;
-    if (cfg.sn.empty()) {
-      LOGW("配置文件缺失且机器 SN 为空，自动创建的 remote_stream.yaml 将没有 sn");
-    }
+    LOGW("配置文件缺失且机器 SN 为空，自动创建的 remote_stream.yaml 将没有 sn");
   }
 
   std::string action = j.value("action", "");
