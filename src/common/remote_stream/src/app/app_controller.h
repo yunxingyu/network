@@ -84,6 +84,10 @@ namespace remote_stream {
         /// 凭证变更检测：区分 token-only 静默续期 vs 全量重启 vs 后端热切换
         void HandleCredentialChange(const std::string &prev_primary);
 
+        /// 将 Token 提供者对齐到当前配置的 transport：切换后端必须先换 provider
+        /// 再拉凭证（旧后端如 KVS 凭证失败时，不能阻塞切换到其他方案）。
+        void AlignTokenProviderToTransport();
+
         /// 确保有凭证可用（配置文件凭证 or 从服务拉取）
         /// @return true 表示已就绪（可继续初始化 pipeline），false 需重试
         bool EnsureCredentials();
@@ -106,6 +110,9 @@ namespace remote_stream {
 
         // ── 跨迭代持久化状态 ──
         std::string running_transport_; // 上次实际运行的 transport 后端名（超时停推/stop 指令后保留，重启时据此识别后端切换）
+        /// 当前 token_provider_ 归属的 transport。NullTokenProvider 的 Name() 恒为
+        /// "null"（p2p/self_webrtc/未知后端共用），不能直接与 transport 字符串比较。
+        std::string provider_transport_;
         std::string last_token_fp_;     // 上一轮凭证指纹（用于检测变更）
         bool token_from_config_{false}; // token 来自配置文件 → 过期不自动 Pull
 
