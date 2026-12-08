@@ -33,6 +33,9 @@ public:
 
     void OnInit();
 
+    // 蓝牙读取前优先恢复持久计划；两处均缺失时补建空计划。
+    void EnsurePlanFile();
+
     void LoadPlanToFile(int timezone, int timezone_sec,
         std::vector<MapAreaJson::PlanValue>& appointment, std::vector<MapAreaJson::PlanValue>& no_disturb, 
         std::vector<int>& delete_appointment, std::vector<int>& delete_no_disturb);
