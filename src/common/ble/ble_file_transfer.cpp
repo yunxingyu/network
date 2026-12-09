@@ -11,6 +11,7 @@
 #include "jsoncpp/jsonparse.h"
 #include "map_status.h"
 #include "rtk_manager.h"
+#include "plan_manager.h"
 
 BleFileTransfer *BleFileTransfer::instance_ = nullptr;
 std::mutex BleFileTransfer::instance_mutex_;
@@ -761,6 +762,7 @@ void BleFileTransfer::SendPlanSubFile(const std::string &cmd_data, int cmd_len) 
 
     if (data.isMember("sub_file") && data["sub_file"].isArray() && data["sub_file"].size() > 0 &&
         data.isMember("file_id") && data["file_id"].isInt()) {
+        PLAN_MANAGER_OBJ->EnsurePlanFile();
         std::string file_path = TIMING_CONFIG;
         std::ifstream ifs;
         if (ifs.is_open() == true) {
