@@ -98,6 +98,9 @@ private:
     // 任务开始
     inline void ev_mow_start_handle(EvMsg& msg);
 
+    // 开始定点割草（携带作业区中心坐标）
+    inline void ev_point_mow_start_handle(EvMsg& msg);
+
     // 地图删除
     inline void ev_clear_navi_map_handle(EvMsg& msg);
     
