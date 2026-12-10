@@ -579,7 +579,7 @@ bool GattServer::BtDeinitVendor(void) {
 
 bool GattServer::BtStartBluetoothd(void) {
     int times = 100;
-    system("/usr/libexec/bluetooth/bluetoothd -C -n -E -P profile,battery,hostname,gap,wiimote -f /data/main.conf &");
+    system("/usr/libexec/bluetooth/bluetoothd -C -n -E -P profile,battery,hostname,gap,wiimote,mcp,bap,vcp,asha -f /data/main.conf &");
 
 	do {
 		if (GetPsPid("bluetoothd"))
