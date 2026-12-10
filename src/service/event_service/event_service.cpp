@@ -84,6 +84,7 @@ EventBusService::EventBusService() {
         {EV_FACTORY_RESET_START,  std::bind(&EventBusService::ev_factory_reset_handle, this, std::placeholders::_1)},
         {EV_ANTI_LOSS_POSE_UPDATE,  std::bind(&EventBusService::ev_anti_loss_pose_update_handle, this, std::placeholders::_1)},
         {EV_MOW_START,              std::bind(&EventBusService::ev_mow_start_handle, this, std::placeholders::_1)},
+        {EV_POINT_MOW_START,        std::bind(&EventBusService::ev_point_mow_start_handle, this, std::placeholders::_1)},
         {EV_CLEAN_NAVIMAP_DONE,     std::bind(&EventBusService::ev_clear_navi_map_handle, this, std::placeholders::_1)},
         {EV_CHARGER_LOCATION,       std::bind(&EventBusService::ev_changer_location_handle, this, std::placeholders::_1)},
         {EV_START_RECORD_REMOTE_FORBID_PATH,    std::bind(&EventBusService::ev_start_mapping_forbid_path_handle, this, std::placeholders::_1)},
@@ -468,6 +469,17 @@ void EventBusService::ev_anti_loss_pose_update_handle(EvMsg &msg) {
 void EventBusService::ev_mow_start_handle(EvMsg &msg) {
     DevModelStatus::mowing_status = {0, 0};
     DevModelStatus::mowing_status_changed = true;
+}
+
+void EventBusService::ev_point_mow_start_handle(EvMsg &msg) {
+    // mptask 按键启动定点割草时，作业区中心随事件上报（{int32 x, int32 y}），
+    // 同步到 mow_task.point_xy，App 定点框才会画在实际作业点
+    if (msg.data_len == static_cast<int32_t>(2 * sizeof(int32_t))) {
+        int32_t center[2] = {0, 0};
+        memcpy(center, msg.data, sizeof(center));
+        LOGD("point mow start center:(%d,%d), from:%s", center[0], center[1], msg.from ? msg.from : "");
+        DevModelStatus::update_point_xy(center[0], center[1]);
+    }
 }
 
 void EventBusService::ev_clear_navi_map_handle(EvMsg &msg) {
