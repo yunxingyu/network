@@ -81,6 +81,7 @@ namespace remote_stream {
             if (c.sn.empty()) {
                 c.sn = n["sn"].as<std::string>("");
             }
+            c.sn_auto_fill = YamlBool(n, "sn_auto_fill", c.sn_auto_fill);
 
             c.video.width = n["video_width"].as<int32_t>(c.video.width);
             c.video.height = n["video_height"].as<int32_t>(c.video.height);
@@ -130,6 +131,7 @@ namespace remote_stream {
     // 通用
     {"remote_transport_type", &cc.transport_type,    ConfigFieldType::STRING, true},
     {"sn",                    &cc.sn,                 ConfigFieldType::STRING, false},
+    {"sn_auto_fill",          &cc.sn_auto_fill,       ConfigFieldType::BOOL,   false},
     {"auto_join",             &cc.auto_join,          ConfigFieldType::BOOL,   true},
     {"log_level",             &cc.log_level,          ConfigFieldType::INT32,  true},
     {"no_client_timeout_sec", &cc.no_client_timeout_sec, ConfigFieldType::INT32, true},
@@ -296,26 +298,45 @@ namespace remote_stream {
         return true;
     }
 
-    int AppConfig::Load() {
-        if (access(kRemoteStreamConfigFile, F_OK) != 0) {
+    void AppConfig::ApplyRuntimeSn(const std::string &sn) {
+        if (sn.empty()) return;
+        this->sn = sn;
+        // 共享频道场景：只保证 sn 为机器 SN，保留 yaml 手工配置的频道/房间。
+        if (!sn_auto_fill) return;
+        agora.channel    = sn;        // agora_channel
+        agora.rtm_uid    = sn;        // agora_rtm_uid
+        kvs.channel_name = sn;        // kvs_channel_name
+        webrtc.device_id = sn;        // webrtc_device_id
+        zego.room_id     = sn;        // zego_room_id
+        zego.stream_id   = sn + "_1"; // zego_stream_id
+    }
+
+    int AppConfig::LoadFrom(const char *path) {
+        if (path == nullptr || access(path, F_OK) != 0) {
             LOGE("配置文件不存在: %s（请从模板 remote_stream.yaml 创建并填写后放到该路径）",
-                 kRemoteStreamConfigFile);
+                 path == nullptr ? "(null)" : path);
             return -1;
         }
 
         YAML::Node node;
         try {
-            node = YAML::LoadFile(kRemoteStreamConfigFile);
+            node = YAML::LoadFile(path);
         } catch (const YAML::Exception &e) {
-            LOGE("配置文件解析失败: %s: %s", kRemoteStreamConfigFile, e.what());
+            LOGE("配置文件解析失败: %s: %s", path, e.what());
             return -1;
         }
         if (!node.IsMap()) {
-            LOGE("配置文件根节点不是 map: %s", kRemoteStreamConfigFile);
+            LOGE("配置文件根节点不是 map: %s", path);
             return -1;
         }
 
         LoadFromYaml(node, *this);
+
+        // 身份字段统一按 sn 填充（宿主注入优先；独立部署时用 yaml 的 sn）。
+        // 放在 LoadFromYaml 之后：各后端 parser 已把 yaml 里的频道/房间读入内存。
+        if (!sn.empty()) {
+            ApplyRuntimeSn(sn);
+        }
 
         // web_root 读空则回退 <exe_dir>/web（设备托管遥控界面）。
         if (webrtc.web_root.empty()) {
@@ -324,11 +345,11 @@ namespace remote_stream {
         }
 
         LOGI("配置已加载: auto_join=%d transport=%s channel=%s uid=%u %dx%d@%d bitrate=%d "
-             "token_len=%zu audio_enable=%d %dHz %dch vol=%d jitter=%d decode=%d sn=%s",
+             "token_len=%zu audio_enable=%d %dHz %dch vol=%d jitter=%d decode=%d sn=%s sn_auto_fill=%d",
              auto_join, transport_type.c_str(), agora.channel.c_str(), agora.uid, video.width, video.height,
              video.fps, video.bitrate_bps, agora.token.size(), audio.enable, audio.sample_rate,
              audio.channels, audio.volume, agora.audio_jitter_buffer, agora.audio_decode,
-             sn.empty() ? "(空)" : sn.c_str());
+             sn.empty() ? "(空)" : sn.c_str(), sn_auto_fill ? 1 : 0);
         LOGI("RTM遥控: rtm_uid=%s token_len=%zu（rtm_uid 空则不启跨网遥控）",
              agora.rtm_uid.c_str(), agora.rtm_token.size());
         LOGI("KVS配置: region=%s channel=%s turn=%d twcc=%d max_bps=%d min_bps=%d start_bps=%d",
@@ -340,6 +361,10 @@ namespace remote_stream {
              webrtc.web_root.c_str());
 
         return 0;
+    }
+
+    int AppConfig::Load() {
+        return LoadFrom(kRemoteStreamConfigFile);
     }
 
     int AppConfig::Reload() {
