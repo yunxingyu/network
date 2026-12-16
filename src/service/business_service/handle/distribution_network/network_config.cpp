@@ -376,8 +376,14 @@ void NetworkConfig::CheckNetworkState() {
     static bool connected = false;
     static int wifi_rssi = 0;
     static size_t ping_count = 0;
+    // AP 模式下 wlan0 是热点，iw dev wlan0 link 输出 Not connected（connected=false, rssi=0），
+    // 原来把 WM_AP 判定放在 connected && rssi!=0 分支里永远进不去；这里先按热点固定地址识别。
+    if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true &&
+        ip_address[0] != 0 && strcmp(ip_address, "192.168.78.1") == 0) {
+        new_wlan0_mode = WM_AP;
+    }
     bool get_ret = GetWifiInfo(connected, wifi_rssi);
-    if (get_ret && connected && wifi_rssi != 0) {
+    if (new_wlan0_mode == WM_NULL && get_ret && connected && wifi_rssi != 0) {
         if (SystemUtils::GetIp(ip_address, WIFI_NETWORK_INTERFACE, sizeof(ip_address)) == true && ip_address[0] != 0) {
             if (strcmp(ip_address, "192.168.78.1") == 0) {
                 new_wlan0_mode = WM_AP;
@@ -601,6 +607,10 @@ void NetworkConfig::CheckNetworkState() {
             ConnectedStatus::wifi_state = 1;
             ConnectedStatus::wifi_sta_ipaddr = ip_address;
             ConnectedStatus::wifi_sta_ssid = GetStaSsid();
+        } else if (new_wlan0_mode == WM_AP) {
+            // 进入 AP（未配网热点）模式：灭 WiFi 灯，避免常亮被误判为已连上路由器
+            ConnectedStatus::wifi_state = 0;
+            EventBusService::Instance()->SendEvent(EV_WIFI_CONFIG_RESET);
         }
         wlan0_model_ = new_wlan0_mode;
     }
