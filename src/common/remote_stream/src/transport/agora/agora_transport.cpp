@@ -559,6 +559,11 @@ namespace remote_stream {
             return -3;
         }
         cfg_.rtc_token = new_token; // 同步快照：按需 rejoin 用最新 token（长时间离场后 join 不因旧 token 过期失败）
+        // 融合模式（无独立 rtm_token）下同步 RTM 凭据：rejoin 后 LoginRtm 不应用旧 token
+        if (cfg_.rtm_token.empty()) {
+            cfg_.token = new_token;
+            rtm_token_ = new_token;
+        }
         LOGI("[conn-%u] token 已静默续期成功 (len=%zu)", conn_id_, new_token.size());
         return 0;
     }

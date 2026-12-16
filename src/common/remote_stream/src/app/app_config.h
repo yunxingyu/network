@@ -27,6 +27,11 @@ namespace remote_stream {
         /// 设备序列号（STS 凭证请求等需要）
         std::string sn;
 
+        /// 设备证书私钥路径（凭证接口 LD-DEVICE-SIG-V1 签名用，与 AWS IoT MQTT
+        /// 同一把 aws_mqtt.key）。宿主注入（RsDaemon::SetDeviceKeyPath，如
+        /// MachineInfo::aws_key_path）优先；未注入时从 yaml 读取（独立部署）。
+        std::string device_key_path;
+
         /// 是否按机器 SN 自动填充 sn 派生的频道/房间字段（默认 true）。
         /// false 时仅保证 sn 为机器 SN，保留 yaml 手工配置的频道/房间（共享频道场景）。
         bool sn_auto_fill{true};

@@ -75,6 +75,9 @@ namespace remote_stream {
         // —— Token Pull 模式 ——
         std::string token_server_url; // Token 服务 HTTP 地址（如 http://10.10.21.154:8080/api/v1/agora/token）
                                       // 空则不启 Pull 模式（仍走 Push：IoT → YAML → Reload）
+        // Token 过期时间戳（Unix 秒，来自响应 expires_at，仅内存不落盘）。
+        // 供 AppController::HandleCredentialExpiry 提前静默刷新（token 有效期 900s）。
+        uint64_t credential_expiration{0};
     };
 
     struct KvsCfg {

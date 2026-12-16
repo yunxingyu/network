@@ -84,6 +84,7 @@ namespace remote_stream {
     int RsDaemon::Run() {
         // ── 注入运行期参数 ──
         if (!sn_.empty()) cfg_->sn = sn_;
+        if (!device_key_path_.empty()) cfg_->device_key_path = device_key_path_;
 
         // ── 加载配置 ──
         if (cfg_->Load() != 0) {

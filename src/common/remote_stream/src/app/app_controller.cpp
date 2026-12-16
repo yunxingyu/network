@@ -279,8 +279,17 @@ namespace remote_stream {
         if (token_provider_->Fetch(cfg_, &cred, 3000) == 0 && cred.valid()) {
             cred_refresh_fails_ = 0;
             cred_refresh_fail_ts_ms_ = 0;
-            LOGI("凭证刷新成功，重建 pipeline 使用新凭证");
             token_provider_->ApplyCredentials(cred, cfg_);
+            // Agora 融合 token：优先静默续期（agora_rtc_renew_token），不重建 pipeline，
+            // 避免 900s 到期断流重连；KVS 临时凭证绑定 channel 创建（UpdateToken 不支持）→ 重建。
+            std::string renew_token = !cred.token.empty() ? cred.token : cred.rtc_token;
+            if (!renew_token.empty() && pipeline_.IsRunning() &&
+                pipeline_.UpdateToken(renew_token) == 0) {
+                LOGI("凭证刷新成功，已静默续期 (len=%zu)，pipeline 不重启", renew_token.size());
+                last_token_fp_ = token_provider_->CredentialFingerprint(cfg_);
+                return;
+            }
+            LOGI("凭证刷新成功，重建 pipeline 使用新凭证");
             // KVS 凭证变化需重建 pipeline（AWS credential provider 在 channel 创建时绑定）
             if (pipeline_.IsRunning()) {
                 pipeline_.Stop();

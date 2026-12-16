@@ -31,6 +31,7 @@ namespace remote_stream {
         bool HasConfigCredentials(const AppConfig &cfg) const override;
         std::string CredentialFingerprint(const AppConfig &cfg) const override;
         std::string GetPrimaryToken(const AppConfig &cfg) const override;
+        int64_t CredentialExpiration(const AppConfig &cfg) const override;
         bool IsTokenOnlyChange(const AppConfig &cfg,
                                const std::string &prev_primary) const override;
 
