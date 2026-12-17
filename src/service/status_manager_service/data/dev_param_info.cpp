@@ -202,12 +202,12 @@ void on_init() {
 //   非 MGS 系列(MGA "R7-3000" 等)都上报; MGS 系列仅 N8/N8 LiDAR 上报,
 //   其余 MGS 机型(含后续新增型号)默认不上报。
 //   - MGS 系列要放开上报的机型, 在 N8/N8 LiDAR 白名单处追加;
-//   - series 未配置(空)视为非 MGS 处理, 走上报。
+//   - series 未配置(kUnknown)视为非 MGS 处理, 走上报。
 static bool ShouldReportWorkModeParams() {
-    const std::string& series = model_info::GetModelInfo().series;
+    const model_info::Series series = model_info::GetModelInfo().series;
     const std::string& model  = model_info::GetModelInfo().model;
     
-    if (series != "MGS") {
+    if (series != model_info::Series::kMgs) {
         return true; // 非 MGS 系列: 上报
     }
     // MGS 系列: 仅白名单机型上报, 其余(含新增型号)不上报
