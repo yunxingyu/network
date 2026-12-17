@@ -34,21 +34,23 @@ namespace remote_stream {
         tfr.server_url = cfg.agora.token_server_url;
         // sn 与 KVS 同源：MachineInfo::dev_sn（RsDaemon 注入 cfg.sn），空则退用 channel。
         tfr.sn = !cfg.sn.empty() ? cfg.sn : cfg.agora.channel;
-        tfr.channel_name = cfg.agora.channel;
-        tfr.uid = std::to_string(cfg.agora.uid);
-        tfr.rtm_user_id = !cfg.agora.rtm_uid.empty() ? cfg.agora.rtm_uid : tfr.sn;
+        tfr.key_path = cfg.device_key_path;
 
-        std::string token_str = FetchAgoraToken(tfr, timeout_ms);
-        if (token_str.empty()) return -2;
+        AgoraTokenResponse rsp;
+        if (FetchAgoraToken(tfr, &rsp, timeout_ms) != 0) return -2;
+        if (rsp.token.empty()) return -2;
 
-        out->token = token_str;
-        out->rtc_token = token_str;
-        out->rtm_token = token_str;
-        out->channel_name = tfr.channel_name.empty() ? tfr.sn : tfr.channel_name;
-        out->uid = tfr.uid.empty() ? "0" : tfr.uid;
-        out->rtm_user_id = tfr.rtm_user_id.empty() ? tfr.sn : tfr.rtm_user_id;
-        out->expires_in = 86400;
-        out->expires_at = static_cast<int64_t>(std::time(nullptr)) + 86400;
+        out->token = rsp.token;
+        out->rtc_token = rsp.token;
+        out->rtm_token = rsp.token;
+        // 身份字段以服务端响应为准（文档 4.4：客户端不能指定，必须使用返回值）
+        out->channel_name = !rsp.channel_name.empty() ? rsp.channel_name : tfr.sn;
+        out->uid = !rsp.uid.empty() ? rsp.uid : "0";
+        out->rtm_user_id = !rsp.rtm_user_id.empty() ? rsp.rtm_user_id : tfr.sn;
+        out->expires_in = rsp.expires_in > 0 ? rsp.expires_in : 900;
+        out->expires_at = rsp.expires_at > 0
+                              ? rsp.expires_at
+                              : static_cast<int64_t>(std::time(nullptr)) + out->expires_in;
 
         return 0;
     }
@@ -60,10 +62,20 @@ namespace remote_stream {
         if (!cred.token.empty()) cfg.agora.token = cred.token;
         if (!cred.rtc_token.empty()) cfg.agora.rtc_token = cred.rtc_token;
         if (!cred.rtm_token.empty()) cfg.agora.rtm_token = cred.rtm_token;
+        // channel_name / uid / rtm_user_id 以服务端响应为准，回写配置
         if (!cred.channel_name.empty()) cfg.agora.channel = cred.channel_name;
-        if (cfg.agora.rtm_uid.empty() && !cred.rtm_user_id.empty()) {
-            cfg.agora.rtm_uid = cred.rtm_user_id;
+        if (!cred.uid.empty()) {
+            cfg.agora.uid = static_cast<uint32_t>(strtoul(cred.uid.c_str(), nullptr, 10));
         }
+        if (!cred.rtm_user_id.empty()) cfg.agora.rtm_uid = cred.rtm_user_id;
+        // 保存过期时间戳供时间驱动提前刷新（AppController::HandleCredentialExpiry）
+        if (cred.expires_at > 0) {
+            cfg.agora.credential_expiration = static_cast<uint64_t>(cred.expires_at);
+        }
+    }
+
+    int64_t AgoraTokenProvider::CredentialExpiration(const AppConfig &cfg) const {
+        return static_cast<int64_t>(cfg.agora.credential_expiration);
     }
 
     bool AgoraTokenProvider::HasConfigCredentials(

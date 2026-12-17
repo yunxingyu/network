@@ -81,6 +81,11 @@ namespace remote_stream {
             if (c.sn.empty()) {
                 c.sn = n["sn"].as<std::string>("");
             }
+            // device_key_path：宿主注入（RsDaemon::SetDeviceKeyPath，如
+            // MachineInfo::aws_key_path）优先；未注入时才从 yaml 读取。
+            if (c.device_key_path.empty()) {
+                c.device_key_path = n["device_key_path"].as<std::string>("");
+            }
             c.sn_auto_fill = YamlBool(n, "sn_auto_fill", c.sn_auto_fill);
 
             c.video.width = n["video_width"].as<int32_t>(c.video.width);
@@ -131,6 +136,7 @@ namespace remote_stream {
     // 通用
     {"remote_transport_type", &cc.transport_type,    ConfigFieldType::STRING, true},
     {"sn",                    &cc.sn,                 ConfigFieldType::STRING, false},
+    {"device_key_path",       &cc.device_key_path,    ConfigFieldType::STRING, false},
     {"sn_auto_fill",          &cc.sn_auto_fill,       ConfigFieldType::BOOL,   false},
     {"auto_join",             &cc.auto_join,          ConfigFieldType::BOOL,   true},
     {"log_level",             &cc.log_level,          ConfigFieldType::INT32,  true},

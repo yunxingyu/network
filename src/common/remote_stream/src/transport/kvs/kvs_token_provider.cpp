@@ -21,7 +21,7 @@
 
 #include "app/app_config.h"
 #include "ld_log.h"
-#include "md5.h"
+#include "transport/device_sig.h"
 
 namespace remote_stream {
 
@@ -97,6 +97,11 @@ namespace remote_stream {
         };
 
         bool ParseUrl(const std::string &url, UrlParts *parts) {
+            if (url.compare(0, 8, "https://") == 0) {
+                LOGE("[KvsFetch] 不支持 https（当前仅原生 http socket 实现）: %s",
+                     url.c_str());
+                return false;
+            }
             size_t start = 0;
             if (url.compare(0, 7, "http://") == 0) {
                 start = 7;
@@ -175,14 +180,7 @@ namespace remote_stream {
             return true;
         }
 
-        // 生成设备鉴权 verification_token = md5(sn + timestamp) + timestamp
-        static std::string MakeVerificationToken(const std::string &sn) {
-            auto ts = static_cast<int64_t>(std::time(nullptr));
-            std::string ts_str = std::to_string(ts);
-            MD5 md5;
-            char *hash_hex = md5.digestString(const_cast<char *>((sn + ts_str).c_str()));
-            return std::string(hash_hex) + ts_str;
-        }
+        // 生成设备鉴权已在 device_sig.cpp（LD-DEVICE-SIG-V1）统一实现
 
     } // namespace
 
@@ -204,22 +202,25 @@ namespace remote_stream {
             return -1;
         }
 
-        // 2. 生成 verification_token
-        std::string verification_token = MakeVerificationToken(sn);
-
-        // 3. 解析 URL
+        // 2. 解析 URL
         UrlParts url;
         if (!ParseUrl(cfg.kvs.credential_url, &url)) {
             LOGE("[KvsFetch] URL 解析失败: %s", cfg.kvs.credential_url.c_str());
             return -1;
         }
 
-        // 4. 构建 JSON 请求体
-        std::string body =
-            "{\"sn\":\"" + sn +
-            "\",\"verification_token\":\"" + verification_token + "\"}";
+        // 3. 构建设备签名鉴权请求体（LD-DEVICE-SIG-V1，仅 4 字段：
+        //    sn/timestamp/nonce/signature；KVS 接口拒绝任何额外字段）
+        //    签名路径固定为路由路径，不含配置 URL 里的网关前缀（如 /api/dev）。
+        std::string body;
+        std::string sig_err;
+        if (!BuildDeviceAuthBody(cfg.device_key_path, kSignPathKvsCredential, sn,
+                                 &body, &sig_err)) {
+            LOGE("[KvsFetch] 生成设备签名鉴权失败: %s", sig_err.c_str());
+            return -1;
+        }
 
-        // 5. 构建 HTTP 请求
+        // 4. 构建 HTTP 请求
         std::string http_req;
         http_req += "POST " + url.path + " HTTP/1.1\r\n";
         http_req += "Host: " + url.host;
@@ -373,8 +374,8 @@ namespace remote_stream {
         JsonGetStr(data_obj, "region_name", &out->region);
         JsonGetStr(data_obj, "channel_name", &out->channel_name);
 
-        LOGI("[KvsFetch] 成功获取 STS 凭证: access_key_id=%s**** region=%s channel=%s expires_in=%llds",
-             out->access_key.substr(0, 4).c_str(),
+        LOGI("[KvsFetch] 成功获取 STS 凭证: access_key_len=%zu region=%s channel=%s expires_in=%llds",
+             out->access_key.size(),
              out->region.c_str(), out->channel_name.c_str(),
              (long long)expires_in);
 

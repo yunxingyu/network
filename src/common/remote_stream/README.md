@@ -300,7 +300,8 @@ openssl x509 -in /etc/ssl/certs/Amazon_Root_CA_1.pem -noout -subject
 | 字段                      | 类型   | 默认      | 说明                                                                                                                   |
 | ------------------------- | ------ | --------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `remote_transport_type` | string | `agora` | 传输后端：`agora` / `kvs` / `p2p` / `self_webrtc` / `zego`                                                   |
-| `sn`                    | string | `""`    | 设备 SN（凭证拉取鉴权标识`verification_token = md5(sn+ts)+ts`）。宿主注入（MachineInfo::dev_sn）优先，未注入时读此值 |
+| `sn`                    | string | `""`    | 设备 SN（凭证拉取鉴权凭据主体；设备端接口用设备证书私钥签名 `LD-DEVICE-SIG-V1`，见下文）。宿主注入（MachineInfo::dev_sn）优先，未注入时读此值 |
+| `device_key_path`       | string | `""`    | 设备证书私钥路径（凭证接口签名用，与 AWS IoT MQTT 同一把 `aws_mqtt.key`）。宿主注入（MachineInfo::aws_key_path）优先，未注入时读此值（独立部署用） |
 | `enable`                | bool   | `false` | 推流总开关。改值触发后端重建                                                                                           |
 | `log_level`             | int    | `1`     | 0=DEBUG / 1=INFO / 2=WARN / 3=ERROR                                                                                    |
 | `no_client_timeout_sec` | int    | `10`    | 无客户端超时自动停推（秒），0=禁用                                                                                     |
@@ -458,19 +459,45 @@ rk3576 / mr527 将左+右两路相机合成为单帧推流（L1 或 L2 算法，
 │  token_fetcher.cpp（零依赖 HTTP 实现）                             │
 │                                                                  │
 │  1. ParseUrl(server_url)  → host, port, path                     │
-│  2. 生成 verification_token = md5(sn + timestamp) + timestamp     │
-│  3. 构建 JSON 请求体（手工拼接，只拼入非空可选字段）               │
-│  4. TCP connect (非阻塞+select超时) → send HTTP POST              │
-│  5. recv → 解析状态行 → Content-Length → 读 body                  │
-│  6. JsonExtract token / code / expires_in / channel_name / ...   │
-│  7. 返回 token 字符串 → 包装为 TokenCredentials                   │
+│  2. BuildDeviceAuthBody() → LD-DEVICE-SIG-V1 设备私钥签名         │
+│  3. TCP connect (非阻塞+select超时) → send HTTP POST              │
+│  4. recv → 解析状态行 → Content-Length → 读 body                  │
+│  5. 解析 data：token/channel_name/uid/rtm_user_id/expires_*      │
+│  6. 返回 AgoraTokenResponse → 包装为 TokenCredentials            │
 └──────────────┬───────────────────────────────────────────────────┘
-               │ HTTP POST /api/dev/device/rtm/token
+               │ HTTP POST /api/dev/device/agora/token
                ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  agora_token2_server (Go, :8082)                                 │
-│  验证 verification_token → 签发 AccessToken2 (RTC + RTM)         │
+│  后台凭证服务                                                     │
+│  验签 LD-DEVICE-SIG-V1 → 签发 AccessToken2 (RTC + RTM, 900s)     │
 └──────────────────────────────────────────────────────────────────┘
+```
+
+### 设备端签名鉴权（LD-DEVICE-SIG-V1）
+
+Agora Token 与 KVS STS 凭证接口统一使用设备证书私钥（与 AWS IoT MQTT 同一把
+`aws_mqtt.key`）签名，不再使用 `verification_token`。实现见 `src/transport/device_sig.cpp`。
+
+- 待签串（5 行 `\n` 连接，最后一行后无换行，UTF-8）：
+  ```
+  LD-DEVICE-SIG-V1
+  <接口路由路径：/device/agora/token 或 /device/kvs/webrtc/credentials>
+  <sn>
+  <timestamp，Unix 秒>
+  <nonce，16 字节随机数 → 32 位小写 hex>
+  ```
+- 签名：SHA-256；RSA 证书 → PKCS#1 v1.5；EC 证书 → DER ECDSA；结果标准 Base64（含 `=`）
+- 签名路径**不含**网关前缀（如 `/api/dev`），由代码按接口写死常量
+- `timestamp` 与服务器偏差需 ≤300s（设备需完成 NTP 校时）；服务器返回 `30010` 表示过期
+- 请求体只允许以下 4 个字段（其他字段会被后台拒绝）：
+
+```json
+{
+    "sn":        "设备序列号",
+    "timestamp": 1796720092,
+    "nonce":     "8f3a1c9e0b7d4e2fa6c51d3b9e07f824",
+    "signature": "Base64 编码的签名"
+}
 ```
 
 ### 零依赖实现
@@ -478,59 +505,44 @@ rk3576 / mr527 将左+右两路相机合成为单帧推流（L1 或 L2 算法，
 | 组件      | 实现方式                                 | 代码位置                                       |
 | --------- | ---------------------------------------- | ---------------------------------------------- |
 | URL 解析  | 手工解析`http://host[:port][/path]`    | `ParseUrl()`                                 |
-| MD5       | 内嵌`md5.h`                            | `MD5::digestString()`                        |
-| JSON 构造 | 字符串拼接，只拼非空可选字段             | 步骤 3                                         |
+| 设备签名  | OpenSSL EVP（SHA-256 + RSA/EC 私钥）     | `device_sig.cpp` `BuildDeviceSig()`           |
+| JSON 构造 | 固定 4 字段拼接                           | `BuildDeviceAuthBody()`                       |
 | JSON 解析 | 手工状态机提取字符串/整数值              | `JsonExtractInt()` / `JsonExtractString()` |
 | HTTP      | 原生 socket +`gethostbyname` DNS       | `TcpConnect()`                               |
 | 超时控制  | 非阻塞 connect +`select()` + 阻塞 recv | `TcpConnect()` / `RecvTimeout()`           |
 
-### 请求格式
-
-```json
-{
-    "sn":                 "设备序列号（必填）",
-    "verification_token": "md5(sn+timestamp)+timestamp（必填）",
-    "channel_name":       "RTC 频道名（可选，默认 sn）",
-    "uid":                "RTC 用户 ID（可选，默认 0）",
-    "rtm_user_id":        "RTM 登录用户 ID（可选，默认 sn）"
-}
-```
-
-仅拼入非空字段。如果调用方不设置 `channel_name` / `uid` / `rtm_user_id`，请求体退化为 `{"sn":"...", "verification_token":"..."}`，Token 服务自动应用默认值。
-
 ### 响应处理
 
-成功时提取以下字段：
+成功时提取 `data` 下以下字段：
 
 | 字段                  | 用途                         |
 | --------------------- | ---------------------------- |
-| `data.token`        | 返回给调用方的 Token 字符串  |
-| `data.expires_in`   | 审计日志（有效期秒数）       |
-| `data.channel_name` | 审计日志（实际 RTC 频道）    |
-| `data.uid`          | 审计日志（实际 RTC 用户 ID） |
-| `data.rtm_user_id`  | 审计日志（实际 RTM 用户 ID） |
+| `data.token`        | AccessToken2（RTC + RTM 共用）；**不打印明文** |
+| `data.channel_name` | RTC 频道名（服务端固定为 SN），回写 `agora_channel` |
+| `data.uid`          | RTC 用户 ID（服务端固定为 `"0"`），回写 `agora_uid` |
+| `data.rtm_user_id`  | RTM 用户 ID（服务端固定为 SN），回写 `agora_rtm_uid` |
+| `data.expires_in`   | 有效期秒数（900） |
+| `data.expires_at`   | 过期 Unix 秒时间戳，用于到期前 120s 静默刷新 |
 
-审计日志示例：
+审计日志示例（不包含 token 明文）：
 
 ```
-[TokenFetch] 成功获取 token (len=XXX, expires_in=86400s, channel=xxx, uid=0, rtm_user=xxx)
+[TokenFetch] 成功获取 token (len=XXX, expires_in=900s, expires_at=..., channel=xxx, uid=0, rtm_user=xxx)
 ```
 
 ### 调用方式
 
 ```cpp
 remote_stream::TokenFetchRequest tfr;
-tfr.server_url = cfg.agora.token_server_url;  // http://host:port/api/dev/device/rtm/token
+tfr.server_url = cfg.agora.token_server_url;  // http://host:port/api/dev/device/agora/token
 tfr.sn          = cfg.sn;                     // 设备序列号（MachineInfo::dev_sn 注入，同 KVS）
-// 可选字段（不设则服务端自动 fallback）
-// tfr.channel_name = "custom_channel";
-// tfr.uid          = "12345";
-// tfr.rtm_user_id  = "rtm_user_001";
+tfr.key_path    = cfg.device_key_path;        // 设备证书私钥（MachineInfo::aws_key_path 注入）
 
-std::string token = remote_stream::FetchAgoraToken(tfr, /*timeout_ms=*/3000);
-if (token.empty()) {
-    // 失败处理：DNS 解析失败 / 连接超时 / HTTP 非 200 / code != 0 / token 为空
+remote_stream::AgoraTokenResponse rsp;
+if (remote_stream::FetchAgoraToken(tfr, &rsp, /*timeout_ms=*/5000) != 0) {
+    // 失败处理：签名/时间未同步 / DNS 解析失败 / 连接超时 / HTTP 非 200 / code != 0
 }
+// rsp.token / rsp.channel_name / rsp.uid / rsp.rtm_user_id / rsp.expires_at
 ```
 
 ## 使用

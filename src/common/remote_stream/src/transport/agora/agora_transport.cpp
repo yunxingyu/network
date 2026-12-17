@@ -558,7 +558,18 @@ namespace remote_stream {
             LOGE("agora_rtc_renew_token 失败: %d (%s)", ret, agora_rtc_err_2_str(ret));
             return -3;
         }
+        // 融合模式判定：Pull 模式会把同一融合 token 同时写入 token/rtc_token/rtm_token
+        // 三字段（rtm_token 非空但与旧 token 同源），不能只看 rtm_token 是否为空；
+        // 仅当单独配置了不同值的 rtm_token（拆分模式）才保留不动。
+        const bool rtm_fused = cfg_.rtm_token.empty() ||
+                               cfg_.rtm_token == cfg_.token ||
+                               cfg_.rtm_token == cfg_.rtc_token;
         cfg_.rtc_token = new_token; // 同步快照：按需 rejoin 用最新 token（长时间离场后 join 不因旧 token 过期失败）
+        if (rtm_fused) {
+            cfg_.token = new_token;
+            cfg_.rtm_token = new_token;
+            rtm_token_ = new_token; // rejoin 后 LoginRtm 用最新凭据，不用已过期旧 token
+        }
         LOGI("[conn-%u] token 已静默续期成功 (len=%zu)", conn_id_, new_token.size());
         return 0;
     }

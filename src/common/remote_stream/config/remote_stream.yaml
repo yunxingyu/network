@@ -15,9 +15,12 @@
 # ---- 顶层 ----
 # 传输后端: agora | kvs | p2p | self_webrtc | zego
 remote_transport_type: kvs
-# 设备 SN：KVS STS / Agora token 拉取时的鉴权标识（verification_token = md5(sn+ts)+ts）。
-# 宿主注入（MachineInfo::dev_sn）优先；未注入时读此值（CBB 独立部署用）。
+# 设备 SN：KVS STS / Agora token 拉取时的鉴权标识（设备端接口用设备私钥签名
+# LD-DEVICE-SIG-V1）。宿主注入（MachineInfo::dev_sn）优先；未注入时读此值（CBB 独立部署用）。
 sn: ""
+# 设备证书私钥路径（凭证接口签名用，与 AWS IoT MQTT 同一把 aws_mqtt.key）。
+# 宿主注入（MachineInfo::aws_key_path）优先；未注入时读此值（CBB 独立部署用）。
+device_key_path: ""
 # 是否按机器 SN 自动填充频道/房间身份字段（agora_channel/agora_rtm_uid/
 # kvs_channel_name/webrtc_device_id/zego_room_id/zego_stream_id=sn_1）。
 # true=自动填充（默认）；false=保留下方手工配置（共享频道场景），仅强制 sn。

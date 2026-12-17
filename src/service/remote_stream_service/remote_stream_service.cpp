@@ -54,6 +54,10 @@ void RemoteStreamService::OnInit() {
     daemon_ = std::make_unique<remote_stream::RsDaemon>();
     daemon_->SetConfigPath(remote_stream::kDefaultConfigPath);
     daemon_->SetSn(MachineInfo::dev_sn);
+#if IOT_PLATFORM == AWS_IOT
+    // 凭证接口签名用设备证书私钥（与 AWS IoT MQTT 同一把 aws_mqtt.key）
+    daemon_->SetDeviceKeyPath(MachineInfo::aws_key_path());
+#endif
     LOGI("RemoteStreamService 初始化：SN=%s", MachineInfo::dev_sn.c_str());
     EnsureRuntimeConfigFromTemplate();
 
@@ -98,6 +102,12 @@ static remote_stream::AppConfig BuildCfgFromCmd(const nlohmann::json& j) {
   cfg.sn = MachineInfo::dev_sn;
   cfg.Load();  // 先加载当前完整配置，保留 token/license 等非控制字段
   cfg.ApplyRuntimeSn(MachineInfo::dev_sn);
+#if IOT_PLATFORM == AWS_IOT
+  // 写盘回放前保持宿主注入的私钥路径（与 SN 同口径，避免 yaml 空值覆盖）
+  if (!MachineInfo::aws_key_path().empty()) {
+    cfg.device_key_path = MachineInfo::aws_key_path();
+  }
+#endif
   if (cfg.sn.empty()) {
     LOGW("配置文件缺失且机器 SN 为空，自动创建的 remote_stream.yaml 将没有 sn");
   }

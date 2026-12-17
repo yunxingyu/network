@@ -22,9 +22,9 @@
 #include <cstring>
 #include <ctime>
 #include <string>
+#include <utility>
 
-#include "md5.h"
-
+#include "transport/device_sig.h"
 #include "ld_log.h"
 
 namespace remote_stream {
@@ -48,6 +48,32 @@ namespace remote_stream {
                 ++i;
             }
             int v = 0;
+            bool any = false;
+            while (i < s.size() && s[i] >= '0' && s[i] <= '9') {
+                v = v * 10 + (s[i] - '0');
+                ++i;
+                any = true;
+            }
+            if (!any) return false;
+            *out = neg ? -v : v;
+            return true;
+        }
+
+        // 提取 JSON 中指定 key 的 64 位整数值（expires_at 用）。
+        bool JsonExtractInt64(const std::string &s, const char *key, int64_t *out) {
+            std::string pat = std::string("\"") + key + "\"";
+            auto p = s.find(pat);
+            if (p == std::string::npos) return false;
+            auto c = s.find(':', p + pat.size());
+            if (c == std::string::npos) return false;
+            size_t i = c + 1;
+            while (i < s.size() && (s[i] == ' ' || s[i] == '\t')) ++i;
+            bool neg = false;
+            if (i < s.size() && s[i] == '-') {
+                neg = true;
+                ++i;
+            }
+            int64_t v = 0;
             bool any = false;
             while (i < s.size() && s[i] >= '0' && s[i] <= '9') {
                 v = v * 10 + (s[i] - '0');
@@ -103,6 +129,11 @@ namespace remote_stream {
 
         // 解析 http://host[:port][/path]。仅支持 http，不支持 https。
         bool ParseUrl(const std::string &url, UrlParts *parts) {
+            if (url.compare(0, 8, "https://") == 0) {
+                LOGE("[TokenFetch] 不支持 https（当前仅原生 http socket 实现）: %s",
+                     url.c_str());
+                return false;
+            }
             const char *kHttp = "http://";
             size_t start = 0;
             if (url.compare(0, 7, kHttp) == 0) {
@@ -229,59 +260,40 @@ namespace remote_stream {
 
     } // namespace
 
-    std::string FetchAgoraToken(const TokenFetchRequest &req, int timeout_ms) {
+    int FetchAgoraToken(const TokenFetchRequest &req, AgoraTokenResponse *out,
+                        int timeout_ms) {
+        if (!out) return -1;
         if (req.server_url.empty()) {
             LOGE("[TokenFetch] server_url 为空");
-            return {};
+            return -1;
         }
         if (req.sn.empty()) {
             LOGE("[TokenFetch] sn 为空");
-            return {};
+            return -1;
         }
 
         // 1. 解析 URL
         UrlParts url;
         if (!ParseUrl(req.server_url, &url)) {
             LOGE("[TokenFetch] URL 解析失败: %s", req.server_url.c_str());
-            return {};
+            return -1;
         }
 
-        // 2. 生成 verification_token = md5(sn + timestamp) + timestamp
-        auto ts = static_cast<int64_t>(std::time(nullptr));
-        std::string ts_str = std::to_string(ts);
-        std::string hash_input = req.sn + ts_str;
-
-        MD5 md5;
-        // digestString 不修改输入字符串，const_cast 仅用于适配其 char* 参数签名
-        char *hash_hex =
-            md5.digestString(const_cast<char *>(hash_input.c_str()));
-        std::string verification_token = std::string(hash_hex) + ts_str;
-
-        LOGI("[TokenFetch] sn=%s ts=%s verification_token=%s",
-             req.sn.c_str(), ts_str.c_str(), verification_token.c_str());
-
-        // 3. 构建 JSON 请求体（手工拼接，与后端 /api/dev/device/rtm/token 对齐）
-        //    必填：sn、verification_token。可选：channel_name、uid、rtm_user_id。
-        std::string body =
-            "{\"sn\":\"" + req.sn +
-            "\",\"verification_token\":\"" + verification_token + "\"";
-        if (!req.channel_name.empty()) {
-            body += ",\"channel_name\":\"" + req.channel_name + "\"";
+        // 2. 生成设备签名鉴权请求体（LD-DEVICE-SIG-V1，仅 4 字段）
+        //    签名路径固定为路由路径，不含配置 URL 里的网关前缀（如 /api/dev）。
+        std::string body;
+        std::string sig_err;
+        if (!BuildDeviceAuthBody(req.key_path, kSignPathAgoraToken, req.sn, &body, &sig_err)) {
+            LOGE("[TokenFetch] 生成设备签名鉴权失败: %s", sig_err.c_str());
+            return -1;
         }
-        if (!req.uid.empty()) {
-            body += ",\"uid\":\"" + req.uid + "\"";
-        }
-        if (!req.rtm_user_id.empty()) {
-            body += ",\"rtm_user_id\":\"" + req.rtm_user_id + "\"";
-        }
-        body += "}";
         // 双保险：body 超 2KB 则说明字段值过长或有注入，拒发。
         if (body.size() > 2048) {
             LOGE("[TokenFetch] 请求体过大 (%zu)", body.size());
-            return {};
+            return -1;
         }
 
-        // 4. 构建 HTTP 请求
+        // 3. 构建 HTTP 请求
         std::string http_req;
         http_req += "POST " + url.path + " HTTP/1.1\r\n";
         http_req += "Host: " + url.host;
@@ -295,21 +307,21 @@ namespace remote_stream {
         http_req += "\r\n";
         http_req += body;
 
-        // 5. TCP connect
+        // 4. TCP connect
         int fd = -1;
         if (!TcpConnect(url.host, url.port, timeout_ms, &fd)) {
-            return {};
+            return -2;
         }
 
-        // 6. 发送
+        // 5. 发送
         ssize_t sent = send(fd, http_req.data(), http_req.size(), 0);
         if (sent <= 0) {
             LOGE("[TokenFetch] send 失败: %s", std::strerror(errno));
             close(fd);
-            return {};
+            return -2;
         }
 
-        // 7. 接收响应
+        // 6. 接收响应
         std::string resp;
         char buf[4096];
         // 读到 headers 结束（\r\n\r\n）
@@ -319,13 +331,13 @@ namespace remote_stream {
             if (n <= 0) {
                 LOGE("[TokenFetch] recv headers 失败");
                 close(fd);
-                return {};
+                return -2;
             }
             resp.append(buf, static_cast<size_t>(n));
             if (resp.size() > 64 * 1024) { // 64KB 上限
                 LOGE("[TokenFetch] 响应头过大");
                 close(fd);
-                return {};
+                return -2;
             }
             header_end = resp.find("\r\n\r\n");
         }
@@ -335,13 +347,13 @@ namespace remote_stream {
         if (eol0 == std::string::npos) {
             LOGE("[TokenFetch] 响应格式异常");
             close(fd);
-            return {};
+            return -2;
         }
         std::string status_line = resp.substr(0, eol0);
         if (status_line.find("200") == std::string::npos) {
             LOGE("[TokenFetch] HTTP 状态非 200: %s", status_line.c_str());
             close(fd);
-            return {};
+            return -2;
         }
 
         // 解析 Content-Length（大小写不敏感）
@@ -376,7 +388,7 @@ namespace remote_stream {
             if (got <= 0 || static_cast<size_t>(got) < need) {
                 LOGE("[TokenFetch] recv body 失败: got=%zd need=%zu", got, need);
                 close(fd);
-                return {};
+                return -2;
             }
             body_resp.append(rest, 0, static_cast<size_t>(got));
         } else if (body_resp.size() > content_length) {
@@ -384,49 +396,69 @@ namespace remote_stream {
         }
         close(fd);
 
-        LOGI("[TokenFetch] 收到响应: %s", body_resp.c_str());
-
-        // 8. 解析 JSON 响应
+        // 7. 解析 JSON 响应（敏感信息：不得整包打印响应体）
         int code = -99;
         if (!JsonExtractInt(body_resp, "code", &code)) {
             LOGE("[TokenFetch] 响应缺少 code 字段");
-            return {};
+            return -4;
         }
 
         if (code != 0) {
-            std::string msg;
+            std::string msg, request_id;
             JsonExtractString(body_resp, "msg", &msg);
-            LOGE("[TokenFetch] Token 服务返回错误 code=%d: %s", code,
-                 msg.empty() ? "unknown" : msg.c_str());
-            return {};
+            JsonExtractString(body_resp, "request_id", &request_id);
+            if (code == 30010) {
+                LOGE("[TokenFetch] 设备请求已过期 code=30010（设备时间与服务器偏差 >300s，"
+                     "请先 NTP 校时） request_id=%s",
+                     request_id.empty() ? "-" : request_id.c_str());
+            } else {
+                LOGE("[TokenFetch] Token 服务返回错误 code=%d: %s (request_id=%s)",
+                     code, msg.empty() ? "unknown" : msg.c_str(),
+                     request_id.empty() ? "-" : request_id.c_str());
+            }
+            return -3;
         }
 
-        std::string token;
-        if (!JsonExtractString(body_resp, "token", &token)) {
+        // 定位 "data":{...}（响应字段均在 data 内）
+        auto data_pos = body_resp.find("\"data\"");
+        if (data_pos == std::string::npos) {
+            LOGE("[TokenFetch] 响应缺少 data 字段");
+            return -4;
+        }
+        auto brace = body_resp.find('{', data_pos);
+        if (brace == std::string::npos) {
+            LOGE("[TokenFetch] data 字段格式错误");
+            return -4;
+        }
+        std::string data_obj = body_resp.substr(brace);
+
+        AgoraTokenResponse rsp;
+        if (!JsonExtractString(data_obj, "token", &rsp.token)) {
             LOGE("[TokenFetch] 响应缺少 token 字段");
-            return {};
+            return -4;
         }
-
-        if (token.empty()) {
+        if (rsp.token.empty()) {
             LOGE("[TokenFetch] token 为空");
-            return {};
+            return -4;
+        }
+        JsonExtractString(data_obj, "channel_name", &rsp.channel_name);
+        JsonExtractString(data_obj, "uid", &rsp.uid);
+        JsonExtractString(data_obj, "rtm_user_id", &rsp.rtm_user_id);
+        JsonExtractInt(data_obj, "expires_in", &rsp.expires_in);
+        JsonExtractInt64(data_obj, "expires_at", &rsp.expires_at);
+        if (rsp.expires_at <= 0 && rsp.expires_in > 0) {
+            rsp.expires_at = static_cast<int64_t>(std::time(nullptr)) + rsp.expires_in;
         }
 
-        int expires_in = 0;
-        JsonExtractInt(body_resp, "expires_in", &expires_in);
+        LOGI("[TokenFetch] 成功获取 token (len=%zu, expires_in=%ds, expires_at=%lld, "
+             "channel=%s, uid=%s, rtm_user=%s)",
+             rsp.token.size(), rsp.expires_in, static_cast<long long>(rsp.expires_at),
+             rsp.channel_name.empty() ? "-" : rsp.channel_name.c_str(),
+             rsp.uid.empty() ? "-" : rsp.uid.c_str(),
+             rsp.rtm_user_id.empty() ? "-" : rsp.rtm_user_id.c_str());
 
-        std::string rsp_channel, rsp_uid, rsp_rtm_user;
-        JsonExtractString(body_resp, "channel_name", &rsp_channel);
-        JsonExtractString(body_resp, "uid", &rsp_uid);
-        JsonExtractString(body_resp, "rtm_user_id", &rsp_rtm_user);
-
-        LOGI("[TokenFetch] 成功获取 token (len=%zu, expires_in=%ds, channel=%s, uid=%s, rtm_user=%s)",
-             token.size(), expires_in,
-             rsp_channel.empty() ? "-" : rsp_channel.c_str(),
-             rsp_uid.empty() ? "-" : rsp_uid.c_str(),
-             rsp_rtm_user.empty() ? "-" : rsp_rtm_user.c_str());
-
-        return token;
+        *out = std::move(rsp);
+        return 0;
     }
 
 } // namespace remote_stream

@@ -67,6 +67,10 @@ namespace remote_stream {
         /// 设置设备序列号（KVS STS 凭证请求等需要）
         void SetSn(const std::string &sn) { sn_ = sn; }
 
+        /// 设置设备证书私钥路径（凭证接口 LD-DEVICE-SIG-V1 签名用，
+        /// 与 AWS IoT MQTT 同一把 aws_mqtt.key；留空则用 yaml device_key_path）
+        void SetDeviceKeyPath(const std::string &path) { device_key_path_ = path; }
+
         // ── 生命周期 ──
 
         /// 阻塞运行（同步），直到 Stop() 被调用
@@ -95,6 +99,7 @@ namespace remote_stream {
         std::shared_ptr<IStateSink> state_sink_; // 状态上报下沉（默认 NullStateSink 丢弃）
         bool force_enable_{false};
         std::string sn_;
+        std::string device_key_path_;
 
         // 内部状态（pImpl，不暴露到头文件）
         std::unique_ptr<AppConfig> cfg_;

@@ -56,6 +56,9 @@ file(GLOB RS_CORE_SRC
 list(APPEND RS_CORE_SRC
     "${RS_ROOT}/src/adapters/event_bus_control_sink.cpp")
 
+# 设备端凭证接口签名鉴权（Agora Token / KVS WebRTC 凭证共用，OpenSSL EVP）
+list(APPEND RS_CORE_SRC "${RS_ROOT}/src/transport/device_sig.cpp")
+
 # ★ 平台源文件追加（必须在 add_library 之前，让平台 .cpp 编进 rs_core）
 if(PLATFORM_rk3576)
     include(cmake/platform_rk3576.cmake)
@@ -139,6 +142,26 @@ if(ENABLE_TRANSPORT_KVS)
     endif()
     list(APPEND TRANSPORT_INCLUDE_DIRS ${KVS_DIR}/include)
     LINK_DIRECTORIES(${KVS_DIR}/lib/${KVS_ARCH})
+endif()
+
+# device_sig 依赖 OpenSSL libcrypto（SHA-256 / RSA PKCS#1 v1.5 / ECDSA）。
+# KVS 分支已按平台引入（mr527/rk3576 静态 libcrypto.a，其余动态 ssl/crypto）；
+# 若关闭 KVS，这里补同样的链接，避免仅 Agora 构建 undefined reference。
+if(NOT ENABLE_TRANSPORT_KVS)
+    if(PLATFORM_mr527 OR PLATFORM_rk3576)
+        if(PLATFORM_mr527)
+            set(_DEVICE_SIG_ARCH aarch64/mr527)
+        else()
+            set(_DEVICE_SIG_ARCH aarch64/rk3576)
+        endif()
+        list(APPEND TRANSPORT_LIBS
+            "-Wl,--exclude-libs,libssl.a"
+            "-Wl,--exclude-libs,libcrypto.a"
+            ${RS_ROOT}/src/transport/kvs/lib/${_DEVICE_SIG_ARCH}/libssl.a
+            ${RS_ROOT}/src/transport/kvs/lib/${_DEVICE_SIG_ARCH}/libcrypto.a)
+    else()
+        list(APPEND TRANSPORT_LIBS ssl crypto)
+    endif()
 endif()
 
 if(ENABLE_TRANSPORT_ZEGO)

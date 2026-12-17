@@ -2,7 +2,7 @@
  * @file kvs_token_provider.h
  * @author fangshijian (fangshijian@ldrobot.com)
  * @brief KVS Token 提供者：HTTP POST → 设备端 STS 凭证接口
- *        （/api/dev/device/kvs/webrtc/credentials，verification_token = md5(sn+ts)+ts）
+ *        （/api/dev/device/kvs/webrtc/credentials，设备私钥签名 LD-DEVICE-SIG-V1）
  *        → 获取 MASTER 临时凭证（AK/SK/SessionToken，900s）。
  *        CanFetch 依据 kvs_credential_url + sn 是否就绪（Pull 模式）；
  *        凭证过期时间戳经 credential_expiration 暴露给 AppController 时间驱动刷新。
