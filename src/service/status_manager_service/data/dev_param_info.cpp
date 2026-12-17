@@ -198,6 +198,22 @@ void on_init() {
     light_switch.RegisterChangedCallback([](int value) { changed_light_switch_state(value); });
 }
 
+// 割草模式参数组(work_mode + mow_collect/mow_sweep/mow_shred)上报规则:
+//   非 MGS 系列(MGA "R7-3000" 等)都上报; MGS 系列仅 N8/N8 LiDAR 上报,
+//   其余 MGS 机型(含后续新增型号)默认不上报。
+//   - MGS 系列要放开上报的机型, 在 N8/N8 LiDAR 白名单处追加;
+//   - series 未配置(空)视为非 MGS 处理, 走上报。
+static bool ShouldReportWorkModeParams() {
+    const std::string& series = model_info::GetModelInfo().series;
+    const std::string& model  = model_info::GetModelInfo().model;
+    
+    if (series != "MGS") {
+        return true; // 非 MGS 系列: 上报
+    }
+    // MGS 系列: 仅白名单机型上报, 其余(含新增型号)不上报
+    return model == "N8" || model == "N8 LiDAR";
+}
+
 void get_all_status(nlohmann::json& root_json) {
     {
         nlohmann::json json_temp;
@@ -219,8 +235,7 @@ void get_all_status(nlohmann::json& root_json) {
 
     {
         nlohmann::json json_temp;
-        const std::string& model = model_info::GetModelInfo().model;
-        if (model == "N8" || model == "N8 LiDAR") { // MGS03上报割草模式参数
+        if (ShouldReportWorkModeParams()) { // MGS系列仅N8/N8 LiDAR上报, 其余(含新增)不上报; 非MGS机型上报
             nlohmann::json json_temp_grass_collect;
             json_temp_grass_collect["mow_count"] = grass_collect_mow_count();
             json_temp_grass_collect["cutter_level"] = grass_collect_cutter_level();
@@ -236,7 +251,7 @@ void get_all_status(nlohmann::json& root_json) {
             json_temp_fragment_collect["cutter_level"] = fragment_collect_cutter_level();
             json_temp_fragment_collect["mow_speed"] = fragment_collect_mow_speed();
             json_temp_fragment_collect["path_space"] = fragment_collect_path_space();
-            
+
             json_temp["mow_collect"] = json_temp_grass_collect;
             json_temp["mow_sweep"] = json_temp_leaf_collect;
             json_temp["mow_shred"] = json_temp_fragment_collect;
@@ -370,8 +385,7 @@ void get_changed_status(nlohmann::json& root_json) {
         json_temp_fragment_collect["mow_speed"] = fragment_collect_mow_speed();
         json_temp_fragment_collect["path_space"] = fragment_collect_path_space();
         nlohmann::json param_set;
-        const std::string& model = model_info::GetModelInfo().model;
-        if (model == "N8" || model == "N8 LiDAR") { // MGS03上报割草模式参数
+        if (ShouldReportWorkModeParams()) { // MGS系列仅N8/N8 LiDAR上报, 其余(含新增)不上报; 非MGS机型上报
             param_set.merge_patch({
                 {"cutter_height", cutter_height()},
                 {"mow_count", mow_count()},
