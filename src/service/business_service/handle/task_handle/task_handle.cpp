@@ -99,7 +99,7 @@ int TaskHandle::exec_handle(LDCtrlCmd::MowTaskCtrl& data)
             is_path_upload_thread_finish = false;
             std::thread(&TaskHandle::ReqAllPath, this).detach();
         }
-        ret = 0;
+        ret = 1; // 成功=1：ret 原样作 state 上报云端（exec_handle(ReqAllPath&) 同样返回 1）
         break;
     case LDCtrlCmd::TaskCtrlCmd::START_NAV_TASK:
         if(data.task_data.mow_point){
