@@ -15,6 +15,7 @@
 #include <RkBtSource.h>
 #include <RkBle.h>
 #include <RkBleClient.h>
+#include <cstdint>
 #include <functional>
 #include <mutex>
 #include "gatt_abstract.h"
@@ -111,6 +112,15 @@ private:
     char broadcast_info_[64]     = {0};
     static BTConnectionCallBack    bt_connection_callback_;
     static BTWriteMsgCallback      bt_gatts_char_write_req_callback_;
+
+    // 单连接限制：只允许一台手机建立 BLE 连接
+    static void HandleBleConnectedEvent(RkBtRemoteDev *rdev);
+    static void HandleBleDisconnectedEvent(RkBtRemoteDev *rdev);
+    // BLE 控制线程：把 rk 蓝牙 SDK 的阻塞调用（停/开广播、按地址断连）从蓝牙回调线程移出并串行执行，
+    // 避免回调线程阻塞以及并发调用 SDK 造成的竞态/卡死
+    static void BleCtrlLoop();
+    static void BleCtrlPost(std::function<void()> task);
+    static int BleCtrlCallSync(std::function<int()> task);
 
     static RkBtContent bt_content_;
     static void BtTestBleRecvDataCallback(const char *uuid, char *data, int *len, RK_BLE_GATT_STATE state);

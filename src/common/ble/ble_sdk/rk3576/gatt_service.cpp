@@ -6,6 +6,10 @@
 #include "ld_ble_protocol.h"
 #include "date_time.h"
 #include <string>
+#include <thread>
+#include <deque>
+#include <condition_variable>
+#include <memory>
 #include "RkBtBase.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -317,6 +321,99 @@ RkBtContent GattServer::bt_content_;
 BTConnectionCallBack    GattServer::bt_connection_callback_ = nullptr;
 BTWriteMsgCallback      GattServer::bt_gatts_char_write_req_callback_ = nullptr;
 
+namespace {
+
+// BLE 单连接状态 + 串行控制队列。
+// 为什么需要控制线程：rk SDK 的 rk_ble_adv_stop / rk_ble_adv_start / rk_bt_disconnect_by_addr
+// 都是同步 D-Bus 调用；原先在蓝牙状态回调线程里直接调或另起 detached 线程调，既违反 SDK
+// “回调里禁止阻塞”的约束，又会和 BleClient 线程的 rk_ble_adv_start 并发乱序执行——典型后果是
+// 断连重开广播后迟到的 adv_stop 把广播又关了（两人都连不上）/ 迟到的踢人断开了新连上的设备。
+struct KickedDevice {
+    char addr[18] = {0};
+    uint64_t ms = 0;
+};
+
+struct BleConnState {
+    std::mutex conn_mutex;
+    char active_addr[18] = {0};
+    char active_type[7] = {0};
+    uint64_t epoch = 0;   // 每次有效连接建立/断开递增，用于丢弃过期的异步控制任务
+    KickedDevice kicked[4];   // 最近被拒/正在踢的设备地址（用于识别/吞掉它们的断连事件）
+
+    std::mutex ctrl_mutex;
+    std::condition_variable ctrl_cv;
+    std::deque<std::function<void()>> ctrl_tasks;
+    bool ctrl_running = false;
+    std::thread ctrl_thread;
+
+    ~BleConnState() {
+        {
+            std::lock_guard<std::mutex> lock(ctrl_mutex);
+            ctrl_running = false;
+        }
+        ctrl_cv.notify_all();
+        if (ctrl_thread.joinable()) {
+            ctrl_thread.join();
+        }
+    }
+};
+
+BleConnState &BleState() {
+    static BleConnState state;
+    return state;
+}
+
+// 以下两个函数要求调用方已持有 state.conn_mutex
+void AddKickedLocked(BleConnState &state, const char *addr) {
+    const uint64_t now = GetCurrentTickMs();
+    for (auto &k : state.kicked) {
+        if (k.addr[0] != '\0' && now - k.ms > 10000) {
+            k.addr[0] = '\0';
+        }
+    }
+    for (auto &k : state.kicked) {
+        if (strcmp(k.addr, addr) == 0) {
+            k.ms = now;
+            return;
+        }
+    }
+    for (auto &k : state.kicked) {
+        if (k.addr[0] == '\0') {
+            snprintf(k.addr, sizeof(k.addr), "%s", addr);
+            k.ms = now;
+            return;
+        }
+    }
+    // 表满：覆盖最旧的一条
+    int oldest = 0;
+    for (int i = 1; i < 4; ++i) {
+        if (state.kicked[i].ms < state.kicked[oldest].ms) {
+            oldest = i;
+        }
+    }
+    snprintf(state.kicked[oldest].addr, sizeof(state.kicked[oldest].addr), "%s", addr);
+    state.kicked[oldest].ms = now;
+}
+
+bool RemoveKickedLocked(BleConnState &state, const char *addr) {
+    bool found = false;
+    const uint64_t now = GetCurrentTickMs();
+    for (auto &k : state.kicked) {
+        if (k.addr[0] == '\0') {
+            continue;
+        }
+        if (strcmp(k.addr, addr) == 0) {
+            k.addr[0] = '\0';
+            found = true;
+        } else if (now - k.ms > 10000) {
+            k.addr[0] = '\0';
+        }
+    }
+    return found;
+}
+
+}  // namespace
+
 GattServer *GattServer::GetInstance() {
     if (instance_ == nullptr) {
         instance_mutex_.lock();
@@ -538,7 +635,28 @@ void GattServer::Init(char *ble_name_chr, char *ble_broadcast) {
 		return;
 	}
 
-    // rk_bt_set_discoverable(true);
+	// 复位单连接状态并启动 BLE 控制线程
+	{
+		BleConnState &st = BleState();
+		{
+			std::lock_guard<std::mutex> lock(st.conn_mutex);
+			st.active_addr[0] = '\0';
+			st.active_type[0] = '\0';
+			st.epoch++;
+			for (auto &k : st.kicked) {
+				k.addr[0] = '\0';
+				k.ms = 0;
+			}
+		}
+		std::lock_guard<std::mutex> ctrl_lock(st.ctrl_mutex);
+		if (!st.ctrl_running) {
+			st.ctrl_running = true;
+			st.ctrl_tasks.clear();
+			st.ctrl_thread = std::thread(&GattServer::BleCtrlLoop);
+		}
+	}
+
+	// rk_bt_set_discoverable(true);
 }
 
 bool GattServer::BtRegisterVendorCallback(bool enable) {
@@ -732,6 +850,286 @@ void GattServer::AuthFunc(uint8_t *confirm, uint32_t *code) {
 		LOGD("Display code: %06u", *code);
 }
 
+// ==================== BLE 控制线程 ====================
+// 启动/停止广播、按地址踢设备都统一进这个单线程串行执行：
+// 1) 蓝牙状态回调线程里绝不直接调用阻塞的 SDK/D-Bus 接口；
+// 2) 与 BleClient 线程的 BroadCast() 严格按入队顺序执行，避免“断连重开广播后又被迟到的
+//    adv_stop 关掉”、“迟到的踢人任务把刚连上的新活动设备踢掉”等竞争。
+void GattServer::BleCtrlLoop() {
+	BleConnState &st = BleState();
+	for (;;) {
+		std::function<void()> task;
+		{
+			std::unique_lock<std::mutex> lock(st.ctrl_mutex);
+			st.ctrl_cv.wait(lock, [&st]() { return !st.ctrl_tasks.empty() || !st.ctrl_running; });
+			if (!st.ctrl_running) {
+				break;
+			}
+			task = std::move(st.ctrl_tasks.front());
+			st.ctrl_tasks.pop_front();
+		}
+		if (task) {
+			task();
+		}
+	}
+}
+
+void GattServer::BleCtrlPost(std::function<void()> task) {
+	BleConnState &st = BleState();
+	{
+		std::lock_guard<std::mutex> lock(st.ctrl_mutex);
+		if (!st.ctrl_running) {
+			LOGW("BLE control thread not running, drop task");
+			return;
+		}
+		st.ctrl_tasks.push_back(std::move(task));
+	}
+	st.ctrl_cv.notify_one();
+}
+
+int GattServer::BleCtrlCallSync(std::function<int()> task) {
+	struct SyncResult {
+		std::mutex mutex;
+		std::condition_variable cv;
+		bool done = false;
+		int ret = -1;
+	};
+	BleConnState &st = BleState();
+	{
+		std::lock_guard<std::mutex> lock(st.ctrl_mutex);
+		if (!st.ctrl_running) {
+			LOGW("BLE control thread not running, sync call failed");
+			return -1;
+		}
+	}
+	std::shared_ptr<SyncResult> result = std::make_shared<SyncResult>();
+	BleCtrlPost([result, task]() {
+		int r = task();
+		{
+			std::lock_guard<std::mutex> lock(result->mutex);
+			result->ret = r;
+			result->done = true;
+		}
+		result->cv.notify_one();
+	});
+	std::unique_lock<std::mutex> lock(result->mutex);
+	if (!result->cv.wait_for(lock, std::chrono::seconds(3), [&result]() { return result->done; })) {
+		LOGW("BLE control sync call timeout");
+		return -1;
+	}
+	return result->ret;
+}
+
+// 单连接限制：只允许一台手机建立 BLE 连接。
+// 第一个连接记为 active；后续其它地址的连接排队踢掉，且不向上层抛连接/断连事件，
+// 避免破坏当前正在使用的那台手机的会话状态（connect_flag_ / PIN 校验 / 句柄缓存等）。
+void GattServer::HandleBleConnectedEvent(RkBtRemoteDev *rdev) {
+	char addr[18] = {0};
+	char type[7] = {0};
+	if (rdev != nullptr) {
+		snprintf(addr, sizeof(addr), "%s", rdev->remote_address);
+		snprintf(type, sizeof(type), "%s", rdev->remote_address_type);
+	}
+
+	bool accepted = false;
+	bool newly_accepted = false;
+	bool need_kick = false;
+	char kick_addr[18] = {0};
+	char kick_type[7] = {0};
+	char active_copy[18] = {0};
+	uint64_t my_epoch = 0;
+
+	BleConnState &st = BleState();
+	{
+		std::lock_guard<std::mutex> lock(st.conn_mutex);
+		snprintf(active_copy, sizeof(active_copy), "%s", st.active_addr);
+		if (addr[0] == '\0') {
+			// 事件里没带地址：无法判重，保持原行为放行
+			accepted = true;
+			newly_accepted = (st.active_addr[0] == '\0');
+			if (newly_accepted) {
+				st.epoch++;
+			}
+			my_epoch = st.epoch;
+		} else if (st.active_addr[0] == '\0') {
+			snprintf(st.active_addr, sizeof(st.active_addr), "%s", addr);
+			snprintf(st.active_type, sizeof(st.active_type), "%s", type);
+			RemoveKickedLocked(st, addr);
+			st.epoch++;
+			my_epoch = st.epoch;
+			accepted = true;
+			newly_accepted = true;
+		} else if (strcmp(st.active_addr, addr) == 0) {
+			accepted = true;   // 同一台设备的重复事件
+			RemoveKickedLocked(st, addr);
+			my_epoch = st.epoch;
+		} else {
+			need_kick = true;
+			AddKickedLocked(st, addr);
+			snprintf(kick_addr, sizeof(kick_addr), "%s", addr);
+			snprintf(kick_type, sizeof(kick_type), "%s", type);
+		}
+	}
+
+	if (need_kick) {
+		LOGW("BLE single-connection: reject second device [%s|%s], active [%s]",
+			 kick_addr, kick_type, active_copy);
+		// 蓝牙状态回调里禁止阻塞，交给控制线程立刻踢掉。
+		// 不能先延时（之前 SleepMs(100)）：并发连接时被拒手机会在延时窗内完成服务发现/写 PIN，
+		// 拿到本应发给活动手机的 PIN 回包/会话状态，导致两台手机看到的连接结果颠倒。
+		std::string a(kick_addr);
+		std::string t(kick_type[0] != '\0' ? kick_type : "auto");
+		BleCtrlPost([a, t]() {
+			BleConnState &state = BleState();
+			for (int attempt = 0; attempt < 5; ++attempt) {
+				{
+					std::lock_guard<std::mutex> lock(state.conn_mutex);
+					if (state.active_addr[0] != '\0' && strcmp(state.active_addr, a.c_str()) == 0) {
+						RemoveKickedLocked(state, a.c_str());
+						LOGI("BLE single-connection: kick skipped, [%s] is active now", a.c_str());
+						return;
+					}
+				}
+				int ret = rk_bt_disconnect_by_addr(const_cast<char*>(a.c_str()),
+												   const_cast<char*>(t.c_str()));
+				LOGW("BLE single-connection: kick [%s|%s] ret=%d (attempt %d)",
+					 a.c_str(), t.c_str(), ret, attempt + 1);
+				if (ret == 0) {
+					return;
+				}
+				SleepMs(50);
+			}
+		});
+		return;
+	}
+
+	if (accepted) {
+		if (newly_accepted) {
+			// 已占用连接：排队停广播，避免其它手机继续扫到并发起连接。
+			// 带 epoch 校验：若任务执行时连接已经断开/换人，跳过停广播，防止把重开的广播又关掉。
+			const uint64_t ep = my_epoch;
+			BleCtrlPost([ep]() {
+				BleConnState &state = BleState();
+				{
+					std::lock_guard<std::mutex> lock(state.conn_mutex);
+					if (state.epoch != ep || state.active_addr[0] == '\0') {
+						LOGI("BLE single-connection: stale adv_stop skipped (epoch=%llu curr=%llu active=%d)",
+							 (unsigned long long)ep, (unsigned long long)state.epoch,
+							 state.active_addr[0] != '\0');
+						return;
+					}
+				}
+				int ret = rk_ble_adv_stop();
+				LOGI("BLE single-connection: connected, rk_ble_adv_stop ret=%d", ret);
+			});
+		}
+		if (bt_connection_callback_ != nullptr) {
+			gatts_connection_event_t event = gatts_connection_event_t::BT_GATT_CONNECTION;
+			bt_connection_callback_(addr[0] != '\0' ? addr : const_cast<char*>("RK_BT_STATE_CONNECTED_ALREADY"),
+									event, 0);
+		}
+	}
+}
+
+void GattServer::HandleBleDisconnectedEvent(RkBtRemoteDev *rdev) {
+	char addr[18] = {0};
+	if (rdev != nullptr) {
+		snprintf(addr, sizeof(addr), "%s", rdev->remote_address);
+	}
+
+	if (addr[0] == '\0') {
+		// 事件没带地址（SDK 部分事件 rdev 为 NULL）：既可能是活动连接断开，也可能是刚被拒的
+		// 第二个连接断开。并发连接时若把后者的断连误判成活动连接断开，会把上层会话复位并给
+		// 已连上的手机报 EV_BT_DISCONNECTED（手机显示连接失败）。这里交给控制线程用
+		// bt_get_dev_info 核实活动连接是否还连着再决定。
+		char active_copy[18] = {0};
+		uint64_t ep_copy = 0;
+		bool active_empty = false;
+		BleConnState &st = BleState();
+		{
+			std::lock_guard<std::mutex> lock(st.conn_mutex);
+			snprintf(active_copy, sizeof(active_copy), "%s", st.active_addr);
+			ep_copy = st.epoch;
+			active_empty = (st.active_addr[0] == '\0');
+		}
+		if (active_empty) {
+			if (bt_connection_callback_ != nullptr) {
+				gatts_connection_event_t event = gatts_connection_event_t::BT_GAP_DISCONNECT;
+				bt_connection_callback_(const_cast<char*>("RK_BT_STATE_DISCONN_ALREADY"), event, -1);
+			}
+			return;
+		}
+		std::string a(active_copy);
+		BleCtrlPost([a, ep_copy]() {
+			RkBtRemoteDev dev;
+			memset(&dev, 0, sizeof(dev));
+			int r = bt_get_dev_info(&dev, const_cast<char*>(a.c_str()));
+			if (r == 0 && dev.ble_connected) {
+				LOGW("BLE single-connection: unknown-address disconnect is from non-active device, active [%s] still connected",
+					 a.c_str());
+				return;
+			}
+			bool notify = false;
+			{
+				BleConnState &state = BleState();
+				std::lock_guard<std::mutex> lock(state.conn_mutex);
+				if (state.active_addr[0] != '\0' && strcmp(state.active_addr, a.c_str()) == 0 &&
+					state.epoch == ep_copy) {
+					state.active_addr[0] = '\0';
+					state.active_type[0] = '\0';
+					state.epoch++;
+					notify = true;
+				}
+			}
+			if (notify) {
+				LOGW("BLE single-connection: active device [%s] disconnected (resolved in ctrl thread)", a.c_str());
+				if (bt_connection_callback_ != nullptr) {
+					char addr_buf[18] = {0};
+					snprintf(addr_buf, sizeof(addr_buf), "%s", a.c_str());
+					gatts_connection_event_t event = gatts_connection_event_t::BT_GAP_DISCONNECT;
+					bt_connection_callback_(addr_buf, event, -1);
+				}
+			}
+		});
+		return;
+	}
+
+	bool ignore_inactive = false;
+	bool ignore_kicked = false;
+	BleConnState &st = BleState();
+	{
+		std::lock_guard<std::mutex> lock(st.conn_mutex);
+		const bool was_kicked = RemoveKickedLocked(st, addr);
+		if (st.active_addr[0] != '\0') {
+			if (strcmp(addr, st.active_addr) == 0) {
+				// 当前活动连接断开
+				st.active_addr[0] = '\0';
+				st.active_type[0] = '\0';
+				st.epoch++;
+			} else if (was_kicked) {
+				ignore_kicked = true;   // 刚被拒的第二连接断开，不影响活动连接
+			} else {
+				ignore_inactive = true; // 其它非活动设备的断开，不打扰当前连接
+			}
+		} else if (was_kicked) {
+			ignore_kicked = true;
+		}
+	}
+
+	if (ignore_kicked) {
+		LOGW("BLE single-connection: kicked device [%s] disconnected, keep active connection", addr);
+		return;
+	}
+	if (ignore_inactive) {
+		LOGD("BLE single-connection: ignore disconnect from inactive device [%s]", addr);
+		return;
+	}
+	if (bt_connection_callback_ != nullptr) {
+		gatts_connection_event_t event = gatts_connection_event_t::BT_GAP_DISCONNECT;
+		bt_connection_callback_(addr, event, -1);
+	}
+}
+
 /*
  * !!!Never write or call delaying or blocking code or functions within this function.
  * !!!切勿在此函数内编写或调用延迟或阻塞的代码或函数。
@@ -844,16 +1242,11 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 				 rdev->ble_bonded, rdev->ble_bonded ? "bond-HIT" : "bond-NEW",
 				 rdev->br_bonded);
 		}
-        if (bt_connection_callback_ != nullptr) {
-            gatts_connection_event_t event = gatts_connection_event_t::BT_GATT_CONNECTION;
-            bt_connection_callback_(const_cast<char*>("RK_BT_STATE_CONNECTED_ALREADY"),event,0);
-        }
+		HandleBleConnectedEvent(rdev);
 		break;
 	case RK_BT_STATE_BLE_DISCONN:
-		if (bt_connection_callback_ != nullptr) {
-            gatts_connection_event_t event = gatts_connection_event_t::BT_GAP_DISCONNECT;
-            bt_connection_callback_(const_cast<char*>("RK_BT_STATE_DISCONN_ALREADY"),event,-1);
-        }
+		HandleBleDisconnectedEvent(rdev);
+		break;
 		// if (rdev != NULL)
 		// 	LOGD("+ %s [%s|%d]:%s:%s ", rdev->ble_connected ? "STATE_BLE_CONNECTED" : "STATE_BLE_DISCONNECTED",
 		// 			rdev->remote_address,
@@ -923,11 +1316,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 		break;
 	case RK_BT_STATE_DISCONN_ALREADY:
 		LOGD("+ STATE_DISCONNECTED: RK_BT_STATE_DISCONN_ALREADY ");
-        if (bt_connection_callback_ != nullptr) {
-            gatts_connection_event_t event = gatts_connection_event_t::BT_GAP_DISCONNECT;
-            bt_connection_callback_(const_cast<char*>("RK_BT_STATE_DISCONN_ALREADY"),event,-1);
-        }
-        
+		HandleBleDisconnectedEvent(rdev);
 		break;
 	case RK_BT_STATE_DISCONN_FAILED:
 		LOGD("+ STATE_FAILED: RK_BT_STATE_DISCONN_FAILED ");
@@ -935,10 +1324,7 @@ void GattServer::BtTestStateCb(RkBtRemoteDev *rdev, RK_BT_STATE state) {
 
 	case RK_BT_STATE_CONNECTED_ALREADY:
 		LOGD("+ STATE_CONNECTED: RK_BT_STATE_CONNECTED_ALREADY ");
-        if (bt_connection_callback_ != nullptr) {
-            gatts_connection_event_t event = gatts_connection_event_t::BT_GATT_CONNECTION;
-            bt_connection_callback_(const_cast<char*>("RK_BT_STATE_CONNECTED_ALREADY"),event,0);
-        }
+		HandleBleConnectedEvent(rdev);
 		break;
 	case RK_BT_STATE_CONNECT_FAILED_INVAILD_ADDR:
 		LOGD("+ STATE_FAILED: RK_BT_STATE_CONNECT_FAILED_INVAILD_ADDR ");
@@ -1274,6 +1660,18 @@ void GattServer::RegisterBTWriteMsgCallback(BTWriteMsgCallback callback) {
 }
 
 void GattServer::Stop() {
+	{
+		BleConnState &st = BleState();
+		{
+			std::lock_guard<std::mutex> lock(st.ctrl_mutex);
+			st.ctrl_running = false;
+			st.ctrl_tasks.clear();
+		}
+		st.ctrl_cv.notify_all();
+		if (st.ctrl_thread.joinable()) {
+			st.ctrl_thread.join();
+		}
+	}
 	rk_bt_deinit();
 	//exec_command_system("echo 0 > /sys/class/rfkill/rfkill0/state");
 }
@@ -1294,7 +1692,8 @@ bool GattServer::BroadCast() {
     //     return false;
     // }
 
-    ret = rk_ble_adv_start();
+    // 经 BLE 控制线程串行执行，保证与 adv_stop / 断连任务严格按入队顺序生效
+    ret = BleCtrlCallSync([]() -> int { return rk_ble_adv_start(); });
     if (ret != 0) {
         LOGW("rk_ble_adv_start ret:%d", ret);
         return false;
@@ -1337,5 +1736,32 @@ uint16_t GattServer::GetAttMtu(void) {
 }
 
 int GattServer::BtDisconnect(void) {
-    return 0;
+	char addr[18] = {0};
+	char type[7] = {0};
+	BleConnState &st = BleState();
+	{
+		std::lock_guard<std::mutex> lock(st.conn_mutex);
+		snprintf(addr, sizeof(addr), "%s", st.active_addr);
+		snprintf(type, sizeof(type), "%s", st.active_type);
+	}
+	if (addr[0] == '\0') {
+		LOGW("BtDisconnect: no active ble connection");
+		return 0;
+	}
+	std::string a(addr);
+	std::string t(type[0] != '\0' ? type : "auto");
+	int ret = BleCtrlCallSync([a, t]() -> int {
+		return rk_bt_disconnect_by_addr(const_cast<char*>(a.c_str()),
+										const_cast<char*>(t.c_str()));
+	});
+	LOGI("BtDisconnect [%s|%s] ret=%d", a.c_str(), t.c_str(), ret);
+	if (ret == 0) {
+		std::lock_guard<std::mutex> lock(st.conn_mutex);
+		if (strcmp(st.active_addr, a.c_str()) == 0) {
+			st.active_addr[0] = '\0';
+			st.active_type[0] = '\0';
+			st.epoch++;
+		}
+	}
+	return ret;
 }
