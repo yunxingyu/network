@@ -175,8 +175,6 @@ namespace remote_stream {
                                         static_cast<int32_t>(payload.size()));
             } else if (t == "home") {
                 ensure_bus()->SendEvent(EV_START_FIND_CHARGE_CMD);
-                int32_t r = ensure_bus()->SendEvent(EV_FIND_ROBOT);
-                LOGI("[Pipeline] home diag SendEvent(EV_FIND_ROBOT) ret=%d", r);
             } else if (t == "exit") {
                 ensure_bus()->SendEvent(EV_STOP_REMOTE_CTRL_CMD);
             } else {
