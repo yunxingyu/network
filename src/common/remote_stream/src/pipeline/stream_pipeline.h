@@ -129,6 +129,7 @@ namespace remote_stream {
         IControlChannel *control_channel_{nullptr}; // 控制通道（后端注入）；控制消息转发至此
         IStateSink *state_sink_{nullptr};           // 状态上报下沉（宿主注入）；nullptr 则仅打日志
         PipelineMetrics metrics_;                   // 运行时指标采集
+        int64_t last_idr_req_ms_{-1000000};         // 上次响应关键帧请求的时刻（去抖，防 PLI 风暴）
         // 遥控联动 EventBus：连接/断开时通知 tasks 节点进/退遥控模式（跨进程）。
         std::unique_ptr<EventBus> state_bus_;
     };

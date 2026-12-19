@@ -68,6 +68,11 @@ namespace remote_stream {
          */
         int GetActualSize(int &width, int &height);
 
+        /// 采集队列累计丢帧数（本进程读者落后、环形队列被覆盖丢帧时增长）
+        int64_t QueueLossCount() {
+            return queue_ ? queue_->GetCameraLossCount(resize_type_) : 0;
+        }
+
     private:
         std::unique_ptr<ShmSensorQueue> queue_;
         CameraFrame frame_;

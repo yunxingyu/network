@@ -8,8 +8,9 @@
 # 用法: 把本模板拷到设备 /userdata/mp_data/remote_stream.yaml 并填入实际值。
 #       文件不存在 / 损坏 → remote_stream 启动报错退出（不迁移、不兜底默认值）。
 #       改动后下一秒自动热加载（运行时可变字段：remote_transport_type / auto_join /
-#       agora_token / agora_license / agora_rtm_token / audio_enable / audio_volume / kvs_session_token）。
-#       视频分辨率 / fps 等需后端重建生效（改 auto_join 或 transport_type 触发重启）。
+#       agora_token / agora_license / agora_rtm_token / audio_enable / audio_volume / kvs_session_token，
+#       以及 video_* 视频/编码参数、agora_bwe_*、kvs_* 码率字段）。
+#       视频/编码参数在下一次后端重建（切换 transport_type 触发 pipeline 重建）时生效。
 # =============================================================================
 
 # ---- 顶层 ----
@@ -40,8 +41,8 @@ video_height: 640
 video_fps: 25
 # 约 1 Mbps，适用于 544x640
 video_bitrate_bps: 1000000
-# 25fps 下约 2 秒一个关键帧
-video_gop: 50
+# 关键帧间隔（帧）：25fps≈1.6s / 20fps=2s，丢包后更快恢复
+video_gop: 40
 # 双摄合并（rk3576 / mr527）：取左+右两路合成单帧。两平台的这两路 carrier 均已 90° 旋转
 # （rk3576 RGA / mr527 G2D），rs 直接按 640×544 解释；路序 rk3576=bit0(左中/video31)+bit1(右中/video22)、
 # mr527=bit1(左中)+bit2(右中)。开启后实际编码分辨率以源为准（覆盖上方 width/height）。
@@ -99,7 +100,8 @@ agora_sdk_log_dir: ""
 # 区域码位掩码，4294967295 = 0xFFFFFFFF = 全球
 agora_area_code: 4294967295
 # BWE 码率范围（bps），声网按网络自动调整
-agora_bwe_min_bps: 100000
+# 下限拉高防极端降码率把画面压糊（100k 下 640×544 单帧只剩几十字节）
+agora_bwe_min_bps: 800000
 agora_bwe_max_bps: 3000000
 agora_bwe_start_bps: 1000000
 # SDK 抖动缓冲 + PLC，弱网改善断音
@@ -134,7 +136,7 @@ kvs_iot_ca_cert_path: ""
 kvs_enable_turn: true
 kvs_enable_twcc: true
 kvs_max_bitrate_bps: 2000000
-kvs_min_bitrate_bps: 100000
+kvs_min_bitrate_bps: 800000
 kvs_start_bitrate_bps: 1000000
 
 # ---- 自研 WebRTC 后端（remote_transport_type=p2p / self_webrtc）----

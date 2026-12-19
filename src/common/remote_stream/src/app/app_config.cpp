@@ -398,6 +398,33 @@ namespace remote_stream {
         audio.enable = YamlBool(node, "audio_enable", audio.enable);
         audio.volume = node["audio_volume"].as<int32_t>(audio.volume);
 
+        // 视频/编码/后端码率参数：原只在启动 LoadFrom 读取，改 yaml 后必须重启进程；
+        // 这里补齐热更新，使切换 transport 触发 pipeline 重建时能直接读到新值。
+        video.width = node["video_width"].as<int32_t>(video.width);
+        video.height = node["video_height"].as<int32_t>(video.height);
+        video.fps = node["video_fps"].as<int32_t>(video.fps);
+        video.bitrate_bps = node["video_bitrate_bps"].as<int32_t>(video.bitrate_bps);
+        video.gop = node["video_gop"].as<int32_t>(video.gop);
+        video.merge_enable = YamlBool(node, "video_merge_enable", video.merge_enable);
+        video.merge_overlap_px =
+            node["video_merge_overlap_px"].as<int32_t>(video.merge_overlap_px);
+        video.merge_vshift_px =
+            node["video_merge_vshift_px"].as<int32_t>(video.merge_vshift_px);
+        video.merge_align = YamlBool(node, "video_merge_align", video.merge_align);
+        video.merge_align_thresh =
+            node["video_merge_align_thresh"].as<int32_t>(video.merge_align_thresh);
+        audio.sample_rate = node["audio_sample_rate"].as<int32_t>(audio.sample_rate);
+        audio.channels = node["audio_channels"].as<int32_t>(audio.channels);
+        audio.device = node["audio_device"].as<std::string>(audio.device);
+        agora.bwe_min_bps = node["agora_bwe_min_bps"].as<int32_t>(agora.bwe_min_bps);
+        agora.bwe_max_bps = node["agora_bwe_max_bps"].as<int32_t>(agora.bwe_max_bps);
+        agora.bwe_start_bps = node["agora_bwe_start_bps"].as<int32_t>(agora.bwe_start_bps);
+        kvs.enable_turn = YamlBool(node, "kvs_enable_turn", kvs.enable_turn);
+        kvs.enable_twcc = YamlBool(node, "kvs_enable_twcc", kvs.enable_twcc);
+        kvs.max_bitrate_bps = node["kvs_max_bitrate_bps"].as<int32_t>(kvs.max_bitrate_bps);
+        kvs.min_bitrate_bps = node["kvs_min_bitrate_bps"].as<int32_t>(kvs.min_bitrate_bps);
+        kvs.start_bitrate_bps = node["kvs_start_bitrate_bps"].as<int32_t>(kvs.start_bitrate_bps);
+
         // Token 字段特殊处理：仅当 YAML 显式提供了非空值时才覆盖内存值。
         // 防止 Pull 模式下 token_server 拉取的 token 被 YAML 的空字符串反复清空，
         // 导致凭证指纹变化 → 误判重启 → 反复拉取 token 的死循环。

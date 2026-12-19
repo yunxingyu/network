@@ -53,6 +53,7 @@ namespace remote_stream {
         target_bitrate_bps_ =
             std::max(kvs_cfg_.min_bitrate_bps,
                      std::min(initial_bps, kvs_cfg_.max_bitrate_bps));
+        initial_bitrate_bps_ = target_bitrate_bps_;
         congest_streak_ = 0;
 
         if (kvs_cfg_.channel_name.empty()) {
@@ -697,6 +698,13 @@ namespace remote_stream {
                 switch (new_state) {
                 case RTC_PEER_CONNECTION_STATE_CONNECTED:
                     self->connected_ = true;
+                    // 新 viewer 会话：重置码率控制器与编码器目标码率，避免继承上个 viewer
+                    // 被 BWE 压低后的值（恢复 1s×1.1 从 800k 爬回 4M 需 ~15s，新会话开局就糊）。
+                    self->target_bitrate_bps_ = self->initial_bitrate_bps_;
+                    self->congest_streak_ = 0;
+                    self->last_bitrate_adjust_ms_ = 0;
+                    if (self->listener_)
+                        self->listener_->OnTargetBitrateChanged(self->initial_bitrate_bps_);
                     // 为看门狗种兜底基线（last_recv_change_ms_）；BWE 心跳到达后会覆盖之
                     self->last_recv_change_ms_.store(KvsTransport::NowMs());
                     // 打印【选中的 ICE candidate 路径】用于判断是否局域网 P2P 直连：

@@ -23,7 +23,7 @@ namespace remote_stream {
         int32_t height{640}; // HALF 队列分辨率
         int32_t fps{25};
         int32_t bitrate_bps{1000000};   // 约 1 Mbps，适用于 544x640
-        int32_t gop{50};                // 25fps 下 2 秒一个关键帧
+        int32_t gop{40};                // 25fps≈1.6s / 20fps=2s 一个关键帧，丢包后更快恢复
         bool merge_enable{false};       // 双摄合并（仅 rk3576）：bit0+bit1 各旋转后横拼 1280×544；后端重建生效，传输层不读
         int32_t merge_overlap_px{0};    // L1 重叠交叉淡入宽（旋转后坐标系，仅 rk3576）；向上取整到 16 的倍数，0=硬拼接
         int32_t merge_vshift_px{0};     // 右路相对左路的垂直偏移（+向下，补偿两路上下错位）；仅 rk3576
@@ -56,7 +56,7 @@ namespace remote_stream {
         uint32_t uid{0};
         uint32_t area_code{0xFFFFFFFF}; // AREA_CODE_GLOB
         std::string sdk_log_dir{"io.agora"};
-        int32_t bwe_min_bps{100000};
+        int32_t bwe_min_bps{800000};    // 下限抬到 800k：100k 下 640×544 单帧只剩几十字节，画面糊
         int32_t bwe_max_bps{3000000};   // 上限留余量，实际由声网 BWE 按网络下调
         int32_t bwe_start_bps{1000000}; // 起步码率上调，避免开局糊
         bool audio_jitter_buffer{true}; // SDK 抖动缓冲 + PLC，弱网改善断音
@@ -98,7 +98,7 @@ namespace remote_stream {
         bool enable_turn{true};
         bool enable_twcc{true};
         int32_t max_bitrate_bps{2000000};
-        int32_t min_bitrate_bps{100000};
+        int32_t min_bitrate_bps{800000};   // 同上：避免极端降码率把画面打到不可辨认
         int32_t start_bitrate_bps{1000000};
     };
 

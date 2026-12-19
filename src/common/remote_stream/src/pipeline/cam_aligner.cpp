@@ -61,7 +61,6 @@ namespace remote_stream {
         cv::Mat right_half;  // 右路 Y 缩到半分辨率（如 320×272）
         cv::Mat warped_half; // 半分辨率 warp 输出（320×272）
         cv::Mat warped_full; // 放大回全分辨率的 warped（640×544，喂给 blend）
-        cv::Mat out_y;       // 合成结果 Y（640×544）
         bool ready{false};
         bool use_half{true}; // RGA 半分辨率缩放可用（首次失败则永久回退全分辨率 warp）
         int attempts{0};
@@ -82,7 +81,6 @@ namespace remote_stream {
         impl_->use_half = false;
         impl_->last_thresh = -1; // 强制下次重建 LUT
         impl_->warped_full = cv::Mat();
-        impl_->out_y = cv::Mat();
         impl_->right_half = cv::Mat();
         impl_->warped_half = cv::Mat();
     }
@@ -176,7 +174,6 @@ namespace remote_stream {
         if (impl_->warped_full.empty() || impl_->warped_full.cols != w ||
             impl_->warped_full.rows != h) {
             impl_->warped_full.create(h, w, CV_8UC1);
-            impl_->out_y.create(h, w, CV_8UC1);
         }
         // 性能优化：warp 在半分辨率做（像素 1/4，warp 是本帧主成本），缩放交给 RGA（硬件免费）。
         // 流程：RGA 缩右→warpPerspective 半分辨率(矩阵 D)→RGA 放大回全分辨率→整数 blend。
@@ -219,7 +216,8 @@ namespace remote_stream {
         // 因 wi/128 ≤ 0.5 → 凸组合，结果天然 ∈[0,255]，无需 clamp。D≥t → wi=0 → 纯左路。
         const uint8_t *lp = L.ptr<uint8_t>();
         const uint8_t *rp = impl_->warped_full.ptr<uint8_t>();
-        uint8_t *op = impl_->out_y.ptr<uint8_t>();
+        // 直接写输出 NV21 的 Y 平面，省掉一次 640×544 的整帧 memcpy。
+        uint8_t *op = out_nv21;
         const uint8_t *lut = impl_->weight_lut;
         const size_t n = y_sz;
         for (size_t i = 0; i < n; ++i) {
@@ -235,7 +233,6 @@ namespace remote_stream {
             op[i] = static_cast<uint8_t>(l + ((rr - l) * wi) / 128);
         }
 
-        std::memcpy(out_nv21, impl_->out_y.data, y_sz);
         // UV 直接取左路（对齐区左右 UV 近似一致，免一次 warp）。
         std::memcpy(out_nv21 + y_sz, left_nv21 + y_sz, uv_sz);
     }
