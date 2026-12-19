@@ -119,6 +119,7 @@ namespace remote_stream {
         int16_t last_in_sample_{0};
 
         int target_bitrate_bps_{1000000};
+        int congest_streak_{0}; // 连续判定拥塞次数（TWCC 反馈经 500ms 节流后累计）
         uint64_t last_bitrate_adjust_ms_{0};
         uint32_t frame_index_{0};
 

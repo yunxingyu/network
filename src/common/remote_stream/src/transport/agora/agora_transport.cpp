@@ -411,7 +411,11 @@ namespace remote_stream {
         memset(&info, 0, sizeof(info));
         info.data_type = VIDEO_DATA_TYPE_H264;
         info.frame_type = pkt.is_key_frame ? VIDEO_FRAME_KEY : VIDEO_FRAME_DELTA;
-        info.frame_rate = static_cast<video_frame_rate_e>(pkt.fps);
+        // frame_rate 传 0：按真实到达时间戳。配置 video_fps(60) 与实际采集(~19fps)
+        // 不一致时，非 0 会被 SDK 按配置值重排时间戳（见 agora_rtc_api.h
+        // video_frame_info_t 注释），时间轴比真实到达快 3 倍 → 接收端持续判迟到/
+        // 丢帧（每秒请求关键帧）+ BWE 掉到底。
+        info.frame_rate = 0;
         info.stream_type = VIDEO_STREAM_HIGH;
         info.rotation = VIDEO_ORIENTATION_0;
 
