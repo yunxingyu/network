@@ -55,7 +55,8 @@ namespace LDSpace {
     }
 
     // 判断是否为拐点（基于方向变化）
-    bool IsSharpTurn(const Point2DForShow &prev, const Point2DForShow &curr, double threshold_deg = 30) {
+    bool IsSharpTurn(const Point2DForShow &prev, const Point2DForShow &curr,
+                     double &prev_angle_deg, double threshold_deg = 30) {
         //return false;
         // 计算当前点相对于前一点的方向角（弧度制）
         double dx = curr.x - prev.x;
@@ -69,7 +70,6 @@ namespace LDSpace {
         // 前一点的方向角（来自 phi）
         // double prev_angle_rad = prev.phi / 1000.0; // phi 是 3140 表示 π
         // double prev_angle_deg = prev.phi / 1000.0 * 180.0 / M_PI;
-        static double prev_angle_deg = 0.0;
 
         double diff = std::abs(angle_deg - prev_angle_deg);
         // LOGI("angle_deg[%f] prev_angle_deg[%f] diff[%f]", angle_deg,prev_angle_deg,diff);
@@ -112,6 +112,7 @@ namespace LDSpace {
 
         out_path.path_points.push_back(in_points[0]);
         size_t last_index = 0;
+        double prev_angle_deg = 0.0; // 每次降采样独立状态，保证结果只由输入前缀决定
 
         for (size_t i = 1; i < (in_points.size()-1); ++i) {
             const auto &prev_save = in_points[last_index]; // 上一个已经保留的点
@@ -131,7 +132,7 @@ namespace LDSpace {
             //     last_index = i;
             // }
 
-            if ((distance_cm >= 10.0) || IsSharpTurn(next, curr) || (next.type != curr.type)) {
+            if ((distance_cm >= 10.0) || IsSharpTurn(next, curr, prev_angle_deg) || (next.type != curr.type)) {
                 out_path.path_points.push_back(curr);
                 last_index = i;
             }
