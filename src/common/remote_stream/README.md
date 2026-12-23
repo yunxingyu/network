@@ -314,7 +314,7 @@ openssl x509 -in /etc/ssl/certs/Amazon_Root_CA_1.pem -noout -subject
 | `video_height`      | int  | `640`     | 编码高                                         |
 | `video_fps`         | int  | `25`      | 帧率                                           |
 | `video_bitrate_bps` | int  | `1000000` | 编码码率。双摄融合时画布 ≈ 2× 像素，建议翻倍 |
-| `video_gop`         | int  | `50`      | GOP 间隔（25fps 下 2s 一个关键帧）             |
+| `video_gop`         | int  | `40`      | GOP 间隔（25fps≈1.6s / 20fps=2s 一个关键帧）   |
 
 ### 双摄融合配置
 

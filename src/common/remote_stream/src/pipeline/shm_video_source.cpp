@@ -179,41 +179,47 @@ namespace remote_stream {
                 const bool merge_rotated =
                     (frame_.head.rotate_flag & kMergeBit_) == kMergeBit_;
 
-                // 产出一路"640×544 NV21"写入 dst：
-                //   已旋转：数据物理即 640×544，直接 memcpy（按 640×544 解释）。
-                //   rk3576 未旋转：原始 sw×sh(544×640) 用 RGA 90° 旋转到 sh×sw(640×544)。
+                // 产出一路"640×544 NV21"并返回其地址：
+                //   carrier 已旋转：数据物理即 640×544，直接引用 shm 载荷（frame_.buf 是
+                //     PopFrame 的私有副本，本帧内有效），免掉每帧 2×522KB 的重复 memcpy。
+                //   rk3576 未旋转：原始 sw×sh(544×640) 用 RGA 90° 旋转到 dst 后返回 dst.data()；
+                //   其它平台未旋转：沿用拷贝到 dst 的行为。
                 auto prepare_one = [merge_rotated](const uint8_t *src, int sw, int sh,
-                                                   std::vector<uint8_t> &dst) -> bool {
+                                                   std::vector<uint8_t> &dst) -> const uint8_t * {
+                    if (merge_rotated) return src;
                     const size_t nv21 = static_cast<size_t>(sw) * sh * 3 / 2; // = 640×544×1.5
                     if (dst.size() < nv21) dst.resize(nv21);
 #if defined(PLATFORM_rk3576)
-                    if (!merge_rotated) {
-                        rga_buffer_t rsrc = wrapbuffer_virtualaddr(
-                            const_cast<uint8_t *>(src), sw, sh, RK_FORMAT_YCrCb_420_SP);
-                        rga_buffer_t rdst = wrapbuffer_virtualaddr(
-                            dst.data(), sh, sw, RK_FORMAT_YCrCb_420_SP);
-                        im_rect sr{}, dr{};
-                        return imcheck(rsrc, rdst, sr, dr, IM_HAL_TRANSFORM_ROT_90) ==
-                                   IM_STATUS_NOERROR &&
-                               imrotate(rsrc, rdst, IM_HAL_TRANSFORM_ROT_90) ==
-                                   IM_STATUS_SUCCESS;
+                    rga_buffer_t rsrc = wrapbuffer_virtualaddr(
+                        const_cast<uint8_t *>(src), sw, sh, RK_FORMAT_YCrCb_420_SP);
+                    rga_buffer_t rdst = wrapbuffer_virtualaddr(
+                        dst.data(), sh, sw, RK_FORMAT_YCrCb_420_SP);
+                    im_rect sr{}, dr{};
+                    if (imcheck(rsrc, rdst, sr, dr, IM_HAL_TRANSFORM_ROT_90) ==
+                            IM_STATUS_NOERROR &&
+                        imrotate(rsrc, rdst, IM_HAL_TRANSFORM_ROT_90) ==
+                            IM_STATUS_SUCCESS) {
+                        return dst.data();
                     }
-#endif
+                    return nullptr;
+#else
                     std::memcpy(dst.data(), src, nv21);
-                    return true;
+                    return dst.data();
+#endif
                 };
 
-                if (prepare_one(cam_left, sw, sh, rotate_buf_) &&
-                    prepare_one(cam_right, sw, sh, rotate_buf2_)) {
+                const uint8_t *left_rot = prepare_one(cam_left, sw, sh, rotate_buf_);
+                const uint8_t *right_rot = prepare_one(cam_right, sw, sh, rotate_buf2_);
+                if (left_rot && right_rot) {
 #ifdef RS_DUAL_CAM_PLATFORM
-                    // L2 差分门控融合（align_enable_）：两路 640×544 NV21（rotate_buf_=左、rotate_buf2_=右）。
+                    // L2 差分门控融合（align_enable_）：两路 640×544 NV21（left_rot/right_rot）。
                     // 启动 ORB+RANSAC 标定 right→left homography，每帧 warp 右路对齐左路、逐像素差分门控：
                     // 吻合处(地面/远景)0.5 均值去噪、偏移大处(近景)退回纯左路 → 无重影。输出 640×544。
                     if (align_enable_ && aligner_) {
                         const size_t a_nv21 = static_cast<size_t>(rw) * rh * 3 / 2;
                         if (merge_buf_.size() < a_nv21) merge_buf_.resize(a_nv21);
                         if (align_state_ == L2State::COLLECTING) {
-                            aligner_->Calibrate(rotate_buf_.data(), rotate_buf2_.data(), rw, rh);
+                            aligner_->Calibrate(left_rot, right_rot, rw, rh);
                             if (aligner_->Ready()) {
                                 align_state_ = L2State::READY;
                                 LOGI("[L2] CamAligner 标定完成，进入差分门控融合");
@@ -223,11 +229,11 @@ namespace remote_stream {
                             }
                         }
                         if (align_state_ == L2State::READY) {
-                            aligner_->WarpBlend(rotate_buf_.data(), rotate_buf2_.data(),
+                            aligner_->WarpBlend(left_rot, right_rot,
                                                 merge_buf_.data(), rw, rh, align_thresh_);
                         } else {
                             // COLLECTING / FAILED：纯左路。
-                            std::memcpy(merge_buf_.data(), rotate_buf_.data(), a_nv21);
+                            std::memcpy(merge_buf_.data(), left_rot, a_nv21);
                         }
                         out.data = merge_buf_.data();
                         out.len = a_nv21;
@@ -254,8 +260,8 @@ namespace remote_stream {
                         merge_y + static_cast<size_t>(pano_w) * uv_rows;
                     if (merge_buf_.size() < merge_total) merge_buf_.resize(merge_total);
                     uint8_t *md = merge_buf_.data();
-                    const uint8_t *r0 = rotate_buf_.data();  // 左路
-                    const uint8_t *r1 = rotate_buf2_.data(); // 右路
+                    const uint8_t *r0 = left_rot;  // 左路
+                    const uint8_t *r1 = right_rot; // 右路
 
                     // 每行三段拼接：[纯左 memcpy][重叠带 cross-fade][纯右 memcpy]。
                     // 重叠带第 ci 列：alpha=ci/overlap 由左→右，blended=(l*(overlap-ci)+r*ci)/overlap。

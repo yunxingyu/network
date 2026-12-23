@@ -15,6 +15,7 @@
 #include "transport/webrtc/data_channel_control.h"
 #endif
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -44,7 +45,16 @@ namespace remote_stream {
 
         listener_ = listener;
         kvs_cfg_ = *static_cast<KvsCfg *>(cfg.backend_config);
-        target_bitrate_bps_ = kvs_cfg_.start_bitrate_bps;
+        // 起始目标码率对齐编码器实际初始码率（video_bitrate_bps，yaml 配 4M），
+        // 不能直接用 start_bitrate_bps(1M)：首个 TWCC 反馈就会把编码器从 4M 压到 1M。
+        const int initial_bps = cfg.video.bitrate_bps > 0
+                                    ? cfg.video.bitrate_bps
+                                    : kvs_cfg_.start_bitrate_bps;
+        target_bitrate_bps_ =
+            std::max(kvs_cfg_.min_bitrate_bps,
+                     std::min(initial_bps, kvs_cfg_.max_bitrate_bps));
+        initial_bitrate_bps_ = target_bitrate_bps_;
+        congest_streak_ = 0;
 
         if (kvs_cfg_.channel_name.empty()) {
             LOGE("[%s] channel_name is empty", kTag);
@@ -688,6 +698,13 @@ namespace remote_stream {
                 switch (new_state) {
                 case RTC_PEER_CONNECTION_STATE_CONNECTED:
                     self->connected_ = true;
+                    // 新 viewer 会话：重置码率控制器与编码器目标码率，避免继承上个 viewer
+                    // 被 BWE 压低后的值（恢复 1s×1.1 从 800k 爬回 4M 需 ~15s，新会话开局就糊）。
+                    self->target_bitrate_bps_ = self->initial_bitrate_bps_;
+                    self->congest_streak_ = 0;
+                    self->last_bitrate_adjust_ms_ = 0;
+                    if (self->listener_)
+                        self->listener_->OnTargetBitrateChanged(self->initial_bitrate_bps_);
                     // 为看门狗种兜底基线（last_recv_change_ms_）；BWE 心跳到达后会覆盖之
                     self->last_recv_change_ms_.store(KvsTransport::NowMs());
                     // 打印【选中的 ICE candidate 路径】用于判断是否局域网 P2P 直连：
@@ -781,6 +798,13 @@ namespace remote_stream {
                 });
 
             // 拥塞反馈注册在 PeerConnection 上（Include.h:1943），transceiver 无此 API。
+            // ⚠️ 不要用 (txPackets-rxPackets)/txPackets 的瞬时窗口当丢包率：TWCC 窗口里
+            // 在途/迟到包还没回执就被算成丢包，实测健康链路（lastmile 8~36ms）报出
+            // 33.3%/50%/66.7%/75% 的假丢包，把码率一路 ×0.7 打到 min 100kbps 地板
+            // （单帧 22~600B，画面必然糊）。改为：
+            //   1) 窗口样本足够（txPackets≥20）才算丢包率，且在途包不算丢；
+            //   2) delayTrend 或丢包告警需连续 4 次（≈2s）确认才降码率；
+            //   3) 降幅放缓 ×0.85，恢复每 1s ×1.1；下限用 kvs_min_bitrate_bps（yaml 调高）。
             setOnPeerCongestionFeedbackFn(
                 pc_, reinterpret_cast<UINT64>(this),
                 [](UINT64 customData, PCongestionCtx ctx) -> STATUS {
@@ -794,22 +818,30 @@ namespace remote_stream {
                     if (now_ms - self->last_bitrate_adjust_ms_ < 500)
                         return STATUS_SUCCESS;
 
-                    UINT64 lost =
-                        ctx->txPackets > ctx->rxPackets
-                            ? ctx->txPackets - ctx->rxPackets
-                            : 0;
-                    double loss_pct = ctx->txPackets > 0
-                                          ? (lost * 100.0 / ctx->txPackets)
-                                          : 0;
+                    const UINT64 tx_pkts = ctx->txPackets;
+                    const UINT64 rx_pkts =
+                        ctx->rxPackets > tx_pkts ? tx_pkts : ctx->rxPackets;
+                    const double loss_pct =
+                        tx_pkts >= 20 ? ((tx_pkts - rx_pkts) * 100.0 / tx_pkts)
+                                      : 0.0;
+                    const bool delay_congested = ctx->congestionState.delayTrend > 0.5;
+                    const bool loss_congested = loss_pct > 15.0;
 
                     int new_bps = self->target_bitrate_bps_;
-                    if (loss_pct > 10.0) {
-                        new_bps = std::max(self->target_bitrate_bps_ * 7 / 10,
-                                           self->kvs_cfg_.min_bitrate_bps);
-                    } else if (loss_pct < 2.0 &&
-                               ctx->congestionState.delayTrend < 0.5) {
-                        new_bps = std::min(self->target_bitrate_bps_ * 11 / 10,
-                                           self->kvs_cfg_.max_bitrate_bps);
+                    if (delay_congested || loss_congested) {
+                        if (++self->congest_streak_ >= 4) {
+                            new_bps = std::max(self->target_bitrate_bps_ * 85 / 100,
+                                               self->kvs_cfg_.min_bitrate_bps);
+                            self->congest_streak_ = 0;
+                        }
+                    } else {
+                        self->congest_streak_ = 0;
+                        if (loss_pct < 2.0 &&
+                            ctx->congestionState.delayTrend < 0.5 &&
+                            now_ms - self->last_bitrate_adjust_ms_ >= 1000) {
+                            new_bps = std::min(self->target_bitrate_bps_ * 11 / 10,
+                                               self->kvs_cfg_.max_bitrate_bps);
+                        }
                     }
 
                     if (new_bps != self->target_bitrate_bps_) {
@@ -818,8 +850,9 @@ namespace remote_stream {
                             static_cast<uint64_t>(now_ms);
                         if (self->listener_)
                             self->listener_->OnTargetBitrateChanged(new_bps);
-                        LOGI("[%s] Bitrate adjusted: %d bps (loss=%.1f%%)", kTag,
-                             new_bps, loss_pct);
+                        LOGI("[%s] Bitrate adjusted: %d bps (loss=%.1f%% trend=%.2f)",
+                             kTag, new_bps, loss_pct,
+                             ctx->congestionState.delayTrend);
                     }
                     return STATUS_SUCCESS;
                 });

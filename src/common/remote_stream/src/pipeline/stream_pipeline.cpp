@@ -78,6 +78,13 @@ namespace remote_stream {
     void PipelineTransportListener::OnConnected() {
         connected_.store(true);
         audio_should_run_.store(true);        // 有观看者 → 让 RunLoop 起声卡播放线程
+        // 新会话/重连：编码器码率复位到配置上限，避免继承上一个会话被 BWE 压低后的码率；
+        // 本会话随后到达的 REMB/目标码率回调会再按需下调。
+        if (encoder_ && max_bitrate_bps_ > 0) {
+            last_bitrate_bps_ = max_bitrate_bps_;
+            encoder_->SetBitrate(max_bitrate_bps_);
+            metrics_.OnBitrateChanged(max_bitrate_bps_);
+        }
         if (encoder_) encoder_->RequestIDR(); // 断→连恢复，强制首帧 IDR，避免花屏直到下个 GOP（四后端受益）
         metrics_.OnConnected(std::chrono::duration_cast<std::chrono::microseconds>(
                                  std::chrono::steady_clock::now().time_since_epoch())
@@ -139,10 +146,20 @@ namespace remote_stream {
         last_bitrate_bps_ = bps;
         if (raw > bps) LOGI("[Pipeline] REMB %d > 配置上限 %d，限幅为 %d", raw, max_bitrate_bps_, bps);
         encoder_->SetBitrate(bps);
+        metrics_.OnBitrateChanged(bps);
     }
 
     void PipelineTransportListener::OnRequestKeyFrame() {
-        if (encoder_) encoder_->RequestIDR();
+        if (!encoder_) return;
+        // 去抖：接收端 PLI 风暴（实测 Agora 每秒一次）时不必每次插 IDR，否则 I 帧
+        // （640×544 约 20~60KB）反复挤占 CBR 码率，P 帧被压得更糊；500ms 内最多一次。
+        const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                   std::chrono::steady_clock::now().time_since_epoch())
+                                   .count();
+        if (now_ms - last_idr_req_ms_ < 500) return;
+        last_idr_req_ms_ = now_ms;
+        metrics_.OnIdrRequested();
+        encoder_->RequestIDR();
     }
 
     void PipelineTransportListener::OnDownstreamAudio(const AudioFrame &frame) {
@@ -175,8 +192,6 @@ namespace remote_stream {
                                         static_cast<int32_t>(payload.size()));
             } else if (t == "home") {
                 ensure_bus()->SendEvent(EV_START_FIND_CHARGE_CMD);
-                int32_t r = ensure_bus()->SendEvent(EV_FIND_ROBOT);
-                LOGI("[Pipeline] home diag SendEvent(EV_FIND_ROBOT) ret=%d", r);
             } else if (t == "exit") {
                 ensure_bus()->SendEvent(EV_STOP_REMOTE_CTRL_CMD);
             } else {
@@ -419,6 +434,10 @@ namespace remote_stream {
         int frame_count = 0;
         int64_t last_log_ts = 0;
         int consecutive_mismatch = 0; // 帧尺寸连续不匹配计数，触发运行时编码器重建
+        int empty_polls = 0;          // 连续取不到帧次数（退避用）
+        // 复用编码输出帧对象：data 的 vector 容量跨帧保留，避免每帧堆分配/释放
+        // （IDR 20~60KB，P 帧数 KB，20fps 下每秒 20 次 malloc/free）。
+        EncodedFrame eframe;
 
         LOGI("推流循环启动, fps=%d interval=%dms", cfg_.video.fps, interval_ms);
 
@@ -439,6 +458,7 @@ namespace remote_stream {
             }
 
             if (!transport_->IsConnected()) {
+                empty_polls = 0;
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
                 continue;
             }
@@ -451,9 +471,17 @@ namespace remote_stream {
                      vframe.width, vframe.height, vframe.len);
             }
             if (ret != 0) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                // 无帧：前几轮 5ms 短等保低延迟；连续多轮无帧（carrier 停帧/相机异常）时
+                // 退避到帧周期，避免 5ms 空转白烧 CPU（设备上 sensor_node 长期占满 CPU）。
+                if (++empty_polls <= 4) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                } else {
+                    std::this_thread::sleep_for(
+                        std::chrono::milliseconds(std::max(interval_ms, 10)));
+                }
                 continue;
             }
+            empty_polls = 0;
 
             if (vframe.width != actual_width_ || vframe.height != actual_height_) {
                 consecutive_mismatch++;
@@ -516,15 +544,22 @@ namespace remote_stream {
             }
             last_pts_us_ = pts_us;
 
-            EncodedFrame eframe;
+            eframe.data.clear(); // 复用对象：先清空，防编码器提前返回时残留上一帧数据
+            const auto enc_start = std::chrono::steady_clock::now();
             ret = encoder_->Encode(vframe.data, vframe.len, pts_us, eframe);
+            const int64_t enc_us =
+                std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - enc_start)
+                    .count();
             if (frame_count < 5) {
                 LOGI("[Loop#%d] Encode ret=%d empty=%d", frame_count, ret,
                      eframe.data.empty() ? 1 : 0);
             }
             if (ret != 0 || eframe.data.empty()) {
+                transport_listener_.metrics().OnFrameDropped();
                 continue;
             }
+            transport_listener_.metrics().OnFrameEncoded(enc_us);
             if (frame_count < 5) {
                 LOGI("[Frame#%d] encoded key=%d size=%zu w=%d h=%d len=%zu",
                      frame_count, eframe.is_key_frame, eframe.data.size(), vframe.width,
@@ -537,12 +572,18 @@ namespace remote_stream {
             pkt.is_key_frame = eframe.is_key_frame;
             pkt.fps = cfg_.video.fps;
             pkt.pts_us = eframe.pts_us;
-            transport_->SendVideo(pkt);
+            const int send_ret = transport_->SendVideo(pkt);
+            if (send_ret == 0) {
+                transport_listener_.metrics().OnFrameSent();
+            } else {
+                transport_listener_.metrics().OnFrameDropped();
+            }
             frame_count++;
 
             if (now_us - last_log_ts > 2000000) {
-                LOGI("已推流 %d 帧, 上帧关键帧=%d, 大小=%zu",
-                     frame_count, eframe.is_key_frame, eframe.data.size());
+                LOGI("已推流 %d 帧, 上帧关键帧=%d, 大小=%zu, 采集队列丢帧=%lld",
+                     frame_count, eframe.is_key_frame, eframe.data.size(),
+                     static_cast<long long>(source_->QueueLossCount()));
                 last_log_ts = now_us;
             }
             // 每 60s dump 一次 PipelineMetrics

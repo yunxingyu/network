@@ -210,6 +210,13 @@ namespace remote_stream {
             LOGW("agora_rtc_set_bwe_param 失败: %d (%s)", ret, agora_rtc_err_2_str(ret));
         }
 
+        // 弱网抗丢包：开启自动 FEC（ratio=-1 = SDK 按丢包率自适配，API 为 technical preview）。
+        // 失败仅告警，不影响推流。
+        ret = agora_rtc_set_fec_config(conn_id_, true, -1);
+        if (ret != 0) {
+            LOGW("agora_rtc_set_fec_config 失败: %d (%s)", ret, agora_rtc_err_2_str(ret));
+        }
+
         cfg_ = agora; // 快照供按需 rejoin（viewer_join 触发）复用 channel/uid/token
 
         ret = JoinChannel(agora);
@@ -411,7 +418,11 @@ namespace remote_stream {
         memset(&info, 0, sizeof(info));
         info.data_type = VIDEO_DATA_TYPE_H264;
         info.frame_type = pkt.is_key_frame ? VIDEO_FRAME_KEY : VIDEO_FRAME_DELTA;
-        info.frame_rate = static_cast<video_frame_rate_e>(pkt.fps);
+        // frame_rate 传 0：按真实到达时间戳。配置 video_fps(60) 与实际采集(~19fps)
+        // 不一致时，非 0 会被 SDK 按配置值重排时间戳（见 agora_rtc_api.h
+        // video_frame_info_t 注释），时间轴比真实到达快 3 倍 → 接收端持续判迟到/
+        // 丢帧（每秒请求关键帧）+ BWE 掉到底。
+        info.frame_rate = 0;
         info.stream_type = VIDEO_STREAM_HIGH;
         info.rotation = VIDEO_ORIENTATION_0;
 
@@ -462,8 +473,19 @@ namespace remote_stream {
     }
 
     void AgoraTransport::OnTargetBitrateChanged(connection_id_t conn_id, uint32_t target_bps) {
-        LOGI("[conn-%u] 目标码率变更为 %u kbps", conn_id, target_bps / 1000);
-        if (listener_) listener_->OnTargetBitrateChanged(static_cast<int>(target_bps));
+        // 夹紧到配置 [bwe_min_bps, bwe_max_bps]：防 SDK 给出异常低目标（实测掉到 100kbps，
+        // 640×544 下单帧只剩 22B，画面糊）。下限由 yaml agora_bwe_min_bps 控制（建议 ≥800k）。
+        uint32_t clamped = target_bps;
+        if (cfg_.bwe_min_bps > 0 &&
+            clamped < static_cast<uint32_t>(cfg_.bwe_min_bps)) {
+            clamped = static_cast<uint32_t>(cfg_.bwe_min_bps);
+        }
+        if (cfg_.bwe_max_bps > 0 &&
+            clamped > static_cast<uint32_t>(cfg_.bwe_max_bps)) {
+            clamped = static_cast<uint32_t>(cfg_.bwe_max_bps);
+        }
+        LOGI("[conn-%u] 目标码率变更为 %u kbps", conn_id, clamped / 1000);
+        if (listener_) listener_->OnTargetBitrateChanged(static_cast<int>(clamped));
     }
 
     void AgoraTransport::OnRtcStats(connection_id_t conn_id, rtc_stats_t stats) {

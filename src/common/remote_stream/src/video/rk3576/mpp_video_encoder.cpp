@@ -99,12 +99,15 @@ namespace remote_stream {
         mpp_enc_cfg_set_s32(cfg, "rc:gop", gop_);
 
         mpp_enc_cfg_set_s32(cfg, "codec:type", MPP_VIDEO_CodingAVC);
-        mpp_enc_cfg_set_s32(cfg, "h264:profile", 100);
+        // 对齐 KVS WebRTC 只注册/协商的 Constrained Baseline 42E01F（RTC_CODEC_H264_PROFILE_
+        // 42E01F_LEVEL_ASYMMETRY_ALLOWED_PACKETIZATION_MODE）：原先 High(100) 与 SDP 不一致，
+        // 部分硬解端可能拒解。Baseline(66) 不支持 CABAC/8x8 transform，一并关闭（4Mbps 下画质差异可忽略）。
+        mpp_enc_cfg_set_s32(cfg, "h264:profile", 66);
         // 544×640 ≈ 1360 宏块，H.264 level 3.1（3600 宏块上限）足够（仅推 HALF；ORIGIN 采集已注释）
         mpp_enc_cfg_set_s32(cfg, "h264:level", 31);
         mpp_enc_cfg_set_s32(cfg, "h264:stream_type", 0);
-        mpp_enc_cfg_set_s32(cfg, "h264:cabac_en", 1);
-        mpp_enc_cfg_set_s32(cfg, "h264:trans8x8", 1);
+        mpp_enc_cfg_set_s32(cfg, "h264:cabac_en", 0);
+        mpp_enc_cfg_set_s32(cfg, "h264:trans8x8", 0);
 
         ret = mpi_->control(ctx_, MPP_ENC_SET_CFG, cfg);
         mpp_enc_cfg_deinit(cfg);

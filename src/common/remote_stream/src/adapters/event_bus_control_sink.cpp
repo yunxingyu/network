@@ -68,8 +68,6 @@ namespace remote_stream {
                             static_cast<int32_t>(payload.size()));
         } else if (t == "home") {
             bus_->SendEvent(EV_START_FIND_CHARGE_CMD);
-            int32_t r = bus_->SendEvent(EV_FIND_ROBOT);
-            LOGI("[CtrlSink] home diag SendEvent(EV_FIND_ROBOT) ret=%d", r);
         } else if (t == "exit") {
             bus_->SendEvent(EV_STOP_REMOTE_CTRL_CMD);
         } else {
