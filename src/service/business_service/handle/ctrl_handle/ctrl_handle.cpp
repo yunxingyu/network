@@ -22,6 +22,7 @@
 #include "jsoncpp/json/json.h"
 #include "jsoncpp/jsonparse.h"
 #include "shm_mod.h"
+#include "config_manager.hpp"
 
 #include <filesystem>
 #include <cctype>
@@ -735,6 +736,8 @@ int CtrlHandle::exec_handle(LDCtrlCmd::MowRemote data) {
         // -1 表示不设置高度
         bret = true;
         DevModelStatus::mow_remote_cutter_height = height;
+        // 保存APP设置的遥控割草高度到配置文件，开始遥控割草时由 RemoteCtrlTask 加载
+        GLOBAL_CFG.Set("remote_ctrl_cutter_height", height);
         EventBusService::Instance()->SendEvent(EV_CHANGE_REMOTE_CTL_CUTTER_HEIGHT_CMD, &height, sizeof(height));
         LOGD("------------CtrlHandle MowRemote SendEvent EV_CHANGE_REMOTE_CTL_CUTTER_HEIGHT_CMD---------------");
     }
