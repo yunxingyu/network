@@ -284,7 +284,7 @@ bool FourGSetupController::BringInterfaceDown(const std::string &ifname) {
 // ============================================================
 
 int FourGSetupController::OpenSerial(const std::string &device) {
-    int fd = open(device.c_str(), O_RDWR | O_NOCTTY | O_NDELAY);
+    int fd = open(device.c_str(), O_RDWR | O_NOCTTY | O_NDELAY | O_CLOEXEC);
     if (fd < 0) {
         LOGE("OpenSerial: %s failed: %s", device.c_str(), strerror(errno));
         return -1;

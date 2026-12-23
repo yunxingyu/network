@@ -588,7 +588,7 @@ bool LDSpace::LD4GModuleManager::OpenOrClose4GFd(bool bopen)
 {
     if(bopen){
         auto device = Get4GModuleDevName();
-        int serial_fd = open(device.c_str(), O_RDWR | O_NOCTTY | O_NDELAY);
+        int serial_fd = open(device.c_str(), O_RDWR | O_NOCTTY | O_NDELAY | O_CLOEXEC);
         if (serial_fd == -1) {
             LOGE("OpenOrClose4GFd. open comm:[%s] failed ... ", device.c_str());
             m_4g_fd_ = -1;
