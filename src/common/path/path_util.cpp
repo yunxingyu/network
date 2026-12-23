@@ -381,21 +381,15 @@ bool PathUtil::GetCurPathData(uint32_t increment, std::string& str_path) {
             // LogCoordinate(mow_all_path,std::string("GetCurPathData after erase"));
         }
         
-        // 路径数据降采样,数据量太小不要降采样，容易导致跳点
+        // 路径数据降采样: 同一个 path_id 从第一个点开始只使用同一条降采样序列,
+        // 不能中途在原始路径与降采样路径之间切换, 否则降采样点数跨过 increment 时
+        // 路径索引含义会整体重排, APP 按绝对索引聚合会出现跳点/断层
         MowPath mow_path_downsampling;
-        if (mow_all_path.path_len > increment) {
-            LDSpace::PathDownsamplingMowPath(mow_all_path, mow_path_downsampling);
-            if (mow_path_downsampling.path_len == 0 || mow_path_downsampling.path_points.size() == 0) {
-                LOGE("PathDownsamplingMowPath failed! path_len[%lu] path_points.size[%lu]", \
-                    mow_path_downsampling.path_len,mow_path_downsampling.path_points.size());
-                return false;
-            }
-            // 降采样后路径长度低于增量时，就获取原始路径最新的增量路径上报；
-            if(mow_path_downsampling.path_len < increment) {
-                mow_path_downsampling = mow_all_path;
-            }
-        } else {
-            mow_path_downsampling = mow_all_path;
+        LDSpace::PathDownsamplingMowPath(mow_all_path, mow_path_downsampling);
+        if (mow_path_downsampling.path_len == 0 || mow_path_downsampling.path_points.size() == 0) {
+            LOGE("PathDownsamplingMowPath failed! path_len[%lu] path_points.size[%lu]", \
+                mow_path_downsampling.path_len,mow_path_downsampling.path_points.size());
+            return false;
         }
         uint32_t total_pos = mow_path_downsampling.path_len;
         LogCoordinate(mow_path_downsampling,std::string("GetCurPathData PathDownsamplingMowPath"));
